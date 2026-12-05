@@ -1,0 +1,275 @@
+/*
+ * SALUT — que el que es mostra soni
+ *
+ * Radio Browser ja amaga les emissores que els seus servidors veuen caigudes,
+ * però el que compta és el que veu el navegador de qui escolta: certificats,
+ * CORS, servidors que han canviat d'adreça... Per això les emissores es
+ * proven aquí, al dispositiu, en segon pla, i el resultat es desa perquè la
+ * pròxima vegada la llista ja surti neta a l'instant.
+ *
+ * Aquest fitxer no toca res de la pàgina: tot el que necessita (fetch, un
+ * element d'àudio, el rellotge) li arriba de fora. Així serveix igual a la
+ * pàgina i a les proves amb Node.
+ */
+(function (root) {
+    'use strict';
+
+    // ---------- Enllaços que caduquen ----------
+
+    /**
+     * StreamTheWorld (LOS40, Cadena SER, Onda Cero...) reparteix l'audiència
+     * entre servidors numerats que van canviant. Radio Browser en desa un, que
+     * tard o d'hora deixa de contestar. El redirector oficial sempre en dona
+     * un de viu. El punt d'emissió ha de portar l'extensió del format, llevat
+     * dels "_SC"; sense, el redirector serveix FLV, que el navegador no sona.
+     */
+    function redireccioStw(url) {
+        const m = /^https?:\/\/\d+\.live\.streamtheworld\.com(?::\d+)?\/([A-Za-z0-9_]+)(\.mp3|\.aac)?(?:\/HLS\/playlist\.m3u8)?(?:[?#].*)?$/i
+            .exec(url || '');
+        if (!m) return null;
+        const punt = m[1];
+        const ext = m[2] || (/_SC$/i.test(punt) ? '' : /AAC$/i.test(punt) ? '.aac' : '.mp3');
+        return 'https://playerservices.streamtheworld.com/api/livestream-redirect/' + punt + ext;
+    }
+
+    // ---------- HLS: quin motor ----------
+
+    /**
+     * Les emissores públiques (3Cat, RNE, À Punt...) emeten en HLS. Chrome
+     * diu que "potser" el sap fer sol (canPlayType) i després no pot: per
+     * això 3CatInfo no sonava. Fora d'Apple, primer hls.js i, de recanvi, el
+     * natiu. A Apple el natiu és el bo (pantalla de bloqueig, AirPlay) i el
+     * segon intent és el natiu sense CORS, que fa sonar les que no en tenen.
+     */
+    function motorHls({ mode, natiu, hlsJs, apple, airplay }) {
+        if (natiu && (apple || airplay)) return 'natiu';
+        if (hlsJs) return !mode || !natiu ? 'hlsjs' : 'natiu';
+        return 'natiu';
+    }
+
+    // ---------- Registre ----------
+    //
+    // Per emissora: { e: 'ok' | 'ko' | 'dubte', t: quan, n: fallades seguides }.
+    // Una bona val un dia. Una caiguda s'amaga i es torna a provar al cap d'una
+    // hora, de sis i després cada dia; si no hi ha manera de tornar-la a
+    // provar, al cap d'una setmana torna a sortir, que el que sabíem ja és vell.
+    // El dubte (no s'ha pogut saber, p. ex. a l'iPhone sense un toc) no amaga.
+
+    const H = 3600e3, DIA = 24 * H;
+    const VIDA_OK = DIA, VIDA_DUBTE = 6 * H, MAX_AMAGADA = 7 * DIA;
+    const esperaKo = n => (n <= 1 ? H : n === 2 ? 6 * H : DIA);
+
+    function calProvar(e, ara) {
+        if (!e) return true;
+        const fa = ara - e.t;
+        if (e.e === 'ok') return fa >= VIDA_OK;
+        if (e.e === 'ko') return fa >= esperaKo(e.n);
+        return fa >= VIDA_DUBTE;
+    }
+
+    function amagada(e, ara) {
+        return !!e && e.e === 'ko' && ara - e.t <= MAX_AMAGADA;
+    }
+
+    function anota(e, resultat, ara) {
+        if (resultat === 'ok') return { e: 'ok', t: ara, n: 0 };
+        if (resultat === 'ko') return { e: 'ko', t: ara, n: e && e.e === 'ko' ? e.n + 1 : 1 };
+        // Un dubte no desfà el que ja sabíem.
+        return e || { e: 'dubte', t: ara, n: 0 };
+    }
+
+    function neteja(registre, ara) {
+        const out = {};
+        Object.keys(registre || {}).forEach(k => {
+            const e = registre[k];
+            if (e && ara - e.t <= MAX_AMAGADA) out[k] = e;
+        });
+        return out;
+    }
+
+    // ---------- Prova d'un stream ----------
+
+    async function primerTros(r) {
+        if (!r.body || !r.body.getReader) return new Uint8Array(0);
+        const lector = r.body.getReader();
+        try {
+            const { value } = await lector.read();
+            return value || new Uint8Array(0);
+        } finally {
+            try { lector.cancel(); } catch (e) {}
+        }
+    }
+
+    /**
+     * Sona? Tres passos, del més barat al més segur:
+     *  1. Amb CORS veiem l'estat i el tipus: n'hi ha prou amb el primer tros.
+     *  2. Si no, sense CORS només sabem si el servidor contesta. Si no
+     *     contesta (DNS, certificat, temps), és caiguda.
+     *  3. Contesta però no el podem llegir: mana un <audio> mut, que és el
+     *     que farà sonar l'emissora de debò.
+     */
+    async function prova(url, { fetch, audio, temps = 6000 } = {}) {
+        const ac = new AbortController();
+        const rellotge = setTimeout(() => ac.abort(), temps);
+        try {
+            const r = await fetch(url, { signal: ac.signal, cache: 'no-store' });
+            if (!r.ok) return 'ko';
+            const tipus = ((r.headers && r.headers.get('content-type')) || '').toLowerCase();
+            const tros = await primerTros(r);
+            if (!tros.length) return 'ko';
+            const cap = new TextDecoder().decode(tros.slice(0, 64)).trim();
+            if (/^#EXTM3U/.test(cap)) return 'ok';
+            if (/text\/html/.test(tipus) || /^<(!doctype|html)/i.test(cap)) return 'ko';
+            return 'ok';
+        } catch (e) {
+            if (e && e.name === 'AbortError') return 'ko';
+        } finally {
+            clearTimeout(rellotge);
+            ac.abort();
+        }
+
+        const ac2 = new AbortController();
+        const rellotge2 = setTimeout(() => ac2.abort(), temps);
+        try {
+            await fetch(url, { signal: ac2.signal, mode: 'no-cors', cache: 'no-store' });
+        } catch (e) {
+            return 'ko';
+        } finally {
+            clearTimeout(rellotge2);
+            ac2.abort();
+        }
+
+        if (!audio) return 'dubte';
+        try { return await audio(url); } catch (e) { return 'dubte'; }
+    }
+
+    /** Prova amb un element d'àudio mut: canplay, sona; error, no; res, dubte. */
+    function provaAmbAudio(crea, temps = 8000) {
+        return url => new Promise(res => {
+            const a = crea();
+            let fet = false;
+            const acaba = v => {
+                if (fet) return;
+                fet = true;
+                clearTimeout(rellotge);
+                try { a.removeAttribute('src'); a.load(); } catch (e) {}
+                res(v);
+            };
+            const rellotge = setTimeout(() => acaba('dubte'), temps);
+            a.addEventListener('canplay', () => acaba('ok'));
+            a.addEventListener('error', () => acaba('ko'));
+            a.muted = true;
+            a.preload = 'auto';
+            a.src = url;
+            a.load();
+        });
+    }
+
+    // ---------- Cua ----------
+    //
+    // Prova unes quantes alhora, sense repetir les que ja hi són. Les caigudes
+    // no s'apunten de seguida: si en surten moltes seguides sense cap que
+    // soni, potser el que ha caigut és la nostra xarxa. Llavors es pregunta a
+    // control() si hi ha xarxa; si no n'hi ha, es descarten i la cua s'atura.
+
+    function creaCua({ prova, concurrencia = 3, control, enResultat, enXarxaCaiguda, llindar = 6 }) {
+        let pendents = [], actius = 0, aturada = false, confirmant = false;
+        let perConfirmar = [];
+        const enCurs = new Set();
+
+        function posa(items, davant) {
+            if (aturada) return;
+            const nous = (items || []).filter(it => it && !enCurs.has(it.clau) && (enCurs.add(it.clau), true));
+            pendents = davant ? nous.concat(pendents) : pendents.concat(nous);
+            bomba();
+        }
+
+        function bomba() {
+            while (!aturada && actius < concurrencia && pendents.length) {
+                const it = pendents.shift();
+                actius++;
+                Promise.resolve().then(() => prova(it)).catch(() => 'dubte').then(r => {
+                    actius--;
+                    enCurs.delete(it.clau);
+                    if (!aturada) rep(it, r);
+                    bomba();
+                    if (!actius && !pendents.length && perConfirmar.length) confirma();
+                });
+            }
+        }
+
+        function rep(it, r) {
+            if (r === 'ko' && control) {
+                perConfirmar.push(it);
+                if (perConfirmar.length >= llindar) confirma();
+                return;
+            }
+            // Una que sona demostra que la xarxa va: les caigudes eren de debò.
+            if (r === 'ok' && perConfirmar.length) {
+                const d = perConfirmar;
+                perConfirmar = [];
+                d.forEach(x => enResultat(x, 'ko'));
+            }
+            enResultat(it, r);
+        }
+
+        async function confirma() {
+            if (confirmant) return;
+            confirmant = true;
+            let hiHaXarxa = false;
+            try { hiHaXarxa = !!(await control()); } catch (e) {}
+            confirmant = false;
+            if (aturada) return;
+            const d = perConfirmar;
+            perConfirmar = [];
+            if (hiHaXarxa) d.forEach(x => enResultat(x, 'ko'));
+            else {
+                atura();
+                if (enXarxaCaiguda) enXarxaCaiguda();
+            }
+        }
+
+        function atura() {
+            aturada = true;
+            pendents = [];
+            perConfirmar = [];
+        }
+
+        return {
+            posa,
+            atura,
+            represa() { aturada = false; },
+            mida: () => pendents.length + actius
+        };
+    }
+
+    // ---------- Podcasts ----------
+
+    function durada(ms) {
+        if (!(ms > 0)) return '';
+        const s = Math.round(ms / 1000);
+        const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+        const dd = n => String(n).padStart(2, '0');
+        return h ? `${h}:${dd(m)}:${dd(ss)}` : `${m}:${dd(ss)}`;
+    }
+
+    /**
+     * Molts canals (iVoox, Acast...) no deixen que el navegador els llegeixi.
+     * Apple sí: lookup?entity=podcastEpisode dona els darrers episodis amb
+     * l'enllaç a l'àudio. Mateixa forma que els episodis llegits del canal.
+     */
+    function episodisApple(json) {
+        const r = (json && json.results) || [];
+        return r.filter(x => x && x.wrapperType === 'podcastEpisode' && x.episodeUrl)
+            .map(x => ({ title: x.trackName || '', date: x.releaseDate || '', dur: durada(x.trackTimeMillis), url: x.episodeUrl }))
+            .sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0));
+    }
+
+    const Salut = {
+        redireccioStw, motorHls, calProvar, amagada, anota, neteja,
+        prova, provaAmbAudio, creaCua, episodisApple, durada
+    };
+
+    root.Salut = Salut;
+    if (typeof module === 'object' && module.exports) module.exports = Salut;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
