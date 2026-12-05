@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="canal_reproduccio">Reproducció</string>
+    <string name="accio_anterior">Anterior</string>
+    <string name="accio_play">Reprodueix</string>
+    <string name="accio_pausa">Pausa</string>
+    <string name="accio_seguent">Següent</string>
+    <string name="accio_tanca">Tanca</string>
+</resources>

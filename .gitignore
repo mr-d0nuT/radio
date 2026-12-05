@@ -1,0 +1,7 @@
+.superpowers/
+node_modules/
+app-android/android/**/build/
+app-android/android/.gradle/
+app-android/android/local.properties
+app-android/android/app/src/main/assets/public/
+*.apk

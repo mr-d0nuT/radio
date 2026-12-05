@@ -1,0 +1,15 @@
+{
+  "name": "radio-android",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Ràdio per a Android: la web de sempre i els altaveus de la WiFi",
+  "scripts": {
+    "sync": "cap sync android",
+    "apk": "cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/cli": "^9.1.0",
+    "@capacitor/core": "^9.1.0"
+  }
+}

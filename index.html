@@ -734,6 +734,9 @@
                     <button id="btn-pantalla" onclick="tocaPantalla()" class="hidden-app text-white/40 hover:text-white transition-colors" title="Pantalla completa">
                         <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 9V5a1 1 0 011-1h4M20 9V5a1 1 0 00-1-1h-4M4 15v4a1 1 0 001 1h4M20 15v4a1 1 0 01-1 1h-4"/></svg>
                     </button>
+                    <button id="btn-altaveus" onclick="obreAltaveus(event)" class="hidden-app text-white/40 hover:text-white transition-colors" title="Altaveus">
+                        <svg class="w-[18px] h-[18px] pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><circle cx="12" cy="14.5" r="3.6"/><circle cx="12" cy="7" r="1" fill="currentColor"/></svg>
+                    </button>
                     <button class="text-white/40 hover:text-white transition-colors" id="btn-copy-link" title="Copiar enllaç"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg></button>
                 </div>
             </div>
@@ -742,6 +745,23 @@
                 <button id="btn-mute-main" class="hover:text-white transition-colors" title="Silenciar (M)"></button>
                 <input type="range" id="vol-slider" min="0" max="1" step="0.05" value="0.8" class="vol-range w-24">
             </div>
+        </div>
+    </div>
+
+    <!-- ALTAVEUS: on sona (aquest dispositiu o un altaveu de la WiFi). Fill directe del body
+         perquè el backdrop-filter de la barra no el tanqui a dins. -->
+    <div id="altaveus-panel" class="hidden-app fixed left-1/2 -translate-x-1/2 w-72 max-h-[60vh] overflow-y-auto overscroll-contain flex flex-col p-1.5 rounded-xl bg-[#12121a] border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.9)] z-[300]"
+         style="bottom: calc(5.75rem + env(safe-area-inset-bottom));">
+        <div class="flex items-center justify-between px-2 pt-1 pb-2">
+            <span id="altaveus-titol" class="text-[11px] font-bold text-[#ffd600] tracking-wider uppercase">Reproduir a</span>
+            <button id="altaveus-refresca" onclick="cercaAltaveus()" class="text-white/40 hover:text-white transition-colors p-1" title="">
+                <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/></svg>
+            </button>
+        </div>
+        <div id="altaveus-llista" class="flex flex-col gap-1"></div>
+        <div id="altaveus-volum" class="hidden-app flex items-center gap-2 px-2 pt-3 pb-1.5 text-white/50">
+            <span id="altaveus-volum-nom" class="text-[10px] font-bold uppercase tracking-wider shrink-0">Volum</span>
+            <input type="range" id="altaveus-vol" min="0" max="1" step="0.01" value="0.2" class="vol-range flex-1">
         </div>
     </div>
 
@@ -968,6 +988,21 @@
         };
         Object.keys(OFFLINE_TEXT).forEach(k => Object.assign(i18nExtra[k], OFFLINE_TEXT[k]));
 
+        // Altaveus de la WiFi ({sala} = el nom de l'altaveu o del grup)
+        const ALTAVEUS_TEXT = {
+            es: { altSafari: 'Para el Sonos, abre la radio en Safari y usa AirPlay', altNoCast: 'Ningún Chromecast disponible', altBtn: 'Altavoces', altPlayOn: 'Reproducir en', altThis: 'Este dispositivo', altSearching: 'Buscando altavoces…', altNone: 'No hay altavoces en esta WiFi', altAgain: 'Buscar otra vez', altOn: 'En {sala}', altPaused: 'En pausa · {sala}', altConnecting: 'Conectando con {sala}…', altNoPlay: 'No suena en {sala}', altUnreachable: 'No se ha podido conectar con {sala}', altLost: '{sala} está reproduciendo otra cosa', altVol: 'Volumen' },
+            ca: { altSafari: 'Per al Sonos, obre la ràdio amb Safari i fes servir AirPlay', altNoCast: 'Cap Chromecast disponible', altBtn: 'Altaveus', altPlayOn: 'Reproduir a', altThis: 'Aquest dispositiu', altSearching: 'Buscant altaveus…', altNone: 'No hi ha altaveus en aquesta WiFi', altAgain: 'Tornar a buscar', altOn: 'A {sala}', altPaused: 'En pausa · {sala}', altConnecting: 'Connectant amb {sala}…', altNoPlay: 'No sona a {sala}', altUnreachable: 'No s\'ha pogut connectar amb {sala}', altLost: '{sala} està reproduint una altra cosa', altVol: 'Volum' },
+            en: { altSafari: 'For Sonos, open the radio in Safari and use AirPlay', altNoCast: 'No Chromecast available', altBtn: 'Speakers', altPlayOn: 'Play on', altThis: 'This device', altSearching: 'Looking for speakers…', altNone: 'No speakers on this WiFi', altAgain: 'Search again', altOn: 'On {sala}', altPaused: 'Paused · {sala}', altConnecting: 'Connecting to {sala}…', altNoPlay: 'Won\'t play on {sala}', altUnreachable: 'Couldn\'t connect to {sala}', altLost: '{sala} is playing something else', altVol: 'Volume' },
+            pt: { altSafari: 'Para o Sonos, abra a rádio no Safari e use AirPlay', altNoCast: 'Nenhum Chromecast disponível', altBtn: 'Colunas', altPlayOn: 'Reproduzir em', altThis: 'Este dispositivo', altSearching: 'A procurar colunas…', altNone: 'Não há colunas nesta WiFi', altAgain: 'Procurar de novo', altOn: 'Em {sala}', altPaused: 'Em pausa · {sala}', altConnecting: 'A ligar a {sala}…', altNoPlay: 'Não toca em {sala}', altUnreachable: 'Não foi possível ligar a {sala}', altLost: '{sala} está a reproduzir outra coisa', altVol: 'Volume' },
+            fr: { altSafari: 'Pour le Sonos, ouvrez la radio dans Safari et utilisez AirPlay', altNoCast: 'Aucun Chromecast disponible', altBtn: 'Enceintes', altPlayOn: 'Lire sur', altThis: 'Cet appareil', altSearching: 'Recherche d\'enceintes…', altNone: 'Aucune enceinte sur ce WiFi', altAgain: 'Chercher à nouveau', altOn: 'Sur {sala}', altPaused: 'En pause · {sala}', altConnecting: 'Connexion à {sala}…', altNoPlay: 'Ne joue pas sur {sala}', altUnreachable: 'Impossible de se connecter à {sala}', altLost: '{sala} joue autre chose', altVol: 'Volume' },
+            it: { altSafari: 'Per il Sonos, apri la radio in Safari e usa AirPlay', altNoCast: 'Nessun Chromecast disponibile', altBtn: 'Altoparlanti', altPlayOn: 'Riproduci su', altThis: 'Questo dispositivo', altSearching: 'Ricerca altoparlanti…', altNone: 'Nessun altoparlante su questa WiFi', altAgain: 'Cerca di nuovo', altOn: 'Su {sala}', altPaused: 'In pausa · {sala}', altConnecting: 'Connessione a {sala}…', altNoPlay: 'Non suona su {sala}', altUnreachable: 'Impossibile connettersi a {sala}', altLost: '{sala} sta riproducendo altro', altVol: 'Volume' },
+            de: { altSafari: 'Für Sonos die Radio-App in Safari öffnen und AirPlay nutzen', altNoCast: 'Kein Chromecast verfügbar', altBtn: 'Lautsprecher', altPlayOn: 'Abspielen auf', altThis: 'Dieses Gerät', altSearching: 'Suche Lautsprecher…', altNone: 'Keine Lautsprecher in diesem WLAN', altAgain: 'Erneut suchen', altOn: 'Auf {sala}', altPaused: 'Pausiert · {sala}', altConnecting: 'Verbinde mit {sala}…', altNoPlay: 'Spielt nicht auf {sala}', altUnreachable: 'Keine Verbindung zu {sala}', altLost: '{sala} spielt etwas anderes', altVol: 'Lautstärke' },
+            zh: { altSafari: '要使用 Sonos，请在 Safari 中打开并使用 AirPlay', altNoCast: '没有可用的 Chromecast', altBtn: '音箱', altPlayOn: '播放到', altThis: '本设备', altSearching: '正在搜索音箱…', altNone: '此 WiFi 中没有音箱', altAgain: '重新搜索', altOn: '在 {sala} 播放', altPaused: '已暂停 · {sala}', altConnecting: '正在连接 {sala}…', altNoPlay: '{sala} 无法播放', altUnreachable: '无法连接到 {sala}', altLost: '{sala} 正在播放其他内容', altVol: '音量' },
+            ja: { altSafari: 'Sonos で聴くには Safari で開いて AirPlay を使ってください', altNoCast: '利用できる Chromecast がありません', altBtn: 'スピーカー', altPlayOn: '再生先', altThis: 'このデバイス', altSearching: 'スピーカーを検索中…', altNone: 'このWiFiにスピーカーがありません', altAgain: '再検索', altOn: '{sala} で再生中', altPaused: '一時停止 · {sala}', altConnecting: '{sala} に接続中…', altNoPlay: '{sala} では再生できません', altUnreachable: '{sala} に接続できませんでした', altLost: '{sala} は別のものを再生中です', altVol: '音量' },
+            ar: { altSafari: 'لـ Sonos، افتح الراديو في Safari واستخدم AirPlay', altNoCast: 'لا يوجد Chromecast متاح', altBtn: 'مكبرات الصوت', altPlayOn: 'التشغيل على', altThis: 'هذا الجهاز', altSearching: 'جارٍ البحث عن مكبرات الصوت…', altNone: 'لا توجد مكبرات صوت على هذه الشبكة', altAgain: 'البحث مجددًا', altOn: 'على {sala}', altPaused: 'متوقف مؤقتًا · {sala}', altConnecting: 'جارٍ الاتصال بـ {sala}…', altNoPlay: 'لا يعمل على {sala}', altUnreachable: 'تعذّر الاتصال بـ {sala}', altLost: '{sala} يشغّل شيئًا آخر', altVol: 'مستوى الصوت' }
+        };
+        Object.keys(ALTAVEUS_TEXT).forEach(k => Object.assign(i18nExtra[k], ALTAVEUS_TEXT[k]));
+
         // Nom curt de la capçalera, al costat del dònut.
         const SHORT_TITLE = { es: 'Radio', ca: 'Ràdio', en: 'Radio', pt: 'Rádio', fr: 'Radio', it: 'Radio', de: 'Radio', zh: '广播', ja: 'ラジオ', ar: 'راديو' };
         Object.keys(SHORT_TITLE).forEach(k => i18nExtra[k].short = SHORT_TITLE[k]);
@@ -1145,7 +1180,7 @@
         }
 
         /** Sona alguna cosa, aquí o a la finestra de fora. */
-        const sonaAra = () => isPlaying || externaSona();
+        const sonaAra = () => isPlaying || externaSona() || remotSona();
 
         // El botó de sempre continua funcionant: ara obre la finestra petita.
         function openStreamInTab() { obreExterna(); }
@@ -1574,8 +1609,8 @@
                 case ' ':          e.preventDefault(); togglePlay(); break;
                 case 'ArrowRight': e.preventDefault(); playNext(); break;
                 case 'ArrowLeft':  e.preventDefault(); playPrev(); break;
-                case 'ArrowUp':    e.preventDefault(); setVolume(audio.volume + 0.05); break;
-                case 'ArrowDown':  e.preventDefault(); setVolume(audio.volume - 0.05); break;
+                case 'ArrowUp':    e.preventDefault(); setVolume(volumActual() + 0.05); break;
+                case 'ArrowDown':  e.preventDefault(); setVolume(volumActual() - 0.05); break;
                 case 'm': case 'M': toggleMute(); break;
                 case 'f': case 'F': { const x = itemPreferible(); if (x) toggleFavorite(x); break; }
                 case 'Escape':
@@ -1612,6 +1647,9 @@
             }
             renderFavorites();
             paintRegions();
+            marcaBotoAltaveu();
+            if (!byId('altaveus-panel').classList.contains('hidden-app')) pintaAltaveus();
+            avisaNatiu();
 
             if (defaultCountry) {
                 byId('country-select').value = defaultCountry;
@@ -2091,7 +2129,11 @@
         // ============================================================
         // VOLUM
         // ============================================================
+        /** El volum que es veu: el de l'altaveu si n'hi ha un de triat. */
+        const volumActual = () => (desti && volAlt !== null ? volAlt / 100 : audio.volume);
+
         function setVolume(v) {
+            if (desti) { posaVolumRemot(v); return; }
             v = Math.min(1, Math.max(0, Math.round(v * 100) / 100));
             audio.volume = v;
             if (v > 0) audio.muted = false;
@@ -2101,17 +2143,23 @@
         }
 
         function toggleMute() {
+            if (desti) {
+                if (volAlt > 0) { volAbansMut = volAlt; posaVolumRemot(0); }
+                else posaVolumRemot((volAbansMut || 20) / 100);
+                return;
+            }
             audio.muted = !audio.muted;
             localStorage.setItem('radioMuted', audio.muted ? '1' : '');
             syncVolumeUI();
         }
 
         function syncVolumeUI() {
+            const remot = !!desti && volAlt !== null;
             ['vol-slider', 'gadget-vol'].forEach(id => {
                 const el = byId(id);
-                if (el) el.value = audio.muted ? 0 : audio.volume;
+                if (el) el.value = remot ? volAlt / 100 : (audio.muted ? 0 : audio.volume);
             });
-            const off = audio.muted || audio.volume === 0;
+            const off = remot ? volAlt === 0 : (audio.muted || audio.volume === 0);
             const m1 = byId('btn-mute-main'), m2 = byId('btn-gadget-mute');
             if (m1) m1.innerHTML = off ? ICON.volOff('w-5 h-5') : ICON.volOn('w-5 h-5');
             if (m2) m2.innerHTML = off ? ICON.volOff('w-4 h-4') : ICON.volOn('w-4 h-4');
@@ -2119,6 +2167,7 @@
 
         function onVolInput(e) {
             const v = parseFloat(e.target.value);
+            if (desti) { posaVolumRemot(v); return; }
             audio.muted = false;
             setVolume(v);
         }
@@ -2403,7 +2452,7 @@
             }
 
             // Engeguem l'anàlisi en segon pla si el camí directe no té senyal
-            if (!senyal && sonaAra() && !apart && !jaHiHaviaSenyal
+            if (!senyal && sonaAra() && !desti && !apart && !jaHiHaviaSenyal
                 && !(currentStation && apartInutil === currentStation.stationuuid)
                 && vizMutDes && ara - vizMutDes > 300
                 && Date.now() - apartUltimIntent > (apartFallades >= 5 ? 12000 : 2000)) {
@@ -3618,7 +3667,7 @@
 
         function apuntaOnAnava() {
             if (!currentStation || !currentStation.episodi) return;
-            const t = audio.currentTime, d = audio.duration;
+            const t = desti ? posAlt.posicio : audio.currentTime, d = desti ? posAlt.durada : audio.duration;
             if (!isFinite(d) || d <= 0) return;
             const k = clauEpisodi(currentStation.url_resolved);
             // Ni just començat ni a punt d'acabar: en aquests dos casos, tornar
@@ -3643,13 +3692,15 @@
             if (!row) return;
             // Molts streams en directe declaren una durada falsa. La barra
             // només té sentit per a un episodi de podcast.
+            const ara = desti ? posAlt.posicio : audio.currentTime;
+            const dura = desti ? posAlt.durada : audio.duration;
             const te = !!(currentStation && currentStation.episodi)
-                       && isFinite(audio.duration) && audio.duration > 0;
+                       && isFinite(dura) && dura > 0;
             row.classList.toggle('hidden-app', !te);
             if (!te || arrossegant) return;
-            byId('seek').value = Math.round(audio.currentTime / audio.duration * 1000);
-            byId('seek-now').textContent = fmt(audio.currentTime);
-            byId('seek-total').textContent = fmt(audio.duration);
+            byId('seek').value = Math.round(ara / dura * 1000);
+            byId('seek-now').textContent = fmt(ara);
+            byId('seek-total').textContent = fmt(dura);
         }
 
         // ============================================================
@@ -3665,6 +3716,11 @@
             if (kind === 'error')   { text = t().offline;    color = '#f87171'; }
             if (kind === 'blocked') { text = t().insecure;   color = '#f87171'; }
             if (kind === 'extern')  { text = t().externOn;   color = '#ffd600'; }
+            const sala = desti ? desti.nom : '';
+            if (kind === 'remot')        { text = '▶ ' + nomSala(t().altOn, sala);  color = '#ffd600'; }
+            if (kind === 'remotPausa')   { text = nomSala(t().altPaused, sala);     color = 'rgba(255,255,255,.6)'; }
+            if (kind === 'remotCarrega') { text = nomSala(t().altConnecting, sala); color = 'rgba(255,255,255,.5)'; }
+            if (kind === 'remotFalla')   { text = nomSala(t().altNoPlay, sala);     color = '#f87171'; }
 
             if (sub)  { sub.textContent = text;  sub.style.color = color; }
             if (gsub) { gsub.textContent = text; gsub.style.color = color; }
@@ -4181,7 +4237,7 @@
                 loadCandidate();
             } else if (candIdx < candidates.length - 1) {
                 candIdx++;
-                candMode = 0;
+                candMode = preferNatiu ? 1 : 0;
                 setStatus('loading');
                 loadCandidate();
             } else {
@@ -4217,6 +4273,696 @@
             setLiveIndicators(false);
             setStatus(mixedContent ? 'blocked' : 'error');
             if (mixedContent && candAutoplay) toast(t().openTip);
+        }
+
+        // ============================================================
+        // ALTAVEUS DE LA WIFI
+        //
+        // Com Spotify: es tria un altaveu i és ell qui baixa el stream; aquí
+        // només li diem què ha de posar. La lògica d'UPnP és a altaveus.js;
+        // aquí hi ha el "destí" (on sona) i el panell. Buscar a la xarxa local
+        // només ho pot fer l'app d'Android (connector natiu) o el servidor de
+        // proves amb ?pont=1: una web normal no hi té accés.
+        // ============================================================
+        let desti = null;            // null = aquest dispositiu; si no, { tipus, id, nom, model, altaveu }
+        let apiAltaveus = null;
+        let generacioAlt = 0;        // cada enviament nou deixa els vells sense efecte
+        let uriAltaveu = '';         // la URI que hi hem posat (per saber si encara és nostra)
+        let estatAlt = 'idle';       // 'carregant' | 'sona' | 'pausa' | 'rebutjat'
+        let posAlt = { posicio: 0, durada: 0 };
+        let volAlt = null;           // 0..100
+        let volAbansMut = 20;
+        let sondeigAlt = 0, fallesSondeig = 0, volTimer = 0;
+        let altaveusTrobats = [];
+        let cercantAlt = false;
+        let altaveusJs = null;
+
+        const remotSona = () => !!desti && estatAlt === 'sona';
+        const nomSala = (txt, nom) => txt.replace('{sala}', nom || '');
+
+        function pluginNatiu() {
+            const C = window.Capacitor;
+            return (C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.Altaveus) || null;
+        }
+
+        /** Qui pot parlar amb la xarxa local per nosaltres, si algú pot. */
+        function transportAltaveus() {
+            const P = pluginNatiu();
+            if (P) return {
+                ssdp: async (targets, timeoutMs) => ((await P.ssdp({ targets, timeoutMs })).respostes || []),
+                http: p => P.http(p)
+            };
+            if (new URLSearchParams(location.search).has('pont')) {
+                const post = async (ruta, cos) => {
+                    const r = await fetch(ruta, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cos) });
+                    const j = await r.json();
+                    if (!r.ok) throw new Error(j.error || 'pont');
+                    return j;
+                };
+                return {
+                    ssdp: async (targets, timeoutMs) => ((await post('/__pont/ssdp', { targets, timeoutMs })).respostes || []),
+                    http: p => post('/__pont/http', p)
+                };
+            }
+            return null;
+        }
+
+        function carregaAltaveus() {
+            if (window.Altaveus) return Promise.resolve(window.Altaveus);
+            if (!altaveusJs) altaveusJs = new Promise((res, rej) => {
+                const s = document.createElement('script');
+                s.src = 'altaveus.js';
+                s.onload = () => res(window.Altaveus);
+                s.onerror = () => { altaveusJs = null; rej(new Error('altaveus.js')); };
+                document.head.appendChild(s);
+            });
+            return altaveusJs;
+        }
+
+        async function api() {
+            if (apiAltaveus) return apiAltaveus;
+            const A = await carregaAltaveus();
+            apiAltaveus = A.crea(transportAltaveus());
+            return apiAltaveus;
+        }
+
+        /** El mateix comandament per a tots els tipus d'altaveu. */
+        function controlador(d) {
+            if (d.tipus === 'cast') return controladorCast(d);
+            if (d.tipus === 'castweb') return controladorCastWeb(d);
+            const a = d.altaveu;
+            const amb = f => async (...x) => f(await api(), ...x);
+            return {
+                reprodueix: amb((A, o) => A.reprodueix(a, o)),
+                pausa: amb(A => A.pausa(a)),
+                continua: amb(A => A.continua(a)),
+                atura: amb(A => A.atura(a)),
+                volum: amb(A => A.volum(a)),
+                posaVolum: amb((A, n) => A.posaVolum(a, n)),
+                estat: amb(A => A.estat(a)),
+                salta: amb((A, s) => A.salta(a, s))
+            };
+        }
+
+        // Chromecast (només a l'app d'Android): el connector natiu fa servir el
+        // SDK de Cast. Es tradueixen els seus estats als d'UPnP perquè la resta
+        // del codi no hagi de saber de quin tipus és l'altaveu.
+        function controladorCast(d) {
+            const P = pluginNatiu();
+            const ESTATS = { PLAYING: 'PLAYING', BUFFERING: 'TRANSITIONING', PAUSED: 'PAUSED_PLAYBACK', IDLE: 'STOPPED' };
+            const control = accio => P.castControl({ accio });
+            return {
+                async reprodueix(o) {
+                    for (const url of o.urls) {
+                        if (o.esCancelat()) return { ok: false, motiu: 'cancelat' };
+                        try {
+                            const r = await P.castReprodueix({ id: d.id, url, titol: o.titol, logo: o.logo, viu: !o.episodi, inici: o.inici || 0 });
+                            if (r && r.ok) return { ok: true, uri: url };
+                        } catch (e) {
+                            if (e && e.code === 'INABASTABLE') return { ok: false, motiu: 'inabastable' };
+                        }
+                    }
+                    return { ok: false, motiu: 'rebutjat' };
+                },
+                pausa: () => control('pausa'),
+                continua: () => control('continua'),
+                atura: () => control('atura'),
+                volum: async () => Math.round(((await P.castEstat()).volum || 0) * 100),
+                posaVolum: n => P.castVolum({ nivell: n / 100 }),
+                async estat() {
+                    const e = await P.castEstat();
+                    if (!e.connectat) return null;
+                    return { estat: ESTATS[e.estat] || 'STOPPED', uri: e.url || '', posicio: e.posicio || 0, durada: e.durada || 0 };
+                },
+                salta: s => P.castControl({ accio: 'salta', segons: s })
+            };
+        }
+
+        async function rutesCast() {
+            const P = pluginNatiu();
+            if (!P || !P.castRutes) return [];
+            try {
+                const r = await P.castRutes({ timeoutMs: 3000 });
+                return (r.rutes || []).map(x => ({ tipus: 'cast', id: x.id, nom: x.nom, model: x.model || 'Chromecast' }));
+            } catch (e) { return []; }
+        }
+
+        function guardaDesti() {
+            if (!desti) return;
+            const { tipus, id, nom, model, altaveu } = desti;
+            localStorage.setItem('radioDesti', JSON.stringify({ d: { tipus, id, nom, model, altaveu }, uri: uriAltaveu }));
+        }
+
+        function desatDesti() {
+            try { return JSON.parse(localStorage.getItem('radioDesti') || 'null'); } catch (e) { return null; }
+        }
+
+        // ---------- El panell ----------
+
+        function obreAltaveus(e) {
+            if (e) e.stopPropagation();
+            if (!transportAltaveus()) { obreSelectorSistema(); return; }
+            const p = byId('altaveus-panel');
+            if (!p) return;
+            if (!p.classList.contains('hidden-app')) { tancaAltaveus(); return; }
+            // Just a sobre del botó, sense sortir de la pantalla.
+            const r = byId('btn-altaveus').getBoundingClientRect();
+            p.style.bottom = Math.max(8, window.innerHeight - r.top + 14) + 'px';
+            p.style.left = Math.min(Math.max(r.left + r.width / 2, 152), window.innerWidth - 152) + 'px';
+            p.classList.remove('hidden-app');
+            pintaAltaveus();
+            cercaAltaveus();
+        }
+
+        function tancaAltaveus() {
+            const p = byId('altaveus-panel');
+            if (p) p.classList.add('hidden-app');
+        }
+
+        document.addEventListener('click', e => {
+            if (!e.target.closest('#altaveus-panel, #btn-altaveus')) tancaAltaveus();
+        });
+
+        async function cercaAltaveus() {
+            if (cercantAlt || !transportAltaveus()) return;
+            cercantAlt = true;
+            pintaAltaveus();
+            const upnp = api().then(A => A.cerca({ timeoutMs: 3000 })).catch(() => [])
+                .then(ll => ll.map(a => ({ tipus: a.tipus, id: a.id, nom: a.nom, model: a.model, altaveu: a })));
+            // Cada protocol es pinta quan arriba, sense esperar l'altre.
+            const nous = [];
+            const afegeix = ll => { nous.push(...ll); altaveusTrobats = nous.slice(); pintaAltaveus(); };
+            await Promise.all([upnp.then(afegeix), rutesCast().then(afegeix)]);
+            cercantAlt = false;
+            pintaAltaveus();
+        }
+
+        const ICONA_ALT = {
+            mobil: '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>',
+            sonos: '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><circle cx="12" cy="14.5" r="3.6"/><circle cx="12" cy="7" r="1" fill="currentColor"/></svg>',
+            dlna: '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+            cast: '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17a4 4 0 014 4M3 13a8 8 0 018 8M3 9a12 12 0 0112 12"/><path d="M3 6V5a2 2 0 012-2h14a2 2 0 012 2v14a2 2 0 01-2 2h-3"/></svg>'
+        };
+
+        function pintaAltaveus() {
+            const llista = byId('altaveus-llista');
+            if (!llista) return;
+            byId('altaveus-titol').textContent = t().altPlayOn;
+            byId('altaveus-refresca').title = t().altAgain;
+            const darrer = (desatDesti() || {}).d;
+            const ordenats = altaveusTrobats.slice().sort((a, b) =>
+                (darrer && b.id === darrer.id) - (darrer && a.id === darrer.id) || a.nom.localeCompare(b.nom));
+
+            const fila = (icona, nom, sub, actiu, onClick) => {
+                const el = document.createElement('button');
+                el.className = 'flex items-center gap-2.5 p-2 rounded-lg border text-left transition-all '
+                    + (actiu ? 'bg-white/10 border-[#ffd600]/50 text-[#ffd600]' : 'bg-white/[.03] border-white/5 text-white/80 hover:bg-white/10 hover:border-white/10');
+                el.innerHTML = `<span class="shrink-0 ${actiu ? 'text-[#ffd600]' : 'text-white/50'}">${icona}</span>
+                    <span class="flex-1 min-w-0"><span class="block text-xs font-semibold truncate"></span><span class="block text-[10px] text-white/40 truncate"></span></span>
+                    ${actiu ? '<svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}`;
+                el.querySelector('.text-xs').textContent = nom;
+                el.querySelector('.text-\\[10px\\]').textContent = sub || '';
+                el.addEventListener('click', e => { e.stopPropagation(); onClick(); });
+                return el;
+            };
+
+            llista.innerHTML = '';
+            llista.appendChild(fila(ICONA_ALT.mobil, t().altThis, '', !desti, () => triaDesti(null)));
+            ordenats.forEach(x => llista.appendChild(
+                fila(ICONA_ALT[x.tipus] || ICONA_ALT.dlna, x.nom, x.model, !!desti && desti.id === x.id, () => triaDesti(x))));
+            // Un altaveu actiu que la cerca no ha tornat a trobar continua a la llista.
+            if (desti && !ordenats.some(x => x.id === desti.id)) {
+                llista.appendChild(fila(ICONA_ALT[desti.tipus] || ICONA_ALT.dlna, desti.nom, desti.model, true, () => {}));
+            }
+            if (cercantAlt || !ordenats.length) {
+                const nota = document.createElement('div');
+                nota.className = 'text-[11px] text-white/35 text-center py-3 px-2 italic flex items-center justify-center gap-2';
+                nota.innerHTML = cercantAlt ? '<span class="w-3 h-3 rounded-full border-2 border-white/20 border-t-[#ffd600] animate-spin"></span>' : '';
+                nota.appendChild(document.createTextNode(cercantAlt ? t().altSearching : t().altNone));
+                llista.appendChild(nota);
+            }
+            const vol = byId('altaveus-volum');
+            vol.classList.toggle('hidden-app', !desti || volAlt === null);
+            byId('altaveus-volum-nom').textContent = t().altVol;
+            if (volAlt !== null) byId('altaveus-vol').value = volAlt / 100;
+        }
+
+        function marcaBotoAltaveu() {
+            const b = byId('btn-altaveus');
+            if (!b) return;
+            const actiu = !!desti || airplayActiu;
+            b.classList.toggle('text-[#ffd600]', actiu);
+            b.classList.toggle('text-white/40', !actiu);
+            b.title = desti ? nomSala(t().altOn, desti.nom) : (airplayActiu ? 'AirPlay' : t().altBtn);
+            // A l'app d'Android, amb un altaveu triat les tecles de volum són seves.
+            const P = pluginNatiu();
+            if (P && P.volumTecles) P.volumTecles({ actiu: !!desti }).catch(() => {});
+        }
+
+        // ---------- Canviar on sona ----------
+
+        /** Para el so d'aquí sense que els seus esdeveniments toquin la interfície. */
+        function pausaLocal() {
+            clearCandTimer();
+            aturaApart();
+            if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
+            try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch (e) {}
+            if (externaSona()) tancaExterna(true);
+            isPlaying = false;
+        }
+
+        async function triaDesti(d) {
+            tancaAltaveus();
+            if (!d) {
+                if (!desti) return;
+                const vell = desti;
+                const sonava = estatAlt === 'sona' || estatAlt === 'carregant';
+                deixaAltaveu();
+                controlador(vell).atura().catch(() => {});
+                if (currentStation) playStation(currentStation, sonava);
+                return;
+            }
+            if (desti && desti.id === d.id) return;
+            // altaveus.js porta decideixEstat, que fa falta també amb Chromecast.
+            try { await carregaAltaveus(); } catch (e) { toast(nomSala(t().altUnreachable, d.nom)); return; }
+            if (desti) { const vell = desti; controlador(vell).atura().catch(() => {}); }
+            desti = d;
+            uriAltaveu = ''; volAlt = null; posAlt = { posicio: 0, durada: 0 }; fallesSondeig = 0;
+            guardaDesti();
+            pausaLocal();
+            marcaBotoAltaveu();
+            syncSeek();
+            if (currentStation) enviaAlAltaveu(currentStation);
+            else { estatAlt = 'pausa'; setStatus('remotPausa'); }
+            llegeixVolumAlt();
+            iniciaSondeig();
+        }
+
+        function deixaAltaveu() {
+            generacioAlt++;
+            clearInterval(sondeigAlt); sondeigAlt = 0;
+            desti = null; estatAlt = 'idle'; uriAltaveu = ''; volAlt = null;
+            posAlt = { posicio: 0, durada: 0 };
+            const g = desatDesti();
+            if (g) { g.uri = ''; localStorage.setItem('radioDesti', JSON.stringify(g)); }
+            marcaBotoAltaveu();
+            syncVolumeUI();
+            syncSeek();
+            pintaAltaveus();
+            if (veientEmissores() && allStations.length) renderStations(allStations);
+        }
+
+        /** L'altaveu no respon (apagat, una altra WiFi): tornem aquí, en pausa. */
+        function altaveuPerdut(text) {
+            const nom = desti && desti.nom;
+            deixaAltaveu();
+            setPlayIcons(false);
+            setLiveIndicators(false);
+            if (currentStation) playStation(currentStation, false);
+            toast(nomSala(text || t().altUnreachable, nom));
+        }
+
+        /** L'altaveu respon però no pot amb aquesta emissora: ens hi quedem. */
+        function altaveuNoPot() {
+            estatAlt = 'rebutjat';
+            uriAltaveu = '';
+            guardaDesti();
+            setPlayIcons(false);
+            setLiveIndicators(false);
+            setStatus('remotFalla');
+            if (veientEmissores() && allStations.length) renderStations(allStations);
+        }
+
+        /** Per als altaveus no hi ha contingut mixt: la URL original http també val. */
+        function urlsPerAltaveu(station) {
+            const u = station.url_resolved;
+            const https = /^http:/i.test(u) ? 'https:' + u.slice(5) : u;
+            const llista = [ENACAST_DIRECT[https], u, ...streamCandidates(station)].filter(Boolean);
+            return llista.filter((x, i) => llista.indexOf(x) === i);
+        }
+
+        async function enviaAlAltaveu(station) {
+            const d = desti;
+            if (!d) return;
+            const gen = ++generacioAlt;
+            const viu = () => gen === generacioAlt && desti === d;
+            estatAlt = 'carregant';
+            uriAltaveu = '';
+            setStatus('remotCarrega');
+            setPlayIcons(true);
+            setLiveIndicators(false);
+            const g = station.episodi && onAnava[clauEpisodi(station.url_resolved)];
+            const opcions = {
+                urls: urlsPerAltaveu(station), titol: station.name, logo: station.favicon || '',
+                episodi: !!station.episodi, inici: g ? g.t : 0, esCancelat: () => !viu()
+            };
+            const ctl = controlador(d);
+            let r;
+            try { r = await ctl.reprodueix(opcions); } catch (e) { r = { ok: false, motiu: 'inabastable' }; }
+            // Abans de rendir-nos, les germanes de la base de dades: potser una és MP3.
+            if (viu() && !r.ok && r.motiu === 'rebutjat' && !station.episodi) {
+                const alts = await findAlternatives(station);
+                if (viu() && alts.length) {
+                    try { r = await ctl.reprodueix(Object.assign({}, opcions, { urls: alts })); } catch (e) { r = { ok: false, motiu: 'inabastable' }; }
+                }
+            }
+            if (!viu()) return;
+            const quin = window.Altaveus ? Altaveus.decideixEstat({ resultat: r }) : (r.ok ? 'sona' : r.motiu);
+            if (quin === 'sona') {
+                uriAltaveu = r.uri;
+                estatAlt = 'sona';
+                guardaDesti();
+                setStatus('remot');
+                setPlayIcons(true);
+                setLiveIndicators(true);
+                if (veientEmissores() && allStations.length) renderStations(allStations);
+                refreshEpisodes();
+            } else if (quin === 'rebutjat') {
+                altaveuNoPot();
+            } else if (quin === 'inabastable') {
+                altaveuPerdut();
+            }
+        }
+
+        async function togglePlayRemot() {
+            const d = desti, ctl = controlador(d);
+            if (estatAlt === 'carregant') return;
+            if (estatAlt === 'rebutjat' || !uriAltaveu) { if (currentStation) enviaAlAltaveu(currentStation); return; }
+            const sona = estatAlt === 'sona';
+            estatAlt = sona ? 'pausa' : 'sona';
+            setPlayIcons(!sona);
+            setLiveIndicators(!sona);
+            setStatus(sona ? 'remotPausa' : 'remot');
+            try {
+                if (!sona) await ctl.continua();
+                else {
+                    // Algunes ràdios no es deixen pausar (error 701): aleshores, aturar.
+                    try { await ctl.pausa(); } catch (e) { if (e && e.codi === 'inabastable') throw e; await ctl.atura(); }
+                }
+            } catch (e) {
+                if (desti === d) altaveuPerdut();
+            }
+        }
+
+        async function llegeixVolumAlt() {
+            const d = desti;
+            try {
+                const v = await controlador(d).volum();
+                if (desti !== d) return;
+                volAlt = v;
+                syncVolumeUI();
+                pintaAltaveus();
+            } catch (e) {}
+        }
+
+        function posaVolumRemot(v01) {
+            volAlt = Math.round(Math.min(1, Math.max(0, v01)) * 100);
+            syncVolumeUI();
+            const slider = byId('altaveus-vol');
+            if (slider && document.activeElement !== slider) slider.value = volAlt / 100;
+            const d = desti;
+            clearTimeout(volTimer);
+            volTimer = setTimeout(() => { if (desti === d) controlador(d).posaVolum(volAlt).catch(() => {}); }, 120);
+        }
+        document.getElementById('altaveus-vol').addEventListener('input', e => posaVolumRemot(parseFloat(e.target.value)));
+
+        function iniciaSondeig() {
+            clearInterval(sondeigAlt);
+            sondeigAlt = setInterval(sondeja, 5000);
+        }
+
+        /** Cada cinc segons: per si algú l'ha tocat des de l'app de Sonos. */
+        async function sondeja() {
+            const d = desti;
+            if (!d || estatAlt === 'carregant') return;
+            const gen = generacioAlt;
+            let e = null;
+            try { e = await controlador(d).estat(); } catch (err) { e = null; }
+            if (desti !== d || gen !== generacioAlt || estatAlt === 'carregant') return;
+            if (!e) {
+                // Un sol error pot ser la WiFi; dos seguits, l'altaveu ja no hi és.
+                if (++fallesSondeig >= 2) altaveuPerdut();
+                return;
+            }
+            fallesSondeig = 0;
+            if (estatAlt === 'rebutjat' || !uriAltaveu) return;
+            const quin = Altaveus.decideixEstat({ estat: e, uriEnviada: uriAltaveu });
+            if (quin === 'perdut') { altaveuPerdut(t().altLost); return; }
+            posAlt = { posicio: e.posicio, durada: e.durada };
+            syncSeek();
+            apuntaOnAnava();
+            if (quin !== estatAlt) {
+                estatAlt = quin;
+                setPlayIcons(quin === 'sona');
+                setLiveIndicators(quin === 'sona');
+                setStatus(quin === 'sona' ? 'remot' : 'remotPausa');
+            }
+            llegeixVolumAlt();
+        }
+
+        /** En tornar a obrir l'app, si l'altaveu encara fa sonar el que hi vam posar. */
+        async function reenganxaAltaveu() {
+            if (!transportAltaveus()) return;
+            const g = desatDesti();
+            if (!g || !g.uri || !g.d) return;
+            let e = null;
+            try { e = await controlador(g.d).estat(); } catch (err) { return; }
+            const A = await carregaAltaveus();
+            if (desti || !A.potReenganxar(g, e)) return;
+            desti = g.d;
+            uriAltaveu = g.uri;
+            estatAlt = 'sona';
+            pausaLocal();
+            marcaBotoAltaveu();
+            setPlayIcons(true);
+            setLiveIndicators(true);
+            setStatus('remot');
+            llegeixVolumAlt();
+            iniciaSondeig();
+        }
+
+        /** El botó només surt on hi ha manera de fer sonar res fora. */
+        async function preparaBotoAltaveus() {
+            const b = byId('btn-altaveus');
+            if (!b) return;
+            try { await carregaAltaveus(); } catch (e) {}
+            b.classList.toggle('hidden-app', !transportAltaveus() && !selectorSistema());
+            marcaBotoAltaveu();
+        }
+
+        // ---------- App d'Android: notificació, botons i tecles de volum ----------
+
+        let notificacioViva = false, notifTimer = 0, sonaNotif = false;
+
+        /**
+         * La notificació del mòbil (i la pantalla de bloqueig) segueix el que es
+         * veu al reproductor. Mentre sona, el servei de l'app manté viu el
+         * WebView amb el mòbil bloquejat.
+         */
+        function avisaNatiu(sona) {
+            const P = pluginNatiu();
+            if (!P || !P.notificacio || !window.Altaveus) return;
+            if (typeof sona === 'boolean') sonaNotif = sona;
+            clearTimeout(notifTimer);
+            notifTimer = setTimeout(() => {
+                const dades = Altaveus.dadesNotificacio({
+                    estacio: currentStation, sona: sonaNotif, sala: desti ? desti.nom : '', textos: t()
+                });
+                // No en surt cap fins que alguna cosa sona de debò.
+                if (!dades || (!dades.sona && !notificacioViva)) return;
+                notificacioViva = true;
+                P.notificacio(dades).catch(() => {});
+            }, 150);
+        }
+
+        function escoltaNatiu() {
+            const P = pluginNatiu();
+            if (!P || !P.addListener || !window.Altaveus) return;
+            P.addListener('mediaBoto', ({ accio }) => {
+                const quina = Altaveus.accioBotoMedia(accio, sonaNotif);
+                if (quina === 'commuta') togglePlay();
+                else if (quina === 'seguent') playNext();
+                else if (quina === 'anterior') playPrev();
+            });
+            P.addListener('teclaVolum', ({ delta }) => {
+                if (!desti) return;
+                const v = Altaveus.volumPerTecla(volAlt, delta);
+                if (v === null) { llegeixVolumAlt(); return; }
+                posaVolumRemot(v / 100);
+                toast(t().altVol + ' · ' + desti.nom + ': ' + v);
+            });
+        }
+
+        // ---------- La web normal: el selector del sistema ----------
+
+        function selectorSistema() {
+            if (pluginNatiu() || !window.Altaveus) return null;
+            return Altaveus.selectorPerNavegador({
+                ua: navigator.userAgent,
+                airplay: !!window.WebKitPlaybackTargetAvailabilityEvent,
+                chrome: !!window.chrome
+            });
+        }
+
+        function obreSelectorSistema() {
+            const s = selectorSistema();
+            if (s === 'airplay') mostraAirPlay();
+            else if (s === 'cast') obreCastWeb();
+        }
+
+        // AirPlay (Safari). No és un "destí": el mateix <audio> d'aquí surt per
+        // l'altaveu. Però un <audio> lligat a la Web Audio API (mode CORS, el de
+        // l'equalitzador) no surt per AirPlay al Mac: el so es queda a l'ordinador.
+        // Per això, un cop s'ha tocat AirPlay, la resta de la sessió es fa servir
+        // l'element natiu, i l'equalitzador passa a l'anàlisi a part.
+        let preferNatiu = false;
+        let airplayActiu = false;
+
+        function mostraAirPlay() {
+            preferNatiu = true;
+            // Tot dins del mateix toc: el navegador només obre el selector així.
+            // També en pausa: un element lligat a Web Audio no surt per AirPlay al Mac.
+            if (audioCors && currentStation) { candMode = 1; if (audio.paused) candAutoplay = false; loadCandidate(); }
+            try { audio.webkitShowPlaybackTargetPicker(); } catch (e) {}
+        }
+
+        function vigilaAirPlay(el) {
+            el.addEventListener('webkitcurrentplaybacktargetiswirelesschanged', () => {
+                if (el !== audio) return;
+                airplayActiu = !!el.webkitCurrentPlaybackTargetIsWireless;
+                marcaBotoAltaveu();
+            });
+        }
+
+        // Chromecast (Chrome). Aquí sí que és un destí: el Chromecast baixa el
+        // stream pel seu compte, com un Sonos. El SDK de Google només es carrega
+        // en tocar el botó.
+        let castWebSdk = null, castPlayer = null, castCtl = null;
+
+        function carregaCastWeb() {
+            if (window.cast && cast.framework) return Promise.resolve(true);
+            if (!castWebSdk) castWebSdk = new Promise(res => {
+                const fi = setTimeout(() => res(false), 10000);
+                window.__onGCastApiAvailable = ok => {
+                    clearTimeout(fi);
+                    if (ok) {
+                        cast.framework.CastContext.getInstance().setOptions({
+                            receiverApplicationId: chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID,
+                            autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED
+                        });
+                        castPlayer = new cast.framework.RemotePlayer();
+                        castCtl = new cast.framework.RemotePlayerController(castPlayer);
+                        escoltaCastWeb();
+                    }
+                    res(!!ok);
+                };
+                const sc = document.createElement('script');
+                sc.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';
+                sc.onerror = () => { clearTimeout(fi); res(false); };
+                document.head.appendChild(sc);
+            });
+            return castWebSdk;
+        }
+
+        async function obreCastWeb() {
+            const ok = await carregaCastWeb();
+            if (!ok) {
+                toast(t().altNoCast);
+                byId('btn-altaveus').classList.add('hidden-app');
+                return;
+            }
+            const ctx = cast.framework.CastContext.getInstance();
+            // Acabat de carregar, encara pot estar buscant: li donem un moment.
+            for (let i = 0; i < 8 && ctx.getCastState() === cast.framework.CastState.NO_DEVICES_AVAILABLE; i++) {
+                await new Promise(r => setTimeout(r, 250));
+            }
+            if (ctx.getCastState() === cast.framework.CastState.NO_DEVICES_AVAILABLE) {
+                // Un diàleg buit no ajuda. Al Mac, el Sonos hi és per AirPlay, amb Safari.
+                toast(/Macintosh/.test(navigator.userAgent) ? t().altNoCast + '. ' + t().altSafari : t().altNoCast);
+                return;
+            }
+            // Ja connectat, el mateix diàleg de Chrome ofereix "Atura l'emissió".
+            try { await ctx.requestSession(); } catch (e) { /* cancel·lat */ }
+        }
+
+        function escoltaCastWeb() {
+            const ctx = cast.framework.CastContext.getInstance();
+            ctx.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED, ev => {
+                const S = cast.framework.SessionState;
+                if (ev.sessionState === S.SESSION_STARTED) {
+                    const dev = ctx.getCurrentSession().getCastDevice();
+                    triaDesti({ tipus: 'castweb', id: dev.deviceId || 'cast', nom: dev.friendlyName || 'Chromecast', model: 'Chromecast' });
+                } else if (ev.sessionState === S.SESSION_RESUMED && !desti) {
+                    // Ja hi estava connectat d'abans: recuperem el control, sense tornar a enviar res.
+                    const ses = ctx.getCurrentSession(), dev = ses.getCastDevice(), m = ses.getMediaSession();
+                    desti = { tipus: 'castweb', id: dev.deviceId || 'cast', nom: dev.friendlyName || 'Chromecast', model: 'Chromecast' };
+                    uriAltaveu = (m && m.media && m.media.contentId) || '';
+                    estatAlt = uriAltaveu ? 'sona' : 'pausa';
+                    pausaLocal();
+                    marcaBotoAltaveu();
+                    setPlayIcons(!!uriAltaveu);
+                    setLiveIndicators(!!uriAltaveu);
+                    setStatus(uriAltaveu ? 'remot' : 'remotPausa');
+                    llegeixVolumAlt();
+                    iniciaSondeig();
+                } else if (ev.sessionState === S.SESSION_ENDED && desti && desti.tipus === 'castweb') {
+                    deixaAltaveu();
+                    setPlayIcons(false);
+                    setLiveIndicators(false);
+                    if (currentStation) playStation(currentStation, false);
+                }
+            });
+        }
+
+        function tipusContingut(url) {
+            if (/\.m3u8/i.test(url)) return 'application/x-mpegurl';
+            if (/aac/i.test(url)) return 'audio/aac';
+            return 'audio/mpeg';
+        }
+
+        function controladorCastWeb() {
+            const sessio = () => cast.framework.CastContext.getInstance().getCurrentSession();
+            const ESTATS = { PLAYING: 'PLAYING', BUFFERING: 'TRANSITIONING', PAUSED: 'PAUSED_PLAYBACK', IDLE: 'STOPPED' };
+            return {
+                async reprodueix(o) {
+                    if (!sessio()) return { ok: false, motiu: 'inabastable' };
+                    // El receptor és una pàgina https: les URLs https primer.
+                    const urls = o.urls.slice().sort((a, b) => /^https:/i.test(b) - /^https:/i.test(a));
+                    for (const url of urls) {
+                        if (o.esCancelat()) return { ok: false, motiu: 'cancelat' };
+                        const info = new chrome.cast.media.MediaInfo(url, tipusContingut(url));
+                        info.streamType = o.episodi ? chrome.cast.media.StreamType.BUFFERED : chrome.cast.media.StreamType.LIVE;
+                        info.metadata = new chrome.cast.media.GenericMediaMetadata();
+                        info.metadata.title = o.titol;
+                        if (o.logo) info.metadata.images = [new chrome.cast.Image(o.logo)];
+                        const req = new chrome.cast.media.LoadRequest(info);
+                        req.autoplay = true;
+                        if (o.inici) req.currentTime = o.inici;
+                        try {
+                            const err = await sessio().loadMedia(req);
+                            if (!err) return { ok: true, uri: url };
+                        } catch (e) { /* aquesta no: la següent */ }
+                    }
+                    return { ok: false, motiu: sessio() ? 'rebutjat' : 'inabastable' };
+                },
+                pausa: async () => { if (!castPlayer.isPaused) castCtl.playOrPause(); },
+                continua: async () => { if (castPlayer.isPaused) castCtl.playOrPause(); },
+                atura: async () => { try { castCtl.stop(); } catch (e) {} },
+                volum: async () => Math.round((castPlayer.volumeLevel || 0) * 100),
+                posaVolum: async n => { castPlayer.volumeLevel = n / 100; castCtl.setVolumeLevel(); },
+                async estat() {
+                    const ses = sessio();
+                    if (!ses) return null;
+                    const m = ses.getMediaSession();
+                    return {
+                        estat: ESTATS[castPlayer.playerState] || 'STOPPED',
+                        uri: (m && m.media && m.media.contentId) || '',
+                        posicio: castPlayer.currentTime || 0,
+                        durada: castPlayer.duration || 0
+                    };
+                },
+                salta: async sec => { castPlayer.currentTime = sec; castCtl.seek(); }
+            };
         }
 
         function playStation(station, autoplay = true) {
@@ -4263,8 +5009,14 @@
             candAutoplay = autoplay;
             chainFailed = false;
             triedAlternatives = false;
-            candMode = 0;
-            loadCandidate();
+            candMode = preferNatiu ? 1 : 0;
+            // Amb un altaveu triat, el so va cap allà i aquí no es carrega res.
+            if (desti) {
+                if (autoplay) enviaAlAltaveu(station);
+                else { generacioAlt++; estatAlt = 'pausa'; setStatus('remotPausa'); }
+            } else {
+                loadCandidate();
+            }
 
             if (veientEmissores() && allStations.length > 0) renderStations(allStations);
             refreshEpisodes();
@@ -4278,10 +5030,12 @@
                     artwork: [{ src: station.favicon || 'https://placehold.co/512x512/2c1a4d/ffd600?text=Radio', sizes: '512x512', type: 'image/png' }]
                 });
             }
+            avisaNatiu();
         }
 
         function togglePlay() {
             if (!currentStation) return;
+            if (desti) { togglePlayRemot(); return; }
             // Si sona en una finestra a part, aturar vol dir tancar-la.
             if (externaSona()) { tancaExterna(); return; }
             // Si tota la cadena va fallar, val la pena tornar-la a provar sencera.
@@ -4338,9 +5092,11 @@
                 b.classList.toggle('btn-so-pause', playing);
                 b.classList.toggle('btn-so-play', !playing);
             });
+            avisaNatiu(playing);
         }
 
         function attachAudioListeners(el) {
+        vigilaAirPlay(el);
         // Quan sabem quant dura, ja el podem deixar on el vam deixar.
         el.addEventListener('loadedmetadata', () => reprenOnAnava());
         el.addEventListener('timeupdate', () => {
@@ -4358,9 +5114,11 @@
                 desaOnAnava();
             }
         });
-        el.addEventListener('play', () => { isPlaying = true; setPlayIcons(true); });
-        el.addEventListener('waiting', () => setStatus('loading'));
+        // Mentre sona en un altaveu, el que faci l'àudio d'aquí no compta.
+        el.addEventListener('play', () => { if (desti) return; isPlaying = true; setPlayIcons(true); });
+        el.addEventListener('waiting', () => { if (!desti) setStatus('loading'); });
         el.addEventListener('playing', () => {
+            if (desti) return;
             clearCandTimer();
             isPlaying = true;
             setPlayIcons(true);
@@ -4375,6 +5133,7 @@
             refreshEpisodes();
         });
         el.addEventListener('pause', () => {
+            if (desti) return;
             clearCandTimer();
             // L'anàlisi a part va pel seu compte: si no l'aturem, l'equalitzador
             // continuaria movent-se amb el so ja en pausa.
@@ -4388,6 +5147,7 @@
             refreshEpisodes();
         });
         el.addEventListener('error', () => {
+            if (desti) return;
             isPlaying = false;
             // Abans de rendir-nos, que nextCandidate decideixi què queda per
             // provar: el mateix stream sense CORS, o la següent URL.
@@ -4399,12 +5159,15 @@
 
         ['timeupdate', 'loadedmetadata', 'durationchange', 'emptied'].forEach(ev =>
             audio.addEventListener(ev, syncSeek));
+        const duradaActual = () => (desti ? posAlt.durada : audio.duration);
         document.getElementById('seek').addEventListener('input', () => {
             arrossegant = true;
-            if (isFinite(audio.duration)) byId('seek-now').textContent = fmt(byId('seek').value / 1000 * audio.duration);
+            if (isFinite(duradaActual())) byId('seek-now').textContent = fmt(byId('seek').value / 1000 * duradaActual());
         });
         document.getElementById('seek').addEventListener('change', () => {
-            if (isFinite(audio.duration)) audio.currentTime = byId('seek').value / 1000 * audio.duration;
+            const on = byId('seek').value / 1000 * duradaActual();
+            if (desti && isFinite(on)) { posAlt.posicio = on; controlador(desti).salta(on).catch(() => {}); }
+            else if (isFinite(audio.duration)) audio.currentTime = on;
             arrossegant = false;
         });
 
@@ -4464,6 +5227,8 @@
             } catch (e) {}
 
             renderFavorites();
+            preparaBotoAltaveus().then(escoltaNatiu);
+            reenganxaAltaveu();
             startViz();
             paintMode();
             if (mode === 'podcasts') byId('search-input').placeholder = t().searchPod;

@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ràdio</string>
+    <string name="title_activity_main">Ràdio</string>
+    <string name="package_name">cat.mrdonut.radio</string>
+    <string name="custom_url_scheme">cat.mrdonut.radio</string>
+    <string name="canal_reproduccio">Playback</string>
+    <string name="accio_anterior">Previous</string>
+    <string name="accio_play">Play</string>
+    <string name="accio_pausa">Pause</string>
+    <string name="accio_seguent">Next</string>
+    <string name="accio_tanca">Close</string>
+</resources>
