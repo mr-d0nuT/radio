@@ -38,6 +38,29 @@ final class Xarxa {
         return "";
     }
 
+    /** Només els dos tipus d'aparell que fan servir altaveus.js. */
+    static boolean stPermes(String st) {
+        return "urn:schemas-upnp-org:device:ZonePlayer:1".equals(st) || "urn:schemas-upnp-org:device:MediaRenderer:1".equals(st);
+    }
+
+    /** Una adreça a què el connector pot parlar: un altaveu vist a la cerca, o un Sonos (:1400). */
+    static boolean permesa(String url, java.util.Set<String> conegudes) {
+        if (!esLocal(url)) return false;
+        String c = clau(url);
+        return c != null && (c.endsWith(":1400") || conegudes.contains(c));
+    }
+
+    /** "ip:port" d'una URL, com es guarda a la llista d'altaveus coneguts; null si no és vàlida. */
+    static String clau(String url) {
+        try {
+            URL u = new URL(url);
+            int port = u.getPort() == -1 ? u.getDefaultPort() : u.getPort();
+            return u.getHost() + ":" + port;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** La petició de cerca que s'envia al grup multicast d'UPnP. */
     static String mSearch(String st) {
         return "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: " + st + "\r\n\r\n";

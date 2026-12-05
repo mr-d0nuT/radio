@@ -48,4 +48,36 @@ public class XarxaTest {
         assertTrue(m.contains("ST: urn:schemas-upnp-org:device:MediaRenderer:1\r\n"));
         assertTrue(m.endsWith("\r\n\r\n"));
     }
+
+    @Test
+    public void nomesEsBusquenAltaveus() {
+        assertTrue(Xarxa.stPermes("urn:schemas-upnp-org:device:ZonePlayer:1"));
+        assertTrue(Xarxa.stPermes("urn:schemas-upnp-org:device:MediaRenderer:1"));
+        assertFalse(Xarxa.stPermes("ssdp:all"));
+        assertFalse(Xarxa.stPermes("urn:schemas-upnp-org:device:InternetGatewayDevice:1"));
+        assertFalse(Xarxa.stPermes(null));
+    }
+
+    @Test
+    public void nomesEsParlaAmbAltaveusVistos() {
+        java.util.Set<String> vistos = new java.util.HashSet<>();
+        // Un Sonos sempre (port 1400), encara que la cerca no l'hagi vist: membres del grup.
+        assertTrue(Xarxa.permesa("http://192.168.1.24:1400/MediaRenderer/AVTransport/Control", vistos));
+        // Una tele DLNA, només després de veure-la a la cerca.
+        assertFalse(Xarxa.permesa("http://192.168.1.60:9197/dmr", vistos));
+        vistos.add(Xarxa.clau("http://192.168.1.60:9197/dmr"));
+        assertTrue(Xarxa.permesa("http://192.168.1.60:9197/upnp/control/AVTransport1", vistos));
+        // El router, la NAS...: no, per local que sigui.
+        assertFalse(Xarxa.permesa("http://192.168.1.1/admin", vistos));
+        assertFalse(Xarxa.permesa("http://192.168.1.60:80/", vistos));
+        // Fora de casa, mai, ni pel port 1400.
+        assertFalse(Xarxa.permesa("http://8.8.8.8:1400/", vistos));
+    }
+
+    @Test
+    public void clauDUnaUrl() {
+        assertEquals("192.168.1.60:9197", Xarxa.clau("http://192.168.1.60:9197/dmr"));
+        assertEquals("10.0.0.5:80", Xarxa.clau("http://10.0.0.5/desc.xml"));
+        assertEquals(null, Xarxa.clau("res"));
+    }
 }

@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="canal_reproduccio">播放</string>
+    <string name="accio_anterior">上一个</string>
+    <string name="accio_play">播放</string>
+    <string name="accio_pausa">暂停</string>
+    <string name="accio_seguent">下一个</string>
+    <string name="accio_tanca">关闭</string>
+</resources>

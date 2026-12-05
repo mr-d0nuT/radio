@@ -62,10 +62,13 @@ public class AltaveusPlugin extends Plugin {
     private final Handler principal = new Handler(Looper.getMainLooper());
     private CastControl cast;
     private boolean serveiViu = false;
+    /** "ip:port" dels altaveus que ha trobat la cerca: l'única cosa a què parla http(). */
+    private final Set<String> conegudes = Collections.synchronizedSet(new HashSet<>());
 
     @Override
     public void load() {
         instancia = this;
+        conegudes.addAll(prefs().getStringSet("conegudes", new HashSet<>()));
         cast = new CastControl(getContext(), principal);
     }
 
@@ -87,7 +90,8 @@ public class AltaveusPlugin extends Plugin {
         int timeout = Math.max(500, Math.min(call.getInt("timeoutMs", 3000), 10000));
         feina.execute(() -> {
             try {
-                List<String> sts = targets.toList();
+                List<String> sts = new java.util.ArrayList<>();
+                for (Object st : targets.toList()) if (Xarxa.stPermes((String) st)) sts.add((String) st);
                 JSObject r = new JSObject();
                 r.put("respostes", cercaSsdp(sts, timeout));
                 call.resolve(r);
@@ -139,11 +143,24 @@ public class AltaveusPlugin extends Plugin {
                 r.put("server", Xarxa.capcalera(t, "server"));
                 r.put("usn", Xarxa.capcalera(t, "usn"));
                 out.put(r);
+                recorda(location);
             }
         } finally {
             pany.release();
         }
         return out;
+    }
+
+    private void recorda(String location) {
+        String c = Xarxa.clau(location);
+        if (c == null || !Xarxa.esLocal(location) || !conegudes.add(c)) return;
+        synchronized (conegudes) {
+            prefs().edit().putStringSet("conegudes", new HashSet<>(conegudes)).apply();
+        }
+    }
+
+    private SharedPreferences prefs() {
+        return getContext().getSharedPreferences("altaveus", Context.MODE_PRIVATE);
     }
 
     private static void envia(MulticastSocket s, InetAddress grup, List<String> targets) throws IOException {
@@ -173,9 +190,11 @@ public class AltaveusPlugin extends Plugin {
     @PluginMethod
     public void http(PluginCall call) {
         String url = call.getString("url", "");
-        // Només la xarxa de casa: qualsevol script de la pàgina podria cridar-ho.
-        if (!Xarxa.esLocal(url)) {
-            call.reject("Només adreces de la xarxa local", "NO_LOCAL");
+        // Només altaveus: qualsevol script de la pàgina podria cridar-ho, i no
+        // ha de poder parlar amb el router o la NAS.
+        String metode = call.getString("method", "GET");
+        if (!Xarxa.permesa(url, conegudes) || !("GET".equals(metode) || "POST".equals(metode))) {
+            call.reject("Només altaveus de la xarxa local", "NO_LOCAL");
             return;
         }
         feina.execute(() -> {
@@ -183,7 +202,9 @@ public class AltaveusPlugin extends Plugin {
             try {
                 int timeout = Math.max(500, Math.min(call.getInt("timeoutMs", 5000), 30000));
                 c = (HttpURLConnection) new URL(url).openConnection();
-                c.setRequestMethod(call.getString("method", "GET"));
+                c.setRequestMethod(metode);
+                // Una redirecció podria portar la petició fora dels altaveus.
+                c.setInstanceFollowRedirects(false);
                 c.setConnectTimeout(timeout);
                 c.setReadTimeout(timeout);
                 c.setUseCaches(false);
@@ -234,27 +255,38 @@ public class AltaveusPlugin extends Plugin {
 
     @PluginMethod
     public void castRutes(PluginCall call) {
-        principal.post(() -> cast.rutes(call));
+        alPrincipal(call, cast::rutes);
     }
 
     @PluginMethod
     public void castReprodueix(PluginCall call) {
-        principal.post(() -> cast.reprodueix(call));
+        alPrincipal(call, cast::reprodueix);
     }
 
     @PluginMethod
     public void castControl(PluginCall call) {
-        principal.post(() -> cast.control(call));
+        alPrincipal(call, cast::control);
     }
 
     @PluginMethod
     public void castVolum(PluginCall call) {
-        principal.post(() -> cast.volum(call));
+        alPrincipal(call, cast::volum);
     }
 
     @PluginMethod
     public void castEstat(PluginCall call) {
-        principal.post(() -> cast.estat(call));
+        alPrincipal(call, cast::estat);
+    }
+
+    /** Al fil principal, i una excepció del SDK de Cast no tomba l'app (ni el so d'aquí). */
+    private void alPrincipal(PluginCall call, java.util.function.Consumer<PluginCall> feina) {
+        principal.post(() -> {
+            try {
+                feina.accept(call);
+            } catch (RuntimeException e) {
+                call.reject("Chromecast: " + e.getMessage(), "INABASTABLE");
+            }
+        });
     }
 
     // ---------- Notificació i segon pla ----------
@@ -316,7 +348,7 @@ public class AltaveusPlugin extends Plugin {
     private void demanaPermisNotificacions() {
         if (Build.VERSION.SDK_INT < 33 || getActivity() == null) return;
         if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return;
-        SharedPreferences prefs = getContext().getSharedPreferences("altaveus", Context.MODE_PRIVATE);
+        SharedPreferences prefs = prefs();
         if (prefs.getBoolean("permisDemanat", false)) return;
         prefs.edit().putBoolean("permisDemanat", true).apply();
         ActivityCompat.requestPermissions(getActivity(), new String[] { Manifest.permission.POST_NOTIFICATIONS }, PERMIS_NOTIFICACIONS);

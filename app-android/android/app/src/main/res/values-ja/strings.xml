@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="canal_reproduccio">再生</string>
+    <string name="accio_anterior">前へ</string>
+    <string name="accio_play">再生</string>
+    <string name="accio_pausa">一時停止</string>
+    <string name="accio_seguent">次へ</string>
+    <string name="accio_tanca">閉じる</string>
+</resources>

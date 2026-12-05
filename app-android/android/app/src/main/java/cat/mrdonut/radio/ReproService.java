@@ -62,6 +62,7 @@ public class ReproService extends Service {
     private boolean sona = false, remot = false;
     private String logoDemanat = null, logoCarregat = null;
     private Bitmap bitmap = null;
+    private boolean destruit = false;
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -136,7 +137,10 @@ public class ReproService extends Service {
 
     @Override
     public void onDestroy() {
+        destruit = true;
         principal.removeCallbacksAndMessages(null);
+        // Si mai va arribar a primer pla, la notificació la vam posar a mà: fora.
+        ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(ID_NOTIFICACIO);
         allibera();
         imatges.shutdownNow();
         sessio.setActive(false);
@@ -155,6 +159,7 @@ public class ReproService extends Service {
     }
 
     private void mostra() {
+        if (destruit) return;
         sessio.setPlaybackState(new PlaybackStateCompat.Builder()
             .setActions(PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE | PlaybackStateCompat.ACTION_PLAY_PAUSE
                 | PlaybackStateCompat.ACTION_SKIP_TO_NEXT | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS | PlaybackStateCompat.ACTION_STOP)
@@ -224,7 +229,8 @@ public class ReproService extends Service {
         imatges.execute(() -> {
             Bitmap b = baixa(url);
             principal.post(() -> {
-                if (!url.equals(logo)) return;
+                // El logotip pot arribar quan el servei ja s'ha tancat.
+                if (destruit || !url.equals(logo)) return;
                 logoCarregat = url;
                 bitmap = b;
                 if (b != null) mostra();

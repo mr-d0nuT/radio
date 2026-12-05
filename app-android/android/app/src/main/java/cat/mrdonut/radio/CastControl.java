@@ -281,6 +281,14 @@ final class CastControl {
 
     /** "Carregat" no vol dir "sona": esperem que el Chromecast ho confirmi o falli. */
     private void esperaSo(RemoteMediaClient rmc, PluginCall call, long limit) {
+        try {
+            esperaSoPas(rmc, call, limit);
+        } catch (RuntimeException e) {
+            resol(call, false);
+        }
+    }
+
+    private void esperaSoPas(RemoteMediaClient rmc, PluginCall call, long limit) {
         int estat = rmc.getPlayerState();
         if (estat == MediaStatus.PLAYER_STATE_PLAYING) {
             resol(call, true);

@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.7.4"></script>
     <style>
         @keyframes spin-slow { 100% { transform: rotate(360deg); } }
         .vinyl-spin {
@@ -1942,18 +1942,20 @@
                 card.className = `station-card flex items-center p-3 rounded-xl border bg-black/40 cursor-pointer gap-3 ${borderStyle}`;
 
                 const discClass = 'disc font-bold' + (isActive && sonaAra() ? ' gira' : '');
-                const logoHtml = station.favicon
-                    ? `<img src="${station.favicon}" loading="lazy" decoding="async" class="w-full h-full object-cover ${isActive && sonaAra() ? 'vinyl-spin' : 'rounded-lg'}" onerror="this.outerHTML='<span class=\\'${discClass}\\'>${station.name.charAt(0)}</span>'">`
-                    : `<span class="${discClass}">${station.name.charAt(0)}</span>`;
+                const inicial = (station.name || '').charAt(0);
+                const favicon = urlImatge(station.favicon);
+                const logoHtml = favicon
+                    ? `<img src="${favicon}" loading="lazy" decoding="async" class="w-full h-full object-cover ${isActive && sonaAra() ? 'vinyl-spin' : 'rounded-lg'}">`
+                    : `<span class="${discClass}">${escapaText(inicial)}</span>`;
 
                 card.innerHTML = `
                     <div class="w-10 h-10 bg-white/5 rounded-lg flex items-center justify-center shrink-0 border border-white/5 overflow-hidden">
                         ${logoHtml}
                     </div>
                     <div class="flex-1 overflow-hidden">
-                        <div class="text-sm font-semibold text-white truncate pointer-events-none">${station.name}</div>
+                        <div class="text-sm font-semibold text-white truncate pointer-events-none">${escapaText(station.name)}</div>
                         <div class="text-xs text-white/40 truncate flex items-center gap-1.5">
-                            <span class="truncate">${station.country || 'Radio'}</span>
+                            <span class="truncate">${escapaText(station.country || 'Radio')}</span>
                             ${caiguda ? `<span class="offline-badge" title="${t().offlineTip}">OFFLINE</span>` : ''}
                         </div>
                     </div>
@@ -1964,6 +1966,14 @@
                         <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                     </button>` : ''}
                 `;
+                // Logo trencat: el disc amb la inicial, posat com a text.
+                const logo = card.querySelector('img');
+                if (logo) logo.addEventListener('error', () => {
+                    const disc = document.createElement('span');
+                    disc.className = discClass;
+                    disc.textContent = inicial;
+                    logo.replaceWith(disc);
+                }, { once: true });
 
                 card.addEventListener('click', (e) => {
                     if (e.target.closest('.fav-btn') || e.target.closest('.del-btn')) return;
@@ -2032,8 +2042,8 @@
                 fila.className = 'flex items-center gap-2 p-2 rounded-lg border cursor-pointer group transition-all shrink-0 '
                     + (actiu ? 'bg-white/10 border-[#ffd600]/50 shadow-[0_0_8px_rgba(255,214,0,0.12)]' : 'bg-white/[.03] border-white/5 hover:bg-white/10 hover:border-white/10');
                 const etiqueta = x.episodi
-                    ? `<span class="text-white/45 font-medium">${x.artist}</span> · ${x.name}`
-                    : x.name;
+                    ? `<span class="text-white/45 font-medium">${escapaText(x.artist)}</span> · ${escapaText(x.name)}`
+                    : escapaText(x.name);
                 fila.innerHTML = `
                     <span class="text-[10px] font-bold text-white/30 w-3 shrink-0 text-center">${i + 1}</span>
                     <div class="flex-1 overflow-hidden">
@@ -2133,7 +2143,7 @@
         const volumActual = () => (desti && volAlt !== null ? volAlt / 100 : audio.volume);
 
         function setVolume(v) {
-            if (desti) { posaVolumRemot(v); return; }
+            if (desti) { if (volAlt !== null) posaVolumRemot(v); return; }
             v = Math.min(1, Math.max(0, Math.round(v * 100) / 100));
             audio.volume = v;
             if (v > 0) audio.muted = false;
@@ -2144,6 +2154,7 @@
 
         function toggleMute() {
             if (desti) {
+                if (volAlt === null) return;
                 if (volAlt > 0) { volAbansMut = volAlt; posaVolumRemot(0); }
                 else posaVolumRemot((volAbansMut || 20) / 100);
                 return;
@@ -2167,7 +2178,7 @@
 
         function onVolInput(e) {
             const v = parseFloat(e.target.value);
-            if (desti) { posaVolumRemot(v); return; }
+            if (desti) { if (volAlt !== null) posaVolumRemot(v); return; }
             audio.muted = false;
             setVolume(v);
         }
@@ -3122,9 +3133,10 @@
 
                 const pare = document.createElement('div');
                 pare.className = 'station-card col-span-full flex items-center p-3 rounded-xl border border-white/10 bg-white/[.04] cursor-pointer gap-3 hover:border-white/25 hover:bg-white/[.07]';
+                const artPare = urlImatge(e.fills[0].art);
                 pare.innerHTML = `
                     <div class="w-10 h-10 rounded-lg overflow-hidden shrink-0 bg-white/5 border border-white/5">
-                        ${e.fills[0].art ? `<img src="${e.fills[0].art}" loading="lazy" decoding="async" class="w-full h-full object-cover">`
+                        ${artPare ? `<img src="${artPare}" loading="lazy" decoding="async" class="w-full h-full object-cover">`
                                          : `<span class="text-white/40 font-bold">${escapaText(e.nom.charAt(0))}</span>`}
                     </div>
                     <div class="flex-1 overflow-hidden pointer-events-none">
@@ -3161,9 +3173,10 @@
             const esFav = favPods.some(f => f.id === pod.id);
             const card = document.createElement('div');
             card.className = 'station-card flex items-center p-3 rounded-xl border border-white/5 bg-black/40 cursor-pointer gap-3 hover:border-white/20 hover:bg-white/5';
+            const artPod = urlImatge(pod.art);
             card.innerHTML = `
                 <div class="w-10 h-10 rounded-lg overflow-hidden shrink-0 bg-white/5 border border-white/5">
-                    ${pod.art ? `<img src="${pod.art}" loading="lazy" decoding="async" class="w-full h-full object-cover">`
+                    ${artPod ? `<img src="${artPod}" loading="lazy" decoding="async" class="w-full h-full object-cover">`
                               : `<span class="text-white/40 font-bold">${escapaText(nomVisible.charAt(0))}</span>`}
                 </div>
                 <div class="flex-1 overflow-hidden pointer-events-none">
@@ -3403,12 +3416,23 @@
             return d.innerHTML;
         }
 
+        /** El mateix, per anar dins d'un atribut entre cometes. */
+        function escapaAttr(txt) {
+            return escapaText(txt).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        /** Una imatge de fora: només http(s), i escapada per a l'atribut. */
+        function urlImatge(u) {
+            return /^https?:\/\//i.test(u || '') ? escapaAttr(u) : '';
+        }
+
         /** Les descripcions venen plenes d'HTML; aquí només volem el text. */
         function netejaHtml(txt) {
             if (!txt) return '';
-            const d = document.createElement('div');
-            d.innerHTML = txt;
-            return (d.textContent || '').replace(/\s+/g, ' ').trim();
+            // DOMParser en fa un document inert: un <img onerror> de la
+            // descripció no s'executa, cosa que dins d'un div sí que passaria.
+            const doc = new DOMParser().parseFromString(txt, 'text/html');
+            return (doc.body.textContent || '').replace(/\s+/g, ' ').trim();
         }
 
         /** Llegeix un canal RSS i en treu els episodis. */
@@ -3587,8 +3611,8 @@
                 // vista. Queda el títol, la data i el cor, com a les emissores.
                 card.innerHTML = `
                     <div class="flex-1 overflow-hidden pointer-events-none">
-                        <div class="text-sm font-semibold text-white truncate">${ep.title}</div>
-                        <div class="text-xs text-white/40 truncate">${data}${ep.dur ? ' · ' + ep.dur : ''}</div>
+                        <div class="text-sm font-semibold text-white truncate">${escapaText(ep.title)}</div>
+                        <div class="text-xs text-white/40 truncate">${data}${ep.dur ? ' · ' + escapaText(ep.dur) : ''}</div>
                     </div>
                     <button class="fav-btn p-2 rounded-full hover:bg-white/10 transition-colors shrink-0 ${epFav ? 'text-[#ff2d55] fill-current' : 'text-white/20 hover:text-white/60'}">
                         ${epFav ? ICON.heartOn('w-4 h-4 pointer-events-none') : ICON.heartOff('w-4 h-4 pointer-events-none')}
@@ -4196,6 +4220,7 @@
         const vizLive = () => !!(analyser && audioCors && isPlaying);
 
         function loadCandidate() {
+            if (desti) return;
             if (hls) { hls.destroy(); hls = null; }
             clearCandTimer();
             const url = candidates[candIdx];
@@ -4254,6 +4279,8 @@
                 const asked = currentStation;
                 setStatus('loading');
                 const alts = await findAlternatives(asked);
+                // Si mentrestant s'ha triat un altaveu, aquí ja no ha de sonar res.
+                if (desti) return;
                 if (currentStation && currentStation.stationuuid === asked.stationuuid && alts.length) {
                     candidates.push(...alts);
                     nextCandidate();
@@ -4292,7 +4319,7 @@
         let posAlt = { posicio: 0, durada: 0 };
         let volAlt = null;           // 0..100
         let volAbansMut = 20;
-        let sondeigAlt = 0, fallesSondeig = 0, volTimer = 0;
+        let sondeigAlt = 0, fallesSondeig = 0, volTimer = 0, volTocatA = 0;
         let altaveusTrobats = [];
         let cercantAlt = false;
         let altaveusJs = null;
@@ -4538,14 +4565,14 @@
                 const vell = desti;
                 const sonava = estatAlt === 'sona' || estatAlt === 'carregant';
                 deixaAltaveu();
-                controlador(vell).atura().catch(() => {});
+                aturaAnterior(vell);
                 if (currentStation) playStation(currentStation, sonava);
                 return;
             }
             if (desti && desti.id === d.id) return;
             // altaveus.js porta decideixEstat, que fa falta també amb Chromecast.
             try { await carregaAltaveus(); } catch (e) { toast(nomSala(t().altUnreachable, d.nom)); return; }
-            if (desti) { const vell = desti; controlador(vell).atura().catch(() => {}); }
+            if (desti) aturaAnterior(desti);
             desti = d;
             uriAltaveu = ''; volAlt = null; posAlt = { posicio: 0, durada: 0 }; fallesSondeig = 0;
             guardaDesti();
@@ -4558,13 +4585,19 @@
             iniciaSondeig();
         }
 
-        function deixaAltaveu() {
+        function aturaAnterior(vell) {
+            const fet = controlador(vell).atura().catch(() => {});
+            const P = pluginNatiu();
+            if (vell.tipus === 'cast' && P) fet.then(() => P.castControl({ accio: 'desconnecta' })).catch(() => {});
+        }
+
+        function deixaAltaveu(conservaUri) {
             generacioAlt++;
             clearInterval(sondeigAlt); sondeigAlt = 0;
             desti = null; estatAlt = 'idle'; uriAltaveu = ''; volAlt = null;
             posAlt = { posicio: 0, durada: 0 };
             const g = desatDesti();
-            if (g) { g.uri = ''; localStorage.setItem('radioDesti', JSON.stringify(g)); }
+            if (g && !conservaUri) { g.uri = ''; localStorage.setItem('radioDesti', JSON.stringify(g)); }
             marcaBotoAltaveu();
             syncVolumeUI();
             syncSeek();
@@ -4573,9 +4606,11 @@
         }
 
         /** L'altaveu no respon (apagat, una altra WiFi): tornem aquí, en pausa. */
-        function altaveuPerdut(text) {
+        function altaveuPerdut(text, conservaUri) {
             const nom = desti && desti.nom;
-            deixaAltaveu();
+            // conservaUri: pot ser només la WiFi (el mòbil bloquejat); en tornar a
+            // la pàgina, si l'altaveu encara sona el nostre, se'n recupera el control.
+            deixaAltaveu(conservaUri);
             setPlayIcons(false);
             setLiveIndicators(false);
             if (currentStation) playStation(currentStation, false);
@@ -4584,6 +4619,8 @@
 
         /** L'altaveu respon però no pot amb aquesta emissora: ens hi quedem. */
         function altaveuNoPot() {
+            // Que no continuï sonant l'emissora d'abans.
+            if (desti) controlador(desti).atura().catch(() => {});
             estatAlt = 'rebutjat';
             uriAltaveu = '';
             guardaDesti();
@@ -4621,7 +4658,7 @@
             try { r = await ctl.reprodueix(opcions); } catch (e) { r = { ok: false, motiu: 'inabastable' }; }
             // Abans de rendir-nos, les germanes de la base de dades: potser una és MP3.
             if (viu() && !r.ok && r.motiu === 'rebutjat' && !station.episodi) {
-                const alts = await findAlternatives(station);
+                const alts = (await findAlternatives(station)).slice(0, 6);
                 if (viu() && alts.length) {
                     try { r = await ctl.reprodueix(Object.assign({}, opcions, { urls: alts })); } catch (e) { r = { ok: false, motiu: 'inabastable' }; }
                 }
@@ -4646,7 +4683,17 @@
 
         async function togglePlayRemot() {
             const d = desti, ctl = controlador(d);
-            if (estatAlt === 'carregant') return;
+            if (estatAlt === 'carregant') {
+                // Encara prova variants: aturar-ho vol dir tallar la cadena.
+                generacioAlt++;
+                estatAlt = 'pausa';
+                uriAltaveu = '';
+                setPlayIcons(false);
+                setLiveIndicators(false);
+                setStatus('remotPausa');
+                ctl.atura().catch(() => {});
+                return;
+            }
             if (estatAlt === 'rebutjat' || !uriAltaveu) { if (currentStation) enviaAlAltaveu(currentStation); return; }
             const sona = estatAlt === 'sona';
             estatAlt = sona ? 'pausa' : 'sona';
@@ -4660,29 +4707,43 @@
                     try { await ctl.pausa(); } catch (e) { if (e && e.codi === 'inabastable') throw e; await ctl.atura(); }
                 }
             } catch (e) {
-                if (desti === d) altaveuPerdut();
+                if (desti !== d) return;
+                if (e && (e.codi === 'inabastable' || e.code === 'INABASTABLE')) { altaveuPerdut(); return; }
+                // Respon però no vol: o ha oblidat la URI (DLNA i Cast després d'un
+                // Stop), i es torna a enviar, o no s'ha deixat pausar i segueix sonant.
+                if (!sona && currentStation) { enviaAlAltaveu(currentStation); return; }
+                estatAlt = 'sona';
+                setPlayIcons(true);
+                setLiveIndicators(true);
+                setStatus('remot');
             }
         }
 
+        const panellObert = () => !byId('altaveus-panel').classList.contains('hidden-app');
+        // Just després de tocar el volum, el que llegim de l'altaveu encara és el vell.
+        const volumRecent = () => Date.now() - volTocatA < 2000;
+
         async function llegeixVolumAlt() {
             const d = desti;
+            if (volumRecent()) return;
             try {
                 const v = await controlador(d).volum();
-                if (desti !== d) return;
+                if (desti !== d || volumRecent() || v === volAlt) return;
                 volAlt = v;
                 syncVolumeUI();
-                pintaAltaveus();
+                if (panellObert()) pintaAltaveus();
             } catch (e) {}
         }
 
         function posaVolumRemot(v01) {
             volAlt = Math.round(Math.min(1, Math.max(0, v01)) * 100);
+            volTocatA = Date.now();
             syncVolumeUI();
             const slider = byId('altaveus-vol');
             if (slider && document.activeElement !== slider) slider.value = volAlt / 100;
-            const d = desti;
+            const d = desti, v = volAlt;
             clearTimeout(volTimer);
-            volTimer = setTimeout(() => { if (desti === d) controlador(d).posaVolum(volAlt).catch(() => {}); }, 120);
+            volTimer = setTimeout(() => { if (desti === d) controlador(d).posaVolum(v).catch(() => {}); }, 120);
         }
         document.getElementById('altaveus-vol').addEventListener('input', e => posaVolumRemot(parseFloat(e.target.value)));
 
@@ -4701,12 +4762,12 @@
             if (desti !== d || gen !== generacioAlt || estatAlt === 'carregant') return;
             if (!e) {
                 // Un sol error pot ser la WiFi; dos seguits, l'altaveu ja no hi és.
-                if (++fallesSondeig >= 2) altaveuPerdut();
+                if (++fallesSondeig >= 2) altaveuPerdut(undefined, true);
                 return;
             }
             fallesSondeig = 0;
             if (estatAlt === 'rebutjat' || !uriAltaveu) return;
-            const quin = Altaveus.decideixEstat({ estat: e, uriEnviada: uriAltaveu });
+            const quin = Altaveus.decideixEstat({ estat: e, uriEnviada: uriAltaveu, enPausa: estatAlt === 'pausa' });
             if (quin === 'perdut') { altaveuPerdut(t().altLost); return; }
             posAlt = { posicio: e.posicio, durada: e.durada };
             syncSeek();
@@ -4740,6 +4801,10 @@
             llegeixVolumAlt();
             iniciaSondeig();
         }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && !desti && !sonaAra()) reenganxaAltaveu();
+        });
 
         /** El botó només surt on hi ha manera de fer sonar res fora. */
         async function preparaBotoAltaveus() {

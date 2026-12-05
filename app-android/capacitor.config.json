@@ -3,7 +3,7 @@
   "appName": "Ràdio",
   "webDir": "www",
   "server": {
-    "url": "http://192.168.1.42:8642/",
+    "url": "https://mr-d0nut.github.io/radio/",
     "cleartext": true,
     "errorPath": "index.html"
   },

@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="canal_reproduccio">التشغيل</string>
+    <string name="accio_anterior">السابق</string>
+    <string name="accio_play">تشغيل</string>
+    <string name="accio_pausa">إيقاف مؤقت</string>
+    <string name="accio_seguent">التالي</string>
+    <string name="accio_tanca">إغلاق</string>
+</resources>
