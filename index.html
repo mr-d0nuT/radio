@@ -614,6 +614,19 @@
             </div>
         </div>
 
+        <!-- APP D'ANDROID: a qui obre la web al mòbil, l'APK en lloc de la web instal·lada -->
+        <div id="apk-banner" class="hidden-app px-6 py-2.5 flex items-center gap-3 border-b border-white/5 bg-[#ffd600]/[.06] shrink-0">
+            <svg class="w-5 h-5 text-[#ffd600] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M12 7v7m-3-3 3 3 3-3M10.5 18.5h3"/></svg>
+            <div class="flex-1 min-w-0">
+                <div id="apk-titol" class="text-xs font-semibold text-white truncate"></div>
+                <div id="apk-sub" class="text-[10px] leading-snug text-white/45"></div>
+            </div>
+            <a id="apk-instal" href="https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk" rel="noopener" class="shrink-0 px-3 py-1.5 rounded-full bg-[#ffd600] text-black text-xs font-bold hover:brightness-110 transition"></a>
+            <button id="apk-tanca" class="shrink-0 p-1 text-white/30 hover:text-white/70 transition-colors">
+                <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+
         <!-- SEARCH AND FILTER ROW -->
         <div id="search-row" class="px-6 py-4 flex gap-4 border-b border-white/5 bg-black/20 shrink-0">
             <div class="relative flex-1">
@@ -1002,6 +1015,21 @@
             ar: { altSafari: 'لـ Sonos، افتح الراديو في Safari واستخدم AirPlay', altNoCast: 'لا يوجد Chromecast متاح', altBtn: 'مكبرات الصوت', altPlayOn: 'التشغيل على', altThis: 'هذا الجهاز', altSearching: 'جارٍ البحث عن مكبرات الصوت…', altNone: 'لا توجد مكبرات صوت على هذه الشبكة', altAgain: 'البحث مجددًا', altOn: 'على {sala}', altPaused: 'متوقف مؤقتًا · {sala}', altConnecting: 'جارٍ الاتصال بـ {sala}…', altNoPlay: 'لا يعمل على {sala}', altUnreachable: 'تعذّر الاتصال بـ {sala}', altLost: '{sala} يشغّل شيئًا آخر', altVol: 'مستوى الصوت' }
         };
         Object.keys(ALTAVEUS_TEXT).forEach(k => Object.assign(i18nExtra[k], ALTAVEUS_TEXT[k]));
+
+        // L'app d'Android, oferta des de la web
+        const APK_TEXT = {
+            es: { apkTitol: 'Instala la app para Android', apkSub: 'Sonos, DLNA y Chromecast, y controles en la pantalla de bloqueo', apkInstal: 'Instalar', apkTanca: 'Ahora no', apkAjuda: 'Abre el archivo descargado. Si te lo pide, permite instalar apps desde el navegador.' },
+            ca: { apkTitol: 'Instal·la l\'app per a Android', apkSub: 'Sonos, DLNA i Chromecast, i controls a la pantalla de bloqueig', apkInstal: 'Instal·lar', apkTanca: 'Ara no', apkAjuda: 'Obre el fitxer baixat. Si t\'ho demana, permet instal·lar apps des del navegador.' },
+            en: { apkTitol: 'Get the Android app', apkSub: 'Sonos, DLNA and Chromecast, plus lock-screen controls', apkInstal: 'Install', apkTanca: 'Not now', apkAjuda: 'Open the downloaded file. If asked, allow installing apps from the browser.' },
+            pt: { apkTitol: 'Instala a app para Android', apkSub: 'Sonos, DLNA e Chromecast, e controlos no ecrã de bloqueio', apkInstal: 'Instalar', apkTanca: 'Agora não', apkAjuda: 'Abre o ficheiro transferido. Se pedir, permite instalar apps a partir do navegador.' },
+            fr: { apkTitol: 'Installez l\'app Android', apkSub: 'Sonos, DLNA et Chromecast, et les commandes sur l\'écran verrouillé', apkInstal: 'Installer', apkTanca: 'Plus tard', apkAjuda: 'Ouvrez le fichier téléchargé. Si demandé, autorisez l\'installation d\'apps depuis le navigateur.' },
+            it: { apkTitol: 'Installa l\'app per Android', apkSub: 'Sonos, DLNA e Chromecast, e i controlli nella schermata di blocco', apkInstal: 'Installa', apkTanca: 'Non ora', apkAjuda: 'Apri il file scaricato. Se richiesto, consenti l\'installazione di app dal browser.' },
+            de: { apkTitol: 'Hol dir die Android-App', apkSub: 'Sonos, DLNA und Chromecast, dazu Steuerung auf dem Sperrbildschirm', apkInstal: 'Installieren', apkTanca: 'Nicht jetzt', apkAjuda: 'Öffne die heruntergeladene Datei. Falls gefragt, erlaube die Installation von Apps aus dem Browser.' },
+            zh: { apkTitol: '安装 Android 应用', apkSub: '支持 Sonos、DLNA 和 Chromecast，还有锁屏控制', apkInstal: '安装', apkTanca: '以后再说', apkAjuda: '打开下载的文件。如有提示，请允许从浏览器安装应用。' },
+            ja: { apkTitol: 'Android アプリをインストール', apkSub: 'Sonos・DLNA・Chromecast に対応、ロック画面で操作', apkInstal: 'インストール', apkTanca: '今はしない', apkAjuda: 'ダウンロードしたファイルを開いてください。求められたら、ブラウザからのアプリのインストールを許可してください。' },
+            ar: { apkTitol: 'ثبّت تطبيق أندرويد', apkSub: 'Sonos وDLNA وChromecast، مع أزرار التحكم على شاشة القفل', apkInstal: 'تثبيت', apkTanca: 'ليس الآن', apkAjuda: 'افتح الملف الذي تم تنزيله. إذا طُلب منك، اسمح بتثبيت التطبيقات من المتصفح.' }
+        };
+        Object.keys(APK_TEXT).forEach(k => Object.assign(i18nExtra[k], APK_TEXT[k]));
 
         // Nom curt de la capçalera, al costat del dònut.
         const SHORT_TITLE = { es: 'Radio', ca: 'Ràdio', en: 'Radio', pt: 'Rádio', fr: 'Radio', it: 'Radio', de: 'Radio', zh: '广播', ja: 'ラジオ', ar: 'راديو' };
@@ -1421,7 +1449,7 @@
         }
 
         /** Missatge efímer, sempre a la finestra que l'usuari està mirant. */
-        function toast(msg) {
+        function toast(msg, ms = 3200) {
             const host = (floatWin && !floatWin.closed) ? floatWin.document : document;
             let el = host.getElementById('toast');
             if (!el) {
@@ -1432,7 +1460,7 @@
             el.textContent = msg;
             el.classList.add('show');
             clearTimeout(el._t);
-            el._t = setTimeout(() => el.classList.remove('show'), 3200);
+            el._t = setTimeout(() => el.classList.remove('show'), ms);
         }
 
         // ============================================================
@@ -1648,6 +1676,7 @@
             renderFavorites();
             paintRegions();
             marcaBotoAltaveu();
+            pintaApk();
             if (!byId('altaveus-panel').classList.contains('hidden-app')) pintaAltaveus();
             avisaNatiu();
 
@@ -4814,6 +4843,47 @@
             b.classList.toggle('hidden-app', !transportAltaveus() && !selectorSistema());
             marcaBotoAltaveu();
         }
+
+        // ---------- App d'Android, oferta des de la web ----------
+        // Chrome només sap instal·lar la web, i a Android l'app fa més (Sonos,
+        // DLNA, pantalla de bloqueig). Qui hi obre la web veu un bàner que baixa
+        // l'APK de la darrera versió publicada a GitHub.
+
+        /** A Android, fora de l'app, oferim l'APK; si ens han dit que ara no,
+            no hi tornem fins d'aquí a un mes. */
+        function ofereixApk({ ua, natiu, descartat, ara }) {
+            if (natiu || !/Android/i.test(ua || '') || /; wv\)/.test(ua || '')) return false;
+            return !(descartat && ara - descartat < 30 * 24 * 3600 * 1000);
+        }
+
+        const esAppNativa = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+
+        function pintaApk() {
+            const b = byId('apk-banner');
+            if (!b) return;
+            const x = t();
+            byId('apk-titol').textContent = x.apkTitol;
+            byId('apk-sub').textContent = x.apkSub;
+            byId('apk-instal').textContent = x.apkInstal;
+            byId('apk-tanca').title = x.apkTanca;
+            byId('apk-tanca').setAttribute('aria-label', x.apkTanca);
+            b.classList.toggle('hidden-app', !ofereixApk({
+                ua: navigator.userAgent, natiu: esAppNativa(),
+                descartat: +localStorage.getItem('apkDescartat') || 0, ara: Date.now()
+            }));
+        }
+
+        byId('apk-instal').addEventListener('click', () => toast(t().apkAjuda, 9000));
+        byId('apk-tanca').addEventListener('click', () => {
+            localStorage.setItem('apkDescartat', String(Date.now()));
+            byId('apk-banner').classList.add('hidden-app');
+        });
+
+        // A Android, el "Instal·la" de Chrome posaria la web en lloc de l'app.
+        // El retirem; l'oferta és el bàner (i, si l'han tancat, no insistim).
+        window.addEventListener('beforeinstallprompt', e => {
+            if (ofereixApk({ ua: navigator.userAgent, natiu: esAppNativa(), descartat: 0, ara: Date.now() })) e.preventDefault();
+        });
 
         // ---------- App d'Android: notificació, botons i tecles de volum ----------
 
