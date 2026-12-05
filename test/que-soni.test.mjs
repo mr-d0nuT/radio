@@ -96,3 +96,37 @@ test('la que está sonando no se prueba ni se da por caída (servidores de un so
   const i = html.indexOf('enResultat: (it, r) => {');
   assert.ok(html.slice(i, i + 300).includes('sonaAra()'));
 });
+
+// ---------- App d'Android: les emissores només http sonen a dins ----------
+
+function needsWorkaroundAmb(protocol, app) {
+  const linia = /const needsWorkaround = [^\n]+/.exec(html);
+  assert.ok(linia, 'falta needsWorkaround');
+  return new Function('location', 'esAppNativa', linia[0] + '; return needsWorkaround;')({ protocol }, () => app);
+}
+
+test('en la web https, una emisora solo http necesita la ventana aparte', () => {
+  const nw = needsWorkaroundAmb('https:', false);
+  assert.equal(nw({ url_resolved: 'http://x:8000/s' }), true);
+  assert.equal(nw({ url_resolved: 'https://x/s' }), false);
+});
+
+test('en la app de Android, no: el WebView deja cargar http (allowMixedContent)', () => {
+  assert.equal(needsWorkaroundAmb('https:', true)({ url_resolved: 'http://x:8000/s' }), false);
+  const conf = JSON.parse(readFileSync(new URL('../app-android/capacitor.config.json', import.meta.url), 'utf8'));
+  assert.equal(conf.android.allowMixedContent, true);
+});
+
+test('en la app, una http se prueba tal cual y, de recambio, su variante https', () => {
+  const streamCandidates = new Function('Salut', 'ENACAST_DIRECT', 'needsWorkaround',
+    cos('streamCandidates') + '; return streamCandidates;')(Salut, {}, () => false);
+  assert.deepEqual(streamCandidates({ url_resolved: 'http://x:8000/s' }), ['http://x:8000/s', 'https://x:8000/s']);
+  const web = new Function('Salut', 'ENACAST_DIRECT', 'needsWorkaround',
+    cos('streamCandidates') + '; return streamCandidates;')(Salut, {}, () => true);
+  assert.deepEqual(web({ url_resolved: 'http://x:8000/s' }), ['https://x:8000/s']);
+});
+
+test('en la app, la comprobación en segundo plano también prueba las http', () => {
+  assert.match(cos('provaSalut'), /esAppNativa\(\)/);
+  assert.ok(html.includes('function esAppNativa('), 'esAppNativa tiene que estar disponible desde el principio');
+});

@@ -1105,7 +1105,10 @@
             'https://digitalhits.frilab.com:8000/digitalhits': 'https://dhits.frilab.com:8443/dhits'
         };
 
-        const needsWorkaround = s => location.protocol === 'https:' && /^http:/i.test(s.url_resolved || '');
+        // Una emissora només http no pot sonar dins d'una pàgina https... llevat
+        // de dins l'app d'Android: el seu WebView té permès el contingut mixt
+        // (allowMixedContent a capacitor.config.json, ja des de la 1.0).
+        const needsWorkaround = s => location.protocol === 'https:' && /^http:/i.test(s.url_resolved || '') && !esAppNativa();
 
         /** URLs a provar, en ordre, per a una emissora. */
         function streamCandidates(station) {
@@ -1117,6 +1120,8 @@
             if (stw) list.push(stw);
             if (ENACAST_DIRECT[https]) list.push(ENACAST_DIRECT[https]);
             list.push(needsWorkaround(station) ? https : u);
+            // Si es pot provar l'http tal qual, la variant https queda de recanvi.
+            if (!needsWorkaround(station) && u !== https) list.push(https);
             return list.filter((x, i, a) => a.indexOf(x) === i);
         }
 
@@ -3144,7 +3149,8 @@
 
         function provaSalut(llista) {
             if (estalviDades() || navigator.onLine === false) return;
-            const ara = Date.now(), pagHttps = location.protocol === 'https:';
+            // Una pàgina https no pot provar un http; l'app sí (contingut mixt).
+            const ara = Date.now(), bloquejaHttp = location.protocol === 'https:' && !esAppNativa();
             // Amb dades mòbils, poques: les preferides i les 30 primeres. La
             // resta, quan hi hagi WiFi (el resultat val un dia).
             const mobil = navigator.connection && navigator.connection.type === 'cellular';
@@ -3155,7 +3161,7 @@
                 if (s.stationuuid === sonant) return;
                 if (mobil && i >= 30 && !favorites.some(f => f.stationuuid === s.stationuuid)) return;
                 if (!Salut.calProvar(salut[s.stationuuid], ara)) return;
-                const urls = streamCandidates(s).filter(u => !(pagHttps && /^http:/i.test(u)));
+                const urls = streamCandidates(s).filter(u => !(bloquejaHttp && /^http:/i.test(u)));
                 if (!urls.length) return;
                 provadesAra.add(s.stationuuid);
                 items.push({ clau: s.stationuuid, urls, nomesHttp: needsWorkaround(s) });
@@ -5049,7 +5055,9 @@
             return !(descartat && ara - descartat < 30 * 24 * 3600 * 1000);
         }
 
-        const esAppNativa = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+        function esAppNativa() {
+            return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+        }
 
         function pintaApk() {
             const b = byId('apk-banner');
