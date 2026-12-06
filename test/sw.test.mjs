@@ -130,10 +130,45 @@ test('al activarse borra las carcasas viejas y deja las descargas', async () => 
 test('la página registra sw.js solo en https o en localhost', () => {
   const i = html.indexOf("navigator.serviceWorker.register('sw.js')");
   assert.ok(i > 0);
-  const tros = html.slice(Math.max(0, i - 300), i);
+  const tros = html.slice(html.indexOf('// La carcassa es desa al dispositiu'), i);
   assert.match(tros, /'serviceWorker' in navigator/);
   assert.match(tros, /location\.protocol === 'https:'/);
   assert.match(tros, /localhost/);
+});
+
+// Amb un service worker al davant, WebKit no es torna a enganxar quan
+// StreamTheWorld talla el flux (cada 32 KB): Cadena Dial sonava 10 s de 40,
+// amb cinc talls; sense, 37 s seguits (motor de Safari, 6-12-2026).
+test('en Safari y el iPhone no hay service worker: con él, StreamTheWorld se corta', async () => {
+  const i = html.indexOf('// La carcassa es desa al dispositiu');
+  assert.ok(i > 0);
+  const bloc = html.slice(i, html.indexOf('</script>', i));
+  const corre = async ({ apple, controlat, jaRecarregada = false }) => {
+    const fet = { registra: 0, treu: 0, recarrega: 0 };
+    const sessio = new Map(jaRecarregada ? [['swFora', '1']] : []);
+    let alCarregar = null;
+    vm.runInNewContext(bloc, {
+      esApple: apple, console,
+      navigator: { serviceWorker: {
+        controller: controlat ? {} : null,
+        register: async () => { fet.registra++; },
+        getRegistrations: async () => [{ unregister: async () => { fet.treu++; return true; } }]
+      } },
+      location: { protocol: 'https:', hostname: 'mr-d0nut.github.io', reload: () => { fet.recarrega++; } },
+      window: { addEventListener: (nom, f) => { if (nom === 'load') alCarregar = f; } },
+      sessionStorage: { getItem: k => sessio.get(k) ?? null, setItem: (k, v) => sessio.set(k, String(v)) }
+    });
+    if (alCarregar) alCarregar();
+    for (let k = 0; k < 5; k++) await new Promise(r => setTimeout(r, 0));
+    return fet;
+  };
+
+  assert.deepEqual(await corre({ apple: false, controlat: false }), { registra: 1, treu: 0, recarrega: 0 });
+  // El d'abans es treu, i la pàgina que encara el té al davant es recarrega un cop.
+  assert.deepEqual(await corre({ apple: true, controlat: true }), { registra: 0, treu: 1, recarrega: 1 });
+  assert.deepEqual(await corre({ apple: true, controlat: false }), { registra: 0, treu: 1, recarrega: 0 });
+  // Mai en bucle: si ja s'ha recarregat en aquesta sessió, no ho torna a fer.
+  assert.deepEqual(await corre({ apple: true, controlat: true, jaRecarregada: true }), { registra: 0, treu: 1, recarrega: 0 });
 });
 
 // El navegador demana Tailwind com a https://cdn.tailwindcss.com/ (amb la barra)

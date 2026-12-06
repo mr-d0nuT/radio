@@ -6615,8 +6615,24 @@
         // La carcassa es desa al dispositiu (sw.js) per poder-la obrir sense
         // connexió i escoltar-hi el que s'ha baixat. Els navegadors només en
         // deixen tenir en https (i a localhost, per provar-ho).
+        // A Apple, no: amb un service worker al davant, WebKit ja no es torna
+        // a enganxar quan el servidor talla el flux (StreamTheWorld ho fa cada
+        // 32 KB) i l'emissora es tallava cada dos segons. El d'abans es treu;
+        // la pàgina que encara el té al davant es recarrega un cop, i prou.
+        // Sense connexió, a Apple la pàgina no s'obre.
         if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-            window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw.js:', e)));
+            if (esApple) {
+                navigator.serviceWorker.getRegistrations()
+                    .then(rs => Promise.all(rs.map(r => r.unregister())))
+                    .then(() => {
+                        if (!navigator.serviceWorker.controller || sessionStorage.getItem('swFora')) return;
+                        sessionStorage.setItem('swFora', '1');
+                        location.reload();
+                    })
+                    .catch(e => console.warn('sw.js:', e));
+            } else {
+                window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw.js:', e)));
+            }
         }
     </script>
     <!-- Recompte de visites: sense galetes ni dades personals, així que no
