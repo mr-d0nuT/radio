@@ -1,0 +1,200 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const Visuals = createRequire(import.meta.url)('../visuals.js');
+
+const rgb = s => s.match(/\d+/g).map(Number);
+
+// ---------- Colors ----------
+
+test('el color va de verde abajo a amarillo en medio y rojo arriba', () => {
+  const [r0, g0] = rgb(Visuals.colorAlcada(0));
+  const [r5, g5] = rgb(Visuals.colorAlcada(0.5));
+  const [r1, g1] = rgb(Visuals.colorAlcada(1));
+  assert.ok(g0 > 150 && r0 < g0, 'abajo verde');
+  assert.ok(r5 > 180 && g5 > 180, 'en medio amarillo');
+  assert.ok(r1 > 180 && g1 < 100, 'arriba rojo');
+});
+
+// ---------- Pics ----------
+
+test('el pico sube de golpe, se aguanta un momento y cae cada vez más deprisa', () => {
+  let p = { v: 0.2, espera: 0, vel: 0 };
+  p = Visuals.mouPic(p, 0.8, 16);
+  assert.equal(p.v, 0.8);
+  p = Visuals.mouPic(p, 0, 200);
+  assert.equal(p.v, 0.8, 'aún aguanta');
+  const passos = [];
+  for (let i = 0; i < 40; i++) { p = Visuals.mouPic(p, 0, 16); passos.push(p.v); }
+  assert.ok(p.v < 0.8, 'acaba cayendo');
+  const caigudes = passos.slice(1).map((v, i) => passos[i] - v).filter(x => x > 0);
+  const meitat = Math.floor(caigudes.length / 2);
+  const suma = a => a.reduce((x, y) => x + y, 0);
+  assert.ok(suma(caigudes.slice(meitat)) > suma(caigudes.slice(0, meitat)), 'acelera');
+  assert.ok(p.v >= 0);
+});
+
+// ---------- Ona ----------
+
+test('sin sonido la onda es plana; con sonido se mueve, dentro de 0..255 y sin azar', () => {
+  const out = new Uint8Array(1024);
+  Visuals.onaDeLEspectre(new Uint8Array(512), 1000, out);
+  assert.ok(out.every(v => v === 128));
+
+  const f = new Uint8Array(512).map((_, i) => (i * 37) % 200);
+  const a = Visuals.onaDeLEspectre(f, 1000, new Uint8Array(1024));
+  const b = Visuals.onaDeLEspectre(f, 1000, new Uint8Array(1024));
+  const c = Visuals.onaDeLEspectre(f, 1500, new Uint8Array(1024));
+  assert.ok(a.some(v => v !== 128));
+  assert.deepEqual(a, b);
+  assert.notDeepEqual(a, c);
+  assert.ok(a.every(v => v >= 0 && v <= 255));
+});
+
+test('la voz baja se amplía hasta llenar la franja (hasta 4×) y la fuerte no se pasa', () => {
+  const ona = amp => new Uint8Array(1024).map((_, i) => 128 + Math.round(amp * Math.sin(i / 7)));
+  const fluix = {}, fort = {};
+  let gf = 0, gF = 0;
+  for (let k = 0; k < 120; k++) { gf = Visuals.guanyOna(fluix, ona(20)); gF = Visuals.guanyOna(fort, ona(120)); }
+  assert.ok(gf > 3 && gf <= 4, `voz baja: ${gf}`);
+  assert.ok(20 / 128 * gf <= 1, 'no se sale');
+  assert.ok(gF <= 1, `fuerte: ${gF}`);
+  assert.ok(Number.isFinite(Visuals.guanyOna({}, new Uint8Array(1024).fill(128))), 'sin sonido');
+});
+
+// ---------- Dibuix ----------
+
+function ctxFals() {
+  const crides = [];
+  const grad = { addColorStop() {} };
+  const ctx = new Proxy({}, {
+    get(o, k) {
+      if (k in o) return o[k];
+      if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => grad;
+      if (typeof k === 'string') return (...a) => { crides.push(k); };
+      return undefined;
+    },
+    set(o, k, v) { o[k] = v; return true; }
+  });
+  return { ctx, crides };
+}
+
+function dades({ w, h, petit, so }) {
+  const ona = new Uint8Array(1024).fill(128);
+  if (so) for (let i = 0; i < ona.length; i++) ona[i] = 128 + Math.round(100 * Math.sin(i / 9));
+  const creats = [];
+  return {
+    creats,
+    d: {
+      w, h, petit, ara: 1000, bass: so ? 0.7 : 0,
+      banda: (i, n) => (so ? 0.3 + 0.7 * ((i * 7) % n) / n : 0),
+      ona, estat: {},
+      creaCanvas: (cw, ch) => {
+        const c = ctxFals();
+        const cv = { width: cw, height: ch, getContext: () => c.ctx };
+        creats.push(cv);
+        return cv;
+      }
+    }
+  };
+}
+
+const DIBUIX = ['fillRect', 'stroke', 'fill', 'arc', 'drawImage', 'lineTo'];
+
+test('los cinco estilos dibujan a cualquier medida, con y sin sonido, sin romperse', () => {
+  assert.deepEqual(Visuals.ESTILS, ['classic', 'foc', 'oscil', 'remoli', 'constel']);
+  for (const estil of Visuals.ESTILS) {
+    for (const [w, h, petit] of [[300, 44, true], [800, 74, false], [1600, 700, false]]) {
+      for (const so of [false, true]) {
+        const { ctx, crides } = ctxFals();
+        const { d } = dades({ w, h, petit, so });
+        for (let f = 0; f < 3; f++) { d.ara += 20; Visuals.dibuixa(estil, ctx, d); }
+        if (so) assert.ok(crides.some(c => DIBUIX.includes(c)), `${estil} ${w}x${h} no dibuja nada`);
+      }
+    }
+  }
+});
+
+test('el remolino rehace su memoria si cambia la medida', () => {
+  const { ctx } = ctxFals();
+  const { d, creats } = dades({ w: 800, h: 74, petit: false, so: true });
+  Visuals.dibuixa('remoli', ctx, d);
+  const abans = creats.length;
+  d.w = 400;
+  Visuals.dibuixa('remoli', ctx, d);
+  assert.ok(creats.length > abans, 'no se ha rehecho');
+  assert.equal(creats[creats.length - 1].width, 200, 'a media resolución');
+});
+
+test('en el fuego cada barra queda en su sitio y su punta es la del degradado (la roja)', () => {
+  const crides = [];
+  const ctx = new Proxy({}, {
+    get(o, k) {
+      if (k in o) return o[k];
+      if (k === 'createLinearGradient') return (...a) => ({ a, addColorStop() {} });
+      return (...a) => { crides.push([k, a]); };
+    },
+    set(o, k, v) { o[k] = v; return true; }
+  });
+  const { d } = dades({ w: 300, h: 74, petit: false, so: false });
+  d.banda = () => 0.5;
+  Visuals.dibuixa('foc', ctx, d);
+  const base = 74 - 2, maxH = 74 - 4, alt = Math.round(0.5 * maxH);
+  let dy = 0, barres = 0;
+  for (const [k, a] of crides) {
+    if (k === 'translate') dy = a[1];
+    if (k === 'restore') dy = 0;
+    if (k === 'fillRect' && dy !== 0) {
+      barres++;
+      assert.equal(a[1] + dy, base - alt, 'la barra empieza donde toca');
+      assert.equal(a[1] + a[3] + dy, base, 'y llega abajo');
+      assert.equal(base - maxH + dy, base - alt, 'el rojo del degradado cae en la punta');
+    }
+  }
+  assert.ok(barres > 10);
+});
+
+// ---------- A la pàgina ----------
+
+import { readFileSync } from 'node:fs';
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+function cos(nom) {
+  const i = html.indexOf(`function ${nom}(`);
+  assert.ok(i > 0, `falta ${nom}`);
+  return html.slice(i, html.indexOf('\n        }\n', i) + 10);
+}
+
+test('visuals.js se carga después de baixades.js y antes del código de la página', () => {
+  const b = html.indexOf('<script src="baixades.js"></script>');
+  const v = html.indexOf('<script src="visuals.js"></script>');
+  assert.ok(b > 0 && v > b, 'después de baixades.js');
+  assert.ok(v < html.indexOf('<script>\n'), 'antes del código de la página');
+});
+
+test('los cinco nuevos van al final del ciclo y los nueve de antes no se mueven', () => {
+  const m = html.match(/const VIZ_STYLES = (\[[^\]]*\]);/);
+  assert.ok(m, 'falta VIZ_STYLES');
+  const estils = Function(`return ${m[1]}`)();
+  assert.deepEqual(estils.slice(0, 9), ['blocs', 'matriu', 'linia', 'aurora', 'mirall', 'xarxa', 'ventall', 'estrella', 'tunel']);
+  assert.deepEqual(estils.slice(9), Visuals.ESTILS);
+});
+
+test('drawViz les pasa la onda real si la hay y si no la hecha con el espectro', () => {
+  const d = cos('drawViz');
+  assert.match(d, /Visuals\.dibuixa\(/);
+  assert.match(d, /getByteTimeDomainData\(/);
+  assert.match(d, /Visuals\.onaDeLEspectre\(/);
+});
+
+test('la memoria del remolino se hace con el documento de la página: la de la ventana flotante muere al cerrarla', () => {
+  const d = cos('drawViz');
+  const i = d.indexOf('creaCanvas:');
+  assert.ok(i > 0, 'falta creaCanvas');
+  const tros = d.slice(i, d.indexOf('}', i));
+  assert.match(tros, /(^|[^.\w])document\.createElement\('canvas'\)/);
+});
+
+test('al cambiar de estilo se olvida el estado de los visuales nuevos', () => {
+  assert.match(cos('cycleViz'), /vizVisuals/);
+});

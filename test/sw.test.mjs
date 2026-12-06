@@ -110,7 +110,7 @@ test('al instalarse guarda la carcasa; si una pieza falla, las demás igual', as
   sw.oients.install({ waitUntil: p => { espera = p; } });
   await espera;
   const m = [...sw.caches.magatzems.get('radio-app-1').m.keys()];
-  for (const u of [ABAST, ABAST + 'index.html', ABAST + 'salut.js', ABAST + 'baixades.js', ABAST + 'manifest.json',
+  for (const u of [ABAST, ABAST + 'index.html', ABAST + 'salut.js', ABAST + 'baixades.js', ABAST + 'visuals.js', ABAST + 'sincro.js', ABAST + 'manifest.json',
                    'https://cdn.tailwindcss.com/', 'https://cdn.jsdelivr.net/npm/hls.js@1.7.4'])
     assert.ok(m.includes(u), u);
   assert.ok(!m.includes(ABAST + 'mpg123.js'));

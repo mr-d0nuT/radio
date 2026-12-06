@@ -21,6 +21,8 @@
     <script src="escolta.js"></script>
     <script src="directe.js"></script>
     <script src="baixades.js"></script>
+    <script src="visuals.js"></script>
+    <script src="sincro.js"></script>
     <style>
         @keyframes spin-slow { 100% { transform: rotate(360deg); } }
         .vinyl-spin {
@@ -2453,11 +2455,16 @@
         let vizWipe = false;
         const vizPeaks = {};
 
-        // Cinc maneres de dibuixar el mateix so. Es canvia tocant l'equalitzador.
+        // Maneres de dibuixar el mateix so. Es canvia tocant l'equalitzador. Els
+        // cinc clàssics (visuals.js) van al final: el número desat d'abans no canvia.
         const VIZ_STYLES = ['blocs', 'matriu', 'linia', 'aurora',
-                            'mirall', 'xarxa', 'ventall', 'estrella', 'tunel'];
-        // Estat propi dels estils que recorden el que ha passat abans.
-        const vizAnelles = {}, vizSostres = {};
+                            'mirall', 'xarxa', 'ventall', 'estrella', 'tunel',
+                            'classic', 'foc', 'oscil', 'remoli', 'constel'];
+        // Estat propi dels estils que recorden el que ha passat abans
+        // (vizVisuals: el dels clàssics, per canvas i per estil).
+        const vizAnelles = {}, vizSostres = {}, vizVisuals = {};
+        let vizOna = null;
+        const ONA_PLANA = new Uint8Array(1024).fill(128);
 
         /**
          * Cada banda mesurada contra el seu propi màxim recent. Els greus van
@@ -2508,6 +2515,7 @@
             localStorage.setItem('radioViz', vizStyle);
             Object.keys(vizPeaks).forEach(k => delete vizPeaks[k]);
             Object.keys(vizAnelles).forEach(k => delete vizAnelles[k]);
+            Object.keys(vizVisuals).forEach(k => delete vizVisuals[k]);
             Object.keys(vizSostres).forEach(k => delete vizSostres[k]);
             Object.keys(vizRangs).forEach(k => delete vizRangs[k]);
             vizWipe = true;
@@ -2713,6 +2721,24 @@
                 document.documentElement.style.setProperty('--bass', bass);
                 if (floatWin && !floatWin.closed) {
                     floatWin.document.documentElement.style.setProperty('--bass', bass);
+                }
+            }
+
+            // La forma d'ona, només per als estils que la dibuixen: la de debò si
+            // l'analitzador en té; si no, una de feta a partir de l'espectre.
+            const nomViz = VIZ_STYLES[vizStyle];
+            if (nomViz === 'oscil' || nomViz === 'remoli') {
+                let real = false;
+                if (senyal && fontDades && fontDades.getByteTimeDomainData) {
+                    try {
+                        if (!vizOna || vizOna.length !== fontDades.fftSize) vizOna = new Uint8Array(fontDades.fftSize);
+                        fontDades.getByteTimeDomainData(vizOna);
+                        real = true;
+                    } catch (e) {}
+                }
+                if (!real) {
+                    if (!vizOna) vizOna = new Uint8Array(1024);
+                    Visuals.onaDeLEspectre(freqData, ara, vizOna);
                 }
             }
 
@@ -3010,6 +3036,22 @@
                         ctx.stroke();
                     }
                     ctx.shadowBlur = 0;
+
+                } else if (Visuals.ESTILS.includes(nomViz)) {
+                    // Els clàssics: visuals.js els dibuixa amb el seu propi estat.
+                    const propis = vizVisuals[id] || (vizVisuals[id] = {});
+                    Visuals.dibuixa(nomViz, ctx, {
+                        w, h, petit, ara, bass, banda,
+                        ona: vizOna || ONA_PLANA,
+                        estat: propis[nomViz] || (propis[nomViz] = {}),
+                        creaCanvas: (cw, ch) => {
+                            // Del document de la pàgina: el de la finestra flotant
+                            // mor en tancar-la i la memòria del remolí quedaria en blanc.
+                            const c = document.createElement('canvas');
+                            c.width = cw; c.height = ch;
+                            return c;
+                        }
+                    });
 
                 } else {
                     // Un túnel: cada cop de bombo deixa anar un anell que
@@ -3564,7 +3606,7 @@
         // episodi, així que llegim el començament i tallem la descàrrega tan
         // bon punt la tenim: uns quants kB en comptes de mig mega.
         // ============================================================
-        const VERSIO = '2026-08-22c';
+        const VERSIO = '2026-12-06';
 
         let podDesc = {};
         try { podDesc = JSON.parse(localStorage.getItem('podDesc') || '{}') || {}; } catch (e) {}
@@ -4583,11 +4625,12 @@
                   + 'tira       ' + (vizLive() ? 'viva' : 'plegada') + '\n'
                   + 'errades    ' + apartFallades + (apartUltimError ? '  ' + apartUltimError.slice(0, 46) : '') + '\n'
                   + 'anàlisi    ' + (apart ? ((apart.analitzador ? 'en marxa' : 'obrint')
-                                     + (apart.aac ? ' AAC' : ' MP3')
+                                     + ' ' + (apart.detectedFormat || '?').toUpperCase()
                                      + ' trossos:' + (apart.fets || 0)
                                      + (apart.aacKo ? ' aacKO:' + apart.aacKo : '')
-                                     + ' desfase:' + ((apart.quan || 0) - audioCtx.currentTime).toFixed(1)
-                                     + '/' + endarreriment().toFixed(1) + 's'
+                                     + ' D:' + (apart.D == null ? '?' : apart.D.toFixed(2))
+                                     + ' davant:' + (apart.davant == null ? '?' : apart.davant.toFixed(1)) + 's'
+                                     + (apart.saltats ? ' saltats:' + apart.saltats : '')
                                      + (apart.error ? ' ERROR:' + apart.error : '')) : 'no cal') + '\n'
                   + 'captura    ' + (typeof audio.captureStream === 'function' ? 'sí'
                                    : (typeof audio.mozCaptureStream === 'function' ? 'moz' : 'NO')) + '\n'
@@ -4633,22 +4676,6 @@
         // distingeixen són de les que el navegador no deixa tocar.
         let apartCurtes = 0, apartInutil = '';
 
-        /**
-         * Quants segons de so porta desats el reproductor per davant d'on va.
-         * És el que el separa del directe, i el que hem d'esperar nosaltres per
-         * anar-hi a l'hora.
-         */
-        function endarreriment() {
-            try {
-                const b = audio.buffered;
-                if (b.length) {
-                    const d = b.end(b.length - 1) - audio.currentTime;
-                    if (isFinite(d) && d > 0) return Math.max(0.3, Math.min(8, d));
-                }
-            } catch (e) {}
-            return 1.5;
-        }
-
         /** Porta el descodificador, un sol cop i només on fa falta. */
         function carregaMpg() {
             if (mpgCarregat) return mpgCarregat;
@@ -4681,6 +4708,8 @@
             a.aturat = true;
             if (apart === a) apart = null;
 
+            clearInterval(a.rellotge);
+            a.cua = [];
             try { if (a.avort) a.avort.abort(); } catch (e) {}
             try { if (a.lector) a.lector.cancel(); } catch (e) {}
             try { (a.sons || []).forEach(f => { try { f.stop(); } catch (e) {} try { f.disconnect(); } catch (e) {} }); } catch (e) {}
@@ -4719,7 +4748,10 @@
                      || (candidates && candidates[candIdx]);
             if (!url || url.indexOf('blob:') === 0) return;
 
-            const a = { url, aturat: false, senyal: 0, sons: [], fets: 0, quan: 0 };
+            // `cua`: trossos descodificats que esperen que el reproductor hi
+            // arribi; `tau`: on comença, dins el nostre flux, el pròxim.
+            const a = { url, aturat: false, senyal: 0, sons: [], fets: 0, cua: [], tau: 0, seguent: null,
+                        el: audio, inici: null, D: null };
             a.avort = (typeof AbortController === 'function') ? new AbortController() : null;
             apart = a;
             apartUltimIntent = Date.now();
@@ -4731,6 +4763,7 @@
                 // l'equalitzador d'aquella emissora no apareixia mai més.
                 const rellotge = setTimeout(() => { try { a.avort && a.avort.abort(); } catch (e) {} }, 8000);
                 let res;
+                a.peticio = performance.now();
                 try {
                     res = await fetch(url, a.avort ? { signal: a.avort.signal } : undefined);
                 } finally {
@@ -4755,14 +4788,18 @@
                 a.analitzador.connect(a.silenciador);
                 a.silenciador.connect(audioCtx.destination);
 
-                a.quan = audioCtx.currentTime + endarreriment();
+                // Cada tros espera a la cua fins que el reproductor hi arriba.
+                // Cal tornar-hi a mirar encara que no arribi res: el reproductor
+                // avança sol.
+                a.rellotge = setInterval(() => programaApart(a), 200);
 
                 let cua = new Uint8Array(0);
                 let mod = null;
-                let detectedFormat = null;
+                let format = null;
 
                 while (!a.aturat) {
                     const { done, value } = await a.lector.read();
+                    if (done) a.tallat = true;
                     if (done || a.aturat) break;
                     if (!value || !value.length) continue;
 
@@ -4770,44 +4807,32 @@
                     j.set(cua, 0); j.set(value, cua.length);
                     cua = j;
 
-                    // Detecció robusta del format (AAC vs MP3) per capçalera o bytes de sincronització
-                    if (!detectedFormat && cua.length >= 8) {
-                        const isAdts = (cua[0] === 0xFF && (cua[1] & 0xF0) === 0xF0);
-                        const isId3 = (cua[0] === 0x49 && cua[1] === 0x44 && cua[2] === 0x33);
-                        const isMp3Sync = (cua[0] === 0xFF && (cua[1] & 0xE0) === 0xE0 && !isAdts);
-                        if (isAdts || tipus.indexOf('aac') > -1 || tipus.indexOf('mp4') > -1 || tipus.indexOf('m4a') > -1) {
-                            detectedFormat = 'aac';
-                        } else if (isMp3Sync || isId3 || tipus.indexOf('mpeg') > -1 || tipus.indexOf('mp3') > -1) {
-                            detectedFormat = 'mp3';
-                        } else {
-                            detectedFormat = (tipus.indexOf('aac') > -1) ? 'aac' : 'mp3';
-                        }
-                        a.detectedFormat = detectedFormat;
+                    if (!format) {
+                        format = Sincro.formatDelFlux(tipus, cua);
+                        if (!format) continue;
+                        a.detectedFormat = format;
                     }
 
-                    let buf = null;
-                    if (detectedFormat === 'aac') {
-                        if (cua.length < 32000) continue;
-                        let tall = -1;
-                        for (let i = cua.length - 2; i > 64; i--) {
-                            if (cua[i] === 0xFF && (cua[i + 1] & 0xF0) === 0xF0) { tall = i; break; }
-                        }
-                        if (tall < 0) { if (cua.length > 160000) cua = cua.slice(-24000); continue; }
-                        const tros = cua.slice(0, tall);
-                        cua = cua.slice(tall);
-                        try {
-                            // Còpia aïllada de l'ArrayBuffer per a WebKit / Safari
-                            const trosBuf = tros.buffer.slice(tros.byteOffset, tros.byteOffset + tros.byteLength);
-                            buf = await audioCtx.decodeAudioData(trosBuf);
-                        } catch (e) {
-                            // Aquest tros no s'ha pogut llegir i prou. Abans
-                            // s'omplia amb soroll fabricat a partir del pes dels
-                            // bytes, però allò no és el so: barrejat amb els
-                            // trossos de debò, no hi ha manera de distingir què
-                            // és real. Val més saltar-se'l: la baixada suau de
-                            // les barres ja tapa el buit.
-                            a.aacKo = (a.aacKo || 0) + 1;
-                            continue;
+                    if (format === 'aac') {
+                        // Trossos de mig segon, tallats en fotogrames sencers.
+                        while (!a.aturat) {
+                            const t = Sincro.tallaAdts(cua, 0.5);
+                            cua = t.resta;
+                            if (!t.tros) break;
+                            let buf = null;
+                            try {
+                                // Còpia aïllada de l'ArrayBuffer per a WebKit / Safari
+                                buf = await audioCtx.decodeAudioData(t.tros.buffer.slice(t.tros.byteOffset, t.tros.byteOffset + t.tros.byteLength));
+                            } catch (e) {
+                                // Aquest tros no s'ha pogut llegir i prou. Abans
+                                // s'omplia amb soroll fabricat a partir del pes dels
+                                // bytes, però allò no és el so. Val més saltar-se'l:
+                                // la baixada suau de les barres ja tapa el buit. El
+                                // temps sí que compta, perquè els següents caiguin
+                                // on toca.
+                                a.aacKo = (a.aacKo || 0) + 1;
+                            }
+                            afegeixApart(a, buf, t.durada);
                         }
                     } else {
                         if (!a.dec) {
@@ -4823,30 +4848,14 @@
                             const r = await a.dec.decode(toDecode);
                             if (a.aturat) break;
                             if (r && r.samplesDecoded) {
-                                buf = audioCtx.createBuffer(r.channelData.length, r.samplesDecoded, r.sampleRate);
+                                const buf = audioCtx.createBuffer(r.channelData.length, r.samplesDecoded, r.sampleRate);
                                 for (let c = 0; c < r.channelData.length; c++) buf.copyToChannel(r.channelData[c], c);
+                                afegeixApart(a, buf, buf.duration);
                             }
                         } catch (e) {
                             // Ignora errors de fotograma incomplet
                         }
                     }
-
-                    if (a.aturat || !buf) continue;
-
-                    a.desfase = a.quan - audioCtx.currentTime;
-                    if (a.desfase > endarreriment() + 0.35) { a.sobrer = (a.sobrer || 0) + 1; continue; }
-
-                    const font = audioCtx.createBufferSource();
-                    font.buffer = buf;
-                    font.connect(a.analitzador);
-                    if (a.quan < audioCtx.currentTime) a.quan = audioCtx.currentTime + 0.05;
-                    font.start(a.quan);
-                    a.quan += buf.duration;
-
-                    a.sons.push(font);
-                    if (a.sons.length > 40) a.sons = a.sons.slice(-20);
-                    a.fets++;
-                    a.senyal = Date.now();
                 }
             } catch (e) {
                 a.error = (e && e.message) || String(e);
@@ -4857,10 +4866,61 @@
             // El servidor ens ha tallat de seguida: si passa dues vegades
             // seguides amb la mateixa emissora, no hi ha res a fer i deixem
             // d'insistir, que si no la tira pampalluguejava cada sis segons.
-            if (a.fets > 0 && a.fets < 8) {
+            // Només si ens ha tallat ell: si l'hem aturat nosaltres (canvi
+            // d'emissora, reconnexió) no és culpa del servidor.
+            if (a.tallat && a.fets > 0 && a.fets < 8) {
                 if (++apartCurtes >= 2 && currentStation) apartInutil = currentStation.stationuuid;
             } else if (a.fets >= 8) apartCurtes = 0;
             aturaApart(a);
+        }
+
+        /** Un tros descodificat més (o un que no s'ha pogut llegir: buf null). */
+        function afegeixApart(a, buf, durada) {
+            if (a.aturat) return;
+            if (buf) { a.cua.push({ tau: a.tau, buf }); a.fets++; a.senyal = Date.now(); }
+            a.tau += durada;
+            // Més d'un minut per davant no és normal; no ho acumulem.
+            while (a.cua.length > 1 && a.tau - a.cua[0].tau > 60) a.cua.shift();
+            programaApart(a);
+        }
+
+        /**
+         * Posa al rellotge d'àudio els trossos que el reproductor està a punt
+         * de sonar, i només aquests: si s'encalla o es para, no n'hi ha cap
+         * de programat gaire més enllà i les barres no corren soles.
+         */
+        function programaApart(a) {
+            if (a.aturat || !audioCtx) return;
+            const el = a.el;
+            // S'ha reconnectat: el seu segon 0 ja és un altre i els comptes no valen.
+            if (el !== audio || (a.inici != null && el.iniciCarrega !== a.inici)) { aturaApart(a); return; }
+            if (a.D == null) {
+                // Si encara no tenia les dades de l'emissora quan vam començar,
+                // el comptem quan les tingui.
+                a.inici = el.iniciCarrega;
+                const inici = Sincro.iniciReproductor({ apple: esApple, loadstart: el.iniciCarrega, loadedmetadata: el.metaCarrega });
+                a.D = Sincro.desfaseInicial({ iniciReproductor: inici, peticio: a.peticio, avanc: esApple ? Sincro.AVANC_APPLE : 0 });
+                if (a.D == null) return;
+            }
+            if (el.paused || el.readyState < 3) return;
+            const ara = audioCtx.currentTime, ct = el.currentTime, rate = el.playbackRate || 1;
+            while (a.cua.length) {
+                const t = a.cua[0];
+                const pla = Sincro.quanSona({ tau: t.tau, dur: t.buf.duration, D: a.D, ct, ara, rate, seguent: a.seguent });
+                if (!pla) { a.cua.shift(); a.saltats = (a.saltats || 0) + 1; continue; }
+                if (pla.quan > ara + 0.6) break;
+                a.cua.shift();
+                const font = audioCtx.createBufferSource();
+                font.buffer = t.buf;
+                font.playbackRate.value = rate;
+                font.connect(a.analitzador);
+                font.start(pla.quan, pla.offset);
+                a.seguent = pla.fi;
+                a.sons.push(font);
+                if (a.sons.length > 40) a.sons = a.sons.slice(-20);
+            }
+            // Per al diagnòstic: quant porta el nostre flux per davant del que sona.
+            a.davant = a.tau + a.D - ct;
         }
 
         function reparaAnalitzador() {
@@ -6186,7 +6246,8 @@
                     res = tr ? { cru: (tr.artista ? tr.artista + ' - ' : '') + tr.titol, portada: tr.portada } : null;
                 } else if (statusPossible()) {
                     const r = await fetch(origen + '/status-json.xsl', { cache: 'no-store' });
-                    const tit = Directe.llegeixStatusJson(await r.json(), url);
+                    // En bytes: hi ha servidors que l'envien en latin1 (directe.js ho arregla).
+                    const tit = Directe.llegeixStatusBytes(new Uint8Array(await r.arrayBuffer()), url);
                     if (tit) res = { cru: tit };
                     else senseStatus.add(origen);
                 }
@@ -6392,6 +6453,11 @@
 
         function attachAudioListeners(el) {
         vigilaAirPlay(el);
+        // Quan obre cada connexió: l'anàlisi a part hi mesura quant va per
+        // darrere el que sona respecte del que rep. Cada motor ho diu amb un
+        // avís diferent (sincro.js, iniciReproductor), i en guardem tots dos.
+        el.addEventListener('loadstart', () => { el.iniciCarrega = performance.now(); el.metaCarrega = null; });
+        el.addEventListener('loadedmetadata', () => { el.metaCarrega = performance.now(); });
         // Quan sabem quant dura, ja el podem deixar on el vam deixar.
         el.addEventListener('loadedmetadata', () => { reprenOnAnava(); aplicaVelocitat(); });
         el.addEventListener('timeupdate', () => {

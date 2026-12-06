@@ -80,3 +80,36 @@ test('portada de Apple a 600 px', () => {
   assert.equal(Directe.urlPortada({ results: [] }), null);
   assert.equal(Directe.urlPortada(null), null);
 });
+
+// ---------- Accents malmesos ----------
+// Servidors reals (6-12-2026): Digital Hits FM envia «L'EstaciÃ³» (UTF-8 codificat dues
+// vegades) i els d'enacast envien el status-json en latin1 («R�dio Celr�» llegit com a UTF-8).
+
+test('el texto codificado dos veces se repara; el que ya está bien no se toca', () => {
+  assert.equal(Directe.arreglaText("L'EstaciÃ³ Dance de Catalunya"), "L'Estació Dance de Catalunya");
+  assert.equal(Directe.arreglaText('RÃ dio Malva'), 'Ràdio Malva');
+  assert.equal(Directe.arreglaText('Lâ€™amor de canÃ§Ã³'), 'L’amor de cançó');
+  for (const bo of ["L'Estació Dance de Catalunya", 'Beyoncé – Halo', 'São Paulo', 'Ràdio Ãrea', 'Ã', ''])
+    assert.equal(Directe.arreglaText(bo), bo);
+});
+
+test('el título de la canción sale con los acentos bien', () => {
+  const c = Directe.parteixTitol("Digital Hits FM - L'EstaciÃ³ Dance de Catalunya", 'Digital Hits FM');
+  assert.equal(c.titol, "L'Estació Dance de Catalunya");
+});
+
+test('status-json en latin1: el título se lee con sus acentos', () => {
+  const doc = t => JSON.stringify({ icestats: { source: [{ listenurl: 'http://e.example:8000/celra', title: t }] } });
+  const latin1 = new Uint8Array(Buffer.from(doc('Ràdio Celrà - Cançó de bressol'), 'latin1'));
+  assert.equal(Directe.llegeixStatusBytes(latin1, 'https://e.example:8000/celra'), 'Ràdio Celrà - Cançó de bressol');
+  const utf8 = new Uint8Array(Buffer.from(doc('Ràdio Celrà - Cançó de bressol'), 'utf8'));
+  assert.equal(Directe.llegeixStatusBytes(utf8, 'https://e.example:8000/celra'), 'Ràdio Celrà - Cançó de bressol');
+});
+
+test('status-json mezclado: nuestra fuente en UTF-8 y otra en latin1', () => {
+  const nostra = Buffer.from('{"icestats":{"source":[{"listenurl":"http://m.example/a","title":"Estació - Cançó"},', 'utf8');
+  const altra = Buffer.from('{"listenurl":"http://m.example/b","title":"Ràdio la Selva"}]}}', 'latin1');
+  const b = new Uint8Array(Buffer.concat([nostra, altra]));
+  assert.equal(Directe.llegeixStatusBytes(b, 'https://m.example/a'), 'Estació - Cançó');
+  assert.equal(Directe.llegeixStatusBytes(b, 'https://m.example/b'), 'Ràdio la Selva');
+});
