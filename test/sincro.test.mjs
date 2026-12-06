@@ -74,6 +74,17 @@ test('si en medio del AAC hay basura, corta lo bueno de antes y luego se recuper
   assert.equal(r2.tros.length, 22 * 300, 'i després continua amb els bons');
 });
 
+test('al final de un segmento HLS, lo que queda también sale aunque no llegue a medio segundo', () => {
+  // Un segment no continua: si s'esperés més so, cada deu segons es
+  // perdria el darrer mig segon i les barres s'aturarien.
+  const r = Sincro.tallaAdts(repeteix(() => adts(), 5), 0.5, true);
+  assert.equal(r.tros.length, 5 * 300);
+  assert.ok(Math.abs(r.durada - 5 * 1024 / 44100) < 1e-9);
+  assert.equal(r.resta.length, 0);
+  assert.equal(Sincro.tallaAdts(new Uint8Array(0), 0.5, true).tros, null, 'sense res, res');
+  assert.equal(Sincro.tallaAdts(repeteix(() => adts(), 5), 0.5).tros, null, 'en directe sí que s\'espera');
+});
+
 test('el AAC a 22 kHz (HE-AAC) cuenta el doble por fotograma', () => {
   const r = Sincro.tallaAdts(repeteix(() => adts(300, 7), 30), 0.5);
   assert.ok(Math.abs(r.durada - 11 * 1024 / 22050) < 1e-9, `durada ${r.durada}`);
@@ -127,6 +138,69 @@ test('a velocidad doble el trozo llega antes y dura la mitad', () => {
   assert.deepEqual(Sincro.quanSona({ tau: 2, dur: 0.5, D: 1.5, ct: 2.5, ara: 10, rate: 2 }), { quan: 10.5, offset: 0, fi: 10.75 });
 });
 
+// ---------- HLS (StreamTheWorld a Safari) ----------
+
+const LLISTA = '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:10\n#EXT-X-MEDIA-SEQUENCE:3\n'
+  + '#EXTINF:9.98458,Paulina Rubio - Ni una sola palabra\n3.aac\n#EXTINF:9.93800,\n4.aac\n';
+const BASE = 'https://1.live.streamtheworld.com/LOS40_CLASSICAAC/HLS/abc/0/playlist.m3u8';
+
+test('una lista HLS: cada segmento con su número, su duración y su dirección entera', () => {
+  const l = Sincro.llegeixLlista(LLISTA, BASE);
+  assert.deepEqual(l.variants, []);
+  assert.deepEqual(l.segs, [
+    { seq: 3, dur: 9.98458, uri: 'https://1.live.streamtheworld.com/LOS40_CLASSICAAC/HLS/abc/0/3.aac' },
+    { seq: 4, dur: 9.938, uri: 'https://1.live.streamtheworld.com/LOS40_CLASSICAAC/HLS/abc/0/4.aac' }]);
+  assert.equal(l.objectiu, 10);
+});
+
+test('una lista maestra da las variantes, y lo que no es HLS no es nada', () => {
+  const m = '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-STREAM-INF:BANDWIDTH=56000,CODECS="mp4a.40.5"\nhttps://2.live.streamtheworld.com:443/X/HLS/s1/0/playlist.m3u8\n';
+  const l = Sincro.llegeixLlista(m, 'https://playerservices.streamtheworld.com/api/livestream-redirect/X.m3u8');
+  assert.deepEqual(l.variants, ['https://2.live.streamtheworld.com/X/HLS/s1/0/playlist.m3u8']);
+  assert.deepEqual(l.segs, []);
+  assert.equal(Sincro.llegeixLlista('<html>410 Gone</html>', BASE), null);
+  assert.equal(Sincro.llegeixLlista('', BASE), null);
+});
+
+// Etiqueta ID3 (v2.4) amb el PRIV d'Apple que diu el PTS del segment.
+function id3(pts) {
+  const owner = new TextEncoder().encode('com.apple.streaming.transportStreamTimestamp\0');
+  const dades = new Uint8Array(8);
+  dades[3] = Math.floor(pts / 2 ** 32) & 1;
+  new DataView(dades.buffer).setUint32(4, pts % 2 ** 32);
+  const cos = junta(new TextEncoder().encode('PRIV'), new Uint8Array([0, 0, 0, owner.length + 8, 0, 0]), owner, dades,
+    new TextEncoder().encode('TIT2'), new Uint8Array([0, 0, 0, 3, 0, 0, 3, 0x41, 0x42]));
+  const n = cos.length;
+  return junta(new Uint8Array([0x49, 0x44, 0x33, 4, 0, 0, (n >> 21) & 127, (n >> 14) & 127, (n >> 7) & 127, n & 127]), cos);
+}
+
+test('cada segmento dice al principio, en su ID3, en qué punto del reloj del reproductor empieza', () => {
+  const r = Sincro.treuId3(junta(id3(1797224), repeteix(() => adts(), 3)));
+  assert.ok(Math.abs(r.pts - 1797224 / 90000) < 1e-9, `pts ${r.pts}`);
+  assert.equal(r.cos.length, 900);
+  assert.equal(r.cos[0], 0xFF);
+  // 33 bits: el bit de dalt també compta.
+  assert.ok(Math.abs(Sincro.treuId3(id3(2 ** 32 + 90000)).pts - (2 ** 32 + 90000) / 90000) < 1e-9);
+});
+
+test('sin ID3 no hay PTS, y el sonido queda igual', () => {
+  const b = repeteix(() => adts(), 2);
+  const r = Sincro.treuId3(b);
+  assert.equal(r.pts, null);
+  assert.equal(r.cos.length, b.length);
+});
+
+test('el ancla sale de la mayoría: cuando la lista cambia, el reproductor tarda un poco y una lectura sale un segmento desviada', () => {
+  // Mesurat a WebKit: PTS del primer segment de la nostra llista − on comença
+  // el que el reproductor deixa buscar. 19,97 s sempre, menys un instant a
+  // cada canvi de llista, que surt un segment (9,98 s) més.
+  assert.ok(Math.abs(Sincro.ancoraHls([19.969, 19.974, 29.954, 19.968, 19.973]) - 19.971) < 0.003);
+  assert.equal(Sincro.ancoraHls([19.969]), null, 'una lectura sola encara no és prou');
+  assert.equal(Sincro.ancoraHls([19.969, 29.954]), null, 'empat: no se sap');
+  assert.equal(Sincro.ancoraHls([19.969, 29.954], 19.97), 19.97, 'si no és clar, es manté la que hi havia');
+  assert.equal(Sincro.ancoraHls([], 19.97), 19.97);
+});
+
 // ---------- A la pàgina ----------
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -166,4 +240,27 @@ test('el reproductor apunta los dos avisos de cada conexión, y la página elige
 test('si el reproductor aún no tiene los datos, el desfase se calcula cuando lleguen', () => {
   const p = cos('programaApart');
   assert.match(p, /Sincro\.desfaseInicial\(/);
+});
+
+test('en Apple, StreamTheWorld se prueba primero en HLS', () => {
+  const c = cos('streamCandidates');
+  assert.match(c, /esApple/);
+  assert.match(c, /Salut\.hlsStw\(/);
+});
+
+test('la sesión HLS de StreamTheWorld la abre la página y el reproductor suena la misma que se analiza', () => {
+  // Cada sessió de Triton té el seu propi rellotge: si l'anàlisi n'obrís una
+  // altra, no hi hauria manera de saber on és el reproductor.
+  const l = cos('loadCandidate');
+  assert.match(l, /Sincro\.llegeixLlista\(/);
+  assert.match(l, /\.variants\[0\]/);
+});
+
+test('el análisis aparte de una lista HLS va por segmentos y se ancla al reproductor', () => {
+  assert.match(cos('analitzaApart'), /analitzaHls\(/);
+  const h = cos('analitzaHls');
+  for (const f of ['llegeixLlista', 'treuId3', 'ancoraHls', 'tallaAdts']) assert.match(h, new RegExp('Sincro\\.' + f + '\\('));
+  assert.match(h, /seekable\.start\(0\)/);
+  // Una llista mestra (no és la que sona) no es pot ancorar: no s'hi insisteix.
+  assert.match(h, /apartInutil =/);
 });

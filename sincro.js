@@ -80,9 +80,10 @@
      * mínim `minSegons`. Abans es tallava cada 32 kB: a 32 kbps, trossos de
      * vuit segons que arribaven tard. Retorna { tros, resta, durada }: `tros`
      * és null si encara no n'hi ha prou, i `resta` comença sempre en un
-     * fotograma (el que hi hagi abans d'un fotograma sencer no és so).
+     * fotograma (el que hi hagi abans d'un fotograma sencer no és so). Amb
+     * `final` (un tros d'HLS, que no continua) el que queda surt igualment.
      */
-    function tallaAdts(b, minSegons) {
+    function tallaAdts(b, minSegons, final = false) {
         // El primer fotograma: un que en tingui un altre just darrere (o que
         // encara no hi hagi prou bytes per veure'l).
         let i = 0;
@@ -104,6 +105,7 @@
             i += len;
             if (durada >= minSegons) return { tros: b.slice(inici, i), resta: b.slice(i), durada };
         }
+        if (final && durada) return { tros: b.slice(inici, i), resta: b.slice(i), durada };
         return { tros: null, resta: b.slice(inici), durada: 0 };
     }
 
@@ -160,7 +162,82 @@
         return { quan: ara, offset: (ara - quan) * rate, fi };
     }
 
-    const Sincro = { formatDelFlux, tallaAdts, iniciReproductor, desfaseInicial, quanSona, AVANC_APPLE };
+    // ---------- HLS: StreamTheWorld a Safari ----------
+    //
+    // A Safari, les emissores de StreamTheWorld sonen en HLS (salut.js,
+    // hlsStw). Cada sessió de Triton té el seu propi rellotge: el PTS del
+    // primer tros és 0 i els talls no coincideixen amb els d'una altra
+    // sessió. Per això l'anàlisi llegeix la mateixa sessió que sona. El
+    // reproductor (mesurat a WebKit) compta el temps amb aquests PTS, des del
+    // primer tros de la primera llista que va llegir: el seu segon de cada
+    // tros és el PTS menys una àncora fixa.
+
+    /**
+     * Llegeix una llista HLS. Una mestra dona `variants`; una de trossos,
+     * `segs` amb { seq, dur, uri }. null si no és una llista.
+     */
+    function llegeixLlista(text, base) {
+        const ll = String(text || '').split(/\r?\n/).map(s => s.trim());
+        if (ll[0] !== '#EXTM3U') return null;
+        let seq = 0, dur = null, variant = false, objectiu = null;
+        const variants = [], segs = [];
+        for (const l of ll) {
+            if (l.startsWith('#EXT-X-MEDIA-SEQUENCE:')) seq = parseInt(l.slice(22), 10) || 0;
+            else if (l.startsWith('#EXT-X-TARGETDURATION:')) objectiu = parseFloat(l.slice(22));
+            else if (l.startsWith('#EXTINF:')) dur = parseFloat(l.slice(8));
+            else if (l.startsWith('#EXT-X-STREAM-INF')) variant = true;
+            else if (l && !l.startsWith('#')) {
+                const uri = new URL(l, base).href;
+                if (variant) { variants.push(uri); variant = false; }
+                else { segs.push({ seq: seq + segs.length, dur, uri }); dur = null; }
+            }
+        }
+        return { variants, segs, objectiu };
+    }
+
+    const PRIV_PTS = 'com.apple.streaming.transportStreamTimestamp\0';
+
+    /**
+     * Treu les etiquetes ID3 del començament d'un tros i en llegeix el PTS
+     * (on comença, en segons del rellotge del reproductor). { pts|null, cos }.
+     */
+    function treuId3(b) {
+        let i = 0, pts = null;
+        while (i + 10 <= b.length && b[i] === 0x49 && b[i + 1] === 0x44 && b[i + 2] === 0x33) {
+            const n = ((b[i + 6] & 127) << 21) | ((b[i + 7] & 127) << 14) | ((b[i + 8] & 127) << 7) | (b[i + 9] & 127);
+            const fi = Math.min(b.length, i + 10 + n);
+            for (let k = i + 10; pts == null && k + PRIV_PTS.length + 8 <= fi; k++) {
+                let j = 0;
+                while (j < PRIV_PTS.length && b[k + j] === PRIV_PTS.charCodeAt(j)) j++;
+                if (j < PRIV_PTS.length) continue;
+                const d = k + j;
+                pts = ((b[d + 3] & 1) * 2 ** 32 + b[d + 4] * 2 ** 24 + ((b[d + 5] << 16) | (b[d + 6] << 8) | b[d + 7])) / 90000;
+            }
+            i = fi + ((b[i + 5] & 0x10) ? 10 : 0);       // amb peu, deu bytes més
+        }
+        return { pts, cos: b.subarray(i) };
+    }
+
+    /**
+     * L'àncora: cada lectura és PTS del primer tros de la nostra llista menys
+     * on comença el que el reproductor deixa buscar (seekable). Quan la llista
+     * canvia, el reproductor ho veu un o dos segons més tard i aquella lectura
+     * surt un tros desviada: mana la majoria. Si no n'hi ha (una sola lectura,
+     * un empat), es manté l'`anterior`.
+     */
+    function ancoraHls(lectures, anterior = null) {
+        const grups = [];
+        for (const v of lectures) {
+            const g = grups.find(x => Math.abs(x.v - v) < 0.05);
+            if (g) { g.s += v; g.n++; g.v = g.s / g.n; } else grups.push({ v, s: v, n: 1 });
+        }
+        grups.sort((x, y) => y.n - x.n);
+        if (!grups.length || grups[0].n < 2 || (grups[1] && grups[1].n === grups[0].n)) return anterior;
+        return grups[0].v;
+    }
+
+    const Sincro = { formatDelFlux, tallaAdts, iniciReproductor, desfaseInicial, quanSona, AVANC_APPLE,
+                     llegeixLlista, treuId3, ancoraHls };
 
     root.Sincro = Sincro;
     if (typeof module === 'object' && module.exports) module.exports = Sincro;

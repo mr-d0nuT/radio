@@ -1226,6 +1226,12 @@
             const u = station.url_resolved;
             const https = /^http:/i.test(u) ? 'https:' + u.slice(5) : u;
             const list = [];
+            // StreamTheWorld a Safari i l'iPhone: primer en HLS. El flux de
+            // sempre, Triton només els en deixa sonar dos segons i talla
+            // (salut.js, hlsStw). Si aquella emissora no en té, es passa a la
+            // següent.
+            const hlsApple = esApple && Salut.hlsStw(u);
+            if (hlsApple) list.push(hlsApple);
             // StreamTheWorld: el redirector sempre dona un servidor viu.
             const stw = Salut.redireccioStw(u);
             if (stw) list.push(stw);
@@ -4727,6 +4733,15 @@
             apart = a;
             apartUltimIntent = Date.now();
 
+            // Una llista HLS no és un flux: va per trossos (analitzaHls).
+            if (/\.m3u8(?:[?#]|$)/i.test(url)) {
+                try { await analitzaHls(a); }
+                catch (e) { a.error = (e && e.message) || String(e); apartUltimError = a.error; }
+                if (!a.fets) apartFallades++; else { apartFallades = 0; apartUltimError = ''; }
+                aturaApart(a);
+                return;
+            }
+
             try {
                 // Amb temps màxim. Hi ha servidors —els de streamtheworld, per
                 // exemple— on aquesta petició es pot quedar penjada per sempre
@@ -4747,22 +4762,7 @@
                 const tipus = (res.headers.get('content-type') || '').toLowerCase();
                 a.tipus = tipus || '?';
 
-                a.analitzador = audioCtx.createAnalyser();
-                a.analitzador.fftSize = 1024;
-                a.analitzador.smoothingTimeConstant = 0.3;
-
-                // En Safari/WebKit, per forçar el motor d'àudio a processar el graf
-                // i omplir les dades FFT, cal connectar l'analitzador a destination
-                // mitjançant un silenciador (GainNode a 0) que no produeix so perceptible.
-                a.silenciador = audioCtx.createGain();
-                a.silenciador.gain.value = 0;
-                a.analitzador.connect(a.silenciador);
-                a.silenciador.connect(audioCtx.destination);
-
-                // Cada tros espera a la cua fins que el reproductor hi arriba.
-                // Cal tornar-hi a mirar encara que no arribi res: el reproductor
-                // avança sol.
-                a.rellotge = setInterval(() => programaApart(a), 200);
+                preparaApart(a);
 
                 let cua = new Uint8Array(0);
                 let mod = null;
@@ -4845,9 +4845,120 @@
             aturaApart(a);
         }
 
-        /** Un tros descodificat més (o un que no s'ha pogut llegir: buf null). */
-        function afegeixApart(a, buf, durada) {
+        /** L'analitzador mut on va a parar el que descodifiquem, i el rellotge que ho programa. */
+        function preparaApart(a) {
+            a.analitzador = audioCtx.createAnalyser();
+            a.analitzador.fftSize = 1024;
+            a.analitzador.smoothingTimeConstant = 0.3;
+
+            // En Safari/WebKit, per forçar el motor d'àudio a processar el graf
+            // i omplir les dades FFT, cal connectar l'analitzador a destination
+            // mitjançant un silenciador (GainNode a 0) que no produeix so perceptible.
+            a.silenciador = audioCtx.createGain();
+            a.silenciador.gain.value = 0;
+            a.analitzador.connect(a.silenciador);
+            a.silenciador.connect(audioCtx.destination);
+
+            // Cada tros espera a la cua fins que el reproductor hi arriba.
+            // Cal tornar-hi a mirar encara que no arribi res: el reproductor
+            // avança sol.
+            a.rellotge = setInterval(() => programaApart(a), 200);
+        }
+
+        /**
+         * L'anàlisi a part d'una llista HLS: StreamTheWorld a Safari, que hi
+         * sona perquè el flux de sempre Triton només els en deixa dos segons.
+         * El reproductor sona una variant que hem obert nosaltres
+         * (loadCandidate), i aquí en llegim la mateixa sessió: cada sessió té
+         * el seu rellotge. Cada tros porta al començament el seu PTS, que és
+         * el rellotge del reproductor llevat d'una àncora fixa; l'àncora la
+         * dona on comença el que el reproductor deixa buscar (sincro.js).
+         * Només es baixa el que sona i es descodifica el que és a punt de sonar.
+         */
+        async function analitzaHls(a) {
+            const el = a.el;
+            a.detectedFormat = 'hls';
+            // El segon de cada tros ja és el del reproductor: no hi ha desfase,
+            // només l'avanç del so de Safari sobre el seu currentTime.
+            a.D = esApple ? -Sincro.AVANC_APPLE : 0;
+            a.inici = el.iniciCarrega;
+            const senyal = a.avort ? { signal: a.avort.signal } : undefined;
+            const trossos = new Map();      // seq → { pts, cos, fet }
+            const lectures = [];
+            let ancora = null, preparat = false;
+            const inutil = () => { if (currentStation) apartInutil = currentStation.stationuuid; };
+
+            while (!a.aturat) {
+                const r = await fetch(a.url, senyal);
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                const l = Sincro.llegeixLlista(await r.text(), r.url);
+                if (a.aturat) return;
+                // Una llista mestra no és la que sona: el reproductor n'ha
+                // triat una variant pel seu compte, potser amb un altre
+                // rellotge, i no hi ha manera d'ancorar-s'hi. No s'hi insisteix.
+                if (!l || !l.segs.length) { inutil(); return; }
+                if (!preparat) { preparaApart(a); preparat = true; }
+
+                for (const s of l.segs) {
+                    if (trossos.has(s.seq)) continue;
+                    const rs = await fetch(s.uri, senyal);
+                    if (!rs.ok) throw new Error('HTTP ' + rs.status);
+                    const { pts, cos } = Sincro.treuId3(new Uint8Array(await rs.arrayBuffer()));
+                    if (a.aturat) return;
+                    // Sense PTS no sabem on cau; sense AAC no el sabem llegir.
+                    if (pts == null || !Sincro.tallaAdts(cos, 0, true).tros) { inutil(); return; }
+                    trossos.set(s.seq, { pts, cos, fet: false });
+                }
+                for (const seq of [...trossos.keys()]) if (seq < l.segs[0].seq - 1) trossos.delete(seq);
+
+                // L'àncora: on va el primer tros de la llista, segons el reproductor.
+                const primer = trossos.get(l.segs[0].seq);
+                if (primer && el.seekable && el.seekable.length) {
+                    lectures.push(primer.pts - el.seekable.start(0));
+                    if (lectures.length > 6) lectures.shift();
+                    const nova = Sincro.ancoraHls(lectures, ancora);
+                    if (nova != null && ancora != null && Math.abs(nova - ancora) > 0.5) {
+                        // S'ha corregit: el que hi havia a la cua anava mal posat.
+                        a.cua = []; a.seguent = null;
+                        trossos.forEach(x => { x.fet = false; });
+                    }
+                    ancora = a.ancora = nova;
+                }
+
+                // Els trossos que el reproductor és a punt de sonar, a mig segon.
+                if (ancora != null) {
+                    const ct = el.currentTime;
+                    for (const seq of [...trossos.keys()].sort((x, y) => x - y)) {
+                        const x = trossos.get(seq), ini = x.pts - ancora;
+                        if (x.fet || ini > ct + 12) continue;
+                        x.fet = true;
+                        let resta = x.cos, pos = ini;
+                        while (!a.aturat) {
+                            const t = Sincro.tallaAdts(resta, 0.5, true);
+                            resta = t.resta;
+                            if (!t.tros) break;
+                            let buf = null;
+                            if (pos + t.durada > ct - 0.5) {      // el que ja ha sonat, ni es descodifica
+                                try {
+                                    buf = await audioCtx.decodeAudioData(t.tros.buffer.slice(t.tros.byteOffset, t.tros.byteOffset + t.tros.byteLength));
+                                } catch (e) { a.aacKo = (a.aacKo || 0) + 1; }
+                            }
+                            afegeixApart(a, buf, t.durada, pos);
+                            pos += t.durada;
+                        }
+                    }
+                }
+                await new Promise(r => setTimeout(r, 1500));
+            }
+        }
+
+        /**
+         * Un tros descodificat més (o un que no s'ha pogut llegir: buf null).
+         * `tau`, si se sap, és on comença; si no, va darrere de l'anterior.
+         */
+        function afegeixApart(a, buf, durada, tau) {
             if (a.aturat) return;
+            if (tau != null) a.tau = tau;
             if (buf) { a.cua.push({ tau: a.tau, buf }); a.fets++; a.senyal = Date.now(); }
             a.tau += durada;
             // Més d'un minut per davant no és normal; no ho acumulem.
@@ -4906,8 +5017,11 @@
         const esApple = /iP(hone|ad|od)/.test(navigator.userAgent)
             || (/Safari\//.test(navigator.userAgent) && !/Chrome|Chromium|CriOS|Edg|Firefox|FxiOS|Android/.test(navigator.userAgent));
 
+        let tornCand = 0;   // cada càrrega nova deixa sense efecte el que en quedés per arribar
+
         function loadCandidate() {
             if (desti) return;
+            tornCand++;
             if (hls) { hls.destroy(); hls = null; }
             clearCandTimer();
             const url = candidates[candIdx];
@@ -4942,6 +5056,23 @@
                     hls.on(Hls.Events.FRAG_PARSING_METADATA, (_, d) => {
                         (d.samples || []).forEach(m => { const x = Directe.llegeixId3(m.data); if (x) posaCanco(x); });
                     });
+                } else if (/streamtheworld\.com\/api\/livestream-redirect\/[^?#]*\.m3u8/i.test(url)) {
+                    // StreamTheWorld: la sessió l'obrim nosaltres i el
+                    // reproductor sona la variant d'aquesta sessió. Cada sessió
+                    // té el seu propi rellotge, i així l'anàlisi a part pot
+                    // llegir la mateixa que sona (sincro.js).
+                    const torn = tornCand, el = audio;
+                    fetch(url)
+                        .then(r => r.ok ? r.text().then(t => Sincro.llegeixLlista(t, r.url)) : null)
+                        .catch(() => null)
+                        .then(l => {
+                            if (torn !== tornCand || el !== audio || desti) return;
+                            const v = l && l.variants[0];
+                            // Aquesta emissora no té HLS (403): la candidata següent.
+                            if (!v) { candMode = 1; nextCandidate(); return; }
+                            el.src = v;
+                            if (candAutoplay) el.play().catch(e => console.warn('play err:', e));
+                        });
                 } else {
                     audio.src = url;
                     if (candAutoplay) audio.play().catch(e => console.warn('play err:', e));

@@ -30,6 +30,28 @@ test('StreamTheWorld: lo que no es un servidor numerado no se toca', () => {
   assert.equal(S.redireccioStw(undefined), null);
 });
 
+test('StreamTheWorld en Safari: la misma emisora en HLS, que es la que no corta', () => {
+  // Triton només deixa baixar 32 KB (dos segons) al reproductor de Safari, i
+  // l'HLS només aguanta amb el tdsdk del seu reproductor. L'HLS el fa el
+  // punt en AAC de la mateixa emissora.
+  const R = 'https://playerservices.streamtheworld.com/api/livestream-redirect/';
+  const Q = '.m3u8?tdsdk=js-2.9';
+  assert.equal(S.hlsStw(R + 'LOS40_CLASSIC.mp3'), R + 'LOS40_CLASSICAAC' + Q);
+  assert.equal(S.hlsStw(R + 'LOS40_DANCE_SC'), R + 'LOS40_DANCEAAC' + Q);
+  assert.equal(S.hlsStw('https://20103.live.streamtheworld.com/LOS40_SC'), R + 'LOS40AAC' + Q);
+  assert.equal(S.hlsStw('http://27833.live.streamtheworld.com/RADIOLEAAC_SC'), R + 'RADIOLEAAC' + Q);
+  assert.equal(S.hlsStw('https://27953.live.streamtheworld.com/CADENASER_ALT1AAC.aac'), R + 'CADENASER_ALT1AAC' + Q);
+  assert.equal(S.hlsStw('https://28563.live.streamtheworld.com/OC_MURCIAAAC/HLS/playlist.m3u8?dist=x'), R + 'OC_MURCIAAAC' + Q);
+  assert.equal(S.hlsStw('https://1.live.streamtheworld.com:3690/CADENASER'), R + 'CADENASERAAC' + Q);
+});
+
+test('StreamTheWorld en Safari: lo que no es de StreamTheWorld no tiene HLS de recambio', () => {
+  assert.equal(S.hlsStw('https://icecast.example.com/stream.mp3'), null);
+  assert.equal(S.hlsStw('https://example.com/streamtheworld.com/LOS40.mp3'), null);
+  assert.equal(S.hlsStw(''), null);
+  assert.equal(S.hlsStw(undefined), null);
+});
+
 // ---------- Registre ----------
 
 test('una emisora nueva se prueba; una buena, al cabo de un día', () => {

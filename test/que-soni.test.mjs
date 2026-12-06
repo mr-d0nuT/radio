@@ -20,13 +20,22 @@ test('salut.js se carga antes que el código de la página', () => {
 });
 
 test('StreamTheWorld: primero el redirector, luego lo que dice Radio Browser', () => {
-  const streamCandidates = new Function('Salut', 'ENACAST_DIRECT', 'needsWorkaround',
-    cos('streamCandidates') + '; return streamCandidates;')(Salut, {}, () => false);
+  const amb = apple => new Function('Salut', 'ENACAST_DIRECT', 'needsWorkaround', 'esApple',
+    cos('streamCandidates') + '; return streamCandidates;')(Salut, {}, () => false, apple);
+  const streamCandidates = amb(false);
   assert.deepEqual(streamCandidates({ url_resolved: 'https://20103.live.streamtheworld.com/LOS40_SC' }), [
     'https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40_SC',
     'https://20103.live.streamtheworld.com/LOS40_SC'
   ]);
   assert.deepEqual(streamCandidates({ url_resolved: 'https://icecast.example.com/s' }), ['https://icecast.example.com/s']);
+  // A Safari i l'iPhone, abans que res la mateixa emissora en HLS: el flux
+  // de sempre, Triton només els en deixa sonar dos segons.
+  assert.deepEqual(amb(true)({ url_resolved: 'https://20103.live.streamtheworld.com/LOS40_SC' }), [
+    'https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40AAC.m3u8?tdsdk=js-2.9',
+    'https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40_SC',
+    'https://20103.live.streamtheworld.com/LOS40_SC'
+  ]);
+  assert.deepEqual(amb(true)({ url_resolved: 'https://icecast.example.com/s' }), ['https://icecast.example.com/s']);
 });
 
 test('Radio Browser: dos servidores, y nada pegado a uno solo', () => {
@@ -118,11 +127,11 @@ test('en la app de Android, no: el WebView deja cargar http (allowMixedContent)'
 });
 
 test('en la app, una http se prueba tal cual y, de recambio, su variante https', () => {
-  const streamCandidates = new Function('Salut', 'ENACAST_DIRECT', 'needsWorkaround',
-    cos('streamCandidates') + '; return streamCandidates;')(Salut, {}, () => false);
+  const streamCandidates = new Function('Salut', 'ENACAST_DIRECT', 'needsWorkaround', 'esApple',
+    cos('streamCandidates') + '; return streamCandidates;')(Salut, {}, () => false, false);
   assert.deepEqual(streamCandidates({ url_resolved: 'http://x:8000/s' }), ['http://x:8000/s', 'https://x:8000/s']);
-  const web = new Function('Salut', 'ENACAST_DIRECT', 'needsWorkaround',
-    cos('streamCandidates') + '; return streamCandidates;')(Salut, {}, () => true);
+  const web = new Function('Salut', 'ENACAST_DIRECT', 'needsWorkaround', 'esApple',
+    cos('streamCandidates') + '; return streamCandidates;')(Salut, {}, () => true, false);
   assert.deepEqual(web({ url_resolved: 'http://x:8000/s' }), ['https://x:8000/s']);
 });
 

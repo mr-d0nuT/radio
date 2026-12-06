@@ -32,6 +32,24 @@
         return 'https://playerservices.streamtheworld.com/api/livestream-redirect/' + punt + ext;
     }
 
+    /**
+     * La mateixa emissora de StreamTheWorld en HLS, per a Safari i l'iPhone.
+     * Triton no vol que els navegadors sonin el flux directament: al
+     * reproductor de Safari li dona 32 KB (un parell de segons) i tanca, i
+     * l'emissora es tallava i tornava a sonar sense parar. L'HLS sí que el
+     * deixa, però només si se li diu que som un reproductor web, com fa el
+     * seu (tdsdk); si no, la sessió mor al cap de dos o tres trossos. L'HLS
+     * el fa el punt en AAC de l'emissora (LOS40 → LOS40AAC). Si aquell punt
+     * no en té, el redirector diu 403 i es passa a la candidata següent.
+     */
+    function hlsStw(url) {
+        const m = /^https?:\/\/(?:\d+\.live|playerservices)\.streamtheworld\.com(?::\d+)?\/(?:api\/livestream-redirect\/)?([A-Za-z0-9_]+?)(?:_SC)?(?:\.mp3|\.aac|\.m3u8)?(?:\/HLS\/playlist\.m3u8)?(?:[?#].*)?$/i
+            .exec(url || '');
+        if (!m) return null;
+        const punt = /AAC$/i.test(m[1]) ? m[1] : m[1] + 'AAC';
+        return 'https://playerservices.streamtheworld.com/api/livestream-redirect/' + punt + '.m3u8?tdsdk=js-2.9';
+    }
+
     // ---------- HLS: quin motor ----------
 
     /**
@@ -266,7 +284,7 @@
     }
 
     const Salut = {
-        redireccioStw, motorHls, calProvar, amagada, anota, neteja,
+        redireccioStw, hlsStw, motorHls, calProvar, amagada, anota, neteja,
         prova, provaAmbAudio, creaCua, episodisApple, durada
     };
 
