@@ -39,8 +39,23 @@ test('en iPhone y en Mac, no', () => {
 
 test('si lo ha cerrado, no vuelve hasta dentro de 30 días', () => {
   const ofereixApk = extreu('ofereixApk');
-  assert.equal(ofereixApk({ ua: CHROME_ANDROID, natiu: false, descartat: ARA - DIA, ara: ARA }), false);
-  assert.equal(ofereixApk({ ua: CHROME_ANDROID, natiu: false, descartat: ARA - 31 * DIA, ara: ARA }), true);
+  const v = { versio: '1.1', versioDescartada: '1.1' };
+  assert.equal(ofereixApk({ ua: CHROME_ANDROID, natiu: false, descartat: ARA - DIA, ara: ARA, ...v }), false);
+  assert.equal(ofereixApk({ ua: CHROME_ANDROID, natiu: false, descartat: ARA - 31 * DIA, ara: ARA, ...v }), true);
+});
+
+test('si lo cerró para una versión anterior (o sin versión), con una nueva vuelve a salir', () => {
+  const ofereixApk = extreu('ofereixApk');
+  assert.equal(ofereixApk({ ua: CHROME_ANDROID, natiu: false, descartat: ARA - DIA, ara: ARA, versio: '1.1', versioDescartada: '1.0' }), true);
+  assert.equal(ofereixApk({ ua: CHROME_ANDROID, natiu: false, descartat: ARA - DIA, ara: ARA, versio: '1.1', versioDescartada: null }), true);
+});
+
+test('al cerrarlo se apunta la versión, y la de la página es la de la app de Android', () => {
+  const gradle = readFileSync(new URL('../app-android/android/app/build.gradle', import.meta.url), 'utf8');
+  const app = gradle.match(/versionName "([^"]+)"/)[1];
+  assert.match(html, new RegExp(`const APK_VERSIO = '${app.replace('.', '\\.')}';`), `APK_VERSIO ha de ser ${app}`);
+  assert.match(html, /localStorage\.setItem\('apkDescartatVersio', APK_VERSIO\)/);
+  assert.match(html, /versioDescartada: localStorage\.getItem\('apkDescartatVersio'\)/);
 });
 
 test('el botón baja la última APK publicada', () => {

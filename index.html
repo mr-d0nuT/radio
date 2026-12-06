@@ -5530,10 +5530,14 @@
         // DLNA, pantalla de bloqueig). Qui hi obre la web veu un bàner que baixa
         // l'APK de la darrera versió publicada a GitHub.
 
+        // La darrera APK publicada (versionName d'app-android/android/app/build.gradle).
+        const APK_VERSIO = '1.1';
+
         /** A Android, fora de l'app, oferim l'APK; si ens han dit que ara no,
-            no hi tornem fins d'aquí a un mes. */
-        function ofereixApk({ ua, natiu, descartat, ara }) {
+            no hi tornem fins d'aquí a un mes, o fins que n'hi hagi una de nova. */
+        function ofereixApk({ ua, natiu, descartat, ara, versio, versioDescartada }) {
             if (natiu || !/Android/i.test(ua || '') || /; wv\)/.test(ua || '')) return false;
+            if (versioDescartada !== versio) return true;
             return !(descartat && ara - descartat < 30 * 24 * 3600 * 1000);
         }
 
@@ -5552,13 +5556,15 @@
             byId('apk-tanca').setAttribute('aria-label', x.apkTanca);
             b.classList.toggle('hidden-app', !ofereixApk({
                 ua: navigator.userAgent, natiu: esAppNativa(),
-                descartat: +localStorage.getItem('apkDescartat') || 0, ara: Date.now()
+                descartat: +localStorage.getItem('apkDescartat') || 0, ara: Date.now(),
+                versio: APK_VERSIO, versioDescartada: localStorage.getItem('apkDescartatVersio')
             }));
         }
 
         byId('apk-instal').addEventListener('click', () => toast(t().apkAjuda, 9000));
         byId('apk-tanca').addEventListener('click', () => {
             localStorage.setItem('apkDescartat', String(Date.now()));
+            localStorage.setItem('apkDescartatVersio', APK_VERSIO);
             byId('apk-banner').classList.add('hidden-app');
         });
 
