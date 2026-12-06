@@ -543,7 +543,7 @@
             #btn-fav-main { order: 1; }
             #btn-play { order: 2; }
             #player-bar::after { content: ''; order: 3; flex-basis: 100%; height: 0; }
-            #btn-pantalla, #btn-altaveus, #btn-velocitat, #btn-dormir, #btn-cansons, #btn-copy-link {
+            #btn-pantalla, #btn-altaveus, #btn-velocitat, #btn-dormir, #btn-copy-link {
                 order: 4; margin-top: 6px; padding: 6px;
             }
             #btn-velocitat { padding: 2px 6px; }
@@ -762,9 +762,6 @@
                     <span class="text-sm font-bold text-white truncate" id="player-title">Selecciona una emissora</span>
                     <span class="text-xs truncate flex items-center gap-1">
                         <span id="player-subtitle" class="text-[#ffd600] truncate">Milers d'opcions</span>
-                        <button id="btn-canco-fav" onclick="desaCanco()" class="hidden shrink-0 p-0.5 text-white/50 hover:text-[#ff2d55] transition-colors" title="">
-                            <svg class="w-3.5 h-3.5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
-                        </button>
                         <button id="btn-open-tab" onclick="openStreamInTab()" class="hidden text-[10px] font-bold text-black bg-[#ffd600] hover:bg-yellow-400 rounded px-1.5 py-0.5 ml-1 shrink-0 transition-colors">▶</button>
                         <button id="btn-close-extern" onclick="tornaAlaApp()" class="hidden btn-tanca ml-1 shrink-0" title="Tancar"></button>
                         <span id="player-eq" class="hidden h-3 flex items-end gap-[1px] ml-1 shrink-0">
@@ -792,9 +789,6 @@
                     <button id="btn-dormir" onclick="obreDormir(event)" class="relative text-white/40 hover:text-white transition-colors" title="Temporitzador">
                         <svg class="w-[18px] h-[18px] pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 14.6A8.5 8.5 0 019.4 3.6a8.5 8.5 0 1011 11z"/></svg>
                         <span id="dormir-queden" class="hidden absolute -top-2 -right-3 min-w-[18px] px-1 rounded-full bg-[#ffd600] text-black text-[9px] font-bold leading-[14px] text-center pointer-events-none"></span>
-                    </button>
-                    <button id="btn-cansons" onclick="obreCansons(event)" class="hidden text-white/40 hover:text-white transition-colors" title="">
-                        <svg class="w-[18px] h-[18px] pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
                     </button>
                     <button class="text-white/40 hover:text-white transition-colors" id="btn-copy-link" title="Copiar enllaç"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg></button>
                 </div>
@@ -834,12 +828,6 @@
     <div id="velocitat-panel" class="hidden-app fixed -translate-x-1/2 w-64 flex flex-col p-1.5 rounded-xl bg-[#12121a] border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.9)] z-[300]">
         <div id="velocitat-titol" class="px-2 pt-1 pb-2 text-[11px] font-bold text-[#ffd600] tracking-wider uppercase"></div>
         <div id="velocitat-opcions" class="flex flex-col gap-1"></div>
-    </div>
-
-    <!-- CANÇONS DESADES -->
-    <div id="cansons-panel" class="hidden-app fixed -translate-x-1/2 w-80 max-w-[94vw] max-h-[60vh] overflow-y-auto overscroll-contain flex flex-col p-1.5 rounded-xl bg-[#12121a] border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.9)] z-[300]">
-        <div id="cansons-titol" class="px-2 pt-1 pb-2 text-[11px] font-bold text-[#ffd600] tracking-wider uppercase"></div>
-        <div id="cansons-llista" class="flex flex-col gap-0.5"></div>
     </div>
 
     <!-- PLACEHOLDER: es mostra a la pestanya mentre el gadget viu a la finestra flotant -->
@@ -1124,21 +1112,6 @@
             ar: { velocitat: 'السرعة', silencis: 'تخطي الصمت', silencisNo: 'لا تسمح هذه الحلقة بتحليل الصوت، لذا لا يمكن تخطي الصمت.', estalviat: 'الوقت الذي وفّرته: {t}' }
         };
         Object.keys(VELOCITAT_TEXT).forEach(k => Object.assign(i18nExtra[k], VELOCITAT_TEXT[k]));
-
-        // La cançó que sona
-        const CANCO_TEXT = {
-            es: { cansons: 'Canciones guardadas', desaCanco: 'Guardar la canción', cancoDesada: 'Canción guardada', cancoTreta: 'Canción quitada de la lista', capCanco: 'Todavía no has guardado ninguna. Cuando suene una que te guste, toca el corazón que hay junto al título.', esborraCanco: 'Quitar de la lista' },
-            ca: { cansons: 'Cançons desades', desaCanco: 'Desar la cançó', cancoDesada: 'Cançó desada', cancoTreta: 'Cançó treta de la llista', capCanco: 'Encara no n\'has desat cap. Quan en soni una que t\'agradi, toca el cor que hi ha al costat del títol.', esborraCanco: 'Treure de la llista' },
-            en: { cansons: 'Saved songs', desaCanco: 'Save the song', cancoDesada: 'Song saved', cancoTreta: 'Song removed from the list', capCanco: 'You have not saved any yet. When one you like is playing, tap the heart next to the title.', esborraCanco: 'Remove from the list' },
-            pt: { cansons: 'Músicas guardadas', desaCanco: 'Guardar a música', cancoDesada: 'Música guardada', cancoTreta: 'Música retirada da lista', capCanco: 'Ainda não guardaste nenhuma. Quando tocar uma de que gostes, toca no coração ao lado do título.', esborraCanco: 'Retirar da lista' },
-            fr: { cansons: 'Chansons enregistrées', desaCanco: 'Enregistrer la chanson', cancoDesada: 'Chanson enregistrée', cancoTreta: 'Chanson retirée de la liste', capCanco: 'Vous n\'en avez encore enregistré aucune. Quand une chanson vous plaît, touchez le cœur à côté du titre.', esborraCanco: 'Retirer de la liste' },
-            it: { cansons: 'Canzoni salvate', desaCanco: 'Salva la canzone', cancoDesada: 'Canzone salvata', cancoTreta: 'Canzone tolta dall\'elenco', capCanco: 'Non ne hai ancora salvata nessuna. Quando ne suona una che ti piace, tocca il cuore accanto al titolo.', esborraCanco: 'Togli dall\'elenco' },
-            de: { cansons: 'Gespeicherte Songs', desaCanco: 'Song speichern', cancoDesada: 'Song gespeichert', cancoTreta: 'Song aus der Liste entfernt', capCanco: 'Noch keine gespeichert. Wenn ein Song läuft, der dir gefällt, tippe auf das Herz neben dem Titel.', esborraCanco: 'Aus der Liste entfernen' },
-            zh: { cansons: '已收藏的歌曲', desaCanco: '收藏这首歌', cancoDesada: '已收藏歌曲', cancoTreta: '已从列表中移除', capCanco: '还没有收藏歌曲。听到喜欢的歌时，点标题旁的爱心。', esborraCanco: '从列表中移除' },
-            ja: { cansons: '保存した曲', desaCanco: 'この曲を保存', cancoDesada: '曲を保存しました', cancoTreta: 'リストから削除しました', capCanco: 'まだ保存した曲はありません。気に入った曲が流れたら、タイトルの横のハートをタップしてください。', esborraCanco: 'リストから削除' },
-            ar: { cansons: 'الأغاني المحفوظة', desaCanco: 'حفظ الأغنية', cancoDesada: 'تم حفظ الأغنية', cancoTreta: 'أُزيلت الأغنية من القائمة', capCanco: 'لم تحفظ أي أغنية بعد. عندما تُعجبك أغنية، اضغط على القلب بجانب العنوان.', esborraCanco: 'إزالة من القائمة' }
-        };
-        Object.keys(CANCO_TEXT).forEach(k => Object.assign(i18nExtra[k], CANCO_TEXT[k]));
 
         // Podcasts: endarrere i endavant
         const SALT_TEXT = {
@@ -1826,9 +1799,7 @@
             pintaApk();
             pintaDormir();
             pintaVelocitat();
-            pintaBotoCanco();
             pintaBaixades();
-            if (!byId('cansons-panel').classList.contains('hidden-app')) pintaCansons();
             if (!byId('altaveus-panel').classList.contains('hidden-app')) pintaAltaveus();
             avisaNatiu();
 
@@ -5860,7 +5831,6 @@
             enSilenci = false;
             cancoActual = null;
             aturaCanco();
-            pintaBotoCanco();
             currentStation = station;
             vizMutDes = 0; vizIntents = 0;
             localStorage.setItem('radioLast', JSON.stringify(station));
@@ -6199,8 +6169,6 @@
         let cancoViu = false, cancoTimer = 0, cancoGen = 0;
         const senseStatus = new Set(); // servidors que no donen status-json amb CORS
         const portades = new Map();    // text de la cançó → url ('' = no n'hi ha)
-        let cansonsDesades = [];
-        try { cansonsDesades = JSON.parse(localStorage.getItem('cansonsDesades') || '[]') || []; } catch (e) {}
 
         /** Arriba un títol, d'on sigui. Si no és una cançó, es treu el que hi havia. */
         function posaCanco(cru, portada) {
@@ -6299,106 +6267,7 @@
                     artwork: [{ src: portada || st.favicon || 'https://placehold.co/512x512/2c1a4d/ffd600?text=Radio', sizes: '512x512' }]
                 });
             }
-            pintaBotoCanco();
         }
-
-        const cancoEsDesada = c => !!c && cansonsDesades.some(x => x.text === c.text);
-
-        function pintaBotoCanco() {
-            const b = byId('btn-canco-fav'), l = byId('btn-cansons');
-            const c = cancoActual;
-            if (b) {
-                const pot = !!(c && c.artista && currentStation && !currentStation.episodi);
-                const desada = cancoEsDesada(c);
-                b.classList.toggle('hidden', !pot);
-                b.classList.toggle('text-[#ff2d55]', desada);
-                b.classList.toggle('text-white/50', !desada);
-                const svg = b.querySelector('svg');
-                if (svg) svg.setAttribute('fill', desada ? 'currentColor' : 'none');
-                b.title = t().desaCanco;
-            }
-            if (l) {
-                l.classList.toggle('hidden', !cansonsDesades.length);
-                l.title = t().cansons;
-            }
-        }
-
-        function desaCanco() {
-            const c = cancoActual;
-            if (!c || !c.artista) return;
-            const i = cansonsDesades.findIndex(x => x.text === c.text);
-            if (i >= 0) {
-                cansonsDesades.splice(i, 1);
-                toast(t().cancoTreta);
-            } else {
-                cansonsDesades.unshift({
-                    artista: c.artista, titol: c.titol, text: c.text, portada: c.portada || null,
-                    emissora: currentStation ? currentStation.name : '', quan: Date.now()
-                });
-                cansonsDesades = cansonsDesades.slice(0, 200);
-                toast(t().cancoDesada);
-            }
-            desaLlistaCansons();
-        }
-
-        function treuCanco(i) {
-            cansonsDesades.splice(i, 1);
-            desaLlistaCansons();
-            if (!cansonsDesades.length) tancaCansons();
-        }
-
-        function desaLlistaCansons() {
-            try { localStorage.setItem('cansonsDesades', JSON.stringify(cansonsDesades)); } catch (e) {}
-            pintaBotoCanco();
-            if (!byId('cansons-panel').classList.contains('hidden-app')) pintaCansons();
-        }
-
-        function pintaCansons() {
-            byId('cansons-titol').textContent = t().cansons;
-            const ll = byId('cansons-llista');
-            if (!cansonsDesades.length) {
-                ll.innerHTML = `<div class="px-3 py-4 text-xs text-white/50 leading-relaxed">${escapaText(t().capCanco)}</div>`;
-                return;
-            }
-            // Tot el que ve d'una emissora s'escapa: no ho hem escrit nosaltres.
-            const enllac = 'text-[10px] font-bold px-1.5 py-0.5 rounded border border-white/15 hover:bg-white/10 shrink-0 transition-colors';
-            ll.innerHTML = cansonsDesades.map((c, i) => {
-                const q = encodeURIComponent(((c.artista || '') + ' ' + (c.titol || '')).trim());
-                const img = urlImatge(c.portada);
-                return `<div class="flex items-center gap-2 px-1.5 py-1.5 rounded-lg hover:bg-white/5">
-                    ${img ? `<img src="${img}" alt="" loading="lazy" class="w-9 h-9 rounded object-cover shrink-0 bg-white/5">`
-                          : '<div class="w-9 h-9 rounded bg-white/10 shrink-0 flex items-center justify-center text-white/40">♪</div>'}
-                    <div class="min-w-0 flex-1">
-                        <div class="text-[13px] font-bold text-white truncate">${escapaText(c.titol)}</div>
-                        <div class="text-[11px] text-white/50 truncate">${escapaText(c.artista)}${c.emissora ? ' · ' + escapaText(c.emissora) : ''}</div>
-                    </div>
-                    <a href="https://open.spotify.com/search/${q}" target="_blank" rel="noopener" class="${enllac} text-[#1ed760]">Spotify</a>
-                    <a href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener" class="${enllac} text-[#ff6b63]">YouTube</a>
-                    <button onclick="treuCanco(${i})" class="p-1 text-white/35 hover:text-white shrink-0 transition-colors" title="${escapaAttr(t().esborraCanco)}">${ICON.creu('w-3.5 h-3.5 pointer-events-none')}</button>
-                </div>`;
-            }).join('');
-        }
-
-        function obreCansons(e) {
-            if (e) e.stopPropagation();
-            const p = byId('cansons-panel');
-            if (!p.classList.contains('hidden-app')) { tancaCansons(); return; }
-            tancaAltaveus(); tancaDormir(); tancaVelocitat();
-            const r = byId('btn-cansons').getBoundingClientRect();
-            p.style.bottom = Math.max(8, window.innerHeight - r.top + 14) + 'px';
-            p.style.left = Math.min(Math.max(r.left + r.width / 2, 168), window.innerWidth - 168) + 'px';
-            pintaCansons();
-            p.classList.remove('hidden-app');
-        }
-
-        function tancaCansons() {
-            const p = byId('cansons-panel');
-            if (p) p.classList.add('hidden-app');
-        }
-
-        document.addEventListener('click', e => {
-            if (!e.target.closest('#cansons-panel, #btn-cansons')) tancaCansons();
-        });
 
         /** Llista de navegació: les preferides si n'hi ha; si no, el que hi ha a la graella. */
         function playlist() { return favorites.length ? favorites : allStations; }

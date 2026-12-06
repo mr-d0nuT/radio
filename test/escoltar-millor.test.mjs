@@ -110,22 +110,15 @@ test('al cambiar de emisora se olvida la canción de la anterior', () => {
   assert.match(cos('playStation'), /cancoActual = null/);
 });
 
-test('♡ y lista de canciones guardadas, con lo de fuera escapado', () => {
-  assert.match(html, /id="btn-canco-fav"/);
-  assert.match(html, /id="btn-cansons"/);
-  assert.match(html, /id="cansons-panel"/);
-  const p = cos('pintaCansons');
-  assert.match(p, /escapaText\(/);
-  assert.match(p, /urlImatge\(/);
-  assert.match(p, /encodeURIComponent\(/);
-  assert.match(p, /open\.spotify\.com\/search/);
-  assert.match(p, /youtube\.com\/results/);
-});
-
-test('los textos de las canciones están en los diez idiomas', () => {
-  assert.equal(textos('cansons'), 10);
-  assert.equal(textos('cancoDesada'), 10);
-  assert.equal(textos('capCanco'), 10);
+test('ya no se guardan canciones: ni ♡ junto al título, ni lista, ni sus textos', () => {
+  // Iba mal i s'ha tret. El títol de la cançó que sona es queda.
+  for (const id of ['btn-canco-fav', 'btn-cansons', 'cansons-panel', 'cansons-titol', 'cansons-llista'])
+    assert.doesNotMatch(html, new RegExp(`id="${id}"|#${id}\\b`), `encara hi ha ${id}`);
+  for (const nom of ['desaCanco', 'treuCanco', 'pintaCansons', 'obreCansons', 'tancaCansons', 'pintaBotoCanco', 'desaLlistaCansons'])
+    assert.doesNotMatch(html, new RegExp(`\\b${nom}\\(`), `encara hi ha ${nom}`);
+  assert.doesNotMatch(html, /cansonsDesades|cancoEsDesada/);
+  for (const clau of ['cansons', 'desaCanco', 'cancoDesada', 'cancoTreta', 'capCanco', 'esborraCanco'])
+    assert.equal(textos(clau), 0, `encara hi ha el text ${clau}`);
 });
 
 // ---------- Les emissores no es rebobinen; els episodis, −15 i +30 ----------
@@ -157,6 +150,6 @@ test('móvil en vertical: los botones secundarios bajan a una segunda fila y el 
   assert.match(b, /#player-bar\s*\{[^}]*flex-wrap:\s*wrap/);
   assert.match(b, /#player-controls,\s*#player-controls > \.flex\s*\{\s*display:\s*contents/);
   assert.match(b, /#player-bar::after\s*\{[^}]*flex-basis:\s*100%/);
-  for (const id of ['btn-pantalla', 'btn-altaveus', 'btn-velocitat', 'btn-dormir', 'btn-cansons', 'btn-copy-link'])
+  for (const id of ['btn-pantalla', 'btn-altaveus', 'btn-velocitat', 'btn-dormir', 'btn-copy-link'])
     assert.match(b, new RegExp(`#${id}[,\\s]`), `${id} tiene que bajar a la segunda fila`);
 });
