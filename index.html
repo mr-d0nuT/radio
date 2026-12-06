@@ -4757,7 +4757,11 @@
                 }
                 if (!res.ok) { try { res.body.cancel(); } catch (e) {} throw new Error('HTTP ' + res.status); }
                 if (!res.body || a.aturat) { try { res.body.cancel(); } catch (e) {} aturaApart(a); return; }
-                a.lector = res.body.getReader();
+                // Si el servidor talla (StreamTheWorld, als 32 KB), es reprèn on
+                // anava, com fa el reproductor: si no, l'equalitzador es quedava
+                // amb un segon i mig de música i queia al dibuix.
+                a.lector = Sincro.lectorAmbRepresa(res, (u, des) =>
+                    fetch(u, { headers: { Range: 'bytes=' + des + '-' }, signal: a.avort ? a.avort.signal : undefined }));
 
                 const tipus = (res.headers.get('content-type') || '').toLowerCase();
                 a.tipus = tipus || '?';

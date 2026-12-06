@@ -236,8 +236,49 @@
         return grups[0].v;
     }
 
+    // ---------- Flux que el servidor talla ----------
+
+    /**
+     * Lector d'un flux en directe que, si el servidor el talla, el reprèn on
+     * anava. Triton (StreamTheWorld) dona 32 KB als navegadors i tanca; si se
+     * li demana la resta amb Range, contesta 206 i ja no talla. És el que fa
+     * per dins el reproductor de Safari, i per això el so no es talla; fent
+     * el mateix, l'anàlisi a part té el mateix salt al mateix byte i no es
+     * desquadra. `obre(url, des)` demana `url` des del byte `des`. Només val
+     * un 206: un 200 seria el flux des del principi enganxat a continuació. Si
+     * una represa no porta res, el servidor ja no en dona més.
+     */
+    function lectorAmbRepresa(res, obre, { maxRepreses = 50 } = {}) {
+        const url = res.url;
+        let lector = res.body.getReader(), rebut = 0, tros = 0, represes = 0;
+        return {
+            async read() {
+                for (;;) {
+                    const r = await lector.read();
+                    if (!r.done) {
+                        const n = r.value ? r.value.length : 0;
+                        rebut += n; tros += n;
+                        return r;
+                    }
+                    if (!tros || represes >= maxRepreses) return r;
+                    let nou = null;
+                    try { nou = await obre(url, rebut); } catch (e) { return r; }
+                    if (!nou || nou.status !== 206 || !nou.body) {
+                        try { nou.body.cancel(); } catch (e) {}
+                        return r;
+                    }
+                    represes++;
+                    tros = 0;
+                    lector = nou.body.getReader();
+                }
+            },
+            cancel() { return lector.cancel(); },
+            get represes() { return represes; }
+        };
+    }
+
     const Sincro = { formatDelFlux, tallaAdts, iniciReproductor, desfaseInicial, quanSona, AVANC_APPLE,
-                     llegeixLlista, treuId3, ancoraHls };
+                     llegeixLlista, treuId3, ancoraHls, lectorAmbRepresa };
 
     root.Sincro = Sincro;
     if (typeof module === 'object' && module.exports) module.exports = Sincro;

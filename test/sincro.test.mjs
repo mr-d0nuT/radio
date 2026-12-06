@@ -264,3 +264,61 @@ test('el análisis aparte de una lista HLS va por segmentos y se ancla al reprod
   // Una llista mestra (no és la que sona) no es pot ancorar: no s'hi insisteix.
   assert.match(h, /apartInutil =/);
 });
+
+// ---------- Flux que el servidor talla (StreamTheWorld) ----------
+//
+// Triton dona 32 KB al navegador i tanca; si se li demana la resta amb Range,
+// continua (206) i ja no talla. És el que fa el reproductor de Safari, i el
+// que ha de fer l'anàlisi a part perquè l'equalitzador segueixi la música.
+
+/** Una resposta falsa que dona aquests trossos i s'acaba. */
+function resposta(trossos, { status = 200, url = 'https://1.live.exemple/PUNT' } = {}) {
+  const cua = trossos.map(t => new Uint8Array(t));
+  const lector = { cancel: async () => { lector.cancelat = true; },
+                   read: async () => (cua.length ? { done: false, value: cua.shift() } : { done: true }) };
+  return { status, url, body: { getReader: () => lector }, lector };
+}
+
+async function llegeixTot(l) {
+  const out = [];
+  for (;;) { const { done, value } = await l.read(); if (done) return out; out.push(...value); }
+}
+
+test('si el servidor corta el flujo, se retoma donde iba con Range', async () => {
+  const demanats = [];
+  const seguents = [resposta([[3, 4]], { status: 206 }), resposta([[5]], { status: 206 })];
+  const l = Sincro.lectorAmbRepresa(resposta([[1], [2]]), async (url, des) => { demanats.push([url, des]); return seguents.shift() || resposta([], { status: 206 }); });
+  assert.deepEqual(await llegeixTot(l), [1, 2, 3, 4, 5]);
+  // Sempre al mateix servidor, i des del primer byte que encara no teníem.
+  assert.deepEqual(demanats.slice(0, 2), [['https://1.live.exemple/PUNT', 2], ['https://1.live.exemple/PUNT', 4]]);
+  // Una represa que no porta res vol dir que el servidor ja no en dona més: prou.
+  assert.equal(demanats.length, 3);
+});
+
+test('no se retoma si el servidor no hace caso del Range, si falla o si aún no había llegado nada', async () => {
+  // Un 200 seria el flux des del principi, enganxat a continuació: no.
+  assert.deepEqual(await llegeixTot(Sincro.lectorAmbRepresa(resposta([[1]]), async () => resposta([[9]], { status: 200 }))), [1]);
+  assert.deepEqual(await llegeixTot(Sincro.lectorAmbRepresa(resposta([[1]]), async () => { throw new Error('xarxa'); })), [1]);
+  let cridat = false;
+  assert.deepEqual(await llegeixTot(Sincro.lectorAmbRepresa(resposta([]), async () => { cridat = true; return resposta([[9]], { status: 206 }); })), []);
+  assert.equal(cridat, false);
+});
+
+test('las reanudaciones tienen tope, y cancelar corta la que está en curso', async () => {
+  let n = 0;
+  const l = Sincro.lectorAmbRepresa(resposta([[1]]), async () => { n++; return resposta([[1]], { status: 206 }); }, { maxRepreses: 3 });
+  assert.equal((await llegeixTot(l)).length, 4);
+  assert.equal(n, 3);
+
+  const segona = resposta([[2], [3]], { status: 206 });
+  const c = Sincro.lectorAmbRepresa(resposta([[1]]), async () => segona);
+  await c.read(); await c.read();
+  await c.cancel();
+  assert.equal(segona.lector.cancelat, true);
+});
+
+test('el análisis aparte de un flujo lo retoma con Range cuando el servidor lo corta', () => {
+  const a = cos('analitzaApart');
+  assert.match(a, /Sincro\.lectorAmbRepresa\(/);
+  assert.match(a, /Range: 'bytes=' \+/);
+});
