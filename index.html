@@ -18,6 +18,9 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/hls.js@1.7.4"></script>
     <script src="salut.js"></script>
+    <script src="escolta.js"></script>
+    <script src="directe.js"></script>
+    <script src="baixades.js"></script>
     <style>
         @keyframes spin-slow { 100% { transform: rotate(360deg); } }
         .vinyl-spin {
@@ -527,6 +530,22 @@
             .mode-btn { font-size: 13px; letter-spacing: .05em; gap: 5px; }
             #flags-row { gap: 4px; }
         }
+
+        /* Mòbil dret: la barra fa dues files. A dalt la caràtula, el títol, el cor i el play;
+           a sota la resta de botons, repartits. Tots en una fila deixaven el títol en una lletra.
+           (De costat el mòbil fa més de 520px i la barra continua d'una fila.) */
+        @media (max-width: 520px) {
+            #player-bar { flex-wrap: wrap; row-gap: 0; justify-content: space-around; }
+            #player-controls, #player-controls > .flex { display: contents; }
+            #player-info { order: 0; flex: 1 1 0; }
+            #btn-fav-main { order: 1; }
+            #btn-play { order: 2; }
+            #player-bar::after { content: ''; order: 3; flex-basis: 100%; height: 0; }
+            #btn-pantalla, #btn-altaveus, #btn-velocitat, #btn-dormir, #btn-cansons, #btn-copy-link {
+                order: 4; margin-top: 6px; padding: 6px;
+            }
+            #btn-velocitat { padding: 2px 6px; }
+        }
     </style>
 </head>
 <body>
@@ -666,13 +685,24 @@
 
         <!-- FAVORITES ROW (Dropdown) -->
         <div id="fav-bar" class="hidden px-6 py-2 border-b border-white/5 bg-black/20 shrink-0 relative flex items-center z-[100]">
-             <div class="relative">
+             <div id="fav-wrap" class="relative">
                  <button id="fav-toggle" onclick="toggleFavPanel()" class="flex items-center gap-2 text-[11px] font-bold text-[#ffd600] hover:text-yellow-400 px-3 py-1.5 rounded-md bg-[#ffd600]/10 hover:bg-[#ffd600]/20 border border-[#ffd600]/20 transition-colors cursor-pointer tracking-wider">
                      <span id="lbl-favorites">PREFERIDES (0/10)</span>
                      <svg id="fav-caret" class="w-3.5 h-3.5 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
                  </button>
                  <div id="fav-panel" class="hidden-app absolute left-0 top-full mt-2 w-72 max-h-[50vh] overflow-y-auto overscroll-contain flex flex-col p-1.5 rounded-xl bg-[#12121a] border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.9)] z-[150]">
                      <div id="favorites-list" class="flex flex-col gap-1 relative z-[160]"></div>
+                 </div>
+             </div>
+             <!-- Episodis baixats per escoltar sense connexió -->
+             <div id="baix-bar" class="hidden relative ml-2">
+                 <button id="baix-toggle" onclick="toggleBaixPanel()" class="flex items-center gap-2 text-[11px] font-bold text-white/70 hover:text-white px-3 py-1.5 rounded-md bg-white/5 hover:bg-white/10 border border-white/10 transition-colors cursor-pointer tracking-wider">
+                     <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg>
+                     <span id="lbl-baixades" class="tabular-nums pointer-events-none">DESCARREGATS</span>
+                     <svg id="baix-caret" class="w-3.5 h-3.5 transition-transform duration-200 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                 </button>
+                 <div id="baix-panel" class="hidden-app absolute left-0 top-full mt-2 w-80 max-w-[calc(100vw-2rem)] max-h-[60vh] overflow-y-auto overscroll-contain flex flex-col p-1.5 rounded-xl bg-[#12121a] border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.9)] z-[150]">
+                     <div id="baix-list" class="flex flex-col gap-1 relative z-[160]"></div>
                  </div>
              </div>
         </div>
@@ -709,10 +739,12 @@
             </div>
         </div>
 
-        <div id="seek-row" class="hidden-app px-6 pt-2 items-center gap-2 bg-black/60 backdrop-blur-xl">
-            <span id="seek-now" class="text-[10px] text-white/40 tabular-nums w-9 text-right">0:00</span>
-            <input type="range" id="seek" min="0" max="1000" value="0" class="vol-range flex-1">
-            <span id="seek-total" class="text-[10px] text-white/40 tabular-nums w-9">0:00</span>
+        <div id="seek-row" class="hidden-app flex px-6 pt-2 items-center gap-2 bg-black/60 backdrop-blur-xl">
+            <button id="btn-enrere" onclick="botoEnrere()" class="hidden shrink-0 text-[10px] font-bold tabular-nums text-white/60 hover:text-white border border-white/15 rounded px-1.5 py-0.5 transition-colors">−15</button>
+            <span id="seek-now" class="text-[10px] text-white/40 tabular-nums w-10 text-right shrink-0">0:00</span>
+            <input type="range" id="seek" min="0" max="1000" value="0" class="vol-range flex-1 min-w-0">
+            <span id="seek-total" class="text-[10px] text-white/40 tabular-nums w-9 shrink-0">0:00</span>
+            <button id="btn-endavant" onclick="botoEndavant()" class="hidden shrink-0 text-[10px] font-bold tabular-nums text-white/60 hover:text-white border border-white/15 rounded px-1.5 py-0.5 transition-colors">+30</button>
         </div>
 
         <!-- PLAYER BOTTOM BAR -->
@@ -728,6 +760,9 @@
                     <span class="text-sm font-bold text-white truncate" id="player-title">Selecciona una emissora</span>
                     <span class="text-xs truncate flex items-center gap-1">
                         <span id="player-subtitle" class="text-[#ffd600] truncate">Milers d'opcions</span>
+                        <button id="btn-canco-fav" onclick="desaCanco()" class="hidden shrink-0 p-0.5 text-white/50 hover:text-[#ff2d55] transition-colors" title="">
+                            <svg class="w-3.5 h-3.5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+                        </button>
                         <button id="btn-open-tab" onclick="openStreamInTab()" class="hidden text-[10px] font-bold text-black bg-[#ffd600] hover:bg-yellow-400 rounded px-1.5 py-0.5 ml-1 shrink-0 transition-colors">▶</button>
                         <button id="btn-close-extern" onclick="tornaAlaApp()" class="hidden btn-tanca ml-1 shrink-0" title="Tancar"></button>
                         <span id="player-eq" class="hidden h-3 flex items-end gap-[1px] ml-1 shrink-0">
@@ -750,6 +785,14 @@
                     </button>
                     <button id="btn-altaveus" onclick="obreAltaveus(event)" class="hidden-app text-white/40 hover:text-white transition-colors" title="Altaveus">
                         <svg class="w-[18px] h-[18px] pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><circle cx="12" cy="14.5" r="3.6"/><circle cx="12" cy="7" r="1" fill="currentColor"/></svg>
+                    </button>
+                    <button id="btn-velocitat" onclick="obreVelocitat(event)" class="hidden text-[11px] font-bold tabular-nums text-white/50 hover:text-white border border-white/20 rounded-md px-1.5 py-0.5 transition-colors" title="Velocitat">1×</button>
+                    <button id="btn-dormir" onclick="obreDormir(event)" class="relative text-white/40 hover:text-white transition-colors" title="Temporitzador">
+                        <svg class="w-[18px] h-[18px] pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 14.6A8.5 8.5 0 019.4 3.6a8.5 8.5 0 1011 11z"/></svg>
+                        <span id="dormir-queden" class="hidden absolute -top-2 -right-3 min-w-[18px] px-1 rounded-full bg-[#ffd600] text-black text-[9px] font-bold leading-[14px] text-center pointer-events-none"></span>
+                    </button>
+                    <button id="btn-cansons" onclick="obreCansons(event)" class="hidden text-white/40 hover:text-white transition-colors" title="">
+                        <svg class="w-[18px] h-[18px] pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>
                     </button>
                     <button class="text-white/40 hover:text-white transition-colors" id="btn-copy-link" title="Copiar enllaç"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg></button>
                 </div>
@@ -777,6 +820,24 @@
             <span id="altaveus-volum-nom" class="text-[10px] font-bold uppercase tracking-wider shrink-0">Volum</span>
             <input type="range" id="altaveus-vol" min="0" max="1" step="0.01" value="0.2" class="vol-range flex-1">
         </div>
+    </div>
+
+    <!-- TEMPORITZADOR PER DORMIR -->
+    <div id="dormir-panel" class="hidden-app fixed -translate-x-1/2 w-60 flex flex-col p-1.5 rounded-xl bg-[#12121a] border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.9)] z-[300]">
+        <div id="dormir-titol" class="px-2 pt-1 pb-2 text-[11px] font-bold text-[#ffd600] tracking-wider uppercase"></div>
+        <div id="dormir-opcions" class="flex flex-col gap-0.5"></div>
+    </div>
+
+    <!-- PODCASTS: VELOCITAT I SILENCIS -->
+    <div id="velocitat-panel" class="hidden-app fixed -translate-x-1/2 w-64 flex flex-col p-1.5 rounded-xl bg-[#12121a] border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.9)] z-[300]">
+        <div id="velocitat-titol" class="px-2 pt-1 pb-2 text-[11px] font-bold text-[#ffd600] tracking-wider uppercase"></div>
+        <div id="velocitat-opcions" class="flex flex-col gap-1"></div>
+    </div>
+
+    <!-- CANÇONS DESADES -->
+    <div id="cansons-panel" class="hidden-app fixed -translate-x-1/2 w-80 max-w-[94vw] max-h-[60vh] overflow-y-auto overscroll-contain flex flex-col p-1.5 rounded-xl bg-[#12121a] border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.9)] z-[300]">
+        <div id="cansons-titol" class="px-2 pt-1 pb-2 text-[11px] font-bold text-[#ffd600] tracking-wider uppercase"></div>
+        <div id="cansons-llista" class="flex flex-col gap-0.5"></div>
     </div>
 
     <!-- PLACEHOLDER: es mostra a la pestanya mentre el gadget viu a la finestra flotant -->
@@ -1031,6 +1092,81 @@
             ar: { apkTitol: 'ثبّت تطبيق أندرويد', apkSub: 'Sonos وDLNA وChromecast، مع أزرار التحكم على شاشة القفل', apkInstal: 'تثبيت', apkTanca: 'ليس الآن', apkAjuda: 'افتح الملف الذي تم تنزيله. إذا طُلب منك، اسمح بتثبيت التطبيقات من المتصفح.' }
         };
         Object.keys(APK_TEXT).forEach(k => Object.assign(i18nExtra[k], APK_TEXT[k]));
+
+        // Temporitzador per dormir
+        const DORMIR_TEXT = {
+            es: { dormir: 'Temporizador', dormirTitol: 'Apagar dentro de', minCurt: 'min', fiEpisodi: 'Al final del episodio', cancelaDormir: 'Cancelar el temporizador', dormirOn: 'Se apagará dentro de {n} min', dormirOnEp: 'Se apagará al final del episodio', dormirOff: 'Temporizador cancelado', dormirFet: 'Buenas noches' },
+            ca: { dormir: 'Temporitzador', dormirTitol: 'Aturar d\'aquí a', minCurt: 'min', fiEpisodi: 'Al final de l\'episodi', cancelaDormir: 'Cancel·lar el temporitzador', dormirOn: 'S\'aturarà d\'aquí a {n} min', dormirOnEp: 'S\'aturarà al final de l\'episodi', dormirOff: 'Temporitzador cancel·lat', dormirFet: 'Bona nit' },
+            en: { dormir: 'Sleep timer', dormirTitol: 'Stop in', minCurt: 'min', fiEpisodi: 'At the end of the episode', cancelaDormir: 'Cancel the timer', dormirOn: 'Stopping in {n} min', dormirOnEp: 'Stopping at the end of the episode', dormirOff: 'Timer cancelled', dormirFet: 'Good night' },
+            pt: { dormir: 'Temporizador', dormirTitol: 'Desligar daqui a', minCurt: 'min', fiEpisodi: 'No fim do episódio', cancelaDormir: 'Cancelar o temporizador', dormirOn: 'Desliga daqui a {n} min', dormirOnEp: 'Desliga no fim do episódio', dormirOff: 'Temporizador cancelado', dormirFet: 'Boa noite' },
+            fr: { dormir: 'Minuterie', dormirTitol: 'Arrêter dans', minCurt: 'min', fiEpisodi: 'À la fin de l\'épisode', cancelaDormir: 'Annuler la minuterie', dormirOn: 'Arrêt dans {n} min', dormirOnEp: 'Arrêt à la fin de l\'épisode', dormirOff: 'Minuterie annulée', dormirFet: 'Bonne nuit' },
+            it: { dormir: 'Timer', dormirTitol: 'Spegni tra', minCurt: 'min', fiEpisodi: 'Alla fine dell\'episodio', cancelaDormir: 'Annulla il timer', dormirOn: 'Si spegne tra {n} min', dormirOnEp: 'Si spegne alla fine dell\'episodio', dormirOff: 'Timer annullato', dormirFet: 'Buonanotte' },
+            de: { dormir: 'Schlaftimer', dormirTitol: 'Ausschalten in', minCurt: 'Min.', fiEpisodi: 'Am Ende der Folge', cancelaDormir: 'Timer abbrechen', dormirOn: 'Stoppt in {n} Min.', dormirOnEp: 'Stoppt am Ende der Folge', dormirOff: 'Timer abgebrochen', dormirFet: 'Gute Nacht' },
+            zh: { dormir: '睡眠定时', dormirTitol: '多久后停止', minCurt: '分钟', fiEpisodi: '本集结束时', cancelaDormir: '取消定时', dormirOn: '{n} 分钟后停止', dormirOnEp: '本集结束时停止', dormirOff: '已取消定时', dormirFet: '晚安' },
+            ja: { dormir: 'スリープタイマー', dormirTitol: '停止まで', minCurt: '分', fiEpisodi: 'エピソードの最後に', cancelaDormir: 'タイマーを解除', dormirOn: '{n}分後に停止します', dormirOnEp: 'エピソードの最後に停止します', dormirOff: 'タイマーを解除しました', dormirFet: 'おやすみなさい' },
+            ar: { dormir: 'مؤقت النوم', dormirTitol: 'إيقاف بعد', minCurt: 'دقيقة', fiEpisodi: 'في نهاية الحلقة', cancelaDormir: 'إلغاء المؤقت', dormirOn: 'سيتوقف بعد {n} دقيقة', dormirOnEp: 'سيتوقف في نهاية الحلقة', dormirOff: 'تم إلغاء المؤقت', dormirFet: 'تصبح على خير' }
+        };
+        Object.keys(DORMIR_TEXT).forEach(k => Object.assign(i18nExtra[k], DORMIR_TEXT[k]));
+
+        // Podcasts: velocitat i silencis
+        const VELOCITAT_TEXT = {
+            es: { velocitat: 'Velocidad', silencis: 'Saltar silencios', silencisNo: 'Este episodio no deja analizar el sonido: no se pueden saltar los silencios.', estalviat: 'Tiempo ahorrado: {t}' },
+            ca: { velocitat: 'Velocitat', silencis: 'Saltar silencis', silencisNo: 'Aquest episodi no deixa analitzar el so: no es poden saltar els silencis.', estalviat: 'Temps estalviat: {t}' },
+            en: { velocitat: 'Speed', silencis: 'Skip silences', silencisNo: 'This episode does not let us analyse the sound, so silences cannot be skipped.', estalviat: 'Time saved: {t}' },
+            pt: { velocitat: 'Velocidade', silencis: 'Saltar silêncios', silencisNo: 'Este episódio não deixa analisar o som: não é possível saltar os silêncios.', estalviat: 'Tempo poupado: {t}' },
+            fr: { velocitat: 'Vitesse', silencis: 'Sauter les silences', silencisNo: 'Cet épisode ne permet pas d\'analyser le son : impossible de sauter les silences.', estalviat: 'Temps gagné : {t}' },
+            it: { velocitat: 'Velocità', silencis: 'Salta i silenzi', silencisNo: 'Questo episodio non permette di analizzare l\'audio: non si possono saltare i silenzi.', estalviat: 'Tempo risparmiato: {t}' },
+            de: { velocitat: 'Tempo', silencis: 'Stille überspringen', silencisNo: 'Bei dieser Folge lässt sich der Ton nicht analysieren: Stille kann nicht übersprungen werden.', estalviat: 'Gesparte Zeit: {t}' },
+            zh: { velocitat: '播放速度', silencis: '跳过静音', silencisNo: '该节目无法分析声音，不能跳过静音。', estalviat: '已节省时间：{t}' },
+            ja: { velocitat: '再生速度', silencis: '無音をスキップ', silencisNo: 'このエピソードは音声を解析できないため、無音をスキップできません。', estalviat: '節約した時間：{t}' },
+            ar: { velocitat: 'السرعة', silencis: 'تخطي الصمت', silencisNo: 'لا تسمح هذه الحلقة بتحليل الصوت، لذا لا يمكن تخطي الصمت.', estalviat: 'الوقت الذي وفّرته: {t}' }
+        };
+        Object.keys(VELOCITAT_TEXT).forEach(k => Object.assign(i18nExtra[k], VELOCITAT_TEXT[k]));
+
+        // La cançó que sona
+        const CANCO_TEXT = {
+            es: { cansons: 'Canciones guardadas', desaCanco: 'Guardar la canción', cancoDesada: 'Canción guardada', cancoTreta: 'Canción quitada de la lista', capCanco: 'Todavía no has guardado ninguna. Cuando suene una que te guste, toca el corazón que hay junto al título.', esborraCanco: 'Quitar de la lista' },
+            ca: { cansons: 'Cançons desades', desaCanco: 'Desar la cançó', cancoDesada: 'Cançó desada', cancoTreta: 'Cançó treta de la llista', capCanco: 'Encara no n\'has desat cap. Quan en soni una que t\'agradi, toca el cor que hi ha al costat del títol.', esborraCanco: 'Treure de la llista' },
+            en: { cansons: 'Saved songs', desaCanco: 'Save the song', cancoDesada: 'Song saved', cancoTreta: 'Song removed from the list', capCanco: 'You have not saved any yet. When one you like is playing, tap the heart next to the title.', esborraCanco: 'Remove from the list' },
+            pt: { cansons: 'Músicas guardadas', desaCanco: 'Guardar a música', cancoDesada: 'Música guardada', cancoTreta: 'Música retirada da lista', capCanco: 'Ainda não guardaste nenhuma. Quando tocar uma de que gostes, toca no coração ao lado do título.', esborraCanco: 'Retirar da lista' },
+            fr: { cansons: 'Chansons enregistrées', desaCanco: 'Enregistrer la chanson', cancoDesada: 'Chanson enregistrée', cancoTreta: 'Chanson retirée de la liste', capCanco: 'Vous n\'en avez encore enregistré aucune. Quand une chanson vous plaît, touchez le cœur à côté du titre.', esborraCanco: 'Retirer de la liste' },
+            it: { cansons: 'Canzoni salvate', desaCanco: 'Salva la canzone', cancoDesada: 'Canzone salvata', cancoTreta: 'Canzone tolta dall\'elenco', capCanco: 'Non ne hai ancora salvata nessuna. Quando ne suona una che ti piace, tocca il cuore accanto al titolo.', esborraCanco: 'Togli dall\'elenco' },
+            de: { cansons: 'Gespeicherte Songs', desaCanco: 'Song speichern', cancoDesada: 'Song gespeichert', cancoTreta: 'Song aus der Liste entfernt', capCanco: 'Noch keine gespeichert. Wenn ein Song läuft, der dir gefällt, tippe auf das Herz neben dem Titel.', esborraCanco: 'Aus der Liste entfernen' },
+            zh: { cansons: '已收藏的歌曲', desaCanco: '收藏这首歌', cancoDesada: '已收藏歌曲', cancoTreta: '已从列表中移除', capCanco: '还没有收藏歌曲。听到喜欢的歌时，点标题旁的爱心。', esborraCanco: '从列表中移除' },
+            ja: { cansons: '保存した曲', desaCanco: 'この曲を保存', cancoDesada: '曲を保存しました', cancoTreta: 'リストから削除しました', capCanco: 'まだ保存した曲はありません。気に入った曲が流れたら、タイトルの横のハートをタップしてください。', esborraCanco: 'リストから削除' },
+            ar: { cansons: 'الأغاني المحفوظة', desaCanco: 'حفظ الأغنية', cancoDesada: 'تم حفظ الأغنية', cancoTreta: 'أُزيلت الأغنية من القائمة', capCanco: 'لم تحفظ أي أغنية بعد. عندما تُعجبك أغنية، اضغط على القلب بجانب العنوان.', esborraCanco: 'إزالة من القائمة' }
+        };
+        Object.keys(CANCO_TEXT).forEach(k => Object.assign(i18nExtra[k], CANCO_TEXT[k]));
+
+        // Podcasts: endarrere i endavant
+        const SALT_TEXT = {
+            es: { enrere: 'Atrás', endavant: 'Adelante' },
+            ca: { enrere: 'Enrere', endavant: 'Endavant' },
+            en: { enrere: 'Back', endavant: 'Forward' },
+            pt: { enrere: 'Recuar', endavant: 'Avançar' },
+            fr: { enrere: 'Reculer', endavant: 'Avancer' },
+            it: { enrere: 'Indietro', endavant: 'Avanti' },
+            de: { enrere: 'Zurück', endavant: 'Vor' },
+            zh: { enrere: '后退', endavant: '前进' },
+            ja: { enrere: '戻る', endavant: '進む' },
+            ar: { enrere: 'رجوع', endavant: 'تقدّم' }
+        };
+        Object.keys(SALT_TEXT).forEach(k => Object.assign(i18nExtra[k], SALT_TEXT[k]));
+
+        // Podcasts: baixar per escoltar sense connexió
+        const BAIXADES_TEXT = {
+            es: { baixar: 'Descargar', baixat: 'Descargado · tócalo para borrarlo', cancelaBaixada: 'Cancelar la descarga', esborrarBaixada: '¿Borrar la descarga de este episodio?', descarregats: 'DESCARGADOS', esborrarTot: 'Borrar todo', confirmaTot: '¿Borrar todos los episodios descargados?', nomesApp: 'Este podcast no deja descargarse en el navegador: solo en la app de Android.', actualitzaApp: 'Para descargar este podcast, instala la última versión de la app (radio.apk).', errorBaixada: 'No se ha podido descargar el episodio.', senseEspai: 'No queda espacio para descargar el episodio.', lliure: '{m} libres', senseBaixades: 'Aún no has descargado ningún episodio.', senseConnexio: 'Sin conexión: aquí tienes lo que has descargado.' },
+            ca: { baixar: 'Baixar', baixat: 'Baixat · toca\'l per esborrar-lo', cancelaBaixada: 'Cancel·lar la baixada', esborrarBaixada: 'Vols esborrar la baixada d\'aquest episodi?', descarregats: 'DESCARREGATS', esborrarTot: 'Esborrar-ho tot', confirmaTot: 'Vols esborrar tots els episodis baixats?', nomesApp: 'Aquest podcast no es deixa baixar al navegador: només a l\'app d\'Android.', actualitzaApp: 'Per baixar aquest podcast, instal·la la darrera versió de l\'app (radio.apk).', errorBaixada: 'No s\'ha pogut baixar l\'episodi.', senseEspai: 'No queda espai per baixar l\'episodi.', lliure: '{m} lliures', senseBaixades: 'Encara no has baixat cap episodi.', senseConnexio: 'Sense connexió: aquí tens el que has baixat.' },
+            en: { baixar: 'Download', baixat: 'Downloaded · tap to delete', cancelaBaixada: 'Cancel download', esborrarBaixada: 'Delete the download of this episode?', descarregats: 'DOWNLOADS', esborrarTot: 'Delete all', confirmaTot: 'Delete all downloaded episodes?', nomesApp: 'This podcast can\'t be downloaded in the browser, only in the Android app.', actualitzaApp: 'To download this podcast, install the latest version of the app (radio.apk).', errorBaixada: 'The episode could not be downloaded.', senseEspai: 'There is no space left to download the episode.', lliure: '{m} free', senseBaixades: 'You haven\'t downloaded any episodes yet.', senseConnexio: 'Offline: here is what you have downloaded.' },
+            pt: { baixar: 'Baixar', baixat: 'Baixado · toque para apagar', cancelaBaixada: 'Cancelar o download', esborrarBaixada: 'Apagar o download deste episódio?', descarregats: 'BAIXADOS', esborrarTot: 'Apagar tudo', confirmaTot: 'Apagar todos os episódios baixados?', nomesApp: 'Este podcast não pode ser baixado no navegador, só na app de Android.', actualitzaApp: 'Para baixar este podcast, instale a versão mais recente da app (radio.apk).', errorBaixada: 'Não foi possível baixar o episódio.', senseEspai: 'Não há espaço para baixar o episódio.', lliure: '{m} livres', senseBaixades: 'Ainda não baixou nenhum episódio.', senseConnexio: 'Sem ligação: aqui está o que baixou.' },
+            fr: { baixar: 'Télécharger', baixat: 'Téléchargé · touchez pour supprimer', cancelaBaixada: 'Annuler le téléchargement', esborrarBaixada: 'Supprimer le téléchargement de cet épisode ?', descarregats: 'TÉLÉCHARGÉS', esborrarTot: 'Tout supprimer', confirmaTot: 'Supprimer tous les épisodes téléchargés ?', nomesApp: 'Ce podcast ne peut pas être téléchargé dans le navigateur, seulement dans l\'app Android.', actualitzaApp: 'Pour télécharger ce podcast, installez la dernière version de l\'app (radio.apk).', errorBaixada: 'Impossible de télécharger l\'épisode.', senseEspai: 'Plus assez d\'espace pour télécharger l\'épisode.', lliure: '{m} libres', senseBaixades: 'Vous n\'avez encore téléchargé aucun épisode.', senseConnexio: 'Hors ligne : voici ce que vous avez téléchargé.' },
+            it: { baixar: 'Scarica', baixat: 'Scaricato · tocca per eliminarlo', cancelaBaixada: 'Annulla il download', esborrarBaixada: 'Eliminare il download di questo episodio?', descarregats: 'SCARICATI', esborrarTot: 'Elimina tutto', confirmaTot: 'Eliminare tutti gli episodi scaricati?', nomesApp: 'Questo podcast non si può scaricare nel browser, solo nell\'app Android.', actualitzaApp: 'Per scaricare questo podcast, installa l\'ultima versione dell\'app (radio.apk).', errorBaixada: 'Impossibile scaricare l\'episodio.', senseEspai: 'Non c\'è spazio per scaricare l\'episodio.', lliure: '{m} liberi', senseBaixades: 'Non hai ancora scaricato nessun episodio.', senseConnexio: 'Offline: ecco cosa hai scaricato.' },
+            de: { baixar: 'Herunterladen', baixat: 'Heruntergeladen · tippen zum Löschen', cancelaBaixada: 'Download abbrechen', esborrarBaixada: 'Download dieser Folge löschen?', descarregats: 'DOWNLOADS', esborrarTot: 'Alle löschen', confirmaTot: 'Alle heruntergeladenen Folgen löschen?', nomesApp: 'Dieser Podcast lässt sich nicht im Browser herunterladen, nur in der Android-App.', actualitzaApp: 'Um diesen Podcast herunterzuladen, installiere die neueste Version der App (radio.apk).', errorBaixada: 'Die Folge konnte nicht heruntergeladen werden.', senseEspai: 'Kein Speicherplatz mehr für diese Folge.', lliure: '{m} frei', senseBaixades: 'Du hast noch keine Folge heruntergeladen.', senseConnexio: 'Offline: Hier ist, was du heruntergeladen hast.' },
+            zh: { baixar: '下载', baixat: '已下载 · 点击删除', cancelaBaixada: '取消下载', esborrarBaixada: '删除这一集的下载？', descarregats: '已下载', esborrarTot: '全部删除', confirmaTot: '删除所有已下载的节目？', nomesApp: '这个播客无法在浏览器中下载，只能在安卓应用中下载。', actualitzaApp: '要下载这个播客，请安装最新版本的应用（radio.apk）。', errorBaixada: '无法下载这一集。', senseEspai: '空间不足，无法下载这一集。', lliure: '剩余 {m}', senseBaixades: '你还没有下载任何节目。', senseConnexio: '离线：这里是你下载的内容。' },
+            ja: { baixar: 'ダウンロード', baixat: 'ダウンロード済み・タップで削除', cancelaBaixada: 'ダウンロードを中止', esborrarBaixada: 'このエピソードのダウンロードを削除しますか？', descarregats: 'ダウンロード済み', esborrarTot: 'すべて削除', confirmaTot: 'ダウンロードしたエピソードをすべて削除しますか？', nomesApp: 'このポッドキャストはブラウザではダウンロードできません。Android アプリでのみ可能です。', actualitzaApp: 'このポッドキャストをダウンロードするには、最新版のアプリ（radio.apk）をインストールしてください。', errorBaixada: 'エピソードをダウンロードできませんでした。', senseEspai: '空き容量が足りないため、ダウンロードできません。', lliure: '空き {m}', senseBaixades: 'まだエピソードをダウンロードしていません。', senseConnexio: 'オフライン：ダウンロードしたものはこちら。' },
+            ar: { baixar: 'تنزيل', baixat: 'تم التنزيل · المس للحذف', cancelaBaixada: 'إلغاء التنزيل', esborrarBaixada: 'حذف تنزيل هذه الحلقة؟', descarregats: 'التنزيلات', esborrarTot: 'حذف الكل', confirmaTot: 'حذف كل الحلقات التي تم تنزيلها؟', nomesApp: 'لا يمكن تنزيل هذا البودكاست في المتصفح، بل في تطبيق أندرويد فقط.', actualitzaApp: 'لتنزيل هذا البودكاست، ثبّت أحدث إصدار من التطبيق (radio.apk).', errorBaixada: 'تعذّر تنزيل الحلقة.', senseEspai: 'لا توجد مساحة كافية لتنزيل الحلقة.', lliure: '{m} متاحة', senseBaixades: 'لم تقم بتنزيل أي حلقة بعد.', senseConnexio: 'بدون اتصال: هذا ما قمت بتنزيله.' }
+        };
+        Object.keys(BAIXADES_TEXT).forEach(k => Object.assign(i18nExtra[k], BAIXADES_TEXT[k]));
 
         // Nom curt de la capçalera, al costat del dònut.
         const SHORT_TITLE = { es: 'Radio', ca: 'Ràdio', en: 'Radio', pt: 'Rádio', fr: 'Radio', it: 'Radio', de: 'Radio', zh: '广播', ja: 'ラジオ', ar: 'راديو' };
@@ -1686,6 +1822,11 @@
             paintRegions();
             marcaBotoAltaveu();
             pintaApk();
+            pintaDormir();
+            pintaVelocitat();
+            pintaBotoCanco();
+            pintaBaixades();
+            if (!byId('cansons-panel').classList.contains('hidden-app')) pintaCansons();
             if (!byId('altaveus-panel').classList.contains('hidden-app')) pintaAltaveus();
             avisaNatiu();
 
@@ -2087,15 +2228,9 @@
             const paraula = (mode === 'podcasts' && t().favM) ? t().favM : t().fav;
             if (lbl) lbl.textContent = paraula + ' (' + llista.length + '/' + MAX_FAVS + ')';
             
-            const bar = byId('fav-bar');
-            if (bar) {
-                if (llista.length === 0) {
-                    bar.classList.add('hidden');
-                    toggleFavPanel(true);
-                } else {
-                    bar.classList.remove('hidden');
-                }
-            }
+            // La barra també hi és pels episodis baixats, encara que no hi hagi preferides.
+            pintaBarraFav();
+            if (llista.length === 0) toggleFavPanel(true);
             
             renderGadgetFavs();
             const list = byId('favorites-list');
@@ -2978,6 +3113,7 @@
             paintMode();
             closeEpisodes(true);
             renderFavorites();   // cada mode té les seves preferides
+            pintaBaixades();
             updateFavIcons();
             byId('search-input').value = '';
             pintaCreuCerca();
@@ -3774,6 +3910,7 @@
             eps.forEach(ep => {
                 const esAquest = currentStation && currentStation.url_resolved === ep.url;
                 const epFav = favPods.some(f => f.id === 'ep:' + ep.url);
+                const idB = Baixades.idDe(ep.url);
                 const quan = ep.date ? new Date(ep.date) : null;
                 const data = quan && !isNaN(quan) ? quan.toLocaleDateString(currentLang, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
                 const card = document.createElement('div');
@@ -3788,6 +3925,7 @@
                         <div class="text-sm font-semibold text-white truncate">${escapaText(ep.title)}</div>
                         <div class="text-xs text-white/40 truncate">${data}${ep.dur ? ' · ' + escapaText(ep.dur) : ''}</div>
                     </div>
+                    ${baixador ? `<button class="baix-btn p-2 rounded-full hover:bg-white/10 transition-colors shrink-0 text-white/30 hover:text-white/70" data-baix="${idB}" title="${escapaAttr(titolBotoBaix(idB))}">${iconaBaixada(idB)}</button>` : ''}
                     <button class="fav-btn p-2 rounded-full hover:bg-white/10 transition-colors shrink-0 ${epFav ? 'text-[#ff2d55] fill-current' : 'text-white/20 hover:text-white/60'}">
                         ${epFav ? ICON.heartOn('w-4 h-4 pointer-events-none') : ICON.heartOff('w-4 h-4 pointer-events-none')}
                     </button>`;
@@ -3795,8 +3933,10 @@
                     e.stopPropagation();
                     toggleFavorite(epComFavorit(pod, ep));
                 });
+                const bb = card.querySelector('.baix-btn');
+                if (bb) bb.addEventListener('click', e => { e.stopPropagation(); clickBaixada(pod, ep); });
                 card.addEventListener('click', e => {
-                    if (e.target.closest('.fav-btn')) return;
+                    if (e.target.closest('.fav-btn, .baix-btn')) return;
                     // Si és el que ja sona, tornar-hi el pausa i el reprèn.
                     if (esAquest) togglePlay(); else playEpisode(pod, ep);
                 });
@@ -3828,6 +3968,307 @@
                 name: ep.title, url_resolved: ep.url,
                 country: pod.name, favicon: pod.art || '', episodi: true
             }, true);
+        }
+
+        // ============================================================
+        // BAIXADES: episodis per escoltar sense connexió
+        //
+        // baixades.js fa la feina. A l'app d'Android 1.1 baixa el mòbil (també
+        // iVoox, que no deixa llegir l'àudio al navegador) i serveix el fitxer
+        // a __baixades__/<id>; al navegador, Cache Storage i un blob:. La
+        // llista (títol, podcast, mida...) és a localStorage, i en arrencar es
+        // contrasta amb el que hi ha desat de debò.
+        // ============================================================
+        const BASE_BAIX = new URL('__baixades__/', location.href).href;
+
+        function connectorBaixades() {
+            const C = window.Capacitor;
+            if (!C || !C.isNativePlatform || !C.isNativePlatform() || !C.Plugins) return null;
+            if (C.isPluginAvailable && !C.isPluginAvailable('Baixades')) return null;
+            return C.Plugins.Baixades || null;
+        }
+
+        // L'app 1.0 no té el connector: va pel camí del navegador, com una web.
+        const baixador = (() => {
+            const P = connectorBaixades();
+            if (P) return Baixades.creaBaixadorNatiu(P, { base: BASE_BAIX, ua: navigator.userAgent });
+            if ('caches' in window && window.isSecureContext) return Baixades.creaBaixadorWeb({
+                fetch: window.fetch.bind(window), caches: window.caches, URL: window.URL, base: BASE_BAIX,
+                estimacio: navigator.storage && navigator.storage.estimate ? () => navigator.storage.estimate() : null
+            });
+            return null;
+        })();
+
+        let baixades = [];             // { id, url, titol, podcast, podId, art, artLocal, data, dur, bytes, quan }
+        try { baixades = JSON.parse(localStorage.getItem('baixades') || '[]') || []; } catch (e) {}
+        const enCursBaix = new Map();  // id → { rebut, total, fitxa, pintat }
+        let persistentDemanat = false, genLocal = 0;
+        const desaBaixades = () => localStorage.setItem('baixades', JSON.stringify(baixades));
+        const baixadaDe = url => baixades.find(b => b.url === url) || null;
+        const veuBaixades = () => !!baixador && mode === 'podcasts' && (baixades.length > 0 || enCursBaix.size > 0);
+
+        // A l'app, una baixada continua encara que es recarregui la pàgina:
+        // en guardem la fitxa per saber què era quan acabi.
+        function pendentsBaix() {
+            try { return JSON.parse(localStorage.getItem('baixadesEnCurs') || '{}') || {}; } catch (e) { return {}; }
+        }
+        function desaPendent(id, fitxa) {
+            const p = pendentsBaix();
+            if (fitxa) p[id] = fitxa; else delete p[id];
+            localStorage.setItem('baixadesEnCurs', JSON.stringify(p));
+        }
+
+        const ICONA_BAIX = {
+            baixa: c => `<svg class="${c}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg>`,
+            fet: c => `<svg class="${c}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-width="2"/><path d="M8 12.5l2.7 2.7L16 9.8"/></svg>`,
+            paperera: c => `<svg class="${c}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"/></svg>`
+        };
+
+        /** ↓ per baixar; mentre baixa, l'anell amb el que porta; baixat, ✓. */
+        function iconaBaixada(id) {
+            const e = enCursBaix.get(id);
+            if (e) {
+                const R = 9, L = 2 * Math.PI * R;
+                const p = e.total > 0 ? Math.min(1, e.rebut / e.total) : 0.25;
+                return `<svg class="w-4 h-4 pointer-events-none ${e.total > 0 ? '-rotate-90' : 'animate-spin'}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="${R}" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><circle cx="12" cy="12" r="${R}" fill="none" stroke="#ffd600" stroke-width="3" stroke-linecap="round" stroke-dasharray="${L.toFixed(2)}" stroke-dashoffset="${(L * (1 - p)).toFixed(2)}"/></svg>`;
+            }
+            if (baixades.some(b => b.id === id)) return ICONA_BAIX.fet('w-4 h-4 pointer-events-none text-[#ffd600]');
+            return ICONA_BAIX.baixa('w-4 h-4 pointer-events-none');
+        }
+
+        function titolBotoBaix(id) {
+            if (enCursBaix.has(id)) return t().cancelaBaixada;
+            return baixades.some(b => b.id === id) ? t().baixat : t().baixar;
+        }
+
+        function pintaBotoBaixada(id) {
+            document.querySelectorAll(`[data-baix="${id}"]`).forEach(b => {
+                b.innerHTML = iconaBaixada(id);
+                b.title = titolBotoBaix(id);
+                b.setAttribute('aria-label', b.title);
+            });
+        }
+
+        function clickBaixada(pod, ep) {
+            const id = Baixades.idDe(ep.url);
+            if (enCursBaix.has(id)) cancelaBaixada(id);
+            else if (baixades.some(b => b.id === id)) esborraBaixada(id, true);
+            else baixaEpisodi(pod, ep);
+        }
+
+        async function baixaEpisodi(pod, ep) {
+            if (!baixador || !ep || !ep.url) return;
+            const id = Baixades.idDe(ep.url);
+            if (enCursBaix.has(id) || baixades.some(b => b.id === id)) return;
+            const fitxa = {
+                id, url: ep.url, titol: ep.title || '', podcast: (pod && pod.name) || '', podId: (pod && pod.id) || '',
+                art: (pod && pod.art) || '', data: ep.date || '', dur: ep.dur || ''
+            };
+            enCursBaix.set(id, { rebut: 0, total: 0, fitxa, pintat: 0 });
+            if (baixador.natiu) desaPendent(id, fitxa);
+            // Que el navegador no ho esborri quan vagi just d'espai.
+            if (!baixador.natiu && !persistentDemanat && navigator.storage && navigator.storage.persist) {
+                persistentDemanat = true;
+                navigator.storage.persist().catch(() => {});
+            }
+            pintaBotoBaixada(id);
+            pintaBaixades();
+            try {
+                const r = await baixador.baixa({ id, url: ep.url, art: fitxa.art }, (rebut, total) => progresBaixada(id, rebut, total));
+                acabaBaixada(fitxa, r);
+            } catch (e) {
+                fallaBaixada(id, e);
+            }
+        }
+
+        function progresBaixada(id, rebut, total) {
+            const e = enCursBaix.get(id);
+            if (!e) return;
+            e.rebut = rebut;
+            e.total = total;
+            // Arriben molts trossos per segon: amb quatre repintades n'hi ha prou.
+            const ara = Date.now();
+            if (ara - e.pintat < 250) return;
+            e.pintat = ara;
+            pintaBotoBaixada(id);
+            pintaEtiquetaBaix();
+            const pc = total > 0 ? Math.floor(rebut / total * 100) + '%' : '…';
+            document.querySelectorAll(`[data-baix-pc="${id}"]`).forEach(x => { x.textContent = pc; });
+        }
+
+        function acabaBaixada(fitxa, r) {
+            enCursBaix.delete(fitxa.id);
+            desaPendent(fitxa.id, null);
+            baixades = baixades.filter(b => b.id !== fitxa.id)
+                .concat([{ ...fitxa, bytes: (r && r.bytes) || 0, artLocal: !!(r && r.art), quan: Date.now() }]);
+            desaBaixades();
+            pintaBotoBaixada(fitxa.id);
+            pintaBaixades();
+        }
+
+        function fallaBaixada(id, e) {
+            enCursBaix.delete(id);
+            desaPendent(id, null);
+            pintaBotoBaixada(id);
+            pintaBaixades();
+            const codi = e && e.codi;
+            if (codi === 'cancel') return;
+            // Amb connexió, un 'cors' és que el podcast no deixa llegir l'àudio (iVoox).
+            if (codi === 'cors' && navigator.onLine !== false)
+                toast(esAppNativa() && !baixador.natiu ? t().actualitzaApp : t().nomesApp, 9000);
+            else if (codi === 'espai') toast(t().senseEspai, 6000);
+            else toast(t().errorBaixada);
+        }
+
+        function cancelaBaixada(id) {
+            if (baixador) baixador.cancela(id);
+        }
+
+        async function esborraBaixada(id, preguntar) {
+            if (!baixador) return;
+            if (preguntar && !confirm(t().esborrarBaixada)) return;
+            try { await baixador.esborra(id); } catch (e) {}
+            baixades = baixades.filter(b => b.id !== id);
+            desaBaixades();
+            pintaBotoBaixada(id);
+            pintaBaixades();
+        }
+
+        async function esborraTotesBaixades() {
+            if (!baixador || !baixades.length || !confirm(t().confirmaTot)) return;
+            const ids = baixades.map(b => b.id);
+            for (const id of ids) { try { await baixador.esborra(id); } catch (e) {} }
+            baixades = [];
+            desaBaixades();
+            ids.forEach(pintaBotoBaixada);
+            pintaBaixades();
+        }
+
+        /** La barra de dalt: preferides i/o descarregats; si no n'hi ha cap, fora. */
+        function pintaBarraFav() {
+            const bar = byId('fav-bar');
+            if (!bar) return;
+            const favs = favList().length > 0, baix = veuBaixades();
+            byId('fav-wrap').classList.toggle('hidden', !favs);
+            byId('baix-bar').classList.toggle('hidden', !baix);
+            bar.classList.toggle('hidden', !favs && !baix);
+            if (!baix) toggleBaixPanel(true);
+        }
+
+        function pintaEtiquetaBaix() {
+            const lbl = byId('lbl-baixades');
+            if (!lbl) return;
+            const total = baixades.reduce((a, b) => a + (b.bytes || 0), 0);
+            let text = t().descarregats + ' (' + baixades.length
+                + (baixades.length ? ' · ' + Baixades.mida(total, currentLang) : '') + ')';
+            if (enCursBaix.size) {
+                let r = 0, tt = 0;
+                enCursBaix.forEach(e => { r += e.rebut; tt += e.total; });
+                text += tt > 0 ? ' ↓ ' + Math.floor(r / tt * 100) + '%' : ' ↓';
+            }
+            lbl.textContent = text;
+        }
+
+        function pintaBaixades() {
+            pintaEtiquetaBaix();
+            pintaBarraFav();
+            const p = byId('baix-panel');
+            if (p && !p.classList.contains('hidden-app')) pintaLlistaBaixades();
+        }
+
+        function pintaLlistaBaixades() {
+            const list = byId('baix-list');
+            if (!list || !baixador) return;
+            const pc = e => (e.total > 0 ? Math.floor(e.rebut / e.total * 100) + '%' : '…');
+            // `sub` ja ve escapat; la caràtula desada arriba després (sense connexió, la d'internet no hi és).
+            const fila = (id, titol, sub, art, local, dreta) => `
+                <div class="flex items-center gap-2 p-1.5 rounded-lg hover:bg-white/5 cursor-pointer" data-fila="${id}">
+                    <img class="w-9 h-9 rounded-md object-cover shrink-0 bg-white/5 pointer-events-none" data-art="${id}" ${local ? '' : `src="${urlImatge(art)}"`} alt="">
+                    <div class="flex-1 min-w-0 pointer-events-none">
+                        <div class="text-xs font-semibold text-white truncate">${escapaText(titol)}</div>
+                        <div class="text-[10px] text-white/40 truncate">${sub}</div>
+                    </div>
+                    ${dreta}
+                </div>`;
+            let h = '';
+            enCursBaix.forEach((e, id) => {
+                h += fila(id, e.fitxa.titol, escapaText(e.fitxa.podcast), e.fitxa.art, false,
+                    `<span class="text-[11px] font-bold tabular-nums text-[#ffd600] shrink-0 px-1.5" data-baix-pc="${id}">${pc(e)}</span>`);
+            });
+            baixades.slice().sort((a, b) => (b.quan || 0) - (a.quan || 0)).forEach(b => {
+                h += fila(b.id, b.titol, escapaText(b.podcast) + ' · ' + Baixades.mida(b.bytes, currentLang), b.art, b.artLocal,
+                    `<button class="p-1.5 rounded-full text-white/30 hover:text-red-400 hover:bg-white/10 transition-colors shrink-0" data-esborra="${b.id}" title="${escapaAttr(t().esborrarBaixada)}">${ICONA_BAIX.paperera('w-4 h-4 pointer-events-none')}</button>`);
+            });
+            if (!h) h = `<div class="px-3 py-4 text-center text-xs text-white/45">${t().senseBaixades}</div>`;
+            else if (baixades.length) h += `
+                <div class="flex items-center justify-between gap-2 px-2 pt-2 mt-1 border-t border-white/5">
+                    <span id="baix-lliure" class="text-[10px] text-white/35 tabular-nums"></span>
+                    <button onclick="esborraTotesBaixades()" class="text-[11px] font-bold text-red-300/80 hover:text-red-300 px-2 py-1 rounded-md hover:bg-white/5 transition-colors">${t().esborrarTot}</button>
+                </div>`;
+            list.innerHTML = h;
+            list.querySelectorAll('img[data-art]').forEach(im => im.addEventListener('error', () => { im.style.visibility = 'hidden'; }));
+            baixades.forEach(b => {
+                if (!b.artLocal) return;
+                baixador.urlArt(b.id).then(u => {
+                    const im = list.querySelector(`[data-art="${b.id}"]`);
+                    if (u && im) { im.style.visibility = ''; im.src = u; }
+                }).catch(() => {});
+            });
+            baixador.lliure().then(l => {
+                const x = byId('baix-lliure');
+                if (x && l != null) x.textContent = t().lliure.replace('{m}', Baixades.mida(l, currentLang));
+            }).catch(() => {});
+        }
+
+        function toggleBaixPanel(tancar) {
+            const p = byId('baix-panel'), c = byId('baix-caret');
+            if (!p) return;
+            const obert = !p.classList.contains('hidden-app');
+            const nou = tancar === true ? false : (tancar === false ? true : !obert);
+            p.classList.toggle('hidden-app', !nou);
+            if (c) c.style.transform = nou ? 'rotate(180deg)' : '';
+            if (nou) { toggleFavPanel(true); pintaLlistaBaixades(); }
+        }
+        document.addEventListener('click', e => {
+            if (!e.target.closest('#baix-bar')) toggleBaixPanel(true);
+        });
+
+        byId('baix-list').addEventListener('click', e => {
+            const del = e.target.closest('[data-esborra]');
+            if (del) { esborraBaixada(del.dataset.esborra, true); return; }
+            const f = e.target.closest('[data-fila]');
+            const b = f && baixades.find(x => x.id === f.dataset.fila);
+            if (!b) return;   // encara baixant
+            toggleBaixPanel(true);
+            playEpisode({ name: b.podcast, art: b.art, id: b.podId }, { title: b.titol, url: b.url });
+        });
+
+        /** En arrencar: la llista contra el que hi ha desat, i les baixades de l'app que seguien. */
+        async function conciliaBaixades() {
+            if (!baixador) return;
+            const pendents = pendentsBaix();
+            try {
+                const ids = await baixador.ids();
+                const abans = baixades.length;
+                baixades = Baixades.concilia(baixades, ids);
+                if (baixades.length !== abans) desaBaixades();
+                // El que és al dispositiu però no a la llista (ni baixant) només ocupa lloc.
+                const meus = new Set(baixades.map(b => b.id));
+                ids.forEach(id => { if (!meus.has(id) && !pendents[id]) baixador.esborra(id).catch(() => {}); });
+            } catch (e) {}
+            if (baixador.natiu) {
+                Object.keys(pendents).forEach(id => {
+                    const fitxa = pendents[id];
+                    enCursBaix.set(id, { rebut: 0, total: 0, fitxa, pintat: 0 });
+                    baixador.segueix(id, (r, tt) => progresBaixada(id, r, tt))
+                        .then(r => acabaBaixada(fitxa, r), e => fallaBaixada(id, e));
+                });
+            } else {
+                // Al navegador, recarregar talla la baixada: no queda res a mitges.
+                localStorage.removeItem('baixadesEnCurs');
+            }
+            pintaBaixades();
+            refreshEpisodes();
         }
 
         // ---------- barra d'avanç (només quan el que sona té durada) ----------
@@ -3895,10 +4336,41 @@
             const te = !!(currentStation && currentStation.episodi)
                        && isFinite(dura) && dura > 0;
             row.classList.toggle('hidden-app', !te);
+            byId('btn-enrere').classList.toggle('hidden', !te);
+            byId('btn-endavant').classList.toggle('hidden', !te);
+            byId('btn-enrere').title = t().enrere;
+            byId('btn-endavant').title = t().endavant;
+            botonsSalt(te);
             if (!te || arrossegant) return;
             byId('seek').value = Math.round(ara / dura * 1000);
             byId('seek-now').textContent = fmt(ara);
             byId('seek-total').textContent = fmt(dura);
+        }
+
+        // ---------- Episodis: endarrere i endavant ----------
+        function botoEnrere(s) { mouEpisodi(-(s || 15)); }
+        function botoEndavant(s) { mouEpisodi(s || 30); }
+
+        function mouEpisodi(d) {
+            if (!currentStation || !currentStation.episodi) return;
+            if (desti) {
+                const on = Math.max(0, posAlt.posicio + d);
+                posAlt.posicio = on;
+                controlador(desti).salta(on).catch(() => {});
+                return;
+            }
+            if (isFinite(audio.duration)) audio.currentTime = Math.max(0, Math.min(audio.duration - 1, audio.currentTime + d));
+        }
+
+        // Endarrere i endavant a la pantalla de bloqueig, només quan es pot.
+        let saltsActius = null;
+        function botonsSalt(on) {
+            if (on === saltsActius || !('mediaSession' in navigator)) return;
+            saltsActius = on;
+            try {
+                navigator.mediaSession.setActionHandler('seekbackward', on ? d => botoEnrere(d && d.seekOffset) : null);
+                navigator.mediaSession.setActionHandler('seekforward', on ? d => botoEndavant(d && d.seekOffset) : null);
+            } catch (e) {}
         }
 
         // ============================================================
@@ -3919,9 +4391,15 @@
             if (kind === 'remotPausa')   { text = nomSala(t().altPaused, sala);     color = 'rgba(255,255,255,.6)'; }
             if (kind === 'remotCarrega') { text = nomSala(t().altConnecting, sala); color = 'rgba(255,255,255,.5)'; }
             if (kind === 'remotFalla')   { text = nomSala(t().altNoPlay, sala);     color = '#f87171'; }
+            if (kind === 'live' && cancoActual) text = '♪ ' + cancoActual.text;
+            estatActual = kind;
+            // El títol es consulta mentre sona, aquí o en un altaveu.
+            if (kind === 'live' || kind === 'remot') consultaCanco();
+            else if (kind !== 'loading' && kind !== 'remotCarrega') aturaCanco();
 
             if (sub)  { sub.textContent = text;  sub.style.color = color; }
             if (gsub) { gsub.textContent = text; gsub.style.color = color; }
+            pintaVelocitat();
 
             // El botó de la finestra a part només té sentit quan res més ha
             // funcionat; un cop oberta, serveix per tornar-la a trobar.
@@ -4429,6 +4907,10 @@
                     hls.attachMedia(audio);
                     hls.on(Hls.Events.MANIFEST_PARSED, () => { if (candAutoplay) audio.play().catch(e => console.warn('play err:', e)); });
                     hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal && !reconnecta('hls')) nextCandidate(); });
+                    // Algunes HLS porten l'artista i el títol en ID3.
+                    hls.on(Hls.Events.FRAG_PARSING_METADATA, (_, d) => {
+                        (d.samples || []).forEach(m => { const x = Directe.llegeixId3(m.data); if (x) posaCanco(x); });
+                    });
                 } else {
                     audio.src = url;
                     if (candAutoplay) audio.play().catch(e => console.warn('play err:', e));
@@ -5308,6 +5790,11 @@
             apartUltim = 0; apartFallades = 0; apartUltimIntent = 0;
             apartCurtes = 0; apartInutil = '';
             sonavaUuid = null; reconnexions = 0; clearTimeout(reconnexioTimer);
+            if (dormir && dormir.episodi && !station.episodi) cancelaDormir(true);
+            enSilenci = false;
+            cancoActual = null;
+            aturaCanco();
+            pintaBotoCanco();
             currentStation = station;
             vizMutDes = 0; vizIntents = 0;
             localStorage.setItem('radioLast', JSON.stringify(station));
@@ -5351,6 +5838,15 @@
             if (desti) {
                 if (autoplay) enviaAlAltaveu(station);
                 else { generacioAlt++; estatAlt = 'pausa'; setStatus('remotPausa'); }
+            } else if (station.episodi && baixador && baixadaDe(station.url_resolved)) {
+                // Baixat: sona del dispositiu, encara que hi hagi connexió. Si el
+                // fitxer fallés, la resta de candidats són els d'internet.
+                const g = ++genLocal;
+                baixador.urlLocal(Baixades.idDe(station.url_resolved)).then(u => {
+                    if (g !== genLocal || currentStation !== station || desti) return;
+                    if (u) candidates.unshift(u);
+                    loadCandidate();
+                }, () => { if (g === genLocal && currentStation === station && !desti) loadCandidate(); });
             } else {
                 loadCandidate();
             }
@@ -5380,6 +5876,462 @@
             if (audio.paused) { setStatus('loading'); audio.play().catch(() => setStatus('error')); }
             else audio.pause();
         }
+
+        // ============================================================
+        // TEMPORITZADOR PER DORMIR
+        //
+        // Per adormir-se amb la ràdio. L'últim minut el volum baixa a poc a
+        // poc (escolta.js en fa els comptes) i s'atura allà on soni: aquí, en
+        // un altaveu o a la finestra a part. Després el volum torna a ser el
+        // d'abans; si no, l'endemà semblaria que no sona.
+        // ============================================================
+        let dormir = null;            // null | { fi: hora en ms } | { episodi: true }
+        let volAbansFosa = null;
+
+        function programaDormir(minuts) {
+            restauraFosa();
+            if (minuts === 'episodi') {
+                dormir = { episodi: true };
+                toast(t().dormirOnEp);
+            } else {
+                dormir = { fi: Date.now() + minuts * 60000 };
+                toast(t().dormirOn.replace('{n}', Math.max(1, Math.round(minuts))));
+            }
+            tancaDormir();
+            pintaDormir();
+        }
+
+        function cancelaDormir(silenciosa) {
+            const hiEra = !!dormir;
+            restauraFosa();
+            dormir = null;
+            tancaDormir();
+            pintaDormir();
+            if (hiEra && !silenciosa) toast(t().dormirOff);
+        }
+
+        function restauraFosa() {
+            if (volAbansFosa === null) return;
+            try { audio.volume = volAbansFosa; } catch (e) {}
+            volAbansFosa = null;
+        }
+
+        /** Atura el que soni, sigui on sigui. */
+        function aturaTot() {
+            if (desti) {
+                if (estatAlt === 'sona' || estatAlt === 'carregant') togglePlayRemot();
+            } else if (externaSona()) {
+                tancaExterna();
+            } else if (audio && !audio.paused) {
+                audio.pause();
+            }
+        }
+
+        function tickDormir() {
+            if (!dormir || !dormir.fi) return;
+            const queda = Escolta.restant(dormir.fi, Date.now());
+            // La fosa només aquí: el volum d'un altaveu no el toquem.
+            if (!desti && !externaSona() && queda < 60000 && audio) {
+                if (volAbansFosa === null) volAbansFosa = audio.volume;
+                audio.volume = Escolta.volumFosa(queda, volAbansFosa);
+            }
+            if (queda <= 0) {
+                aturaTot();
+                restauraFosa();
+                dormir = null;
+                toast(t().dormirFet);
+            }
+            pintaDormir();
+        }
+        setInterval(tickDormir, 1000);
+
+        function dormirFiEpisodi() {
+            if (!dormir || !dormir.episodi) return;
+            dormir = null;
+            pintaDormir();
+            toast(t().dormirFet);
+        }
+
+        function pintaDormir() {
+            const b = byId('btn-dormir'), q = byId('dormir-queden');
+            if (!b || !q) return;
+            b.title = t().dormir;
+            b.classList.toggle('text-[#ffd600]', !!dormir);
+            b.classList.toggle('text-white/40', !dormir);
+            q.classList.toggle('hidden', !dormir);
+            q.textContent = !dormir ? '' : dormir.episodi ? '•'
+                : String(Escolta.minutsQueden(Escolta.restant(dormir.fi, Date.now())));
+            if (!byId('dormir-panel').classList.contains('hidden-app')) pintaOpcionsDormir();
+        }
+
+        function pintaOpcionsDormir() {
+            byId('dormir-titol').textContent = t().dormirTitol;
+            // Tots els textos són nostres (traduccions), no venen de fora.
+            const fila = (text, accio, marcat) =>
+                `<button onclick="${accio}" class="w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${marcat ? 'bg-[#ffd600] text-black font-bold' : 'text-white/80 hover:bg-white/10'}">${text}</button>`;
+            let h = Escolta.MINUTS_DORMIR.map(m => fila(m + ' ' + t().minCurt, `programaDormir(${m})`, false)).join('');
+            if (currentStation && currentStation.episodi) h += fila(t().fiEpisodi, "programaDormir('episodi')", !!(dormir && dormir.episodi));
+            if (dormir) h += fila(t().cancelaDormir, 'cancelaDormir()', false);
+            byId('dormir-opcions').innerHTML = h;
+        }
+
+        function obreDormir(e) {
+            if (e) e.stopPropagation();
+            const p = byId('dormir-panel');
+            if (!p.classList.contains('hidden-app')) { tancaDormir(); return; }
+            tancaAltaveus();
+            const r = byId('btn-dormir').getBoundingClientRect();
+            p.style.bottom = Math.max(8, window.innerHeight - r.top + 14) + 'px';
+            p.style.left = Math.min(Math.max(r.left + r.width / 2, 128), window.innerWidth - 128) + 'px';
+            pintaOpcionsDormir();
+            p.classList.remove('hidden-app');
+        }
+
+        function tancaDormir() {
+            const p = byId('dormir-panel');
+            if (p) p.classList.add('hidden-app');
+        }
+
+        document.addEventListener('click', e => {
+            if (!e.target.closest('#dormir-panel, #btn-dormir')) tancaDormir();
+        });
+
+        // ============================================================
+        // PODCASTS: VELOCITAT I SILENCIS
+        //
+        // La velocitat només per als episodis i només quan sonen aquí (un
+        // altaveu no en sap). Saltar silencis vol dir llegir el so: només
+        // quan l'episodi ha arribat amb CORS (audioCors); si no, l'analitzador
+        // dona zeros i ho prendríem tot per silenci.
+        // ============================================================
+        let velPod = Escolta.velocitatValida(localStorage.getItem('podVelocitat'));
+        let silencisOn = localStorage.getItem('podSilencis') === '1';
+        let estalviTotal = parseFloat(localStorage.getItem('podEstalvi')) || 0;
+        const detectorSil = Escolta.creaDetectorSilencis({ rapid: 3 });
+        let enSilenci = false, buffSil = null, darrerTickSil = 0, estalviComptat = 0, estalviDesat = 0;
+
+        const fmtVel = v => v.toLocaleString(currentLang) + '×';
+
+        function aplicaVelocitat() {
+            if (!audio) return;
+            const v = currentStation && currentStation.episodi ? velPod : 1;
+            try {
+                audio.defaultPlaybackRate = v;
+                if (!enSilenci) audio.playbackRate = v;
+            } catch (e) {}
+            pintaVelocitat();
+        }
+
+        function posaVelocitat(v) {
+            velPod = Escolta.velocitatValida(v);
+            localStorage.setItem('podVelocitat', String(velPod));
+            aplicaVelocitat();
+        }
+
+        function commutaSilencis() {
+            silencisOn = !silencisOn;
+            localStorage.setItem('podSilencis', silencisOn ? '1' : '');
+            if (!silencisOn) surtSilenci();
+            // Sense analitzador no hi ha res a llegir: el lliguem ara.
+            if (silencisOn && audioCors && isPlaying) connectAnalyser();
+            pintaVelocitat();
+        }
+
+        function surtSilenci() {
+            if (!enSilenci) return;
+            enSilenci = false;
+            try { audio.playbackRate = currentStation && currentStation.episodi ? velPod : 1; } catch (e) {}
+        }
+
+        function tickSilencis() {
+            const ara = performance.now();
+            const salt = ara - darrerTickSil;
+            darrerTickSil = ara;
+            const pot = silencisOn && audioCors && analyser && !desti && audio && !audio.paused
+                && currentStation && currentStation.episodi;
+            // Si el navegador ens ha adormit els rellotges, no sabem què ha
+            // sonat mentrestant: millor tornar a la velocitat normal.
+            if (!pot || salt > 400) { surtSilenci(); return; }
+            if (!buffSil || buffSil.length !== analyser.fftSize) buffSil = new Float32Array(analyser.fftSize);
+            analyser.getFloatTimeDomainData(buffSil);
+            const sil = detectorSil.mostra(Escolta.rms(buffSil), ara, velPod);
+            if (sil && !enSilenci) { enSilenci = true; try { audio.playbackRate = 3; } catch (e) {} }
+            else if (!sil) surtSilenci();
+            const e = detectorSil.estalviat();
+            if (e > estalviComptat) { estalviTotal += e - estalviComptat; estalviComptat = e; }
+            if (estalviTotal - estalviDesat > 5) {
+                estalviDesat = estalviTotal;
+                localStorage.setItem('podEstalvi', estalviTotal.toFixed(1));
+                if (!byId('velocitat-panel').classList.contains('hidden-app')) pintaOpcionsVelocitat();
+            }
+        }
+        setInterval(tickSilencis, 50);
+
+        function pintaVelocitat() {
+            const b = byId('btn-velocitat');
+            if (!b) return;
+            const ep = !!(currentStation && currentStation.episodi) && !desti;
+            b.classList.toggle('hidden', !ep);
+            b.textContent = fmtVel(velPod);
+            b.title = t().velocitat;
+            const canviat = velPod !== 1 || silencisOn;
+            b.classList.toggle('text-[#ffd600]', canviat);
+            b.classList.toggle('border-[#ffd600]/60', canviat);
+            b.classList.toggle('text-white/50', !canviat);
+            if (!ep) tancaVelocitat();
+            else if (!byId('velocitat-panel').classList.contains('hidden-app')) pintaOpcionsVelocitat();
+        }
+
+        function pintaOpcionsVelocitat() {
+            byId('velocitat-titol').textContent = t().velocitat;
+            const xips = Escolta.VELOCITATS.map(v =>
+                `<button onclick="posaVelocitat(${v})" class="py-1.5 rounded-lg text-xs font-bold tabular-nums transition-colors ${v === velPod ? 'bg-[#ffd600] text-black' : 'text-white/70 bg-white/5 hover:bg-white/10'}">${fmtVel(v)}</button>`).join('');
+            const on = silencisOn;
+            const interruptor = `<button onclick="commutaSilencis()" class="flex items-center justify-between w-full px-3 py-2 rounded-lg hover:bg-white/10 text-sm text-white/80 transition-colors">
+                    <span>${t().silencis}</span>
+                    <span class="relative w-8 h-4 rounded-full ${on ? 'bg-[#ffd600]' : 'bg-white/20'}"><span class="absolute top-0.5 ${on ? 'left-[18px]' : 'left-0.5'} w-3 h-3 rounded-full bg-black/80"></span></span>
+                </button>`;
+            let nota = '';
+            if (on && !audioCors && isPlaying) nota = `<div class="px-3 pb-1 text-[11px] leading-snug text-red-300/80">${t().silencisNo}</div>`;
+            else if (estalviTotal >= 1) nota = `<div class="px-3 pb-1 text-[11px] text-white/45">${t().estalviat.replace('{t}', fmt(estalviTotal))}</div>`;
+            byId('velocitat-opcions').innerHTML = `<div class="grid grid-cols-3 gap-1 px-1 pb-1">${xips}</div>` + interruptor + nota;
+        }
+
+        function obreVelocitat(e) {
+            if (e) e.stopPropagation();
+            const p = byId('velocitat-panel');
+            if (!p.classList.contains('hidden-app')) { tancaVelocitat(); return; }
+            tancaAltaveus();
+            tancaDormir();
+            const r = byId('btn-velocitat').getBoundingClientRect();
+            p.style.bottom = Math.max(8, window.innerHeight - r.top + 14) + 'px';
+            p.style.left = Math.min(Math.max(r.left + r.width / 2, 136), window.innerWidth - 136) + 'px';
+            pintaOpcionsVelocitat();
+            p.classList.remove('hidden-app');
+        }
+
+        function tancaVelocitat() {
+            const p = byId('velocitat-panel');
+            if (p) p.classList.add('hidden-app');
+        }
+
+        document.addEventListener('click', e => {
+            if (!e.target.closest('#velocitat-panel, #btn-velocitat')) tancaVelocitat();
+        });
+
+        // ============================================================
+        // LA CANÇÓ QUE SONA
+        //
+        // D'on surt el títol (directe.js el llegeix i el filtra): l'API de
+        // Triton per a StreamTheWorld (LOS40, Cadena Dial...), l'status-json
+        // d'Icecast i l'ID3 d'algunes HLS. Es pregunta cada 30 s, i només
+        // mentre sona.
+        // ============================================================
+        const TRITON = 'https://np.tritondigital.com/public/nowplaying?numberToFetch=1&eventType=track&mountName=';
+        let cancoActual = null;        // { artista, titol, text, portada }
+        let estatActual = 'idle';
+        let cancoViu = false, cancoTimer = 0, cancoGen = 0;
+        const senseStatus = new Set(); // servidors que no donen status-json amb CORS
+        const portades = new Map();    // text de la cançó → url ('' = no n'hi ha)
+        let cansonsDesades = [];
+        try { cansonsDesades = JSON.parse(localStorage.getItem('cansonsDesades') || '[]') || []; } catch (e) {}
+
+        /** Arriba un títol, d'on sigui. Si no és una cançó, es treu el que hi havia. */
+        function posaCanco(cru, portada) {
+            const st = currentStation;
+            if (!st || st.episodi) return;
+            const c = Directe.parteixTitol(cru, st.name);
+            if (!c) {
+                if (cancoActual) { cancoActual = null; pintaCanco(); }
+                return;
+            }
+            if (cancoActual && cancoActual.text === c.text) return;
+            cancoActual = Object.assign(c, { portada: portada || portades.get(c.text) || null });
+            pintaCanco();
+            if (!cancoActual.portada && c.artista && !portades.has(c.text)) buscaPortada(c);
+        }
+
+        async function buscaPortada(c) {
+            portades.set(c.text, '');
+            try {
+                const q = encodeURIComponent(c.artista + ' ' + c.titol);
+                const r = await fetch('https://itunes.apple.com/search?media=music&entity=song&limit=1&term=' + q);
+                const url = Directe.urlPortada(await r.json()) || '';
+                portades.set(c.text, url);
+                if (url && cancoActual && cancoActual.text === c.text) { cancoActual.portada = url; pintaCanco(); }
+            } catch (e) {}
+        }
+
+        async function consultaCanco() {
+            const st = currentStation;
+            if (!st || st.episodi || cancoViu) return;
+            cancoViu = true;
+            const gen = ++cancoGen;
+            const url = (!desti && candidates[candIdx]) || st.url_resolved;
+            const munt = Directe.muntatgeTriton(st.url_resolved) || Directe.muntatgeTriton(url);
+            let origen = null;
+            try { origen = new URL(url).origin; } catch (e) {}
+            const statusPossible = () => !munt && origen && !/\.m3u8/i.test(url) && !senseStatus.has(origen);
+            let res;            // undefined: no en sabem res; null: ara no sona cap cançó
+            try {
+                if (munt) {
+                    const r = await fetch(TRITON + encodeURIComponent(munt), { cache: 'no-store' });
+                    const tr = Directe.llegeixTriton(await r.text());
+                    res = tr ? { cru: (tr.artista ? tr.artista + ' - ' : '') + tr.titol, portada: tr.portada } : null;
+                } else if (statusPossible()) {
+                    const r = await fetch(origen + '/status-json.xsl', { cache: 'no-store' });
+                    const tit = Directe.llegeixStatusJson(await r.json(), url);
+                    if (tit) res = { cru: tit };
+                    else senseStatus.add(origen);
+                }
+            } catch (e) {
+                if (!munt && origen) senseStatus.add(origen);
+            }
+            if (gen !== cancoGen || currentStation !== st) return;
+            if (res !== undefined) posaCanco(res && res.cru, res && res.portada);
+            if (!munt && !statusPossible()) { cancoViu = false; return; }   // no hi ha d'on treure'l
+            const mobil = (navigator.connection && navigator.connection.type === 'cellular') || estalviDades();
+            cancoTimer = setTimeout(() => {
+                if (gen !== cancoGen) return;
+                cancoViu = false;
+                consultaCanco();
+            }, mobil ? 60000 : 30000);
+        }
+
+        function aturaCanco() {
+            clearTimeout(cancoTimer);
+            cancoTimer = 0;
+            cancoViu = false;
+            cancoGen++;
+        }
+
+        function pintaCanco() {
+            const st = currentStation, c = cancoActual;
+            if (!st) return;
+            setStatus(estatActual);
+            const portada = c && c.portada;
+            [['player-initial', 'player-img'], ['gadget-initial', 'gadget-img']].forEach(([iniId, imgId]) => {
+                const ini = byId(iniId), img = byId(imgId);
+                if (!ini || !img) return;
+                const src = portada || st.favicon || '';
+                if (!src) { img.classList.add('hidden'); ini.classList.remove('hidden'); return; }
+                if (img.getAttribute('src') !== src) {
+                    // Si la portada no carrega, tornem a la de l'emissora.
+                    img.onerror = portada ? () => { img.onerror = null; if (cancoActual) cancoActual.portada = null; pintaCanco(); } : null;
+                    img.src = src;
+                }
+                img.classList.remove('hidden');
+                ini.classList.add('hidden');
+                img.classList.toggle('vinyl-spin', !!isPlaying);
+            });
+            if ('mediaSession' in navigator) {
+                navigator.mediaSession.metadata = new MediaMetadata({
+                    title: c ? c.titol : st.name,
+                    artist: c ? (c.artista || st.name) : (st.country || t().live),
+                    album: c ? st.name : t().title,
+                    artwork: [{ src: portada || st.favicon || 'https://placehold.co/512x512/2c1a4d/ffd600?text=Radio', sizes: '512x512' }]
+                });
+            }
+            pintaBotoCanco();
+        }
+
+        const cancoEsDesada = c => !!c && cansonsDesades.some(x => x.text === c.text);
+
+        function pintaBotoCanco() {
+            const b = byId('btn-canco-fav'), l = byId('btn-cansons');
+            const c = cancoActual;
+            if (b) {
+                const pot = !!(c && c.artista && currentStation && !currentStation.episodi);
+                const desada = cancoEsDesada(c);
+                b.classList.toggle('hidden', !pot);
+                b.classList.toggle('text-[#ff2d55]', desada);
+                b.classList.toggle('text-white/50', !desada);
+                const svg = b.querySelector('svg');
+                if (svg) svg.setAttribute('fill', desada ? 'currentColor' : 'none');
+                b.title = t().desaCanco;
+            }
+            if (l) {
+                l.classList.toggle('hidden', !cansonsDesades.length);
+                l.title = t().cansons;
+            }
+        }
+
+        function desaCanco() {
+            const c = cancoActual;
+            if (!c || !c.artista) return;
+            const i = cansonsDesades.findIndex(x => x.text === c.text);
+            if (i >= 0) {
+                cansonsDesades.splice(i, 1);
+                toast(t().cancoTreta);
+            } else {
+                cansonsDesades.unshift({
+                    artista: c.artista, titol: c.titol, text: c.text, portada: c.portada || null,
+                    emissora: currentStation ? currentStation.name : '', quan: Date.now()
+                });
+                cansonsDesades = cansonsDesades.slice(0, 200);
+                toast(t().cancoDesada);
+            }
+            desaLlistaCansons();
+        }
+
+        function treuCanco(i) {
+            cansonsDesades.splice(i, 1);
+            desaLlistaCansons();
+            if (!cansonsDesades.length) tancaCansons();
+        }
+
+        function desaLlistaCansons() {
+            try { localStorage.setItem('cansonsDesades', JSON.stringify(cansonsDesades)); } catch (e) {}
+            pintaBotoCanco();
+            if (!byId('cansons-panel').classList.contains('hidden-app')) pintaCansons();
+        }
+
+        function pintaCansons() {
+            byId('cansons-titol').textContent = t().cansons;
+            const ll = byId('cansons-llista');
+            if (!cansonsDesades.length) {
+                ll.innerHTML = `<div class="px-3 py-4 text-xs text-white/50 leading-relaxed">${escapaText(t().capCanco)}</div>`;
+                return;
+            }
+            // Tot el que ve d'una emissora s'escapa: no ho hem escrit nosaltres.
+            const enllac = 'text-[10px] font-bold px-1.5 py-0.5 rounded border border-white/15 hover:bg-white/10 shrink-0 transition-colors';
+            ll.innerHTML = cansonsDesades.map((c, i) => {
+                const q = encodeURIComponent(((c.artista || '') + ' ' + (c.titol || '')).trim());
+                const img = urlImatge(c.portada);
+                return `<div class="flex items-center gap-2 px-1.5 py-1.5 rounded-lg hover:bg-white/5">
+                    ${img ? `<img src="${img}" alt="" loading="lazy" class="w-9 h-9 rounded object-cover shrink-0 bg-white/5">`
+                          : '<div class="w-9 h-9 rounded bg-white/10 shrink-0 flex items-center justify-center text-white/40">♪</div>'}
+                    <div class="min-w-0 flex-1">
+                        <div class="text-[13px] font-bold text-white truncate">${escapaText(c.titol)}</div>
+                        <div class="text-[11px] text-white/50 truncate">${escapaText(c.artista)}${c.emissora ? ' · ' + escapaText(c.emissora) : ''}</div>
+                    </div>
+                    <a href="https://open.spotify.com/search/${q}" target="_blank" rel="noopener" class="${enllac} text-[#1ed760]">Spotify</a>
+                    <a href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener" class="${enllac} text-[#ff6b63]">YouTube</a>
+                    <button onclick="treuCanco(${i})" class="p-1 text-white/35 hover:text-white shrink-0 transition-colors" title="${escapaAttr(t().esborraCanco)}">${ICON.creu('w-3.5 h-3.5 pointer-events-none')}</button>
+                </div>`;
+            }).join('');
+        }
+
+        function obreCansons(e) {
+            if (e) e.stopPropagation();
+            const p = byId('cansons-panel');
+            if (!p.classList.contains('hidden-app')) { tancaCansons(); return; }
+            tancaAltaveus(); tancaDormir(); tancaVelocitat();
+            const r = byId('btn-cansons').getBoundingClientRect();
+            p.style.bottom = Math.max(8, window.innerHeight - r.top + 14) + 'px';
+            p.style.left = Math.min(Math.max(r.left + r.width / 2, 168), window.innerWidth - 168) + 'px';
+            pintaCansons();
+            p.classList.remove('hidden-app');
+        }
+
+        function tancaCansons() {
+            const p = byId('cansons-panel');
+            if (p) p.classList.add('hidden-app');
+        }
+
+        document.addEventListener('click', e => {
+            if (!e.target.closest('#cansons-panel, #btn-cansons')) tancaCansons();
+        });
 
         /** Llista de navegació: les preferides si n'hi ha; si no, el que hi ha a la graella. */
         function playlist() { return favorites.length ? favorites : allStations; }
@@ -5435,7 +6387,7 @@
         function attachAudioListeners(el) {
         vigilaAirPlay(el);
         // Quan sabem quant dura, ja el podem deixar on el vam deixar.
-        el.addEventListener('loadedmetadata', () => reprenOnAnava());
+        el.addEventListener('loadedmetadata', () => { reprenOnAnava(); aplicaVelocitat(); });
         el.addEventListener('timeupdate', () => {
             if (el !== audio) return;
             darrerAvanc = Date.now();
@@ -5452,6 +6404,7 @@
             if (currentStation && currentStation.episodi) {
                 delete onAnava[clauEpisodi(currentStation.url_resolved)];
                 desaOnAnava();
+                dormirFiEpisodi();
             }
         });
         // Mentre sona en un altaveu, el que faci l'àudio d'aquí no compta.
@@ -5469,6 +6422,7 @@
             // Ara l'element ja té so de debò: aquest és el moment de lligar-hi
             // l'analitzador.
             if (audioCors) connectAnalyser();
+            aplicaVelocitat();
             marcaOffline(currentStation, false);
             if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
             if (veientEmissores() && allStations.length > 0) renderStations(allStations);
@@ -5577,7 +6531,21 @@
             paintMode();
             if (mode === 'podcasts') byId('search-input').placeholder = t().searchPod;
             loadList(currentLang === 'ca' ? 'Catalunya' : byId('country-select').value);
+            conciliaBaixades();
+            // Sense connexió les emissores no sonen: el que hi ha és el baixat.
+            if (navigator.onLine === false && baixador && baixades.length) {
+                if (mode !== 'podcasts') setMode('podcasts');
+                toggleBaixPanel(false);
+                toast(t().senseConnexio, 6000);
+            }
         })();
+
+        // La carcassa es desa al dispositiu (sw.js) per poder-la obrir sense
+        // connexió i escoltar-hi el que s'ha baixat. Els navegadors només en
+        // deixen tenir en https (i a localhost, per provar-ho).
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+            window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw.js:', e)));
+        }
     </script>
     <!-- Recompte de visites: sense galetes ni dades personals, així que no
          cal cap avís de consentiment. Panell: mrd0nut-radio.goatcounter.com -->

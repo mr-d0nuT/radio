@@ -1,0 +1,71 @@
+/*
+ * SW — la carcassa de la pàgina, per obrir-la sense connexió
+ *
+ * Només per a la pàgina i els seus scripts: primer la xarxa (així cada canvi
+ * arriba com sempre) i, si no n'hi ha, el que es va desar. No toca res més:
+ * ni l'àudio de les emissores, ni les baixades (__baixades__), ni les APIs,
+ * ni les imatges. El que no és seu, el navegador ho fa com si no hi fos.
+ */
+const MEMORIA = 'radio-app-1';
+const CLOSCA = [
+    './', './index.html', './salut.js', './escolta.js', './directe.js', './baixades.js',
+    './altaveus.js', './mpg123.js', './manifest.json', './donut.png',
+    './icon-32.png', './icon-180.png', './icon-512.png'
+];
+// Com les demana el navegador: https://cdn.tailwindcss.com hi arriba com a …com/.
+const CDN = ['https://cdn.tailwindcss.com', 'https://cdn.jsdelivr.net/npm/hls.js@1.7.4'].map(u => new URL(u).href);
+
+const abast = () => self.registration.scope;
+const absoluta = u => new URL(u, abast()).href;
+const senseCerca = u => { const x = new URL(u); return x.origin + x.pathname; };
+
+/** 'pagina', 'closca' o null (no és cosa nostra). */
+function quina(req) {
+    if (req.method !== 'GET') return null;
+    if (req.mode === 'navigate') return req.url.startsWith(abast()) ? 'pagina' : null;
+    if (CDN.includes(req.url)) return 'closca';
+    const u = senseCerca(req.url);
+    return CLOSCA.some(c => absoluta(c) === u) ? 'closca' : null;
+}
+
+self.addEventListener('install', e => {
+    e.waitUntil(caches.open(MEMORIA).then(c => Promise.all(
+        CLOSCA.map(absoluta).concat(CDN).map(async u => {
+            try {
+                const r = await fetch(new Request(u, CDN.includes(u) ? { mode: 'no-cors' } : { cache: 'reload' }));
+                if (r.ok || r.type === 'opaque') await c.put(u, r);
+            } catch (x) {}
+        }))));
+    self.skipWaiting();
+});
+
+self.addEventListener('activate', e => {
+    e.waitUntil((async () => {
+        for (const k of await caches.keys()) if (k.startsWith('radio-app-') && k !== MEMORIA) await caches.delete(k);
+        await self.clients.claim();
+    })());
+});
+
+self.addEventListener('fetch', e => {
+    const q = quina(e.request);
+    if (q) e.respondWith(xarxaPrimer(e.request, q));
+});
+
+async function xarxaPrimer(req, q) {
+    try {
+        const r = await fetch(req);
+        // La pàgina es desa sempre com a './', vingui amb la cerca que vingui; redirigida no
+        // es podria tornar a una navegació. Tailwind sí: el CDN el redirigeix a la seva versió.
+        if ((r.ok || r.type === 'opaque') && !(q === 'pagina' && r.redirected)) {
+            const copia = r.clone();
+            caches.open(MEMORIA).then(c => c.put(q === 'pagina' ? absoluta('./') : req.url, copia)).catch(() => {});
+        }
+        return r;
+    } catch (e) {
+        const c = await caches.open(MEMORIA);
+        const r = q === 'pagina'
+            ? (await c.match(absoluta('./'))) || (await c.match(absoluta('./index.html')))
+            : await c.match(req, { ignoreSearch: true });
+        return r || Response.error();
+    }
+}

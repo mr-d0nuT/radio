@@ -1,0 +1,159 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const codi = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const ABAST = 'https://exemple/radio/';
+
+function cachesFalses() {
+  const magatzems = new Map();
+  const norm = k => new URL(typeof k === 'string' ? k : k.url).href;
+  const clau = k => norm(k).split('?')[0];
+  const obre = nom => {
+    if (!magatzems.has(nom)) {
+      const m = new Map();
+      magatzems.set(nom, {
+        m,
+        async put(k, r) { m.set(norm(k), r); },
+        async match(k, o = {}) {
+          const u = norm(k);
+          if (m.has(u)) return m.get(u).clone();
+          if (o.ignoreSearch) for (const [x, r] of m) if (clau(x) === clau(u)) return r.clone();
+          return undefined;
+        }
+      });
+    }
+    return magatzems.get(nom);
+  };
+  return {
+    magatzems,
+    open: async nom => obre(nom),
+    keys: async () => [...magatzems.keys()],
+    delete: async nom => magatzems.delete(nom),
+    async match(k, o) {
+      for (const nom of magatzems.keys()) { const r = await obre(nom).match(k, o); if (r) return r; }
+      return undefined;
+    }
+  };
+}
+
+function carrega({ enLinia = true, respostes = {}, redirigides = [] } = {}) {
+  const oients = {}, caches = cachesFalses();
+  const peticions = [];
+  const fetch = async req => {
+    const url = typeof req === 'string' ? req : req.url;
+    peticions.push(url);
+    if (!enLinia) throw new TypeError('Failed to fetch');
+    if (respostes[url] instanceof Error) throw respostes[url];
+    const r = new Response(respostes[url] || 'de la xarxa: ' + url, { status: 200 });
+    if (redirigides.includes(url)) Object.defineProperty(r, 'redirected', { value: true });
+    return r;
+  };
+  const self = {
+    location: { href: ABAST + 'sw.js' },
+    registration: { scope: ABAST },
+    addEventListener: (nom, fn) => { oients[nom] = fn; },
+    skipWaiting: () => {},
+    clients: { claim: async () => {} }
+  };
+  class Request { constructor(url, o = {}) { Object.assign(this, o); this.url = new URL(url).href; } }
+  vm.runInNewContext(codi, { self, caches, fetch, Request, Response, URL, Promise, console });
+  return { oients, caches, peticions, set enLinia(v) { enLinia = v; } };
+}
+
+function peticio(sw, url, { method = 'GET', mode = 'no-cors' } = {}) {
+  const ev = { request: { url, method, mode }, resposta: null, respondWith(p) { this.resposta = p; }, waitUntil() {} };
+  sw.oients.fetch(ev);
+  return ev;
+}
+
+test('el service worker no toca el audio, las descargas, las APIs ni lo que no es GET', () => {
+  const sw = carrega();
+  for (const url of [
+    'https://stream.exemple.com/radio.mp3',
+    ABAST + 'llista.m3u8',
+    ABAST + '__baixades__/0123456789abcdef',
+    'https://de1.api.radio-browser.info/json/stations/search?name=x',
+    'https://itunes.apple.com/lookup?id=1',
+    'https://flagcdn.com/w20/es.png',
+    'https://np.tritondigital.com/public/nowplaying?mountName=X'
+  ]) assert.equal(peticio(sw, url).resposta, null, url);
+  assert.equal(peticio(sw, ABAST + 'index.html', { method: 'POST' }).resposta, null);
+  assert.equal(peticio(sw, 'https://altre.exemple/', { mode: 'navigate' }).resposta, null);
+});
+
+test('con conexión, la página llega de la red y se guarda una copia', async () => {
+  const sw = carrega({ respostes: { [ABAST]: 'pàgina nova' } });
+  const r = await peticio(sw, ABAST, { mode: 'navigate' }).resposta;
+  assert.equal(await r.text(), 'pàgina nova');
+  await new Promise(res => setTimeout(res, 0));
+  const desada = await sw.caches.match(ABAST);
+  assert.equal(await desada.text(), 'pàgina nova');
+});
+
+test('sin conexión, la página y sus scripts salen de lo guardado', async () => {
+  const sw = carrega({ respostes: { [ABAST]: 'pàgina', [ABAST + 'salut.js']: 'salut' } });
+  await peticio(sw, ABAST, { mode: 'navigate' }).resposta;
+  await peticio(sw, ABAST + 'salut.js').resposta;
+  await new Promise(res => setTimeout(res, 0));
+  sw.enLinia = false;
+  assert.equal(await (await peticio(sw, ABAST + '?pont=1', { mode: 'navigate' }).resposta).text(), 'pàgina');
+  assert.equal(await (await peticio(sw, ABAST + 'index.html', { mode: 'navigate' }).resposta).text(), 'pàgina');
+  assert.equal(await (await peticio(sw, ABAST + 'salut.js').resposta).text(), 'salut');
+});
+
+test('al instalarse guarda la carcasa; si una pieza falla, las demás igual', async () => {
+  const sw = carrega({ respostes: { [ABAST + 'mpg123.js']: new TypeError('x') } });
+  let espera;
+  sw.oients.install({ waitUntil: p => { espera = p; } });
+  await espera;
+  const m = [...sw.caches.magatzems.get('radio-app-1').m.keys()];
+  for (const u of [ABAST, ABAST + 'index.html', ABAST + 'salut.js', ABAST + 'baixades.js', ABAST + 'manifest.json',
+                   'https://cdn.tailwindcss.com/', 'https://cdn.jsdelivr.net/npm/hls.js@1.7.4'])
+    assert.ok(m.includes(u), u);
+  assert.ok(!m.includes(ABAST + 'mpg123.js'));
+});
+
+test('al activarse borra las carcasas viejas y deja las descargas', async () => {
+  const sw = carrega();
+  await sw.caches.open('radio-app-0');
+  await sw.caches.open('radio-app-1');
+  await sw.caches.open('radio-baixades');
+  let espera;
+  sw.oients.activate({ waitUntil: p => { espera = p; } });
+  await espera;
+  assert.deepEqual((await sw.caches.keys()).sort(), ['radio-app-1', 'radio-baixades']);
+});
+
+test('la página registra sw.js solo en https o en localhost', () => {
+  const i = html.indexOf("navigator.serviceWorker.register('sw.js')");
+  assert.ok(i > 0);
+  const tros = html.slice(Math.max(0, i - 300), i);
+  assert.match(tros, /'serviceWorker' in navigator/);
+  assert.match(tros, /location\.protocol === 'https:'/);
+  assert.match(tros, /localhost/);
+});
+
+// El navegador demana Tailwind com a https://cdn.tailwindcss.com/ (amb la barra)
+// i el CDN el redirigeix a /3.x: la memòria del navegador només el guarda 4 hores.
+test('sin conexión, Tailwind sale de lo guardado tal como lo pide el navegador', async () => {
+  const sw = carrega();
+  let espera;
+  sw.oients.install({ waitUntil: p => { espera = p; } });
+  await espera;
+  sw.enLinia = false;
+  const ev = peticio(sw, 'https://cdn.tailwindcss.com/');
+  assert.ok(ev.resposta, 'el service worker se tiene que encargar de Tailwind');
+  assert.match(await (await ev.resposta).text(), /cdn\.tailwindcss\.com/);
+});
+
+test('con conexión, Tailwind se guarda aunque llegue redirigido; la página redirigida no', async () => {
+  const sw = carrega({ redirigides: ['https://cdn.tailwindcss.com/', ABAST] });
+  await peticio(sw, 'https://cdn.tailwindcss.com/').resposta;
+  await peticio(sw, ABAST, { mode: 'navigate' }).resposta;
+  await new Promise(res => setTimeout(res, 0));
+  assert.ok(await sw.caches.match('https://cdn.tailwindcss.com/'), 'Tailwind tiene que quedar guardado');
+  assert.equal(await sw.caches.match(ABAST), undefined);
+});

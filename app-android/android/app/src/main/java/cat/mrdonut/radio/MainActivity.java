@@ -10,8 +10,11 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(AltaveusPlugin.class);
+        registerPlugin(BaixadesPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        // Els episodis baixats es serveixen des d'aquí, amb Range (ClientRadio).
+        ClientRadio.installa(getBridge());
     }
 
     /** Amb un altaveu triat i l'app davant, les tecles de volum són de l'altaveu. */
