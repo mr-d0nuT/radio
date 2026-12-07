@@ -42,9 +42,11 @@ function cachesFalses() {
 function carrega({ enLinia = true, respostes = {}, redirigides = [] } = {}) {
   const oients = {}, caches = cachesFalses();
   const peticions = [];
-  const fetch = async req => {
+  const memoria = [];
+  const fetch = async (req, opcions = {}) => {
     const url = typeof req === 'string' ? req : req.url;
     peticions.push(url);
+    memoria.push({ url, cache: opcions.cache || (typeof req === 'string' ? undefined : req.cache), redirect: opcions.redirect });
     if (!enLinia) throw new TypeError('Failed to fetch');
     if (respostes[url] instanceof Error) throw respostes[url];
     const r = new Response(respostes[url] || 'de la xarxa: ' + url, { status: 200 });
@@ -60,7 +62,7 @@ function carrega({ enLinia = true, respostes = {}, redirigides = [] } = {}) {
   };
   class Request { constructor(url, o = {}) { Object.assign(this, o); this.url = new URL(url).href; } }
   vm.runInNewContext(codi, { self, caches, fetch, Request, Response, URL, Promise, console });
-  return { oients, caches, peticions, set enLinia(v) { enLinia = v; } };
+  return { oients, caches, peticions, memoria, set enLinia(v) { enLinia = v; } };
 }
 
 function peticio(sw, url, { method = 'GET', mode = 'no-cors' } = {}) {
@@ -191,4 +193,21 @@ test('con conexión, Tailwind se guarda aunque llegue redirigido; la página red
   await new Promise(res => setTimeout(res, 0));
   assert.ok(await sw.caches.match('https://cdn.tailwindcss.com/'), 'Tailwind tiene que quedar guardado');
   assert.equal(await sw.caches.match(ABAST), undefined);
+});
+
+test('la página y sus scripts se piden a GitHub cada vez: una publicación nueva llega al abrir la app, sin los 10 minutos de caché', async () => {
+  const sw = carrega();
+  await peticio(sw, ABAST, { mode: 'navigate' }).resposta;
+  await peticio(sw, ABAST + '?pont=1', { mode: 'navigate' }).resposta;
+  await peticio(sw, ABAST + 'salut.js?v=2').resposta;
+  await peticio(sw, ABAST + 'visuals.js').resposta;
+  for (const m of sw.memoria) assert.equal(m.cache, 'no-cache', m.url);
+  assert.equal(sw.memoria[0].redirect, 'manual', 'una navegació no accepta una resposta redirigida: la redirecció, al navegador');
+  assert.deepEqual(sw.memoria.map(m => m.url), [ABAST, ABAST + '?pont=1', ABAST + 'salut.js?v=2', ABAST + 'visuals.js'], 'la mateixa adreça, amb la cerca');
+});
+
+test('Tailwind y hls.js, del CDN, como siempre: no son nuestros', async () => {
+  const sw = carrega();
+  await peticio(sw, 'https://cdn.tailwindcss.com/').resposta;
+  assert.notEqual(sw.memoria[0].cache, 'no-cache');
 });

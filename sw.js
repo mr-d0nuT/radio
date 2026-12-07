@@ -2,7 +2,8 @@
  * SW — la carcassa de la pàgina, per obrir-la sense connexió
  *
  * Només per a la pàgina i els seus scripts: primer la xarxa (així cada canvi
- * arriba com sempre) i, si no n'hi ha, el que es va desar. No toca res més:
+ * arriba de seguida, sense esperar la memòria del navegador) i, si no n'hi
+ * ha, el que es va desar. No toca res més:
  * ni l'àudio de les emissores, ni les baixades (__baixades__), ni les APIs,
  * ni les imatges. El que no és seu, el navegador ho fa com si no hi fos.
  */
@@ -53,7 +54,15 @@ self.addEventListener('fetch', e => {
 
 async function xarxaPrimer(req, q) {
     try {
-        const r = await fetch(req);
+        // El que és nostre es demana sense la memòria del navegador: GitHub
+        // Pages la deixa fer servir 10 minuts, i l'app obria la versió
+        // d'abans d'una publicació (7-12-2026). Amb 'no-cache' es pregunta
+        // si n'hi ha de nova; si no, el 304 no baixa res. Per adreça: una
+        // navegació no es pot tornar a fer amb opcions. I la redirecció, que
+        // la segueixi el navegador: una navegació no accepta una resposta
+        // redirigida.
+        const r = CDN.includes(req.url) ? await fetch(req)
+            : await fetch(req.url, q === 'pagina' ? { cache: 'no-cache', redirect: 'manual' } : { cache: 'no-cache' });
         // La pàgina es desa sempre com a './', vingui amb la cerca que vingui; redirigida no
         // es podria tornar a una navegació. Tailwind sí: el CDN el redirigeix a la seva versió.
         if ((r.ok || r.type === 'opaque') && !(q === 'pagina' && r.redirected)) {
