@@ -422,6 +422,45 @@
            pes i més avall, aquest guanya. */
         #main-view > #fav-bar { z-index: 40; }
 
+        /* EL DISC EN GRAN. Tocant el disc de la barra, s'amplia fins a omplir
+           el mig de la finestra, just a sobre de l'equalitzador, i continua
+           girant. La capa arriba per baix fins on comença l'equalitzador (la
+           JS hi posa --disc-gran-baix) i el disc hi fa el 86 % del costat curt.
+           Va per sobre de la barra de preferides i dels seus desplegables. */
+        #main-view > #disc-gran {
+            position: absolute; left: 0; right: 0; top: 0;
+            bottom: var(--disc-gran-baix, 0px);
+            z-index: 50;
+            display: flex; align-items: center; justify-content: center;
+            container-type: size;
+            background: rgba(8, 8, 14, .55);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            opacity: 0; transition: opacity .38s ease;
+            cursor: pointer;
+        }
+        #main-view > #disc-gran.obert { opacity: 1; }
+        #disc-gran-cos {
+            width: 70vmin; height: 70vmin;
+            width: min(86cqw, 86cqh); height: min(86cqw, 86cqh);
+            transition: transform .38s cubic-bezier(.2, .8, .2, 1);
+        }
+        #disc-gran-cos > * {
+            width: 100%; height: 100%;
+            border-radius: 50% !important;
+            border: 3px solid #111;
+            box-shadow: 0 0 46px rgba(255, 214, 0, .4);
+        }
+        #disc-gran-img { display: block; object-fit: cover; }
+        #disc-gran-ini { font-size: 26vmin; font-size: min(30cqw, 30cqh); }
+        #disc-gran-cos.gira > * { animation: spin-slow 4s linear infinite; }
+        /* Mentre el disc és al mig, el seu lloc a la barra queda buit. */
+        #player-artwork-container { cursor: pointer; }
+        #player-artwork-container.en-gran > * { opacity: 0; }
+        @media (prefers-reduced-motion: reduce) {
+            #main-view > #disc-gran, #disc-gran-cos { transition: none; }
+        }
+
         /* Dins del gadget, el mateix però contingut a la seva capsa */
         #gadget-view { overflow: hidden; }
         #gadget-ambient { position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; }
@@ -749,12 +788,20 @@
             <button id="btn-endavant" onclick="botoEndavant()" class="hidden shrink-0 text-[10px] font-bold tabular-nums text-white/60 hover:text-white border border-white/15 rounded px-1.5 py-0.5 transition-colors">+30</button>
         </div>
 
+        <!-- EL DISC EN GRAN: el de la barra, ampliat al mig. Tocant-lo torna al seu lloc. -->
+        <div id="disc-gran" class="hidden-app" onclick="commutaDiscGran()">
+            <div id="disc-gran-cos" role="button" aria-label="Torna el disc a la barra">
+                <img id="disc-gran-img" alt="" class="hidden-app">
+                <span id="disc-gran-ini" class="disc font-bold hidden-app"></span>
+            </div>
+        </div>
+
         <!-- PLAYER BOTTOM BAR -->
         <canvas id="viz-main" class="viz"></canvas>
 
         <div id="player-bar" class="h-20 bg-black/60 border-t border-white/5 flex items-center px-6 gap-4 shrink-0 backdrop-blur-xl">
             <div id="player-info" class="flex items-center gap-3 w-1/3 min-w-0">
-                <div class="w-12 h-12 bg-white/10 rounded-lg flex items-center justify-center overflow-hidden shrink-0" id="player-artwork-container">
+                <div class="w-12 h-12 bg-white/10 rounded-lg flex items-center justify-center overflow-hidden shrink-0" id="player-artwork-container" onclick="commutaDiscGran()" onkeydown="if (event.key === 'Enter') commutaDiscGran()" role="button" tabindex="0" aria-expanded="false" aria-controls="disc-gran" aria-label="Disc en gran">
                     <span class="text-white/40 text-xs font-bold" id="player-initial">R</span>
                     <img id="player-img" src="" class="w-full h-full object-cover hidden">
                 </div>
@@ -1768,6 +1815,7 @@
                 case 'm': case 'M': toggleMute(); break;
                 case 'f': case 'F': { const x = itemPreferible(); if (x) toggleFavorite(x); break; }
                 case 'Escape':
+                    if (discGranObert) { tancaDiscGran(); break; }
                     if (byId('about') && !byId('about').classList.contains('hidden-app')) { toggleAbout(false); break; }
                     if (floatWin) exitGadgetMode();
                     break;
@@ -6573,6 +6621,113 @@
         }
         const playNext = () => step(1);
         const playPrev = () => step(-1);
+
+        // ============================================================
+        // EL DISC EN GRAN
+        // Tocant el disc de la barra, s'amplia fins a omplir el mig de la
+        // finestra, just a sobre de l'equalitzador, i continua girant igual.
+        // Tocant-lo un altre cop (o amb Escape) torna al seu lloc. No es mou
+        // el disc de la barra: el gran n'és una còpia que el segueix, i així
+        // la resta del codi el pot continuar tocant sense saber-ne res.
+        // ============================================================
+        let discGranObert = false, discGranVigia = null, discGranMida = null, discGranTemps = 0;
+
+        /** Copia al disc gran el que mostra el de la barra: la caràtula o la inicial, i si gira. */
+        function copiaDisc(petit, gran) {
+            const src = petit.img.getAttribute('src');
+            const ambImg = !petit.img.classList.contains('hidden') && !!src;
+            if (ambImg && gran.img.getAttribute('src') !== src) gran.img.setAttribute('src', src);
+            gran.img.classList.toggle('hidden-app', !ambImg);
+            gran.ini.classList.toggle('hidden-app', ambImg);
+            gran.ini.textContent = petit.ini.textContent;
+            gran.cos.classList.toggle('gira', ambImg ? petit.img.classList.contains('vinyl-spin') : petit.ini.classList.contains('gira'));
+        }
+
+        /** La transformació que posa el disc gran (rectangle b) damunt del petit (a), de centre a centre. */
+        function poseDelPetit(a, b) {
+            if (!b.width) return '';
+            const dx = (a.left + a.width / 2) - (b.left + b.width / 2);
+            const dy = (a.top + a.height / 2) - (b.top + b.height / 2);
+            return `translate(${dx}px, ${dy}px) scale(${a.width / b.width})`;
+        }
+
+        /** On és el disc gran sense comptar la transformació que porti a mitja animació. */
+        function llocDiscGran(capa, cosGran) {
+            const c = capa.getBoundingClientRect();
+            return { left: c.left + cosGran.offsetLeft, top: c.top + cosGran.offsetTop, width: cosGran.offsetWidth, height: cosGran.offsetHeight };
+        }
+
+        /** Quant ha de deixar lliure per baix el disc gran: l'equalitzador i la barra. */
+        function baixDiscGran() {
+            // La capa es mesura des de dins de la vora de la finestra, no des de fora.
+            const vista = byId('main-view');
+            const fons = vista.getBoundingClientRect().top + vista.clientTop + vista.clientHeight;
+            // Normalment, fins on acaba la llista: just a sobre de l'equalitzador.
+            // Amb el telèfon de costat la llista s'amaga i l'equalitzador ho
+            // omple tot: llavors el disc s'hi posa a sobre, fins a la barra.
+            const llista = byId('content-area');
+            const r = llista && llista.getBoundingClientRect();
+            const sostre = r && r.height > 0 ? r.bottom : byId('player-bar').getBoundingClientRect().top;
+            return Math.max(0, Math.round(fons - sostre));
+        }
+
+        function obreDiscGran() {
+            if (discGranObert || !currentStation) return;
+            const capa = byId('disc-gran'), petit = byId('player-artwork-container');
+            if (!capa || !petit) return;
+            const gran = { img: byId('disc-gran-img'), ini: byId('disc-gran-ini'), cos: byId('disc-gran-cos') };
+            const deLaBarra = () => ({ img: byId('player-img'), ini: byId('player-initial') });
+            const recoloca = () => capa.style.setProperty('--disc-gran-baix', baixDiscGran() + 'px');
+            clearTimeout(discGranTemps);
+            discGranObert = true;
+            copiaDisc(deLaBarra(), gran);
+            recoloca();
+            capa.classList.remove('hidden-app');
+            petit.classList.add('en-gran');
+            petit.setAttribute('aria-expanded', 'true');
+
+            // Surt d'on és el de la barra i creix fins al mig.
+            gran.cos.style.transition = 'none';
+            gran.cos.style.transform = poseDelPetit(petit.getBoundingClientRect(), llocDiscGran(capa, gran.cos));
+            void gran.cos.offsetWidth;
+            gran.cos.style.transition = '';
+            gran.cos.style.transform = '';
+            capa.classList.add('obert');
+
+            // Mentre és obert, el gran segueix el de la barra: el canvi
+            // d'emissora, la portada de cada cançó, si gira o s'atura.
+            discGranVigia = new MutationObserver(() => copiaDisc(deLaBarra(), gran));
+            discGranVigia.observe(petit, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'src'], characterData: true });
+            // I si la finestra canvia de mida o apareix l'equalitzador, es recol·loca.
+            if (window.ResizeObserver) {
+                discGranMida = new ResizeObserver(recoloca);
+                discGranMida.observe(byId('main-view'));
+                discGranMida.observe(byId('content-area'));
+            }
+        }
+
+        function tancaDiscGran() {
+            if (!discGranObert) return;
+            discGranObert = false;
+            const capa = byId('disc-gran'), petit = byId('player-artwork-container'), cosGran = byId('disc-gran-cos');
+            if (discGranVigia) { discGranVigia.disconnect(); discGranVigia = null; }
+            if (discGranMida) { discGranMida.disconnect(); discGranMida = null; }
+            petit.setAttribute('aria-expanded', 'false');
+
+            // S'encongeix cap al seu lloc i, quan hi arriba, el de la barra torna a sortir.
+            capa.classList.remove('obert');
+            cosGran.style.transform = poseDelPetit(petit.getBoundingClientRect(), llocDiscGran(capa, cosGran));
+            const acaba = () => {
+                if (discGranObert) return;
+                capa.classList.add('hidden-app');
+                cosGran.style.transform = '';
+                petit.classList.remove('en-gran');
+            };
+            if (matchMedia('(prefers-reduced-motion: reduce)').matches) acaba();
+            else discGranTemps = setTimeout(acaba, 400);
+        }
+
+        function commutaDiscGran() { if (discGranObert) tancaDiscGran(); else obreDiscGran(); }
 
         // Indicadors "en directe"
         function setLiveIndicators(on) {
