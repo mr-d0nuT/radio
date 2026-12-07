@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 // i el que sona, perquè el cotxe ho pugui mostrar i fer sonar encara que la
 // web no hi sigui. I el que es fa al cotxe torna cap a la web.
 const require = createRequire(import.meta.url);
-const { emissoraCotxe, podcastCotxe, baixadaCotxe, estacioDeCotxe, aplicaPendentsCotxe } = require('../altaveus.js');
+const { emissoraCotxe, podcastCotxe, podcastsCotxe, baixadaCotxe, estacioDeCotxe, aplicaPendentsCotxe } = require('../altaveus.js');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 const SANT_BOI = {
@@ -66,6 +66,40 @@ test('los podcasts preferidos: canales que se abren y episodios sueltos', () => 
   assert.equal(podcastCotxe(null), null);
 });
 
+test('pódcasts en el coche: primero los ♥ y después la lista de la app', () => {
+  // Sense cap ♥, la pestanya del cotxe només tenia "Descargados" (7-12-2026).
+  const fav = { id: 'ap-1', name: 'Preferit', art: 'https://art', feed: 'https://f1', artist: 'A' };
+  const repetit = { id: 'ap-1', name: 'Preferit (al rànquing)', feed: 'https://f1' };
+  const c2 = { id: 'ap-2', name: 'Del rànquing', feed: 'https://f2' };
+  const senseCanal = { id: 'ap-3', name: 'Sense canal', feed: '' };
+  const l = podcastsCotxe({ preferits: [fav], cataleg: [repetit, c2, senseCanal] });
+  assert.deepEqual(l.map(x => x.id), ['ap-1', 'ap-2']);
+  assert.equal(l[0].nom, 'Preferit');
+  assert.equal(l[1].tipus, 'c');
+  // Sense ♥, la llista de l'app.
+  assert.deepEqual(podcastsCotxe({ preferits: [], cataleg: [c2] }).map(x => x.id), ['ap-2']);
+  // Un episodi preferit, amb la seva baixada.
+  const favEp = { id: 'ep:' + MP3, name: 'Episodi 123', url: MP3, episodi: true };
+  const ep = podcastsCotxe({ preferits: [favEp], cataleg: [c2], baixadaId: x => (x.episodi ? '0123456789abcdef' : '') });
+  assert.deepEqual(ep.map(x => [x.id, x.baixada]), [[ID_EP, '0123456789abcdef'], ['ap-2', '']]);
+  // Com a molt 100: és el que el cotxe desa.
+  const molts = Array.from({ length: 150 }, (_, i) => ({ id: 'p' + i, name: 'P' + i, feed: 'https://f/' + i }));
+  assert.equal(podcastsCotxe({ preferits: [], cataleg: molts }).length, 100);
+  assert.deepEqual(podcastsCotxe({}), []);
+});
+
+test('la página manda al coche la lista de pódcasts, aunque esté en modo radio', () => {
+  assert.match(html, /podcasts: Altaveus\.podcastsCotxe\(\{ preferits: favPods, cataleg: await podcastsPerCotxe\(\)/);
+  // La mateixa llista que la pestanya de podcasts: la desada o, si no n'hi ha, d'internet.
+  assert.match(html, /async function catalegPodsDesat\(region\)/);
+  assert.match(html, /async function baixaCatalegPods\(region, progres\)/);
+  const cos = nom => html.slice(html.indexOf('async function ' + nom + '('), html.indexOf('\n        }\n', html.indexOf('async function ' + nom + '(')));
+  assert.match(cos('fetchPodcasts'), /catalegPodsDesat\(region\)/);
+  assert.match(cos('fetchPodcasts'), /baixaCatalegPods\(region, /);
+  assert.match(cos('podcastsPerCotxe'), /catalegPodsDesat\(/);
+  assert.match(cos('podcastsPerCotxe'), /baixaCatalegPods\(/);
+});
+
 test('los episodios descargados', () => {
   const b = { id: '0123456789abcdef', url: MP3, titol: 'Episodi 123', podcast: 'El programa', art: 'https://art' };
   const e = baixadaCotxe(b);
@@ -114,7 +148,7 @@ test('la página avisa al coche y escucha lo que se hace en él', () => {
   assert.match(html, /function saveFavs\(\) \{[^}]*avisaCotxe\(\);/);
   assert.match(html, /function avisaCotxe\(\)/);
   assert.match(html, /const desaBaixades = \(\) => \{[^}]*avisaCotxe\(\);/);
-  assert.match(html, /function paint\(list\) \{[^}]*avisaCotxe\(\);/);
+  assert.match(html, /function paint\(list, region\) \{[^}]*avisaCotxe\(\);/);
   // Las APK antiguas no tienen el método: no se llama.
   assert.match(html, /typeof P\.cotxe !== 'function'/);
   assert.match(html, /emissoraCotxe\(s, streamCandidates\(s\)\)/);
@@ -128,4 +162,18 @@ test('la página avisa al coche y escucha lo que se hace en él', () => {
   assert.match(html, /P\.addListener\('mediaTria'/);
   assert.match(html, /P\.addListener\('mediaPreferida'/);
   assert.match(html, /estacioDeCotxe\(/);
+});
+
+test('el coche tiene los mismos países que las banderas de la app', () => {
+  const java = readFileSync(new URL('../app-android/android/app/src/main/java/cat/mrdonut/radio/Paisos.java', import.meta.url), 'utf8');
+  const delCotxe = JSON.parse('[' + /static final String\[\] CODIS = \{([^}]*)\}/.exec(java)[1] + ']');
+  const deLaWeb = JSON.parse(/const REGIONS = (\[[^\]]*\])/.exec(html)[1].replace(/'/g, '"'));
+  assert.deepEqual(delCotxe, deLaWeb);
+});
+
+test('la página dice al coche de qué país es la lista de emisoras', () => {
+  // Cada lista que se pinta sabe de qué país es.
+  assert.match(html, /function paint\(list, region\) \{[^}]*regioEmissores = region;/);
+  assert.equal((html.match(/paint\(prepare\([^;]*, region\), region\)/g) || []).length, 3);
+  assert.match(html, /regio: allStations\.length \? regioEmissores : undefined/);
 });

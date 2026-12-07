@@ -377,9 +377,10 @@ public class AltaveusPlugin extends Plugin {
     // ---------- Android Auto ----------
 
     /**
-     * La web passa al cotxe les seves llistes: { preferides, emissores, podcasts,
-     * baixats }, cadascuna opcional, d'elements com els fa emissoraCotxe
-     * (altaveus.js). Es desen: el cotxe les té encara que la web no s'obri.
+     * La web passa al cotxe les seves llistes: { preferides, emissores, regio,
+     * podcasts, baixats }, cadascuna opcional, d'elements com els fa
+     * emissoraCotxe (altaveus.js); regio és el país de la graella. Es desen:
+     * el cotxe les té encara que la web no s'obri.
      */
     @PluginMethod
     public void cotxe(PluginCall call) {
@@ -387,12 +388,13 @@ public class AltaveusPlugin extends Plugin {
         JSObject d = call.getData();
         final List<Emissora> pref = llistaDe(d.optJSONArray("preferides"));
         final List<Emissora> totes = llistaDe(d.optJSONArray("emissores"));
+        final String regio = d.optString("regio", null);
         final List<Emissora> pods = llistaDe(d.optJSONArray("podcasts"));
         final List<Emissora> baix = llistaDe(d.optJSONArray("baixats"));
         CatalegDesat.canvia(getContext(), c -> {
             boolean canvi = false;
             if (pref != null) canvi |= c.posaPreferides(pref);
-            if (totes != null) canvi |= c.posaEmissores(totes);
+            if (totes != null) canvi |= c.posaEmissores(totes, regio);
             if (pods != null) canvi |= c.posaPodcasts(pods);
             if (baix != null) canvi |= c.posaBaixats(baix);
             return canvi;
@@ -478,5 +480,57 @@ public class AltaveusPlugin extends Plugin {
         JSObject d = new JSObject();
         d.put("delta", delta);
         p.notifyListeners("teclaVolum", d);
+    }
+    // ---------- La versió nova de l'app ----------
+
+    /** La versió d'aquesta app (versionName): la web la compara amb la publicada. */
+    @PluginMethod
+    public void versio(PluginCall call) {
+        JSObject r = new JSObject();
+        try {
+            r.put("versio", getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0).versionName);
+        } catch (Exception e) {
+            r.put("versio", "");
+        }
+        call.resolve(r);
+    }
+
+    /**
+     * Baixa l'APK nova de GitHub i obre l'instal·lador: { ok: true }. Si
+     * Android encara no deixa que Ràdio instal·li apps, n'obre el permís:
+     * { permis: true }; en tornar, la web ho torna a demanar i la baixada ja hi és.
+     */
+    @PluginMethod
+    public void actualitza(PluginCall call) {
+        final String url = call.getString("url", "");
+        if (!Actualitzacio.urlPermesa(url)) {
+            call.reject("URL no permesa", "URL");
+            return;
+        }
+        final Context c = getContext();
+        new Thread(() -> {
+            java.io.File apk;
+            try {
+                apk = Actualitzacio.baixa(c, url);
+            } catch (IOException e) {
+                call.reject("No s'ha pogut baixar", "BAIXADA");
+                return;
+            }
+            new Handler(Looper.getMainLooper()).post(() -> {
+                JSObject r = new JSObject();
+                try {
+                    if (!Actualitzacio.potInstallar(c)) {
+                        Actualitzacio.demanaPermis(c);
+                        r.put("permis", true);
+                    } else {
+                        Actualitzacio.installa(c, apk);
+                        r.put("ok", true);
+                    }
+                    call.resolve(r);
+                } catch (RuntimeException e) {
+                    call.reject("No s'ha pogut obrir l'instal·lador", "INSTAL");
+                }
+            });
+        }, "actualitzacio").start();
     }
 }

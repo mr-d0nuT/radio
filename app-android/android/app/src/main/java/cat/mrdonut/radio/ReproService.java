@@ -4,10 +4,12 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.app.UiModeManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
@@ -29,6 +31,7 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.app.ServiceCompat;
 import androidx.core.content.ContextCompat;
 import androidx.media.MediaBrowserServiceCompat;
+import androidx.media.MediaSessionManager;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -42,6 +45,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -114,6 +118,9 @@ public class ReproService extends MediaBrowserServiceCompat {
         for (String l : new String[] { Cataleg.PREFERIDES, Cataleg.RECENTS, Cataleg.EMISSORES, Cataleg.PODCASTS, Cataleg.BAIXATS }) {
             notifyChildrenChanged(l);
         }
+        // La carpeta del país de l'app és la graella de la web.
+        String regio = CatalegDesat.llegeix(this, Cataleg::regioWeb);
+        if (regio != null) notifyChildrenChanged(Cataleg.llistaDePais(regio));
         mostra();
     };
 
@@ -262,7 +269,8 @@ public class ReproService extends MediaBrowserServiceCompat {
             List<MediaItem> l = new ArrayList<>();
             l.add(carpeta(Cataleg.PREFERIDES, R.string.cotxe_preferides, "ic_cor_ple", GRAELLA));
             l.add(carpeta(Cataleg.RECENTS, R.string.cotxe_recents, "ic_rellotge", GRAELLA));
-            l.add(carpeta(Cataleg.EMISSORES, R.string.cotxe_emissores, "ic_stat_radio", GRAELLA));
+            // Les emissores, per països: una bandera per país, com a l'app.
+            l.add(carpeta(Cataleg.EMISSORES, R.string.cotxe_emissores, "ic_stat_radio", GRAELLA, GRAELLA));
             l.add(carpeta(Cataleg.PODCASTS, R.string.cotxe_podcasts, "ic_podcast", LLISTA));
             result.sendResult(l);
             return;
@@ -273,6 +281,17 @@ public class ReproService extends MediaBrowserServiceCompat {
             Emissora e = id == null ? null : troba(id);
             if (e != null) l.add(element(id, e));
             result.sendResult(l);
+            return;
+        }
+        if (Cataleg.EMISSORES.equals(pare)) {
+            result.sendResult(paisos());
+            return;
+        }
+        String pais = Cataleg.paisDeLlista(pare);
+        if (pais != null && CatalegDesat.llegeix(this, c -> c.llista(pare)) == null) {
+            // Un país que no és el de l'app: les seves emissores, d'internet la primera vegada.
+            result.detach();
+            carregaPais(pais, () -> result.sendResult(elements(pare)));
             return;
         }
         String canal = Cataleg.canalDeLlista(pare);
@@ -313,9 +332,32 @@ public class ReproService extends MediaBrowserServiceCompat {
         return new MediaItem(d.build(), MediaItem.FLAG_PLAYABLE);
     }
 
+    /** Una carpeta per país, amb la seva bandera, en l'ordre del desplegable de l'app. */
+    private List<MediaItem> paisos() {
+        Locale idioma = getResources().getConfiguration().getLocales().get(0);
+        List<MediaItem> out = new ArrayList<>();
+        for (String codi : Paisos.ordre(idioma)) {
+            Bundle estil = new Bundle();
+            estil.putInt(ESTIL_ELEMENTS, GRAELLA);
+            MediaDescriptionCompat d = new MediaDescriptionCompat.Builder()
+                .setMediaId(Cataleg.llistaDePais(codi))
+                .setTitle(Paisos.nom(codi, idioma))
+                .setIconUri(LogosProvider.uriBandera(codi))
+                .setExtras(estil)
+                .build();
+            out.add(new MediaItem(d, MediaItem.FLAG_BROWSABLE));
+        }
+        return out;
+    }
+
     private MediaItem carpeta(String id, int titol, String icona, int estilFills) {
+        return carpeta(id, titol, icona, estilFills, LLISTA);
+    }
+
+    private MediaItem carpeta(String id, int titol, String icona, int estilFills, int estilCarpetes) {
         Bundle estil = new Bundle();
         estil.putInt(ESTIL_ELEMENTS, estilFills);
+        estil.putInt(ESTIL_CARPETES, estilCarpetes);
         MediaDescriptionCompat d = new MediaDescriptionCompat.Builder()
             .setMediaId(id)
             .setTitle(getString(titol))
@@ -347,7 +389,7 @@ public class ReproService extends MediaBrowserServiceCompat {
         final String q = text(consulta).trim();
         xarxa.execute(() -> {
             List<String> ids = CatalegDesat.llegeix(this, c -> c.cercaLlista(q));
-            List<Emissora> fora = q.isEmpty() ? new ArrayList<>() : cercaRadioBrowser(q);
+            List<Emissora> fora = q.isEmpty() ? new ArrayList<>() : llegeixRadioBrowser(RadioBrowser.rutaCerca(q), false);
             CatalegDesat.canvia(this, c -> {
                 c.posaCerca(fora);
                 return false;
@@ -361,18 +403,38 @@ public class ReproService extends MediaBrowserServiceCompat {
         });
     }
 
-    private static List<Emissora> cercaRadioBrowser(String q) {
+    /** Les cent més escoltades d'un país; després, `fet` al fil principal. Sense xarxa no se'n desa res. */
+    private void carregaPais(String codi, Runnable fet) {
+        xarxa.execute(() -> {
+            List<Emissora> l = llegeixRadioBrowser(RadioBrowser.rutaPais(codi), true);
+            if (!l.isEmpty()) {
+                CatalegDesat.canvia(this, c -> {
+                    c.posaPais(codi, l);
+                    return false;
+                });
+            }
+            principal.post(fet);
+        });
+    }
+
+    /**
+     * Emissores de Radio Browser. Dins d'un país, el país sobra: hi posem la
+     * ciutat o la regió, si en diu.
+     */
+    private static List<Emissora> llegeixRadioBrowser(String ruta, boolean dunPais) {
         List<Emissora> out = new ArrayList<>();
+        if (ruta == null) return out;
         for (String servidor : RadioBrowser.SERVIDORS) {
             try {
-                byte[] cos = baixa(servidor + RadioBrowser.rutaCerca(q), 1024 * 1024);
+                byte[] cos = baixa(servidor + ruta, 1024 * 1024);
                 if (cos == null) continue;
                 JSONArray a = new JSONArray(new String(cos, StandardCharsets.UTF_8));
                 for (int i = 0; i < a.length(); i++) {
                     JSONObject o = a.optJSONObject(i);
                     if (o == null) continue;
+                    String lloc = dunPais ? o.optString("state").trim() : "";
                     Emissora e = new Emissora(o.optString("stationuuid"), o.optString("name").trim(), o.optString("favicon"),
-                        o.optString("country"), o.optString("url_resolved"), null);
+                        lloc.isEmpty() ? o.optString("country") : lloc, o.optString("url_resolved"), null);
                     if (e.valida()) out.add(e);
                 }
                 return out;
@@ -450,53 +512,54 @@ public class ReproService extends MediaBrowserServiceCompat {
     private final class Ordres extends MediaSessionCompat.Callback {
         @Override
         public void onPlay() {
-            boto("play");
+            boto("play", ordreDelCotxe());
         }
 
         @Override
         public void onPause() {
-            boto("pausa");
+            boto("pausa", ordreDelCotxe());
         }
 
         @Override
         public void onStop() {
-            boto("pausa");
+            boto("pausa", ordreDelCotxe());
         }
 
         @Override
         public void onSkipToNext() {
-            boto("seguent");
+            boto("seguent", ordreDelCotxe());
         }
 
         @Override
         public void onSkipToPrevious() {
-            boto("anterior");
+            boto("anterior", ordreDelCotxe());
         }
 
         @Override
         public void onPlayFromMediaId(String idMedia, Bundle extres) {
-            tria(idMedia);
+            tria(idMedia, ordreDelCotxe());
         }
 
         @Override
         public void onPlayFromSearch(String consulta, Bundle extres) {
             // "Posa Catalunya Ràdio a Ràdio": el que hi ha al mòbil primer; si no, Radio Browser.
             String q = text(consulta).trim();
+            boolean cotxe = ordreDelCotxe();
             List<String> aqui = CatalegDesat.llegeix(ReproService.this, c -> c.cercaLlista(q));
             if (!aqui.isEmpty() || q.isEmpty()) {
                 String id = aqui.isEmpty() ? CatalegDesat.llegeix(ReproService.this, Cataleg::perReprendre) : aqui.get(0);
-                if (id != null) tria(id);
+                if (id != null) tria(id, cotxe);
                 return;
             }
             cercaArreu(q, ids -> {
                 String id = ids.isEmpty() ? CatalegDesat.llegeix(ReproService.this, Cataleg::perReprendre) : ids.get(0);
-                if (id != null) tria(id);
+                if (id != null) tria(id, cotxe);
             });
         }
 
         @Override
         public void onSkipToQueueItem(long id) {
-            if (id >= 0 && id < cua.size()) tria(cua.get((int) id));
+            if (id >= 0 && id < cua.size()) tria(cua.get((int) id), ordreDelCotxe());
         }
 
         @Override
@@ -513,31 +576,44 @@ public class ReproService extends MediaBrowserServiceCompat {
         }
     }
 
-    /** Play, pausa, següent o anterior: a qui mana ara (QuiSona). */
+    /** La notificació i el rellotge per dormir: no són el cotxe. */
     void boto(String accio) {
+        boto(accio, false);
+    }
+
+    /** Play, pausa, següent o anterior: a qui mana ara (QuiSona). */
+    void boto(String accio, boolean alCotxe) {
         if (accio == null) return;
-        QuiSona.Qui qui = QuiSona.perBoto(natiu.teEmissora(), AltaveusPlugin.webViva(), web != null);
+        QuiSona.Qui qui = QuiSona.perBoto(natiu.teEmissora(), AltaveusPlugin.webViva(), web != null, alCotxe);
         if (qui == QuiSona.Qui.WEB) {
             AltaveusPlugin.emetBoto(accio);
             return;
         }
+        // El que tenia la web (posat des del mòbil): al cotxe, ara el fa sonar l'app.
+        final Emissora deLaWeb = web != null ? web.emissora : null;
+        final String idDeLaWeb = deLaWeb != null ? Cataleg.idMedia(Cataleg.RECENTS, deLaWeb.id) : null;
         switch (accio) {
             case "play":
                 if (natiu.teEmissora()) {
                     arrencaNatiu();
                     natiu.play();
+                } else if (deLaWeb != null) {
+                    fesSonar(idDeLaWeb, deLaWeb, alCotxe);
                 } else {
                     String id = CatalegDesat.llegeix(this, Cataleg::perReprendre);
-                    if (id != null) tria(id);
+                    if (id != null) tria(id, alCotxe);
                 }
                 break;
             case "pausa":
                 natiu.pausa();
+                // Si sonava la web (posada des del mòbil), que també calli.
+                if (web != null && web.sona && AltaveusPlugin.webViva()) AltaveusPlugin.emetBoto("pausa");
                 break;
             case "seguent":
             case "anterior": {
-                String id = CatalegDesat.llegeix(this, c -> c.veina(natiu.idMedia(), "seguent".equals(accio) ? 1 : -1));
-                if (id != null) tria(id);
+                String base = natiu.idMedia() != null ? natiu.idMedia() : idDeLaWeb;
+                String id = CatalegDesat.llegeix(this, c -> c.veina(base, "seguent".equals(accio) ? 1 : -1));
+                if (id != null) tria(id, alCotxe);
                 break;
             }
             default:
@@ -546,23 +622,23 @@ public class ReproService extends MediaBrowserServiceCompat {
     }
 
     /** Han triat una emissora o un episodi del cotxe. */
-    void tria(String idMedia) {
+    void tria(String idMedia, boolean alCotxe) {
         Emissora e = troba(idMedia);
         if (e == null) {
             // Un episodi d'un canal que encara no s'ha llegit (el procés era mort).
             String canal = Cataleg.canalDeIdMedia(idMedia);
             if (canal != null) carregaCanal(canal, () -> {
                 Emissora x = troba(idMedia);
-                if (x != null) fesSonar(idMedia, x);
+                if (x != null) fesSonar(idMedia, x, alCotxe);
             });
             return;
         }
-        fesSonar(idMedia, e);
+        fesSonar(idMedia, e, alCotxe);
     }
 
-    private void fesSonar(String idMedia, Emissora e) {
+    private void fesSonar(String idMedia, Emissora e, boolean alCotxe) {
         if (e.esCanal() || destruit) return;
-        if (QuiSona.perTria(natiu.teEmissora(), AltaveusPlugin.webEntenCotxe()) == QuiSona.Qui.WEB) {
+        if (QuiSona.perTria(natiu.teEmissora(), AltaveusPlugin.webEntenCotxe(), alCotxe) == QuiSona.Qui.WEB) {
             AltaveusPlugin.emetTria(e);
             return;
         }
@@ -571,6 +647,23 @@ public class ReproService extends MediaBrowserServiceCompat {
         arrencaNatiu();
         natiu.toca(idMedia, e);
         CatalegDesat.canvia(this, c -> c.haSonat(e));
+    }
+
+    /**
+     * Si l'ordre que s'atén ara ve del cotxe (QuiSona.esCotxe). Només val dins
+     * d'una crida de la sessió: és quan se sap qui l'ha enviada.
+     */
+    private boolean ordreDelCotxe() {
+        String paquet = null;
+        try {
+            MediaSessionManager.RemoteUserInfo qui = sessio.getCurrentControllerInfo();
+            if (qui != null) paquet = qui.getPackageName();
+        } catch (RuntimeException e) {
+            // Fora d'una crida: no se sap.
+        }
+        UiModeManager ui = (UiModeManager) getSystemService(UI_MODE_SERVICE);
+        boolean modeCotxe = ui != null && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_CAR;
+        return QuiSona.esCotxe(paquet, modeCotxe);
     }
 
     /** Que el servei quedi engegat encara que el cotxe es desconnecti. */

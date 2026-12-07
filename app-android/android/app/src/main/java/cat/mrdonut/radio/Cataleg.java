@@ -11,8 +11,9 @@ import java.util.Set;
 
 /**
  * Tot el que el cotxe pot navegar: preferides, recents, la graella
- * d'emissores, els podcasts (amb els episodis de cada canal), els episodis
- * baixats i el resultat de la darrera cerca.
+ * d'emissores, les emissores de cada país (com les banderes de l'app), els
+ * podcasts (amb els episodis de cada canal), els episodis baixats i el
+ * resultat de la darrera cerca.
  *
  * Els ids del cotxe són "llista/id": així se sap de quina llista surt el que
  * sona, i el següent i l'anterior s'hi queden dins. Sense Android, per poder-ho
@@ -27,6 +28,9 @@ final class Cataleg {
     static final String BAIXATS = "baix";
     static final String CERCA = "cerca";
     private static final String CANAL = "canal:";
+    private static final String PAIS = "pais:";
+    /** De quin país és la graella que ens ha passat la web. */
+    private static final String REGIO = "regio";
 
     static final int MAX_RECENTS = 12;
     static final int MAX_EMISSORES = 200;
@@ -42,6 +46,9 @@ final class Cataleg {
     private final Map<String, List<Emissora>> llistes = new HashMap<>();
     /** Episodis de cada canal (per id de canal): només a la memòria, es tornen a llegir. */
     private final Map<String, List<Emissora>> episodis = new HashMap<>();
+    /** Les emissores dels altres països (per codi): també només a la memòria. */
+    private final Map<String, List<Emissora>> paisos = new HashMap<>();
+    private String regioWeb = null;
     /** El cor tocat al cotxe, per quan torni la web. */
     private final List<Emissora> afegir = new ArrayList<>(), treure = new ArrayList<>();
 
@@ -57,7 +64,10 @@ final class Cataleg {
         StringBuilder tros = new StringBuilder();
         for (String linia : (desat + "\n#").split("\n")) {
             if (linia.startsWith("#")) {
-                if (llista != null) {
+                if (REGIO.equals(llista)) {
+                    String r = tros.toString().trim();
+                    regioWeb = Paisos.conegut(r) ? r : null;
+                } else if (llista != null) {
                     List<Emissora> l = Emissora.descodifica(tros.toString());
                     if (AFEGIR.equals(llista)) afegir.addAll(l);
                     else if (TREURE.equals(llista)) treure.addAll(l);
@@ -77,6 +87,7 @@ final class Cataleg {
         for (String k : DESADES) sb.append('#').append(k).append('\n').append(Emissora.codifica(llistes.get(k)));
         sb.append('#').append(AFEGIR).append('\n').append(Emissora.codifica(afegir));
         sb.append('#').append(TREURE).append('\n').append(Emissora.codifica(treure));
+        if (regioWeb != null) sb.append('#').append(REGIO).append('\n').append(regioWeb).append('\n');
         return sb.toString();
     }
 
@@ -112,6 +123,24 @@ final class Cataleg {
 
     boolean posaEmissores(List<Emissora> l) {
         return posa(EMISSORES, l);
+    }
+
+    /** La graella de la web i el país d'on és (un dels de Paisos; si no, de cap). */
+    boolean posaEmissores(List<Emissora> l, String regio) {
+        boolean canvi = posa(EMISSORES, l);
+        String r = Paisos.conegut(regio) ? regio : null;
+        if (r == null ? regioWeb == null : r.equals(regioWeb)) return canvi;
+        regioWeb = r;
+        return true;
+    }
+
+    String regioWeb() {
+        return regioWeb;
+    }
+
+    /** Les emissores d'un país que no és el de la web, baixades de Radio Browser. */
+    void posaPais(String codi, List<Emissora> l) {
+        if (Paisos.conegut(codi)) paisos.put(codi, neta(l, MAX_LLISTA));
     }
 
     boolean posaPodcasts(List<Emissora> l) {
@@ -169,6 +198,17 @@ final class Cataleg {
         return llista.substring(CANAL.length()).replace("%2F", "/").replace("%25", "%");
     }
 
+    static String llistaDePais(String codi) {
+        return PAIS + codi;
+    }
+
+    /** El país d'una carpeta de país ("pais:ES"), o null si no n'és cap. */
+    static String paisDeLlista(String llista) {
+        if (llista == null || !llista.startsWith(PAIS)) return null;
+        String codi = llista.substring(PAIS.length());
+        return Paisos.conegut(codi) ? codi : null;
+    }
+
     /** El canal d'on surt un id d'episodi ("canal:X/ep"), o null. */
     static String canalDeIdMedia(String idMedia) {
         String[] p = parteix(idMedia);
@@ -187,6 +227,13 @@ final class Cataleg {
         if (llista == null) return null;
         if (esLlistaDeCanal(llista)) {
             List<Emissora> l = episodis.get(canalDeLlista(llista));
+            return l == null ? null : new ArrayList<>(l);
+        }
+        String pais = paisDeLlista(llista);
+        if (pais != null) {
+            // El de l'app és la seva graella (amb les pròpies); els altres, els baixats.
+            if (pais.equals(regioWeb) && !llistes.get(EMISSORES).isEmpty()) return new ArrayList<>(llistes.get(EMISSORES));
+            List<Emissora> l = paisos.get(pais);
             return l == null ? null : new ArrayList<>(l);
         }
         List<Emissora> l = llistes.get(llista);
@@ -209,6 +256,7 @@ final class Cataleg {
         e = busca(llistes.get(CERCA), p[1]);
         if (e != null) return e;
         for (List<Emissora> l : episodis.values()) if ((e = busca(l, p[1])) != null) return e;
+        for (List<Emissora> l : paisos.values()) if ((e = busca(l, p[1])) != null) return e;
         return null;
     }
 
@@ -280,6 +328,7 @@ final class Cataleg {
         if (id == null) return null;
         List<List<Emissora>> totes = new ArrayList<>(llistes.values());
         totes.addAll(episodis.values());
+        totes.addAll(paisos.values());
         for (List<Emissora> l : totes) {
             Emissora e = busca(l, id);
             if (e != null) return e;

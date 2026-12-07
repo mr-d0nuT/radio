@@ -223,28 +223,46 @@ public class CotxeTest {
 
     @Test
     public void ambLaWebVivaIAmbEmissoraManaLaWeb() {
-        assertEquals(QuiSona.Qui.WEB, QuiSona.perBoto(false, true, true));
-        assertEquals(QuiSona.Qui.WEB, QuiSona.perTria(false, true));
+        assertEquals(QuiSona.Qui.WEB, QuiSona.perBoto(false, true, true, false));
+        assertEquals(QuiSona.Qui.WEB, QuiSona.perTria(false, true, false));
     }
 
     @Test
     public void senseWebSonaLApp() {
-        assertEquals(QuiSona.Qui.NATIU, QuiSona.perBoto(false, false, false));
-        assertEquals(QuiSona.Qui.NATIU, QuiSona.perBoto(false, false, true));
-        assertEquals(QuiSona.Qui.NATIU, QuiSona.perTria(false, false));
+        assertEquals(QuiSona.Qui.NATIU, QuiSona.perBoto(false, false, false, false));
+        assertEquals(QuiSona.Qui.NATIU, QuiSona.perBoto(false, false, true, false));
+        assertEquals(QuiSona.Qui.NATIU, QuiSona.perTria(false, false, false));
     }
 
     @Test
     public void laWebVivaPeroSenseResCarregatNoPotFerPlay() {
-        assertEquals(QuiSona.Qui.NATIU, QuiSona.perBoto(false, true, false));
+        assertEquals(QuiSona.Qui.NATIU, QuiSona.perBoto(false, true, false, false));
         // Triar una emissora sí: la web la pot fer sonar.
-        assertEquals(QuiSona.Qui.WEB, QuiSona.perTria(false, true));
+        assertEquals(QuiSona.Qui.WEB, QuiSona.perTria(false, true, false));
     }
 
     @Test
     public void siJaSonaLAppSegueixManantLApp() {
-        assertEquals(QuiSona.Qui.NATIU, QuiSona.perBoto(true, true, true));
-        assertEquals(QuiSona.Qui.NATIU, QuiSona.perTria(true, true));
+        assertEquals(QuiSona.Qui.NATIU, QuiSona.perBoto(true, true, true, false));
+        assertEquals(QuiSona.Qui.NATIU, QuiSona.perTria(true, true, false));
+    }
+
+    @Test
+    public void elQueEsFaAlCotxeSonaALApp() {
+        // Per cable, Android Auto no porta al cotxe el so del WebView: sonava
+        // pel mòbil (7-12-2026). El que es tria o es toca al cotxe ho fa sonar
+        // l'app, encara que la web sigui viva i tingui emissora.
+        assertEquals(QuiSona.Qui.NATIU, QuiSona.perBoto(false, true, true, true));
+        assertEquals(QuiSona.Qui.NATIU, QuiSona.perTria(false, true, true));
+    }
+
+    @Test
+    public void quinesOrdresVenenDelCotxe() {
+        assertTrue(QuiSona.esCotxe("com.google.android.projection.gearhead", false));
+        // Amb el mòbil en mode cotxe, qualsevol ordre (el volant, l'assistent).
+        assertTrue(QuiSona.esCotxe("com.google.android.googlequicksearchbox", true));
+        assertFalse(QuiSona.esCotxe("com.android.systemui", false));
+        assertFalse(QuiSona.esCotxe(null, false));
     }
 
     // ---------- Intents: d'un stream caigut al següent ----------

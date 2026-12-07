@@ -500,6 +500,19 @@
                  url: x.feed, baixada: '', fonts: [] };
     }
 
+    /**
+     * La pestanya de podcasts del cotxe: primer els preferits (♥) i després la
+     * mateixa llista que la pestanya de podcasts de l'app. Sense cap ♥, abans
+     * només hi havia els baixats. Cent com a molt, que és el que el cotxe desa.
+     */
+    function podcastsCotxe({ preferits, cataleg, baixadaId } = {}) {
+        const id = baixadaId || (() => '');
+        const vistos = new Set(), out = [];
+        (preferits || []).map(x => podcastCotxe(x, id(x))).concat((cataleg || []).map(x => podcastCotxe(x, id(x))))
+            .forEach(p => { if (p && !vistos.has(p.id) && out.length < 100) { vistos.add(p.id); out.push(p); } });
+        return out;
+    }
+
     /** Un episodi baixat: sona del fitxer del mòbil, i si no, d'internet. */
     function baixadaCotxe(b) {
         if (!b) return null;
@@ -538,7 +551,7 @@
     const Altaveus = {
         crea, AltaveuError, decideixEstat, potReenganxar, selectorPerNavegador,
         dadesNotificacio, volumPerTecla, accioBotoMedia,
-        emissoraCotxe, podcastCotxe, baixadaCotxe, estacioDeCotxe, aplicaPendentsCotxe,
+        emissoraCotxe, podcastCotxe, podcastsCotxe, baixadaCotxe, estacioDeCotxe, aplicaPendentsCotxe,
         parseDescripcio, parseTopologia, variantsUri, didl, escapaXml, desescapa, hmsASegons, segonsAHms
     };
 

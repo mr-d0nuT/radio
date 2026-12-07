@@ -21,7 +21,8 @@ import java.security.MessageDigest;
  * Android Auto no carrega imatges d'internet: les vol en un content://. Aquí
  * es baixen un cop, es pinten i es guarden.
  * Només els de les emissores del catàleg (per id): no és un proxy obert per a
- * qualsevol altra app del mòbil.
+ * qualsevol altra app del mòbil. També les banderes dels països (PintaBandera),
+ * que es pinten aquí mateix, sense internet.
  */
 public class LogosProvider extends ContentProvider {
 
@@ -30,6 +31,10 @@ public class LogosProvider extends ContentProvider {
     private static final long VIDA_MS = 7L * 24 * 3600 * 1000;
 
     private static final int COSTAT = 512;
+    private static final String BANDERA = "bandera";
+    private static final int COSTAT_BANDERA = 256;
+    /** Si canvia com es pinten les banderes, puja: el cotxe en demanarà de noves. */
+    private static final int VERSIO_BANDERA = 1;
     /** Un logo que no ha baixat: el disc amb la inicial es torna a provar d'aquí a una estona. */
     private static final long REINTENT_MS = 10 * 60 * 1000L;
 
@@ -43,6 +48,13 @@ public class LogosProvider extends ContentProvider {
         return new Uri.Builder().scheme("content").authority(AUTORITAT).appendPath(Disc.clau(e)).appendPath(e.id).build();
     }
 
+    /** El content:// de la bandera d'un país de l'app (Paisos), o null. */
+    static Uri uriBandera(String codi) {
+        if (!Paisos.conegut(codi)) return null;
+        return new Uri.Builder().scheme("content").authority(AUTORITAT)
+            .appendPath(BANDERA).appendPath(String.valueOf(VERSIO_BANDERA)).appendPath(codi).build();
+    }
+
     @Override
     public boolean onCreate() {
         return true;
@@ -51,6 +63,7 @@ public class LogosProvider extends ContentProvider {
     @Override
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
         if (!"r".equals(mode)) throw new FileNotFoundException("només lectura");
+        if (BANDERA.equals(uri.getPathSegments().isEmpty() ? null : uri.getPathSegments().get(0))) return bandera(uri);
         String id = uri.getLastPathSegment();
         Emissora e = CatalegDesat.llegeix(getContext(), c -> c.perId(id));
         if (e == null) throw new FileNotFoundException("emissora desconeguda");
@@ -58,6 +71,26 @@ public class LogosProvider extends ContentProvider {
         if (!disc.isFile() || System.currentTimeMillis() - disc.lastModified() > VIDA_MS) pintaDisc(e, disc);
         if (!disc.isFile()) throw new FileNotFoundException("no s'ha pogut pintar");
         return ParcelFileDescriptor.open(disc, ParcelFileDescriptor.MODE_READ_ONLY);
+    }
+
+    private ParcelFileDescriptor bandera(Uri uri) throws FileNotFoundException {
+        String codi = uri.getLastPathSegment();
+        if (!Paisos.conegut(codi) || uri.getPathSegments().size() != 3) throw new FileNotFoundException("país desconegut");
+        File f = new File(carpeta(), "bandera-" + VERSIO_BANDERA + "-" + codi + ".png");
+        if (!f.isFile()) desa(PintaBandera.pinta(codi, COSTAT_BANDERA), f);
+        if (!f.isFile()) throw new FileNotFoundException("no s'ha pogut pintar");
+        return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
+    }
+
+    private static void desa(Bitmap b, File f) {
+        File tmp = new File(f.getPath() + ".part");
+        try (FileOutputStream out = new FileOutputStream(tmp)) {
+            b.compress(Bitmap.CompressFormat.PNG, 100, out);
+        } catch (Exception ex) {
+            tmp.delete();
+            return;
+        }
+        if (!tmp.renameTo(f)) tmp.delete();
     }
 
     private void pintaDisc(Emissora e, File disc) {

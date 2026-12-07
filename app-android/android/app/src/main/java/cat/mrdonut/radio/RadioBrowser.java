@@ -19,4 +19,11 @@ final class RadioBrowser {
             throw new IllegalStateException(e);
         }
     }
+
+    /** Les cent més escoltades d'un país; Catalunya, com a l'app, són les que parlen català. */
+    static String rutaPais(String codi) {
+        if (!Paisos.conegut(codi)) return null;
+        String filtre = Paisos.CATALUNYA.equals(codi) ? "language=catalan" : "countrycode=" + codi;
+        return "/json/stations/search?" + filtre + "&limit=100&hidebroken=true&order=clickcount&reverse=true";
+    }
 }

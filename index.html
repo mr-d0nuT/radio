@@ -949,6 +949,19 @@
         <canvas id="viz-gadget" class="viz"></canvas>
     </div>
 
+    <!-- APP D'ANDROID: hi ha una versió nova (avisaActualitzacio) -->
+    <div id="act-dialeg" class="hidden-app fixed inset-0 z-[70] flex items-center justify-center p-6 bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="act-titol">
+        <div class="w-[320px] max-w-full rounded-2xl border border-white/10 bg-[#12121a] p-6 shadow-2xl flex flex-col items-center gap-3 text-center">
+            <svg class="w-8 h-8 text-[#ffd600]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M12 7v7m-3-3 3 3 3-3M10.5 18.5h3"/></svg>
+            <div id="act-titol" class="text-sm font-bold text-white"></div>
+            <div id="act-text" class="text-xs leading-relaxed text-white/55"></div>
+            <div class="flex flex-col w-full gap-2 mt-1">
+                <button id="act-instal" class="w-full px-4 py-2.5 rounded-full bg-[#ffd600] text-black text-sm font-bold hover:brightness-110 transition disabled:opacity-60"></button>
+                <button id="act-ara-no" class="w-full px-4 py-2 rounded-full text-xs font-semibold text-white/60 hover:text-white hover:bg-white/10 transition"></button>
+            </div>
+        </div>
+    </div>
+
     <div id="about" class="hidden-app fixed inset-0 z-[60] flex items-center justify-center p-6 bg-black/70 backdrop-blur-sm">
         <div id="about-card" class="w-[300px] max-w-full rounded-2xl border border-white/10 bg-[#12121a] p-6 shadow-2xl flex flex-col items-center gap-3 text-center relative">
             <button onclick="toggleAbout(false)" class="absolute top-2 right-2 p-2 rounded-lg text-white/30 hover:text-white hover:bg-white/10 transition-colors">
@@ -1129,6 +1142,21 @@
             ar: { apkTitol: 'ثبّت تطبيق أندرويد', apkSub: 'Sonos وDLNA وChromecast، مع أزرار التحكم على شاشة القفل', apkInstal: 'تثبيت', apkTanca: 'ليس الآن', apkAjuda: 'افتح الملف الذي تم تنزيله. إذا طُلب منك، اسمح بتثبيت التطبيقات من المتصفح.' }
         };
         Object.keys(APK_TEXT).forEach(k => Object.assign(i18nExtra[k], APK_TEXT[k]));
+
+        // Dins l'app: hi ha una versió nova
+        const ACT_TEXT = {
+            es: { actTitol: 'Hay una versión nueva de la app ({v})', actText: 'Trae mejoras y arreglos. Tus preferidas y descargas se quedan.', actInstal: 'Descargar e instalar', actAraNo: 'Ahora no', actBaixant: 'Descargando la actualización…', actPermis: 'Permite que Ràdio instale apps y vuelve aquí.', actError: 'No se ha podido descargar la actualización.' },
+            ca: { actTitol: 'Hi ha una versió nova de l\'app ({v})', actText: 'Porta millores i arranjaments. Les preferides i les baixades es queden.', actInstal: 'Baixar i instal·lar', actAraNo: 'Ara no', actBaixant: 'Baixant l\'actualització…', actPermis: 'Permet que Ràdio instal·li apps i torna aquí.', actError: 'No s\'ha pogut baixar l\'actualització.' },
+            en: { actTitol: 'A new version of the app is available ({v})', actText: 'It brings improvements and fixes. Your favourites and downloads stay.', actInstal: 'Download and install', actAraNo: 'Not now', actBaixant: 'Downloading the update…', actPermis: 'Allow Ràdio to install apps, then come back here.', actError: 'The update could not be downloaded.' },
+            pt: { actTitol: 'Há uma nova versão da app ({v})', actText: 'Traz melhorias e correções. Os favoritos e as transferências ficam.', actInstal: 'Transferir e instalar', actAraNo: 'Agora não', actBaixant: 'A transferir a atualização…', actPermis: 'Permite que a Ràdio instale apps e volta aqui.', actError: 'Não foi possível transferir a atualização.' },
+            fr: { actTitol: 'Une nouvelle version de l\'app est disponible ({v})', actText: 'Elle apporte des améliorations et des corrections. Vos favoris et téléchargements sont conservés.', actInstal: 'Télécharger et installer', actAraNo: 'Plus tard', actBaixant: 'Téléchargement de la mise à jour…', actPermis: 'Autorisez Ràdio à installer des apps, puis revenez ici.', actError: 'Impossible de télécharger la mise à jour.' },
+            it: { actTitol: 'È disponibile una nuova versione dell\'app ({v})', actText: 'Porta miglioramenti e correzioni. Preferiti e download restano.', actInstal: 'Scarica e installa', actAraNo: 'Non ora', actBaixant: 'Download dell\'aggiornamento…', actPermis: 'Consenti a Ràdio di installare app e torna qui.', actError: 'Impossibile scaricare l\'aggiornamento.' },
+            de: { actTitol: 'Eine neue Version der App ist da ({v})', actText: 'Sie bringt Verbesserungen und Korrekturen. Favoriten und Downloads bleiben erhalten.', actInstal: 'Herunterladen und installieren', actAraNo: 'Nicht jetzt', actBaixant: 'Update wird heruntergeladen…', actPermis: 'Erlaube Ràdio, Apps zu installieren, und komm dann zurück.', actError: 'Das Update konnte nicht heruntergeladen werden.' },
+            zh: { actTitol: '应用有新版本（{v}）', actText: '包含改进和修复。你的收藏和下载都会保留。', actInstal: '下载并安装', actAraNo: '以后再说', actBaixant: '正在下载更新…', actPermis: '请允许 Ràdio 安装应用，然后回到这里。', actError: '无法下载更新。' },
+            ja: { actTitol: 'アプリの新しいバージョンがあります（{v}）', actText: '改善と修正が含まれています。お気に入りとダウンロードはそのまま残ります。', actInstal: 'ダウンロードしてインストール', actAraNo: '今はしない', actBaixant: 'アップデートをダウンロード中…', actPermis: 'Ràdio にアプリのインストールを許可してから、ここに戻ってください。', actError: 'アップデートをダウンロードできませんでした。' },
+            ar: { actTitol: 'يتوفر إصدار جديد من التطبيق ({v})', actText: 'يتضمن تحسينات وإصلاحات. تبقى مفضلاتك وتنزيلاتك كما هي.', actInstal: 'تنزيل وتثبيت', actAraNo: 'ليس الآن', actBaixant: 'جارٍ تنزيل التحديث…', actPermis: 'اسمح لتطبيق Ràdio بتثبيت التطبيقات ثم عُد إلى هنا.', actError: 'تعذّر تنزيل التحديث.' }
+        };
+        Object.keys(ACT_TEXT).forEach(k => Object.assign(i18nExtra[k], ACT_TEXT[k]));
 
         // Temporitzador per dormir
         const DORMIR_TEXT = {
@@ -2011,8 +2039,11 @@
             return withCustom(data.filter(s => s.url_resolved && s.lastcheckok !== 0), { region });
         }
 
-        function paint(list) {
+        // De quin país és la graella pintada (el cotxe en fa la carpeta d'aquell país).
+        let regioEmissores = '';
+        function paint(list, region) {
             allStations = list;
+            regioEmissores = region;
             avisaCotxe();
             renderStations(allStations, true);
             const g = byId('stations-grid');
@@ -2025,7 +2056,7 @@
 
             // Si ja la tenim, es veu a l'instant i les novetats es miren després.
             if (cached && cached.stations && cached.stations.length) {
-                paint(prepare(cached.stations.slice(), region));
+                paint(prepare(cached.stations.slice(), region), region);
                 spinner.style.display = 'none';
                 list.classList.remove('hidden');
                 refreshIfChanged(region, cached);
@@ -2039,7 +2070,7 @@
             try {
                 const data = await downloadRegion(region);
                 await cacheSet(region, { stations: data, savedAt: Date.now(), lastChange: await latestChange(region) });
-                paint(prepare(data, region));
+                paint(prepare(data, region), region);
             } catch (error) {
                 console.error('Error carregant emissores:', error);
                 list.innerHTML = `<div class="col-span-full text-center text-white/50 py-10">${t().connError}</div>`;
@@ -2060,7 +2091,7 @@
             try {
                 const data = await downloadRegion(region);
                 await cacheSet(region, { stations: data, savedAt: Date.now(), lastChange: ara });
-                if (byId('country-select').value === region) paint(prepare(data, region));
+                if (byId('country-select').value === region) paint(prepare(data, region), region);
             } catch (e) {}
         }
 
@@ -2117,6 +2148,8 @@
                     let data = await response.json();
                     data.sort((a, b) => a.name.trim().localeCompare(b.name.trim(), undefined, { sensitivity: 'base' }));
                     allStations = withCustom(data.filter(s => s.url_resolved && s.lastcheckok !== 0), { query });
+                    // Una cerca no és de cap país.
+                    regioEmissores = '';
                     renderStations(allStations, true);
                     byId('stations-grid').scrollTop = 0;
                 } catch (e) {
@@ -3200,57 +3233,44 @@
             return mode === 'podcasts' ? fetchPodcasts(region) : fetchStations(region);
         }
 
-        /** Rànquing del país + feeds, desat al dispositiu com les emissores. */
-        async function fetchPodcasts(region) {
+        /** On es desa el rànquing de podcasts de cada regió. */
+        // El "2" és a posta: les llistes desades abans no porten descripció,
+        // i durarien sis hores més sense ensenyar-la.
+        const clauPods = region => 'pod2-' + (region === 'Catalunya' ? 'cat' : (ITUNES_CC[region] || 'es'));
+
+        /** El rànquing desat, si encara és fresc (sis hores); si no, null. */
+        async function catalegPodsDesat(region) {
+            const desat = await cacheGet(clauPods(region));
+            return desat && desat.items && desat.items.length && Date.now() - desat.savedAt < 6 * 3600e3 ? desat.items : null;
+        }
+
+        /**
+         * Rànquing del país + feeds, d'internet; es desa al dispositiu com les
+         * emissores. `progres(fet, total)` diu per on va.
+         */
+        async function baixaCatalegPods(region, progres) {
+            const avisa = progres || (() => {});
             const cc = ITUNES_CC[region] || 'es';
-            // El "2" és a posta: les llistes desades abans no porten descripció,
-            // i durarien sis hores més sense ensenyar-la.
-            const clau = 'pod2-' + (region === 'Catalunya' ? 'cat' : cc);
-            const spinner = byId('loading-spinner'), list = byId('stations-list');
-
-            const desat = await cacheGet(clau);
-            if (desat && desat.items && desat.items.length && Date.now() - desat.savedAt < 6 * 3600e3) {
-                paintPodcasts(desat.items);
-                spinner.style.display = 'none';
-                list.classList.remove('hidden');
-                return;
-            }
-
-            spinner.style.display = 'flex';
-            list.classList.add('hidden');
-            showProgress(t().downloading, null, null);
-
+            let items;
             if (region === 'Catalunya') {
-                try {
-                    const parts = await Promise.all(CAT_TERMES.map((terme, i) =>
-                        fetch('https://itunes.apple.com/search?media=podcast&country=es&limit=50&term=' + encodeURIComponent(terme))
-                            .then(r => r.json())
-                            .then(d => { showProgress(t().downloading, i + 1, CAT_TERMES.length); return d.results || []; })
-                            .catch(() => [])));
+                const parts = await Promise.all(CAT_TERMES.map((terme, i) =>
+                    fetch('https://itunes.apple.com/search?media=podcast&country=es&limit=50&term=' + encodeURIComponent(terme))
+                        .then(r => r.json())
+                        .then(d => { avisa(i + 1, CAT_TERMES.length); return d.results || []; })
+                        .catch(() => [])));
 
-                    const vistos = {};
-                    parts.flat().forEach(x => {
-                        if (!x.feedUrl || vistos[x.collectionId]) return;
-                        if (!CAT_PRODUCTORA.test((x.artistName || '') + ' ' + (x.collectionName || ''))) return;
-                        vistos[x.collectionId] = {
-                            id: String(x.collectionId), name: x.collectionName, artist: x.artistName,
-                            art: x.artworkUrl600 || x.artworkUrl100 || '', feed: x.feedUrl,
-                            episodes: x.trackCount || 0
-                        };
-                    });
-                    const items = Object.values(vistos);
-                    await cacheSet(clau, { items, savedAt: Date.now() });
-                    paintPodcasts(items);
-                } catch (e) {
-                    console.error('Error carregant podcasts en català:', e);
-                    list.innerHTML = `<div class="col-span-full text-center text-white/50 py-10">${t().connError}</div>`;
-                }
-                spinner.style.display = 'none';
-                list.classList.remove('hidden');
-                return;
-            }
-
-            try {
+                const vistos = {};
+                parts.flat().forEach(x => {
+                    if (!x.feedUrl || vistos[x.collectionId]) return;
+                    if (!CAT_PRODUCTORA.test((x.artistName || '') + ' ' + (x.collectionName || ''))) return;
+                    vistos[x.collectionId] = {
+                        id: String(x.collectionId), name: x.collectionName, artist: x.artistName,
+                        art: x.artworkUrl600 || x.artworkUrl100 || '', feed: x.feedUrl,
+                        episodes: x.trackCount || 0
+                    };
+                });
+                items = Object.values(vistos);
+            } else {
                 const chart = await (await fetch('https://itunes.apple.com/' + cc + '/rss/toppodcasts/limit=100/json')).json();
                 const files = (chart.feed && chart.feed.entry) || [];
                 const ids = files.map(e => e.id.attributes['im:id']);
@@ -3260,10 +3280,10 @@
                 for (let i = 0; i < ids.length; i += 100) {
                     const d = await (await fetch('https://itunes.apple.com/lookup?entity=podcast&id=' + ids.slice(i, i + 100).join(','))).json();
                     (d.results || []).forEach(x => { info[x.collectionId] = x; });
-                    showProgress(t().downloading, i + 100, ids.length);
+                    avisa(i + 100, ids.length);
                 }
 
-                const items = files.map(e => {
+                items = files.map(e => {
                     const id = e.id.attributes['im:id'];
                     const x = info[id] || {};
                     return {
@@ -3273,9 +3293,28 @@
                         descripcio: netejaHtml((e.summary && e.summary.label) || '')
                     };
                 }).filter(x => x.feed);
+            }
+            await cacheSet(clauPods(region), { items, savedAt: Date.now() });
+            return items;
+        }
 
-                await cacheSet(clau, { items, savedAt: Date.now() });
-                paintPodcasts(items);
+        /** La pestanya de podcasts: el rànquing desat o, si és vell, d'internet. */
+        async function fetchPodcasts(region) {
+            const spinner = byId('loading-spinner'), list = byId('stations-list');
+
+            const desat = await catalegPodsDesat(region);
+            if (desat) {
+                paintPodcasts(desat);
+                spinner.style.display = 'none';
+                list.classList.remove('hidden');
+                return;
+            }
+
+            spinner.style.display = 'flex';
+            list.classList.add('hidden');
+            showProgress(t().downloading, null, null);
+            try {
+                paintPodcasts(await baixaCatalegPods(region, (fet, total) => showProgress(t().downloading, fet, total)));
             } catch (e) {
                 console.error('Error carregant podcasts:', e);
                 list.innerHTML = `<div class="col-span-full text-center text-white/50 py-10">${t().connError}</div>`;
@@ -5957,7 +5996,7 @@
         // l'APK de la darrera versió publicada a GitHub.
 
         // La darrera APK publicada (versionName d'app-android/android/app/build.gradle).
-        const APK_VERSIO = '1.2';
+        const APK_VERSIO = '1.3';
 
         /** A Android, fora de l'app, oferim l'APK; si ens han dit que ara no,
             no hi tornem fins d'aquí a un mes, o fins que n'hi hagi una de nova. */
@@ -5998,6 +6037,99 @@
         // El retirem; l'oferta és el bàner (i, si l'han tancat, no insistim).
         window.addEventListener('beforeinstallprompt', e => {
             if (ofereixApk({ ua: navigator.userAgent, natiu: esAppNativa(), descartat: 0, ara: Date.now() })) e.preventDefault();
+        });
+
+        // ---------- App d'Android: avís d'actualització ----------
+        // La web és sempre la darrera, però l'app instal·lada potser no. En
+        // obrir-la li preguntem quina és i, si n'hi ha una de nova, ho diem:
+        // o la baixem i l'instal·lem, o seguim com estem.
+
+        // On GitHub serveix sempre la darrera APK publicada.
+        const APK_URL = 'https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk';
+
+        /** Dins l'app, avisem si la publicada és més nova que la instal·lada.
+            Les APK d'abans de la 1.3 no saben dir la seva versió ('') i són
+            velles. Si ens diuen «ara no», no hi tornem fins d'aquí a un dia,
+            o fins que n'hi hagi una altra de nova. */
+        function avisaActualitzacio({ natiu, instal, darrera, ara, descartada, descartat }) {
+            if (!natiu || !darrera) return false;
+            const parts = v => String(v || '0').split('.').map(n => parseInt(n, 10) || 0);
+            const a = parts(instal), b = parts(darrera);
+            let mesNova = false;
+            for (let i = 0; i < Math.max(a.length, b.length); i++) {
+                if ((a[i] || 0) !== (b[i] || 0)) { mesNova = (b[i] || 0) > (a[i] || 0); break; }
+            }
+            if (!mesNova) return false;
+            if (descartada !== darrera) return true;
+            return !(descartat && ara - descartat < 24 * 3600 * 1000);
+        }
+
+        // Si Android ens ha enviat a donar permís per instal·lar, en tornar ho reprenem.
+        let actPendent = false;
+
+        function pintaActualitzacio(estat) {
+            const x = t();
+            byId('act-titol').textContent = x.actTitol.replace('{v}', APK_VERSIO);
+            byId('act-text').textContent = estat ? x[estat] : x.actText;
+            byId('act-instal').textContent = x.actInstal;
+            byId('act-ara-no').textContent = x.actAraNo;
+        }
+
+        function tancaActualitzacio() {
+            actPendent = false;
+            byId('act-dialeg').classList.add('hidden-app');
+        }
+
+        async function miraActualitzacio() {
+            const P = pluginNatiu();
+            if (!P) return;
+            let instal = '';
+            if (typeof P.versio === 'function') {
+                try { instal = ((await P.versio()) || {}).versio || ''; } catch (e) {}
+            }
+            if (!avisaActualitzacio({
+                natiu: esAppNativa(), instal, darrera: APK_VERSIO, ara: Date.now(),
+                descartada: localStorage.getItem('actDescartada'),
+                descartat: +localStorage.getItem('actDescartat') || 0
+            })) return;
+            pintaActualitzacio();
+            byId('act-dialeg').classList.remove('hidden-app');
+        }
+
+        async function instalaActualitzacio() {
+            const P = pluginNatiu();
+            const boto = byId('act-instal');
+            const sapInstalar = !!P && typeof P.actualitza === 'function';
+            // Una APK d'abans no sap baixar-se la nova: ho fa el navegador
+            // (l'app obre fora les adreces que no són la seva).
+            if (!sapInstalar) {
+                location.href = APK_URL;
+                tancaActualitzacio();
+                return;
+            }
+            actPendent = false;
+            boto.disabled = true;
+            pintaActualitzacio('actBaixant');
+            try {
+                const r = await P.actualitza({ url: APK_URL });
+                if (r && r.permis) {
+                    actPendent = true;
+                    pintaActualitzacio('actPermis');
+                } else tancaActualitzacio();
+            } catch (e) {
+                pintaActualitzacio('actError');
+            }
+            boto.disabled = false;
+        }
+
+        byId('act-instal').addEventListener('click', () => { instalaActualitzacio(); });
+        byId('act-ara-no').addEventListener('click', () => {
+            localStorage.setItem('actDescartada', APK_VERSIO);
+            localStorage.setItem('actDescartat', String(Date.now()));
+            tancaActualitzacio();
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && actPendent) instalaActualitzacio();
         });
 
         // ---------- App d'Android: notificació, botons i tecles de volum ----------
@@ -6090,9 +6222,25 @@
                 preferides: mapa(favorites, s => Altaveus.emissoraCotxe(s, streamCandidates(s))),
                 // Sense graella carregada (o en mode podcasts), el cotxe es queda la d'abans.
                 emissores: allStations.length ? mapa(allStations.slice(0, 200), perCotxe) : undefined,
-                podcasts: mapa(favPods, x => Altaveus.podcastCotxe(x, baixadaId(x))),
+                regio: allStations.length ? regioEmissores : undefined,
+                // Primer els ♥ i després la llista de la pestanya de podcasts.
+                podcasts: Altaveus.podcastsCotxe({ preferits: favPods, cataleg: await podcastsPerCotxe(), baixadaId }),
                 baixats: mapa(baixades, b => Altaveus.baixadaCotxe(b))
             });
+        }
+
+        // Els podcasts del cotxe: els de la pestanya si ja hi són; si no, els
+        // desats; i si tampoc, una sola baixada per sessió (en mode ràdio la
+        // pestanya encara no s'ha carregat mai).
+        let cotxePodsBaixats = false;
+        async function podcastsPerCotxe() {
+            if (allPodcasts.length) return allPodcasts;
+            const region = byId('country-select').value;
+            const desat = await catalegPodsDesat(region);
+            if (desat) return desat;
+            if (cotxePodsBaixats) return [];
+            cotxePodsBaixats = true;
+            try { return await baixaCatalegPods(region); } catch (e) { return []; }
         }
 
         function pintaPreferides() {
@@ -7050,6 +7198,7 @@
 
             renderFavorites();
             preparaBotoAltaveus().then(escoltaNatiu);
+            miraActualitzacio();
             reenganxaAltaveu();
             startViz();
             paintMode();

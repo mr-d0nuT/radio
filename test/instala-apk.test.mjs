@@ -73,3 +73,46 @@ test('a Android, Chrome no ofrece la web en lugar de la APK', () => {
   assert.ok(i > 0, 'no se escucha beforeinstallprompt');
   assert.ok(html.slice(i, i + 400).includes('preventDefault()'));
 });
+
+// ---------- Dins l'app: avís d'una versió nova ----------
+// L'app carrega la web publicada, que sempre és l'última: la web sap quina APK
+// hi ha (APK_VERSIO) i li pregunta a l'app quina és la seva.
+
+test('dentro de la app, con una versión nueva publicada, avisa', () => {
+  const avisa = extreu('avisaActualitzacio');
+  assert.equal(avisa({ natiu: true, instal: '1.2', darrera: '1.3', ara: ARA }), true);
+  assert.equal(avisa({ natiu: true, instal: '1.9', darrera: '1.10', ara: ARA }), true);
+  // Les de la 1.2 enrere no saben dir quina són: són d'abans.
+  assert.equal(avisa({ natiu: true, instal: '', darrera: '1.3', ara: ARA }), true);
+});
+
+test('con la última, con una más nueva o fuera de la app, no', () => {
+  const avisa = extreu('avisaActualitzacio');
+  assert.equal(avisa({ natiu: true, instal: '1.3', darrera: '1.3', ara: ARA }), false);
+  assert.equal(avisa({ natiu: true, instal: '1.4', darrera: '1.3', ara: ARA }), false);
+  assert.equal(avisa({ natiu: true, instal: '1.10', darrera: '1.9', ara: ARA }), false);
+  assert.equal(avisa({ natiu: false, instal: '', darrera: '1.3', ara: ARA }), false);
+});
+
+test('«Ahora no»: no vuelve a preguntar por esa versión hasta el día siguiente', () => {
+  const avisa = extreu('avisaActualitzacio');
+  assert.equal(avisa({ natiu: true, instal: '1.2', darrera: '1.3', ara: ARA, descartada: '1.3', descartat: ARA - DIA / 2 }), false);
+  assert.equal(avisa({ natiu: true, instal: '1.2', darrera: '1.3', ara: ARA, descartada: '1.3', descartat: ARA - DIA - 1 }), true);
+  // Si n'hi ha una de més nova, torna a avisar de seguida.
+  assert.equal(avisa({ natiu: true, instal: '1.2', darrera: '1.4', ara: ARA, descartada: '1.3', descartat: ARA - 1000 }), true);
+});
+
+test('al abrir la app pregunta su versión, y el botón descarga e instala (o, en las viejas, abre la descarga)', () => {
+  assert.match(html, /typeof P\.versio === 'function'/);
+  assert.match(html, /typeof P\.actualitza === 'function'/);
+  assert.match(html, /P\.actualitza\(\{ url: APK_URL \}\)/);
+  assert.match(html, /const APK_URL = 'https:\/\/github\.com\/mr-d0nuT\/radio\/releases\/latest\/download\/radio\.apk'/);
+  assert.match(html, /localStorage\.setItem\('actDescartada', APK_VERSIO\)/);
+  for (const id of ['act-dialeg', 'act-titol', 'act-text', 'act-instal', 'act-ara-no']) assert.match(html, new RegExp(`id="${id}"`), id);
+});
+
+test('el aviso de actualización está en los diez idiomas', () => {
+  for (const clau of ['actTitol', 'actText', 'actInstal', 'actAraNo', 'actBaixant', 'actPermis', 'actError']) {
+    assert.equal((html.match(new RegExp(`\\b${clau}: '`, 'g')) || []).length, 10, clau);
+  }
+});
