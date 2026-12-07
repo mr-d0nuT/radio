@@ -33,6 +33,17 @@
     }
 
     /**
+     * Els canals antics de 3Cat (Catalunya Ràdio) encara apunten a
+     * audios.ccma.cat, un servidor que ja no existeix: aquells episodis no
+     * sonaven. El mateix fitxer, amb el mateix camí, és a audios.3catvideos.cat,
+     * que a més deixa llegir-ne el so, i l'equalitzador hi funciona.
+     */
+    function redireccio3Cat(url) {
+        const m = /^https?:\/\/audios\.ccma\.cat(\/.*)$/i.exec(url || '');
+        return m ? 'https://audios.3catvideos.cat' + m[1] : null;
+    }
+
+    /**
      * La mateixa emissora de StreamTheWorld en HLS, per a Safari i l'iPhone.
      * Triton no vol que els navegadors sonin el flux directament: al
      * reproductor de Safari li dona 32 KB (un parell de segons) i tanca, i
@@ -335,7 +346,7 @@
     }
 
     const Salut = {
-        redireccioStw, hlsStw, fluxPropi, hlsPropi, formatPropi, motorHls, calProvar, amagada, anota, neteja,
+        redireccioStw, redireccio3Cat, hlsStw, fluxPropi, hlsPropi, formatPropi, motorHls, calProvar, amagada, anota, neteja,
         prova, provaAmbAudio, creaCua, episodisApple, durada
     };
 

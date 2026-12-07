@@ -23,6 +23,38 @@ test('StreamTheWorld: del servidor numerado al redirector oficial', () => {
   assert.equal(S.redireccioStw('https://1.live.streamtheworld.com:3690/CADENASER'), R + 'CADENASER.mp3');
 });
 
+// ---------- 3Cat ----------
+
+test('3Cat: los episodios antiguos pasan del servidor muerto al que sigue vivo', () => {
+  // audios.ccma.cat ja no existeix (ni tan sols té adreça). El mateix fitxer
+  // és a audios.3catvideos.cat, que a més deixa llegir-ne el so.
+  const V = 'https://audios.3catvideos.cat/multimedia/mp3/7/0/1711036506307.mp3';
+  assert.equal(S.redireccio3Cat('https://audios.ccma.cat/multimedia/mp3/7/0/1711036506307.mp3'), V);
+  assert.equal(S.redireccio3Cat('http://audios.ccma.cat/multimedia/mp3/7/0/1711036506307.mp3'), V);
+  assert.equal(S.redireccio3Cat('https://AUDIOS.CCMA.CAT/multimedia/mp3/7/0/1711036506307.mp3?x=1'), V + '?x=1');
+});
+
+test('3Cat: lo que no es del servidor muerto no se toca', () => {
+  assert.equal(S.redireccio3Cat('https://audios.3catvideos.cat/multimedia/mp3/0/9/1796638247490.mp3'), null);
+  assert.equal(S.redireccio3Cat('https://www.ccma.cat/multimedia/mp3/7/0/1.mp3'), null);
+  assert.equal(S.redireccio3Cat('https://audios.ccma.cat.example.com/a.mp3'), null);
+  assert.equal(S.redireccio3Cat(''), null);
+  assert.equal(S.redireccio3Cat(undefined), null);
+});
+
+test('3Cat: la dirección viva se usa al sonar, al descargar y al enviar a un altavoz', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const cos = nom => {
+    const i = html.indexOf('function ' + nom + '(');
+    assert.ok(i >= 0, 'falta ' + nom);
+    return html.slice(i, html.indexOf('\n        }\n', i));
+  };
+  assert.match(cos('streamCandidates'), /Salut\.redireccio3Cat\(/);
+  assert.match(cos('urlsPerAltaveu'), /Salut\.redireccio3Cat\(/);
+  assert.match(cos('baixaEpisodi'), /Salut\.redireccio3Cat\(/);
+});
+
 test('StreamTheWorld: lo que no es un servidor numerado no se toca', () => {
   assert.equal(S.redireccioStw('https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40.mp3'), null);
   assert.equal(S.redireccioStw('https://icecast.example.com/stream'), null);

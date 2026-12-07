@@ -1282,6 +1282,9 @@
             // StreamTheWorld: el redirector sempre dona un servidor viu.
             const stw = Salut.redireccioStw(u);
             if (stw) list.push(stw);
+            // Episodis antics de 3Cat: el seu servidor ja no existeix.
+            const cat = Salut.redireccio3Cat(u);
+            if (cat) list.push(cat);
             if (ENACAST_DIRECT[https]) list.push(ENACAST_DIRECT[https]);
             list.push(needsWorkaround(station) ? https : u);
             // Si es pot provar l'http tal qual, la variant https queda de recanvi.
@@ -4144,7 +4147,9 @@
             pintaBotoBaixada(id);
             pintaBaixades();
             try {
-                const r = await baixador.baixa({ id, url: ep.url, art: fitxa.art }, (rebut, total) => progresBaixada(id, rebut, total));
+                // L'identificador queda amb l'adreça del canal; la baixada, de la viva.
+                const url = Salut.redireccio3Cat(ep.url) || ep.url;
+                const r = await baixador.baixa({ id, url, art: fitxa.art }, (rebut, total) => progresBaixada(id, rebut, total));
                 acabaBaixada(fitxa, r);
             } catch (e) {
                 fallaBaixada(id, e);
@@ -5763,7 +5768,7 @@
         function urlsPerAltaveu(station) {
             const u = station.url_resolved;
             const https = /^http:/i.test(u) ? 'https:' + u.slice(5) : u;
-            const llista = [ENACAST_DIRECT[https], u, ...streamCandidates(station)].filter(Boolean);
+            const llista = [ENACAST_DIRECT[https], Salut.redireccio3Cat(u), u, ...streamCandidates(station)].filter(Boolean);
             return llista.filter((x, i) => llista.indexOf(x) === i);
         }
 
