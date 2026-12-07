@@ -62,6 +62,8 @@ public class AltaveusPlugin extends Plugin {
     private final Handler principal = new Handler(Looper.getMainLooper());
     private CastControl cast;
     private boolean serveiViu = false;
+    /** La web ha parlat amb el cotxe (cotxe()): sap fer sonar el que s'hi tria. */
+    private volatile boolean cotxeActiu = false;
     /** "ip:port" dels altaveus que ha trobat la cerca: l'única cosa a què parla http(). */
     private final Set<String> conegudes = Collections.synchronizedSet(new HashSet<>());
 
@@ -304,12 +306,12 @@ public class AltaveusPlugin extends Plugin {
         }
         boolean sona = call.getBoolean("sona", false);
         if (sona) demanaPermisNotificacions();
-        Intent i = new Intent(getContext(), ReproService.class)
-            .putExtra(ReproService.EXTRA_TITOL, call.getString("titol", ""))
-            .putExtra(ReproService.EXTRA_SUBTITOL, call.getString("subtitol", ""))
-            .putExtra(ReproService.EXTRA_LOGO, call.getString("logo", ""))
-            .putExtra(ReproService.EXTRA_SONA, sona)
-            .putExtra(ReproService.EXTRA_REMOT, call.getBoolean("remot", false));
+        // El servei és públic (el cotxe s'hi connecta): l'estat no va dins l'intent,
+        // que qualsevol app podria falsificar, sinó per aquí dins.
+        ReproService.posaEstatWeb(new ReproService.EstatWeb(call.getString("titol", ""), call.getString("subtitol", ""),
+            call.getString("logo", ""), call.getString("canco", ""), sona, call.getBoolean("remot", false),
+            emissoraDe(call.getObject("emissora"))));
+        Intent i = new Intent(getContext(), ReproService.class).setAction(ReproService.ACCIO_WEB);
         try {
             if (!serveiViu) {
                 // Només s'arrenca quan alguna cosa sona; després, ja és viu.
@@ -329,13 +331,10 @@ public class AltaveusPlugin extends Plugin {
         }
     }
 
+    /** La web ja no vol notificació. El que soni des del cotxe (ReproNatiu), segueix. */
     private void aturaServei() {
         serveiViu = false;
-        try {
-            getContext().stopService(new Intent(getContext(), ReproService.class));
-        } catch (RuntimeException e) {
-            // Ja estava aturat.
-        }
+        ReproService.webAturada();
     }
 
     /** El servei s'ha aturat sol (s'ha tret l'app de recents o massa estona en pausa). */
@@ -373,6 +372,104 @@ public class AltaveusPlugin extends Plugin {
         JSObject d = new JSObject();
         d.put("accio", accio);
         p.notifyListeners("mediaBoto", d);
+    }
+
+    // ---------- Android Auto ----------
+
+    /**
+     * La web passa al cotxe les seves llistes: { preferides, emissores, podcasts,
+     * baixats }, cadascuna opcional, d'elements com els fa emissoraCotxe
+     * (altaveus.js). Es desen: el cotxe les té encara que la web no s'obri.
+     */
+    @PluginMethod
+    public void cotxe(PluginCall call) {
+        cotxeActiu = true;
+        JSObject d = call.getData();
+        final List<Emissora> pref = llistaDe(d.optJSONArray("preferides"));
+        final List<Emissora> totes = llistaDe(d.optJSONArray("emissores"));
+        final List<Emissora> pods = llistaDe(d.optJSONArray("podcasts"));
+        final List<Emissora> baix = llistaDe(d.optJSONArray("baixats"));
+        CatalegDesat.canvia(getContext(), c -> {
+            boolean canvi = false;
+            if (pref != null) canvi |= c.posaPreferides(pref);
+            if (totes != null) canvi |= c.posaEmissores(totes);
+            if (pods != null) canvi |= c.posaPodcasts(pods);
+            if (baix != null) canvi |= c.posaBaixats(baix);
+            return canvi;
+        });
+        call.resolve();
+    }
+
+    /** El cor tocat al cotxe amb la web tancada: { afegir: [...], treure: [...] }. Després, ja no hi és. */
+    @PluginMethod
+    public void cotxePendents(PluginCall call) {
+        Cataleg.Pendents p = CatalegDesat.llegeix(getContext(), c -> c.tePendents() ? c.prenPendents() : null);
+        if (p != null) CatalegDesat.canvia(getContext(), c -> true);
+        JSObject r = new JSObject();
+        JSArray afegir = new JSArray(), treure = new JSArray();
+        if (p != null) {
+            for (Emissora e : p.afegir) afegir.put(js(e));
+            for (Emissora e : p.treure) treure.put(js(e));
+        }
+        r.put("afegir", afegir);
+        r.put("treure", treure);
+        call.resolve(r);
+    }
+
+    private static List<Emissora> llistaDe(org.json.JSONArray a) {
+        if (a == null) return null;
+        List<Emissora> out = new java.util.ArrayList<>();
+        for (int i = 0; i < a.length(); i++) {
+            Emissora e = emissoraDe(a.optJSONObject(i));
+            if (e != null) out.add(e);
+        }
+        return out;
+    }
+
+    static Emissora emissoraDe(org.json.JSONObject o) {
+        if (o == null) return null;
+        String tipus = o.optString("tipus", "e");
+        List<String> fonts = new java.util.ArrayList<>();
+        org.json.JSONArray f = o.optJSONArray("fonts");
+        if (f != null) for (int i = 0; i < f.length(); i++) fonts.add(f.optString(i, ""));
+        Emissora e = new Emissora(tipus.isEmpty() ? 'e' : tipus.charAt(0), o.optString("id", ""), o.optString("nom", ""),
+            o.optString("logo", ""), o.optString("subtitol", ""), o.optString("url", ""), o.optString("baixada", ""), fonts);
+        return e.valida() ? e : null;
+    }
+
+    private static JSObject js(Emissora e) {
+        JSObject o = new JSObject();
+        o.put("tipus", String.valueOf(e.tipus));
+        o.put("id", e.id);
+        o.put("nom", e.nom);
+        o.put("logo", e.logo);
+        o.put("subtitol", e.subtitol);
+        o.put("url", e.url);
+        o.put("baixada", e.baixada);
+        return o;
+    }
+
+    /** Hi ha una web viva que escolta els botons. */
+    static boolean webViva() {
+        return instancia != null;
+    }
+
+    /** I a més entén el cotxe (una web d'abans no sabria què fer amb "mediaTria"). */
+    static boolean webEntenCotxe() {
+        AltaveusPlugin p = instancia;
+        return p != null && p.cotxeActiu;
+    }
+
+    /** Han triat al cotxe una emissora o un episodi: que soni a la web. */
+    static void emetTria(Emissora e) {
+        AltaveusPlugin p = instancia;
+        if (p != null && e != null) p.notifyListeners("mediaTria", js(e));
+    }
+
+    /** Han tocat el cor al cotxe: la web la posa o la treu de preferides. */
+    static void emetPreferida(Emissora e) {
+        AltaveusPlugin p = instancia;
+        if (p != null && e != null) p.notifyListeners("mediaPreferida", js(e));
     }
 
     static void emetTeclaVolum(int delta) {

@@ -1,0 +1,131 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+
+// Android Auto: la web passa a l'app les preferides, la graella, els podcasts
+// i el que sona, perquè el cotxe ho pugui mostrar i fer sonar encara que la
+// web no hi sigui. I el que es fa al cotxe torna cap a la web.
+const require = createRequire(import.meta.url);
+const { emissoraCotxe, podcastCotxe, baixadaCotxe, estacioDeCotxe, aplicaPendentsCotxe } = require('../altaveus.js');
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+
+const SANT_BOI = {
+  stationuuid: 'seed-santboi', name: 'Ràdio Sant Boi', url_resolved: 'https://enacast.com/radiosantboi/streams/HD',
+  country: 'Catalunya', favicon: 'https://x/logo.png'
+};
+const MP3 = 'https://exemple.com/podcasts/un-programa-molt-llarg/episodi-numero-123.mp3';
+const ID_EP = 'ep-' + MP3.slice(-40);
+
+test('una emisora, tal como la quiere el coche', () => {
+  const fonts = ['https://directe/santboi', 'https://enacast.com/radiosantboi/streams/HD'];
+  assert.deepEqual(emissoraCotxe(SANT_BOI, fonts), {
+    tipus: 'e', id: 'seed-santboi', nom: 'Ràdio Sant Boi', logo: 'https://x/logo.png', subtitol: 'Catalunya',
+    url: 'https://enacast.com/radiosantboi/streams/HD', baixada: '', fonts
+  });
+});
+
+test('sin lista de fuentes, la url de siempre; las que no son http, fuera', () => {
+  assert.deepEqual(emissoraCotxe(SANT_BOI).fonts, ['https://enacast.com/radiosantboi/streams/HD']);
+  assert.deepEqual(emissoraCotxe(SANT_BOI, ['blob:abc', 'https://a', '', null, 'http://b']).fonts, ['https://a', 'http://b']);
+  // Sin país ni logo, cadenas vacías: el lado nativo no quiere nulls.
+  const nua = emissoraCotxe({ stationuuid: 'x', name: 'X', url_resolved: 'http://x' });
+  assert.equal(nua.logo, '');
+  assert.equal(nua.subtitol, '');
+});
+
+test('un episodio que suena también va al coche, con su descarga si la hay', () => {
+  const ep = { stationuuid: ID_EP, name: 'Episodi 123', url_resolved: MP3, country: 'El programa', favicon: 'https://art', episodi: true };
+  const e = emissoraCotxe(ep, [MP3], '0123456789abcdef');
+  assert.equal(e.tipus, 'p');
+  assert.equal(e.id, ID_EP);
+  assert.equal(e.baixada, '0123456789abcdef');
+  // La descarga es un nombre de fichero: o 16 hex, o nada.
+  assert.equal(emissoraCotxe(ep, [MP3], '../x').baixada, '');
+});
+
+test('sin id o sin sonido, nada', () => {
+  assert.equal(emissoraCotxe({ ...SANT_BOI, stationuuid: '' }), null);
+  assert.equal(emissoraCotxe(null), null);
+  assert.equal(emissoraCotxe({ ...SANT_BOI, url_resolved: '' }), null);
+});
+
+test('los podcasts preferidos: canales que se abren y episodios sueltos', () => {
+  const pod = { id: 'ap-123', name: 'El programa', art: 'https://art', feed: 'https://feed', artist: 'Autor' };
+  assert.deepEqual(podcastCotxe(pod), {
+    tipus: 'c', id: 'ap-123', nom: 'El programa', logo: 'https://art', subtitol: 'Autor', url: 'https://feed', baixada: '', fonts: []
+  });
+  const favEp = { id: 'ep:' + MP3, name: 'Episodi 123', artist: 'El programa', art: 'https://art', feed: 'https://feed', url: MP3, episodi: true };
+  const e = podcastCotxe(favEp, '0123456789abcdef');
+  // El mismo id que pone la web al episodio cuando suena (playEpisode).
+  assert.equal(e.id, ID_EP);
+  assert.equal(e.tipus, 'p');
+  assert.equal(e.subtitol, 'El programa');
+  assert.equal(e.baixada, '0123456789abcdef');
+  assert.equal(podcastCotxe({ id: 'x', name: 'X', feed: '' }), null);
+  assert.equal(podcastCotxe(null), null);
+});
+
+test('los episodios descargados', () => {
+  const b = { id: '0123456789abcdef', url: MP3, titol: 'Episodi 123', podcast: 'El programa', art: 'https://art' };
+  const e = baixadaCotxe(b);
+  assert.equal(e.id, ID_EP);
+  assert.equal(e.tipus, 'p');
+  assert.equal(e.nom, 'Episodi 123');
+  assert.equal(e.baixada, '0123456789abcdef');
+  assert.deepEqual(e.fonts, [MP3]);
+});
+
+test('lo que elige el coche se vuelve una emisora de la web', () => {
+  const triada = { tipus: 'e', id: 'seed-santboi', nom: 'Ràdio Sant Boi', logo: 'https://x/logo.png', subtitol: 'Catalunya', url: SANT_BOI.url_resolved };
+  // Si es una preferida, la misma de la web (con todo lo que sabe de ella).
+  assert.equal(estacioDeCotxe(triada, [SANT_BOI]), SANT_BOI);
+  // Si no (una reciente), una hecha con lo que manda el coche.
+  assert.deepEqual(estacioDeCotxe(triada, []), {
+    stationuuid: 'seed-santboi', name: 'Ràdio Sant Boi', favicon: 'https://x/logo.png',
+    country: 'Catalunya', url_resolved: SANT_BOI.url_resolved
+  });
+  assert.equal(estacioDeCotxe({ id: 'x', nom: 'X', url: '' }, []), null);
+  assert.equal(estacioDeCotxe(null, []), null);
+});
+
+test('un episodio elegido en el coche suena como un episodio de la web', () => {
+  const d = { tipus: 'p', id: ID_EP, nom: 'Episodi 123', logo: 'https://art', subtitol: 'El programa', url: MP3 };
+  assert.deepEqual(estacioDeCotxe(d, [SANT_BOI]), {
+    stationuuid: ID_EP, name: 'Episodi 123', url_resolved: MP3, country: 'El programa', favicon: 'https://art', episodi: true
+  });
+});
+
+test('el corazón tocado en el coche con la web cerrada se aplica al volver', () => {
+  const A = { stationuuid: 'a', name: 'A', url_resolved: 'https://a' };
+  const B = { tipus: 'e', id: 'b', nom: 'B', logo: '', subtitol: '', url: 'https://b' };
+  const r = aplicaPendentsCotxe([A], { afegir: [B], treure: [{ id: 'a' }] }, 10);
+  assert.deepEqual(r.map(s => s.stationuuid), ['b']);
+  assert.equal(r[0].name, 'B');
+  // Ya estaba, o no cabe: no se duplica ni se pasa del máximo.
+  assert.deepEqual(aplicaPendentsCotxe([A], { afegir: [{ id: 'a', nom: 'A', url: 'https://a' }], treure: [] }, 10).length, 1);
+  assert.deepEqual(aplicaPendentsCotxe([A], { afegir: [B], treure: [] }, 1).length, 1);
+  // Nada pendiente (o una APK sin coche): igual que antes.
+  assert.deepEqual(aplicaPendentsCotxe([A], null, 10), [A]);
+});
+
+test('la página avisa al coche y escucha lo que se hace en él', () => {
+  // Cada vez que cambian las preferidas, la graella o las descargas, y al arrancar.
+  assert.match(html, /function saveFavs\(\) \{[^}]*avisaCotxe\(\);/);
+  assert.match(html, /function avisaCotxe\(\)/);
+  assert.match(html, /const desaBaixades = \(\) => \{[^}]*avisaCotxe\(\);/);
+  assert.match(html, /function paint\(list\) \{[^}]*avisaCotxe\(\);/);
+  // Las APK antiguas no tienen el método: no se llama.
+  assert.match(html, /typeof P\.cotxe !== 'function'/);
+  assert.match(html, /emissoraCotxe\(s, streamCandidates\(s\)\)/);
+  // Antes de mandar nada, lo que se tocó en el coche con la web cerrada.
+  assert.match(html, /P\.cotxePendents\(\)/);
+  assert.match(html, /aplicaPendentsCotxe\(/);
+  // Lo que suena viaja con la notificación (para las recientes), con la canción.
+  assert.match(html, /dades\.emissora = Altaveus\.emissoraCotxe\(currentStation, streamCandidates\(currentStation\)/);
+  assert.match(html, /dades\.canco = cancoActual \? cancoActual\.text : ''/);
+  // Lo que elige el coche suena en la web; el corazón del coche, también.
+  assert.match(html, /P\.addListener\('mediaTria'/);
+  assert.match(html, /P\.addListener\('mediaPreferida'/);
+  assert.match(html, /estacioDeCotxe\(/);
+});

@@ -1,0 +1,482 @@
+package cat.mrdonut.radio;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import org.junit.Test;
+
+/** Android Auto: el que el cotxe veu i què sona quan s'hi toca, sense Android. */
+public class CotxeTest {
+
+    private static Emissora em(String id, String nom) {
+        return new Emissora(id, nom, "https://logo/" + id + ".png", "Catalunya", "https://st/" + id,
+            Collections.singletonList("https://st/" + id));
+    }
+
+    private static List<Emissora> llista(Emissora... e) {
+        return new ArrayList<>(Arrays.asList(e));
+    }
+
+    // ---------- Emissora ----------
+
+    @Test
+    public void unaEmissoraNomesSonaPerHttp() {
+        Emissora e = new Emissora("a", "A", "", "", "http://x/a",
+            Arrays.asList("https://x/a", "file:///etc/passwd", "javascript:x", "", null, "https://x/a", "http://x/a"));
+        assertEquals(Arrays.asList("https://x/a", "http://x/a"), e.fonts);
+        assertTrue(e.valida());
+    }
+
+    @Test
+    public void senseFontsFaServirLUrl() {
+        Emissora e = new Emissora("a", "A", null, null, "https://x/a", null);
+        assertEquals(Collections.singletonList("https://x/a"), e.fonts);
+        assertEquals("", e.logo);
+        assertEquals("", e.subtitol);
+    }
+
+    @Test
+    public void senseIdOSenseSoNoEsValida() {
+        assertFalse(new Emissora("", "A", "", "", "https://x/a", null).valida());
+        assertFalse(new Emissora(null, "A", "", "", "https://x/a", null).valida());
+        assertFalse(new Emissora("a", "A", "", "", "ftp://x/a", null).valida());
+    }
+
+    @Test
+    public void esDesaIEsRecuperaTalQual() {
+        Emissora rara = new Emissora("id\tamb\ntot", "Ràdio \\ «Sant Boi»\tFM", "https://l/ò.png", "País\nnou",
+            "https://x/1", Arrays.asList("https://x/1", "https://x/2?a=1\tb"));
+        List<Emissora> abans = llista(rara, em("b", "B"));
+        List<Emissora> despres = Emissora.descodifica(Emissora.codifica(abans));
+        assertEquals(abans, despres);
+    }
+
+    @Test
+    public void unDesatEspatllatNoTombaRes() {
+        assertTrue(Emissora.descodifica(null).isEmpty());
+        assertTrue(Emissora.descodifica("").isEmpty());
+        // Línies que no són emissores, i una de bona enmig.
+        String bona = Emissora.codifica(llista(em("b", "B")));
+        List<Emissora> r = Emissora.descodifica("brossa\n\t\t\n" + bona + "\nmés\tbrossa\\");
+        assertEquals(llista(em("b", "B")), r);
+    }
+
+    // ---------- Catàleg: preferides i recents ----------
+
+    @Test
+    public void lesPreferidesSonLesDeLaWebEnElMateixOrdre() {
+        Cataleg c = new Cataleg();
+        assertTrue(c.posaPreferides(llista(em("b", "B"), em("a", "A"))));
+        assertEquals(llista(em("b", "B"), em("a", "A")), c.preferides());
+        // Les mateixes: no ha canviat res, el cotxe no cal que es refresqui.
+        assertFalse(c.posaPreferides(llista(em("b", "B"), em("a", "A"))));
+    }
+
+    @Test
+    public void lesPreferidesDolentesOrepetidesFora() {
+        Cataleg c = new Cataleg();
+        c.posaPreferides(llista(em("a", "A"), new Emissora("", "X", "", "", "https://x", null), em("a", "A2"), null));
+        assertEquals(llista(em("a", "A")), c.preferides());
+    }
+
+    @Test
+    public void elQueSonaVaAlDavantDeRecents() {
+        Cataleg c = new Cataleg();
+        assertTrue(c.haSonat(em("a", "A")));
+        assertTrue(c.haSonat(em("b", "B")));
+        assertTrue(c.haSonat(em("a", "A")));
+        assertEquals(llista(em("a", "A"), em("b", "B")), c.recents());
+        // Ja era la primera: res de nou.
+        assertFalse(c.haSonat(em("a", "A")));
+        assertFalse(c.haSonat(null));
+        assertFalse(c.haSonat(new Emissora("", "X", "", "", "https://x", null)));
+    }
+
+    @Test
+    public void unaRecentQueTornaASonarSActualitza() {
+        Cataleg c = new Cataleg();
+        c.haSonat(em("a", "A"));
+        Emissora nova = new Emissora("a", "A nou nom", "", "", "https://st/a", null);
+        assertTrue(c.haSonat(nova));
+        assertEquals("A nou nom", c.recents().get(0).nom);
+    }
+
+    @Test
+    public void recentsNoCreixSensePara() {
+        Cataleg c = new Cataleg();
+        for (int i = 0; i < 30; i++) c.haSonat(em("e" + i, "E" + i));
+        assertEquals(Cataleg.MAX_RECENTS, c.recents().size());
+        assertEquals("e29", c.recents().get(0).id);
+    }
+
+    @Test
+    public void esDesaIEsRecuperaElCataleg() {
+        Cataleg c = new Cataleg();
+        c.posaPreferides(llista(em("a", "A"), em("b", "B")));
+        c.haSonat(em("c", "C"));
+        Cataleg d = new Cataleg(c.codifica());
+        assertEquals(c.preferides(), d.preferides());
+        assertEquals(c.recents(), d.recents());
+    }
+
+    // ---------- El que es veu al cotxe ----------
+
+    @Test
+    public void cadaLlistaTeElsSeusIds() {
+        Cataleg c = new Cataleg();
+        c.posaPreferides(llista(em("a", "A")));
+        c.haSonat(em("a", "A"));
+        assertEquals("pref/a", Cataleg.idMedia(Cataleg.PREFERIDES, "a"));
+        assertEquals(llista(em("a", "A")), c.llista(Cataleg.PREFERIDES));
+        assertEquals(llista(em("a", "A")), c.llista(Cataleg.RECENTS));
+        assertNull(c.llista("res"));
+        assertNull(c.llista(null));
+    }
+
+    @Test
+    public void unIdDelCotxeTrobaLEmissora() {
+        Cataleg c = new Cataleg();
+        c.posaPreferides(llista(em("a", "A"), em("x/y", "Amb barra")));
+        c.haSonat(em("r", "R"));
+        assertEquals("A", c.troba("pref/a").nom);
+        assertEquals("Amb barra", c.troba("pref/x/y").nom);
+        assertEquals("R", c.troba("rec/r").nom);
+        // Si ja no hi és en aquella llista, es busca a l'altra.
+        assertEquals("R", c.troba("pref/r").nom);
+        assertNull(c.troba("pref/cap"));
+        assertNull(c.troba(null));
+        assertNull(c.troba("sensebarra"));
+    }
+
+    @Test
+    public void seguentIAnteriorDinsDeLaMateixaLlistaIDonantLaVolta() {
+        Cataleg c = new Cataleg();
+        c.posaPreferides(llista(em("a", "A"), em("b", "B"), em("c", "C")));
+        c.haSonat(em("r1", "R1"));
+        c.haSonat(em("r2", "R2"));
+        assertEquals("pref/b", c.veina("pref/a", 1));
+        assertEquals("pref/a", c.veina("pref/c", 1));
+        assertEquals("pref/c", c.veina("pref/a", -1));
+        // A recents, r2 és la primera i r1 la segona.
+        assertEquals("rec/r1", c.veina("rec/r2", 1));
+    }
+
+    @Test
+    public void seguentSenseResSonantComencaPerLesPreferides() {
+        Cataleg c = new Cataleg();
+        c.haSonat(em("r", "R"));
+        // Sense preferides, les recents.
+        assertEquals("rec/r", c.veina(null, 1));
+        c.posaPreferides(llista(em("a", "A"), em("b", "B")));
+        assertEquals("pref/a", c.veina(null, 1));
+        assertEquals("pref/b", c.veina(null, -1));
+        // Una que ja no hi és: també des del principi.
+        assertEquals("pref/a", c.veina("pref/esborrada", 1));
+        assertNull(new Cataleg().veina(null, 1));
+    }
+
+    @Test
+    public void perReprendreLaDarreraQueVaSonar() {
+        Cataleg c = new Cataleg();
+        assertNull(c.perReprendre());
+        c.posaPreferides(llista(em("a", "A")));
+        assertEquals("pref/a", c.perReprendre());
+        c.haSonat(em("r", "R"));
+        assertEquals("rec/r", c.perReprendre());
+    }
+
+    @Test
+    public void laVeuBuscaPelNomSenseAccentsNiMajuscules() {
+        Cataleg c = new Cataleg();
+        c.posaPreferides(llista(em("a", "Ràdio Sant Boi"), em("b", "Catalunya Ràdio")));
+        c.haSonat(em("r", "RAC 1"));
+        assertEquals("pref/b", c.cerca("catalunya radio"));
+        assertEquals("rec/r", c.cerca("rac1"));
+        assertEquals("pref/a", c.cerca("SANT BOI"));
+        // Res que hi vagi: la de reprendre, que alguna cosa ha de sonar.
+        assertEquals("rec/r", c.cerca("emissora que no existeix"));
+        assertEquals("rec/r", c.cerca(""));
+        assertEquals("rec/r", c.cerca(null));
+    }
+
+    @Test
+    public void elLogoDUnaEmissoraConeguda() {
+        Cataleg c = new Cataleg();
+        c.posaPreferides(llista(em("a", "A")));
+        c.haSonat(em("r", "R"));
+        assertEquals("https://logo/a.png", c.logoDe("a"));
+        assertEquals("https://logo/r.png", c.logoDe("r"));
+        // Només logos de les emissores que coneixem: el proveïdor no és un proxy obert.
+        assertNull(c.logoDe("desconeguda"));
+        assertNull(c.logoDe(null));
+        c.posaPreferides(llista(new Emissora("s", "S", "", "", "https://x", null)));
+        assertNull(c.logoDe("s"));
+    }
+
+    // ---------- Qui sona: la web o el reproductor de l'app ----------
+
+    @Test
+    public void ambLaWebVivaIAmbEmissoraManaLaWeb() {
+        assertEquals(QuiSona.Qui.WEB, QuiSona.perBoto(false, true, true));
+        assertEquals(QuiSona.Qui.WEB, QuiSona.perTria(false, true));
+    }
+
+    @Test
+    public void senseWebSonaLApp() {
+        assertEquals(QuiSona.Qui.NATIU, QuiSona.perBoto(false, false, false));
+        assertEquals(QuiSona.Qui.NATIU, QuiSona.perBoto(false, false, true));
+        assertEquals(QuiSona.Qui.NATIU, QuiSona.perTria(false, false));
+    }
+
+    @Test
+    public void laWebVivaPeroSenseResCarregatNoPotFerPlay() {
+        assertEquals(QuiSona.Qui.NATIU, QuiSona.perBoto(false, true, false));
+        // Triar una emissora sí: la web la pot fer sonar.
+        assertEquals(QuiSona.Qui.WEB, QuiSona.perTria(false, true));
+    }
+
+    @Test
+    public void siJaSonaLAppSegueixManantLApp() {
+        assertEquals(QuiSona.Qui.NATIU, QuiSona.perBoto(true, true, true));
+        assertEquals(QuiSona.Qui.NATIU, QuiSona.perTria(true, true));
+    }
+
+    // ---------- Intents: d'un stream caigut al següent ----------
+
+    @Test
+    public void provaCadaFontIDonaLaVoltaLesVegadesQueToca() {
+        Intents i = new Intents(Arrays.asList("u1", "u2"), 2);
+        assertEquals("u1", i.seguent());
+        assertEquals("u2", i.seguent());
+        assertEquals("u1", i.seguent());
+        assertEquals("u2", i.seguent());
+        assertNull(i.seguent());
+        assertNull(i.seguent());
+    }
+
+    @Test
+    public void quanHaSonatTornaAComencarElCompte() {
+        Intents i = new Intents(Arrays.asList("u1", "u2"), 1);
+        assertEquals("u1", i.seguent());
+        assertEquals("u2", i.seguent());
+        // u2 ha sonat una estona i després ha caigut: torna a tenir totes les fonts.
+        i.haSonat();
+        assertEquals("u2", i.seguent());
+        assertEquals("u1", i.seguent());
+        assertNull(i.seguent());
+    }
+
+    @Test
+    public void senseFontsNoHiHaIntents() {
+        assertNull(new Intents(Collections.emptyList(), 3).seguent());
+        assertNull(new Intents(null, 3).seguent());
+    }
+
+    // ---------- Podcasts, emissores de la graella, baixats i cerca ----------
+
+    private static Emissora ep(String id, String nom, String baixada) {
+        return new Emissora(Emissora.EPISODI, id, nom, "https://art/" + id, "El programa", "https://ep/" + id, baixada,
+            Collections.singletonList("https://ep/" + id));
+    }
+
+    private static Emissora canal(String id, String nom) {
+        return new Emissora(Emissora.CANAL, id, nom, "https://art/" + id, "", "https://feed/" + id, "", null);
+    }
+
+    @Test
+    public void unCanalEsValidSiTeFeedIUnEpisodiSiTeSo() {
+        assertTrue(canal("p", "P").valida());
+        assertTrue(canal("p", "P").esCanal());
+        assertFalse(new Emissora(Emissora.CANAL, "p", "P", "", "", "ftp://feed", "", null).valida());
+        assertTrue(ep("e", "E", "").esEpisodi());
+        assertTrue(ep("e", "E", "").valida());
+        // La baixada és un nom de fitxer: només 16 hex, o res.
+        assertEquals("0123456789abcdef", ep("e", "E", "0123456789abcdef").baixada);
+        assertEquals("", ep("e", "E", "../../etc/passwd").baixada);
+    }
+
+    @Test
+    public void totsElsTipusEsDesenIEsRecuperen() {
+        List<Emissora> abans = llista(em("a", "A"), ep("e", "E", "0123456789abcdef"), canal("p", "P"));
+        assertEquals(abans, Emissora.descodifica(Emissora.codifica(abans)));
+    }
+
+    @Test
+    public void lesLlistesDeLaWebAlCotxe() {
+        Cataleg c = new Cataleg();
+        assertTrue(c.posaEmissores(llista(em("a", "A"), em("b", "B"))));
+        assertTrue(c.posaPodcasts(llista(canal("p", "P"), ep("e", "E", ""))));
+        assertTrue(c.posaBaixats(llista(ep("d", "D", "0123456789abcdef"))));
+        assertEquals(2, c.llista(Cataleg.EMISSORES).size());
+        assertEquals(2, c.llista(Cataleg.PODCASTS).size());
+        assertEquals(1, c.llista(Cataleg.BAIXATS).size());
+        assertFalse(c.posaEmissores(llista(em("a", "A"), em("b", "B"))));
+        // Les emissores de la graella poden ser milers: al cotxe, les primeres.
+        List<Emissora> moltes = new ArrayList<>();
+        for (int i = 0; i < 1000; i++) moltes.add(em("e" + i, "E" + i));
+        c.posaEmissores(moltes);
+        assertEquals(Cataleg.MAX_EMISSORES, c.llista(Cataleg.EMISSORES).size());
+        Cataleg d = new Cataleg(c.codifica());
+        assertEquals(c.llista(Cataleg.PODCASTS), d.llista(Cataleg.PODCASTS));
+        assertEquals(c.llista(Cataleg.BAIXATS), d.llista(Cataleg.BAIXATS));
+        assertEquals(c.llista(Cataleg.EMISSORES), d.llista(Cataleg.EMISSORES));
+    }
+
+    @Test
+    public void elsEpisodisDUnCanalTenenLaSevaLlista() {
+        Cataleg c = new Cataleg();
+        c.posaPodcasts(llista(canal("ap-1/2", "P")));
+        String clau = Cataleg.llistaDeCanal("ap-1/2");
+        assertTrue(Cataleg.esLlistaDeCanal(clau));
+        assertEquals("ap-1/2", Cataleg.canalDeLlista(clau));
+        assertFalse(Cataleg.esLlistaDeCanal(Cataleg.PODCASTS));
+        assertNull(c.llista(clau));
+        c.posaEpisodis("ap-1/2", llista(ep("e1", "E1", ""), ep("e2", "E2", "")));
+        assertEquals(2, c.llista(clau).size());
+        String id = Cataleg.idMedia(clau, "e1");
+        assertEquals("E1", c.troba(id).nom);
+        assertEquals(Cataleg.idMedia(clau, "e2"), c.veina(id, 1));
+        // Si l'id és d'un canal encara sense llegir, se sap quin canal cal llegir.
+        assertEquals("ap-1/2", Cataleg.canalDeIdMedia(Cataleg.idMedia(Cataleg.llistaDeCanal("ap-1/2"), "x")));
+        assertNull(Cataleg.canalDeIdMedia("pref/a"));
+    }
+
+    @Test
+    public void unCanalNoEsSonaPeroEsTroba() {
+        Cataleg c = new Cataleg();
+        c.posaPodcasts(llista(canal("p", "P"), ep("e", "E", "")));
+        assertEquals("E", c.troba("pod/e").nom);
+        // Seguent/anterior salten els canals: només el que pot sonar.
+        assertEquals("pod/e", c.veina("pod/e", 1));
+    }
+
+    @Test
+    public void laCercaMiraArreuIDonaElQueEsPotSonar() {
+        Cataleg c = new Cataleg();
+        c.posaPreferides(llista(em("a", "Ràdio Sant Boi")));
+        c.posaEmissores(llista(em("a", "Ràdio Sant Boi"), em("b", "Ràdio Tordera")));
+        c.posaPodcasts(llista(canal("p", "Ràdio i programes"), ep("e", "La ràdio d'abans", "")));
+        List<String> r = c.cercaLlista("radio");
+        // Cada emissora un sol cop, i els canals (que no sonen) fora.
+        assertEquals(Arrays.asList("pref/a", "totes/b", "pod/e"), r);
+        c.posaCerca(llista(em("z", "Ràdio Zeta")));
+        assertEquals("Ràdio Zeta", c.troba("cerca/z").nom);
+    }
+
+    @Test
+    public void elCorDelCotxeGuardaElQueLaWebHaDAplicar() {
+        Cataleg c = new Cataleg();
+        c.posaPreferides(llista(em("a", "A")));
+        assertTrue(c.esPreferida("a"));
+        assertEquals(-1, c.commutaPreferida(em("a", "A")));
+        assertFalse(c.esPreferida("a"));
+        assertEquals(1, c.commutaPreferida(em("b", "B")));
+        assertTrue(c.esPreferida("b"));
+        // Els episodis i els canals no són preferides d'emissora.
+        assertEquals(0, c.commutaPreferida(ep("e", "E", "")));
+        Cataleg.Pendents p = c.prenPendents();
+        assertEquals(llista(em("b", "B")), p.afegir);
+        assertEquals(llista(em("a", "A")), p.treure);
+        // Ja s'han pres: no hi tornen a ser.
+        assertTrue(c.prenPendents().afegir.isEmpty());
+    }
+
+    @Test
+    public void elCorDuesVegadesNoDeixaRes() {
+        Cataleg c = new Cataleg();
+        c.commutaPreferida(em("b", "B"));
+        c.commutaPreferida(em("b", "B"));
+        Cataleg.Pendents p = c.prenPendents();
+        assertTrue(p.afegir.isEmpty());
+        assertEquals(llista(em("b", "B")), p.treure);
+    }
+
+    @Test
+    public void elCorNoPassaDelMaximDePreferides() {
+        Cataleg c = new Cataleg();
+        List<Emissora> deu = new ArrayList<>();
+        for (int i = 0; i < Cataleg.MAX_PREFERIDES; i++) deu.add(em("e" + i, "E" + i));
+        c.posaPreferides(deu);
+        assertEquals(0, c.commutaPreferida(em("x", "X")));
+        assertFalse(c.esPreferida("x"));
+    }
+
+    @Test
+    public void elsPendentsEsDesen() {
+        Cataleg c = new Cataleg();
+        c.commutaPreferida(em("b", "B"));
+        Cataleg d = new Cataleg(c.codifica());
+        assertEquals(llista(em("b", "B")), d.prenPendents().afegir);
+    }
+
+    // ---------- Dormir ----------
+
+    @Test
+    public void elRellotgeDeDormirFaLaRoda() {
+        assertEquals(15, Dormir.seguent(0));
+        assertEquals(30, Dormir.seguent(15));
+        assertEquals(60, Dormir.seguent(30));
+        assertEquals(90, Dormir.seguent(60));
+        assertEquals(0, Dormir.seguent(90));
+        assertEquals(0, Dormir.seguent(7));
+    }
+
+    // ---------- Canals RSS i Radio Browser ----------
+
+    @Test
+    public void llegeixUnCanalRss() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n"
+            + "<rss xmlns:itunes=\"http://www.itunes.com/dtds/podcast-1.0.dtd\"><channel><title>Programa</title>"
+            + "<itunes:image href=\"https://art/canal.jpg\"/>"
+            + "<item><title>Episodi à 1</title><enclosure url=\"https://so/1.mp3\" type=\"audio/mpeg\"/>"
+            + "<itunes:image href=\"https://art/1.jpg\"/></item>"
+            + "<item><title>Sense so</title></item>"
+            + "<item><title>Episodi 2</title><enclosure url=\"http://so/2.mp3\"/></item>"
+            + "</channel></rss>";
+        java.io.InputStream in = new java.io.ByteArrayInputStream(xml.getBytes("ISO-8859-1"));
+        Emissora c = canal("p", "P");
+        List<Emissora> eps = CanalRss.llegeix(in, c, 50);
+        assertEquals(2, eps.size());
+        Emissora u = eps.get(0);
+        assertTrue(u.esEpisodi());
+        assertEquals("Episodi à 1", u.nom);
+        assertEquals("https://so/1.mp3", u.url);
+        // El mateix id que fa la web (playEpisode): 'ep-' i els últims 40 caràcters.
+        assertEquals("ep-https://so/1.mp3", u.id);
+        assertEquals("https://art/1.jpg", u.logo);
+        assertEquals("P", u.subtitol);
+        // Sense imatge pròpia, la del canal de la web.
+        assertEquals("https://art/p", eps.get(1).logo);
+    }
+
+    @Test
+    public void unIdDEpisodiLlargComElDeLaWeb() {
+        String url = "https://exemple.com/podcasts/un-programa-molt-llarg/episodi-numero-123.mp3?x=1";
+        assertEquals("ep-" + url.substring(url.length() - 40), CanalRss.idEpisodi(url));
+    }
+
+    @Test
+    public void unCanalIllegibleNoTombaRes() {
+        assertTrue(CanalRss.llegeix(new java.io.ByteArrayInputStream("no és xml".getBytes()), canal("p", "P"), 50).isEmpty());
+    }
+
+    @Test
+    public void elMaximDEpisodis() {
+        StringBuilder xml = new StringBuilder("<rss><channel>");
+        for (int i = 0; i < 80; i++) xml.append("<item><title>E").append(i).append("</title><enclosure url=\"https://so/").append(i).append("\"/></item>");
+        xml.append("</channel></rss>");
+        assertEquals(50, CanalRss.llegeix(new java.io.ByteArrayInputStream(xml.toString().getBytes()), canal("p", "P"), 50).size());
+    }
+
+    @Test
+    public void laCercaARadioBrowser() {
+        assertEquals("/json/stations/search?name=r%C3%A0dio+sant+boi&limit=25&hidebroken=true&order=clickcount&reverse=true",
+            RadioBrowser.rutaCerca("ràdio sant boi"));
+    }
+}

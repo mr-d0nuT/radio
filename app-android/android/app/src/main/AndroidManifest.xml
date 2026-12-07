@@ -25,11 +25,30 @@
 
         </activity>
 
-        <!-- Notificació multimèdia mentre sona (també amb el mòbil bloquejat) -->
+        <!-- Notificació multimèdia mentre sona (també amb el mòbil bloquejat),
+             i Android Auto: el cotxe s'hi connecta per navegar i fer sonar. -->
         <service
             android:name=".ReproService"
-            android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <!-- Android Auto: aquesta app és de música (media) -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <meta-data
+            android:name="com.google.android.gms.car.notification.SmallIcon"
+            android:resource="@drawable/ic_stat_radio" />
+
+        <!-- Els logos de les emissores per al cotxe (només content://) -->
+        <provider
+            android:name=".LogosProvider"
+            android:authorities="cat.mrdonut.radio.logos"
+            android:exported="true" />
         <receiver
             android:name=".ReproService$Boto"
             android:exported="false" />

@@ -6,4 +6,18 @@
     <string name="accio_pausa">暂停</string>
     <string name="accio_seguent">下一个</string>
     <string name="accio_tanca">关闭</string>
+    <!-- Android Auto -->
+    <string name="cotxe_preferides">收藏</string>
+    <string name="cotxe_recents">最近</string>
+    <string name="cotxe_emissores">电台</string>
+    <string name="cotxe_podcasts">播客</string>
+    <string name="cotxe_baixats">已下载</string>
+    <string name="cotxe_connectant">正在连接…</string>
+    <string name="cotxe_no_sona">无法播放：换一个试试</string>
+    <string name="cotxe_cor_posa">加入收藏</string>
+    <string name="cotxe_cor_treu">取消收藏</string>
+    <string name="cotxe_dormir">睡眠定时</string>
+    <string name="cotxe_dormir_min">%1$d 分钟后停止</string>
+    <string name="cotxe_enrere">后退 15 秒</string>
+    <string name="cotxe_endavant">前进 30 秒</string>
 </resources>

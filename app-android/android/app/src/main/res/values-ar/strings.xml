@@ -6,4 +6,18 @@
     <string name="accio_pausa">إيقاف مؤقت</string>
     <string name="accio_seguent">التالي</string>
     <string name="accio_tanca">إغلاق</string>
+    <!-- Android Auto -->
+    <string name="cotxe_preferides">المفضلة</string>
+    <string name="cotxe_recents">الأخيرة</string>
+    <string name="cotxe_emissores">المحطات</string>
+    <string name="cotxe_podcasts">البودكاست</string>
+    <string name="cotxe_baixats">المنزّلة</string>
+    <string name="cotxe_connectant">جارٍ الاتصال…</string>
+    <string name="cotxe_no_sona">لا صوت: جرّب محطة أخرى</string>
+    <string name="cotxe_cor_posa">أضف إلى المفضلة</string>
+    <string name="cotxe_cor_treu">أزل من المفضلة</string>
+    <string name="cotxe_dormir">مؤقت النوم</string>
+    <string name="cotxe_dormir_min">إيقاف: %1$d دقيقة</string>
+    <string name="cotxe_enrere">رجوع 15 ث</string>
+    <string name="cotxe_endavant">تقدّم 30 ث</string>
 </resources>

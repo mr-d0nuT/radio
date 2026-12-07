@@ -4,108 +4,174 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.app.Service;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
-import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
+import android.support.v4.media.MediaBrowserCompat.MediaItem;
+import android.support.v4.media.MediaDescriptionCompat;
 import android.support.v4.media.MediaMetadataCompat;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.support.v4.media.session.PlaybackStateCompat;
 
+import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.ServiceCompat;
+import androidx.core.content.ContextCompat;
+import androidx.media.MediaBrowserServiceCompat;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Servei en primer pla mentre hi ha alguna cosa a la ràdio: manté viu el
- * WebView amb el mòbil bloquejat i posa la notificació multimèdia (títol,
- * logotip, anterior / play-pausa / següent) i els controls de la pantalla de
- * bloqueig. Els botons van cap a la web com a esdeveniments "mediaBoto".
+ * La ràdio fora de la pantalla de l'app: la notificació multimèdia, la
+ * pantalla de bloqueig i Android Auto.
+ *
+ * Mentre sona a la web, el servei en primer pla manté viu el WebView amb el
+ * mòbil bloquejat i en mostra l'estat; els botons van cap a la web
+ * ("mediaBoto"). Al cotxe, a més, es poden navegar les preferides, les
+ * recents, la graella, els podcasts i els baixats (Cataleg), i triar-ne una:
+ * si la web és viva, la fa sonar ella ("mediaTria"); si no, sona aquí mateix
+ * amb ReproNatiu. QuiSona decideix qui mana; mai sonen tots dos.
  */
-public class ReproService extends Service {
+public class ReproService extends MediaBrowserServiceCompat {
 
-    static final String EXTRA_TITOL = "titol";
-    static final String EXTRA_SUBTITOL = "subtitol";
-    static final String EXTRA_LOGO = "logo";
-    static final String EXTRA_SONA = "sona";
-    static final String EXTRA_REMOT = "remot";
+    static final String ACCIO_WEB = "cat.mrdonut.radio.WEB";
+    private static final String ACCIO_NATIU = "cat.mrdonut.radio.NATIU";
+
+    private static final String ARREL = "arrel";
+    private static final String ARREL_RECENT = "arrelRecent";
+    private static final String ACCIO_COR = "cor";
+    private static final String ACCIO_DORMIR = "dormir";
+    private static final String ACCIO_ENRERE = "enrere";
+    private static final String ACCIO_ENDAVANT = "endavant";
+
+    // Android Auto: com es pinten les llistes (1 = llista, 2 = graella).
+    private static final String ESTIL_SUPORTAT = "android.media.browse.CONTENT_STYLE_SUPPORTED";
+    private static final String ESTIL_CARPETES = "android.media.browse.CONTENT_STYLE_BROWSABLE_HINT";
+    private static final String ESTIL_ELEMENTS = "android.media.browse.CONTENT_STYLE_PLAYABLE_HINT";
+    private static final String CERCA_SUPORTADA = "android.media.browse.SEARCH_SUPPORTED";
+    private static final int LLISTA = 1, GRAELLA = 2;
 
     private static final String CANAL = "reproduccio";
     private static final int ID_NOTIFICACIO = 7;
     /** En pausa tanta estona, la notificació se'n va sola. */
     private static final long PAUSA_MAXIMA_MS = 30 * 60 * 1000L;
+    private static final int MAX_EPISODIS = 50;
+
+    /** El que diu la web, de la manera més segura: el servei és públic (el cotxe s'hi connecta). */
+    static final class EstatWeb {
+        final String titol, subtitol, logo, canco;
+        final boolean sona, remot;
+        final Emissora emissora;
+
+        EstatWeb(String titol, String subtitol, String logo, String canco, boolean sona, boolean remot, Emissora emissora) {
+            this.titol = text(titol);
+            this.subtitol = text(subtitol);
+            this.logo = text(logo);
+            this.canco = text(canco);
+            this.sona = sona;
+            this.remot = remot;
+            this.emissora = emissora != null && emissora.valida() ? emissora : null;
+        }
+    }
+
+    private static volatile EstatWeb webPendent;
+    private static volatile ReproService instancia;
 
     private final Handler principal = new Handler(Looper.getMainLooper());
     private final ExecutorService imatges = Executors.newSingleThreadExecutor();
+    private final ExecutorService xarxa = Executors.newSingleThreadExecutor();
     private final Runnable tancaPerPausa = this::tanca;
+    private final Runnable adormit = () -> {
+        minutsDormir = 0;
+        boto("pausa");
+        mostra();
+    };
+    private final CatalegDesat.Escolta canviCataleg = () -> {
+        for (String l : new String[] { Cataleg.PREFERIDES, Cataleg.RECENTS, Cataleg.EMISSORES, Cataleg.PODCASTS, Cataleg.BAIXATS }) {
+            notifyChildrenChanged(l);
+        }
+        mostra();
+    };
 
     private MediaSessionCompat sessio;
+    private ReproNatiu natiu;
     private PowerManager.WakeLock wake;
     private WifiManager.WifiLock wifi;
 
-    private String titol = "", subtitol = "", logo = "";
-    private boolean sona = false, remot = false;
+    private EstatWeb web = null;
+    private String logo = "";
     private String logoDemanat = null, logoCarregat = null;
     private Bitmap bitmap = null;
     private boolean destruit = false;
+    private int minutsDormir = 0;
+    private long fiDormir = 0;
+    private List<String> cua = new ArrayList<>();
 
-    @Override
-    public IBinder onBind(Intent intent) {
-        return null;
+    // ---------- Des del connector (la web) ----------
+
+    /** La web diu què sona. El connector, després, arrenca el servei amb ACCIO_WEB. */
+    static void posaEstatWeb(EstatWeb e) {
+        webPendent = e;
     }
+
+    /** La web ja no hi és (s'ha tancat l'app) o no vol notificació: el que soni aquí, segueix. */
+    static void webAturada() {
+        webPendent = null;
+        new Handler(Looper.getMainLooper()).post(() -> {
+            ReproService s = instancia;
+            if (s != null) s.oblidaWeb();
+        });
+    }
+
+    private void oblidaWeb() {
+        web = null;
+        mostra();
+    }
+
+    // ---------- Cicle de vida ----------
 
     @Override
     public void onCreate() {
         super.onCreate();
+        instancia = this;
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel c = new NotificationChannel(CANAL, getString(R.string.canal_reproduccio), NotificationManager.IMPORTANCE_LOW);
             c.setShowBadge(false);
             getSystemService(NotificationManager.class).createNotificationChannel(c);
         }
         sessio = new MediaSessionCompat(this, "Radio");
-        sessio.setCallback(new MediaSessionCompat.Callback() {
-            @Override
-            public void onPlay() {
-                AltaveusPlugin.emetBoto("play");
-            }
-
-            @Override
-            public void onPause() {
-                AltaveusPlugin.emetBoto("pausa");
-            }
-
-            @Override
-            public void onStop() {
-                AltaveusPlugin.emetBoto("pausa");
-            }
-
-            @Override
-            public void onSkipToNext() {
-                AltaveusPlugin.emetBoto("seguent");
-            }
-
-            @Override
-            public void onSkipToPrevious() {
-                AltaveusPlugin.emetBoto("anterior");
-            }
-        });
+        sessio.setCallback(new Ordres());
         sessio.setSessionActivity(obreApp());
+        setSessionToken(sessio.getSessionToken());
+        natiu = new ReproNatiu(this, this::mostra);
+        // Sense res sonant, el play del cotxe ja ha de funcionar.
+        sessio.setPlaybackState(estatBuit());
         sessio.setActive(true);
+        CatalegDesat.escolta(canviCataleg);
 
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "radio:reproduccio");
@@ -117,32 +183,48 @@ public class ReproService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null) {
-            titol = text(intent.getStringExtra(EXTRA_TITOL));
-            subtitol = text(intent.getStringExtra(EXTRA_SUBTITOL));
-            logo = text(intent.getStringExtra(EXTRA_LOGO));
-            sona = intent.getBooleanExtra(EXTRA_SONA, false);
-            remot = intent.getBooleanExtra(EXTRA_REMOT, false);
+        if (intent != null && ACCIO_WEB.equals(intent.getAction()) && webPendent != null) {
+            final EstatWeb w = webPendent;
+            web = w;
+            // La web torna a sonar: el reproductor d'aquí li deixa el lloc.
+            if (w.sona && natiu.teEmissora()) natiu.atura();
+            if (w.sona && w.emissora != null) CatalegDesat.canvia(this, c -> c.haSonat(w.emissora));
         }
         mostra();
-        // Si Android mata el procés, el WebView també és mort: no té sentit tornar.
+        if (!natiu.teEmissora() && web == null) {
+            // Ens han arrencat en primer pla i ja no hi ha res: Android vol veure
+            // igualment la notificació un instant, o tomba l'app.
+            try {
+                ServiceCompat.startForeground(this, ID_NOTIFICACIO, new NotificationCompat.Builder(this, CANAL)
+                    .setSmallIcon(R.drawable.ic_stat_radio).setContentTitle(getString(R.string.app_name)).build(),
+                    Build.VERSION.SDK_INT >= 29 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK : 0);
+            } catch (RuntimeException e) {
+                // No hi era en primer pla.
+            }
+            tanca();
+        }
+        // Si Android mata el procés, ja no hi ha res sonant: no té sentit tornar.
         return START_NOT_STICKY;
     }
 
     @Override
     public void onTaskRemoved(Intent rootIntent) {
-        // Han tret l'app de recents: el WebView ja no hi és i res no pot sonar aquí.
-        tanca();
+        // Han tret l'app de recents: el WebView ja no hi és. El que soni aquí, segueix.
+        oblidaWeb();
     }
 
     @Override
     public void onDestroy() {
         destruit = true;
+        instancia = null;
+        CatalegDesat.deixa(canviCataleg);
         principal.removeCallbacksAndMessages(null);
+        natiu.allibera();
         // Si mai va arribar a primer pla, la notificació la vam posar a mà: fora.
         ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(ID_NOTIFICACIO);
         allibera();
         imatges.shutdownNow();
+        xarxa.shutdownNow();
         sessio.setActive(false);
         sessio.release();
         AltaveusPlugin.serveiAturat();
@@ -158,19 +240,475 @@ public class ReproService extends Service {
         return s == null ? "" : s;
     }
 
+    // ---------- El cotxe navega ----------
+
+    @Override
+    public BrowserRoot onGetRoot(@NonNull String client, int uid, Bundle pistes) {
+        // La reprise del sistema (Android 11+) només vol el darrer que va sonar.
+        if (pistes != null && pistes.getBoolean(BrowserRoot.EXTRA_RECENT)) return new BrowserRoot(ARREL_RECENT, null);
+        Bundle extres = new Bundle();
+        extres.putBoolean(CERCA_SUPORTADA, true);
+        extres.putBoolean(ESTIL_SUPORTAT, true);
+        extres.putInt(ESTIL_CARPETES, LLISTA);
+        extres.putInt(ESTIL_ELEMENTS, GRAELLA);
+        return new BrowserRoot(ARREL, extres);
+    }
+
+    @Override
+    public void onLoadChildren(@NonNull String pare, @NonNull Result<List<MediaItem>> result) {
+        if (ARREL.equals(pare)) {
+            List<MediaItem> l = new ArrayList<>();
+            l.add(carpeta(Cataleg.PREFERIDES, R.string.cotxe_preferides, "ic_cor_ple", GRAELLA));
+            l.add(carpeta(Cataleg.RECENTS, R.string.cotxe_recents, "ic_rellotge", GRAELLA));
+            l.add(carpeta(Cataleg.EMISSORES, R.string.cotxe_emissores, "ic_stat_radio", GRAELLA));
+            l.add(carpeta(Cataleg.PODCASTS, R.string.cotxe_podcasts, "ic_podcast", LLISTA));
+            result.sendResult(l);
+            return;
+        }
+        if (ARREL_RECENT.equals(pare)) {
+            List<MediaItem> l = new ArrayList<>();
+            String id = CatalegDesat.llegeix(this, Cataleg::perReprendre);
+            Emissora e = id == null ? null : troba(id);
+            if (e != null) l.add(element(id, e));
+            result.sendResult(l);
+            return;
+        }
+        String canal = Cataleg.canalDeLlista(pare);
+        if (canal != null && CatalegDesat.llegeix(this, c -> c.llista(pare)) == null) {
+            // Els episodis d'un canal es llegeixen d'internet la primera vegada.
+            result.detach();
+            carregaCanal(canal, () -> result.sendResult(elements(pare)));
+            return;
+        }
+        List<MediaItem> l = new ArrayList<>();
+        if (Cataleg.PODCASTS.equals(pare) && !CatalegDesat.llegeix(this, c -> c.llista(Cataleg.BAIXATS)).isEmpty()) {
+            l.add(carpeta(Cataleg.BAIXATS, R.string.cotxe_baixats, "ic_baixat", LLISTA));
+        }
+        l.addAll(elements(pare));
+        result.sendResult(l);
+    }
+
+    private List<MediaItem> elements(String llista) {
+        List<MediaItem> out = new ArrayList<>();
+        List<Emissora> l = CatalegDesat.llegeix(this, c -> c.llista(llista));
+        if (l == null) return out;
+        for (Emissora e : l) out.add(element(Cataleg.idMedia(llista, e.id), e));
+        return out;
+    }
+
+    private MediaItem element(String idMedia, Emissora e) {
+        MediaDescriptionCompat.Builder d = new MediaDescriptionCompat.Builder()
+            .setTitle(e.nom)
+            .setSubtitle(e.subtitol)
+            .setIconUri(LogosProvider.uri(e));
+        if (e.esCanal()) {
+            Bundle estil = new Bundle();
+            estil.putInt(ESTIL_ELEMENTS, LLISTA);
+            d.setMediaId(Cataleg.llistaDeCanal(e.id)).setExtras(estil);
+            return new MediaItem(d.build(), MediaItem.FLAG_BROWSABLE);
+        }
+        d.setMediaId(idMedia);
+        return new MediaItem(d.build(), MediaItem.FLAG_PLAYABLE);
+    }
+
+    private MediaItem carpeta(String id, int titol, String icona, int estilFills) {
+        Bundle estil = new Bundle();
+        estil.putInt(ESTIL_ELEMENTS, estilFills);
+        MediaDescriptionCompat d = new MediaDescriptionCompat.Builder()
+            .setMediaId(id)
+            .setTitle(getString(titol))
+            .setIconUri(Uri.parse("android.resource://" + getPackageName() + "/drawable/" + icona))
+            .setExtras(estil)
+            .build();
+        return new MediaItem(d, MediaItem.FLAG_BROWSABLE);
+    }
+
+    @Override
+    public void onSearch(@NonNull String consulta, Bundle extres, @NonNull Result<List<MediaItem>> result) {
+        result.detach();
+        cercaArreu(consulta, ids -> {
+            List<MediaItem> l = new ArrayList<>();
+            for (String id : ids) {
+                Emissora e = troba(id);
+                if (e != null) l.add(element(id, e));
+            }
+            result.sendResult(l);
+        });
+    }
+
+    private interface Despres<T> {
+        void fet(T t);
+    }
+
+    /** El que hi ha al mòbil i, a més, el que troba Radio Browser. La resposta, al fil principal. */
+    private void cercaArreu(String consulta, Despres<List<String>> despres) {
+        final String q = text(consulta).trim();
+        xarxa.execute(() -> {
+            List<String> ids = CatalegDesat.llegeix(this, c -> c.cercaLlista(q));
+            List<Emissora> fora = q.isEmpty() ? new ArrayList<>() : cercaRadioBrowser(q);
+            CatalegDesat.canvia(this, c -> {
+                c.posaCerca(fora);
+                return false;
+            });
+            for (Emissora e : fora) {
+                boolean ja = false;
+                for (String id : ids) if (id.endsWith("/" + e.id)) ja = true;
+                if (!ja) ids.add(Cataleg.idMedia(Cataleg.CERCA, e.id));
+            }
+            principal.post(() -> despres.fet(ids));
+        });
+    }
+
+    private static List<Emissora> cercaRadioBrowser(String q) {
+        List<Emissora> out = new ArrayList<>();
+        for (String servidor : RadioBrowser.SERVIDORS) {
+            try {
+                byte[] cos = baixa(servidor + RadioBrowser.rutaCerca(q), 1024 * 1024);
+                if (cos == null) continue;
+                JSONArray a = new JSONArray(new String(cos, StandardCharsets.UTF_8));
+                for (int i = 0; i < a.length(); i++) {
+                    JSONObject o = a.optJSONObject(i);
+                    if (o == null) continue;
+                    Emissora e = new Emissora(o.optString("stationuuid"), o.optString("name").trim(), o.optString("favicon"),
+                        o.optString("country"), o.optString("url_resolved"), null);
+                    if (e.valida()) out.add(e);
+                }
+                return out;
+            } catch (Exception e) {
+                // L'altre servidor.
+            }
+        }
+        return out;
+    }
+
+    /** Llegeix els episodis d'un canal i, després, `fet` al fil principal. */
+    private void carregaCanal(String idCanal, Runnable fet) {
+        Emissora canal = null;
+        for (Emissora e : CatalegDesat.llegeix(this, c -> c.llista(Cataleg.PODCASTS))) {
+            if (e.esCanal() && e.id.equals(idCanal)) canal = e;
+        }
+        if (canal == null) {
+            principal.post(fet);
+            return;
+        }
+        final Emissora c = canal;
+        xarxa.execute(() -> {
+            byte[] cos = baixa(c.url, 8 * 1024 * 1024);
+            List<Emissora> eps = cos == null ? new ArrayList<>() : CanalRss.llegeix(new ByteArrayInputStream(cos), c, MAX_EPISODIS);
+            CatalegDesat.canvia(this, cat -> {
+                cat.posaEpisodis(c.id, eps);
+                return false;
+            });
+            principal.post(fet);
+        });
+    }
+
+    /** Un GET, seguint redireccions (també d'http a https, que HttpURLConnection no fa). */
+    private static byte[] baixa(String url, int max) {
+        String u = url;
+        for (int salts = 0; salts < 6 && u != null; salts++) {
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection) new URL(u).openConnection();
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(10000);
+                c.setInstanceFollowRedirects(false);
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) Radio");
+                int codi = c.getResponseCode();
+                if (codi >= 300 && codi < 400) {
+                    u = Baixada.resol(u, c.getHeaderField("Location"));
+                    continue;
+                }
+                if (codi >= 400) return null;
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                try (InputStream in = c.getInputStream()) {
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        out.write(buf, 0, n);
+                        if (out.size() > max) return null;
+                    }
+                }
+                return out.toByteArray();
+            } catch (IOException | RuntimeException e) {
+                return null;
+            } finally {
+                if (c != null) c.disconnect();
+            }
+        }
+        return null;
+    }
+
+    private Emissora troba(String idMedia) {
+        return CatalegDesat.llegeix(this, c -> c.troba(idMedia));
+    }
+
+    // ---------- Ordres: cotxe, notificació, pantalla de bloqueig, auriculars ----------
+
+    private final class Ordres extends MediaSessionCompat.Callback {
+        @Override
+        public void onPlay() {
+            boto("play");
+        }
+
+        @Override
+        public void onPause() {
+            boto("pausa");
+        }
+
+        @Override
+        public void onStop() {
+            boto("pausa");
+        }
+
+        @Override
+        public void onSkipToNext() {
+            boto("seguent");
+        }
+
+        @Override
+        public void onSkipToPrevious() {
+            boto("anterior");
+        }
+
+        @Override
+        public void onPlayFromMediaId(String idMedia, Bundle extres) {
+            tria(idMedia);
+        }
+
+        @Override
+        public void onPlayFromSearch(String consulta, Bundle extres) {
+            // "Posa Catalunya Ràdio a Ràdio": el que hi ha al mòbil primer; si no, Radio Browser.
+            String q = text(consulta).trim();
+            List<String> aqui = CatalegDesat.llegeix(ReproService.this, c -> c.cercaLlista(q));
+            if (!aqui.isEmpty() || q.isEmpty()) {
+                String id = aqui.isEmpty() ? CatalegDesat.llegeix(ReproService.this, Cataleg::perReprendre) : aqui.get(0);
+                if (id != null) tria(id);
+                return;
+            }
+            cercaArreu(q, ids -> {
+                String id = ids.isEmpty() ? CatalegDesat.llegeix(ReproService.this, Cataleg::perReprendre) : ids.get(0);
+                if (id != null) tria(id);
+            });
+        }
+
+        @Override
+        public void onSkipToQueueItem(long id) {
+            if (id >= 0 && id < cua.size()) tria(cua.get((int) id));
+        }
+
+        @Override
+        public void onSeekTo(long pos) {
+            if (natiu.teEmissora()) natiu.salta(pos);
+        }
+
+        @Override
+        public void onCustomAction(String accio, Bundle extres) {
+            if (ACCIO_COR.equals(accio)) commutaCor();
+            else if (ACCIO_DORMIR.equals(accio)) commutaDormir();
+            else if (ACCIO_ENRERE.equals(accio)) natiu.salta(natiu.posicio() - 15000);
+            else if (ACCIO_ENDAVANT.equals(accio)) natiu.salta(natiu.posicio() + 30000);
+        }
+    }
+
+    /** Play, pausa, següent o anterior: a qui mana ara (QuiSona). */
+    void boto(String accio) {
+        if (accio == null) return;
+        QuiSona.Qui qui = QuiSona.perBoto(natiu.teEmissora(), AltaveusPlugin.webViva(), web != null);
+        if (qui == QuiSona.Qui.WEB) {
+            AltaveusPlugin.emetBoto(accio);
+            return;
+        }
+        switch (accio) {
+            case "play":
+                if (natiu.teEmissora()) {
+                    arrencaNatiu();
+                    natiu.play();
+                } else {
+                    String id = CatalegDesat.llegeix(this, Cataleg::perReprendre);
+                    if (id != null) tria(id);
+                }
+                break;
+            case "pausa":
+                natiu.pausa();
+                break;
+            case "seguent":
+            case "anterior": {
+                String id = CatalegDesat.llegeix(this, c -> c.veina(natiu.idMedia(), "seguent".equals(accio) ? 1 : -1));
+                if (id != null) tria(id);
+                break;
+            }
+            default:
+                break;
+        }
+    }
+
+    /** Han triat una emissora o un episodi del cotxe. */
+    void tria(String idMedia) {
+        Emissora e = troba(idMedia);
+        if (e == null) {
+            // Un episodi d'un canal que encara no s'ha llegit (el procés era mort).
+            String canal = Cataleg.canalDeIdMedia(idMedia);
+            if (canal != null) carregaCanal(canal, () -> {
+                Emissora x = troba(idMedia);
+                if (x != null) fesSonar(idMedia, x);
+            });
+            return;
+        }
+        fesSonar(idMedia, e);
+    }
+
+    private void fesSonar(String idMedia, Emissora e) {
+        if (e.esCanal() || destruit) return;
+        if (QuiSona.perTria(natiu.teEmissora(), AltaveusPlugin.webEntenCotxe()) == QuiSona.Qui.WEB) {
+            AltaveusPlugin.emetTria(e);
+            return;
+        }
+        // Una web d'abans (sense cotxe) podria estar sonant: que calli, que no sonin les dues.
+        if (web != null && web.sona && AltaveusPlugin.webViva()) AltaveusPlugin.emetBoto("pausa");
+        arrencaNatiu();
+        natiu.toca(idMedia, e);
+        CatalegDesat.canvia(this, c -> c.haSonat(e));
+    }
+
+    /** Que el servei quedi engegat encara que el cotxe es desconnecti. */
+    private void arrencaNatiu() {
+        Intent i = new Intent(this, ReproService.class).setAction(ACCIO_NATIU);
+        try {
+            ContextCompat.startForegroundService(this, i);
+        } catch (RuntimeException e) {
+            try {
+                startService(i);
+            } catch (RuntimeException e2) {
+                // Lligat al cotxe, igualment sona.
+            }
+        }
+    }
+
+    /** El que es veu ara: el reproductor d'aquí si té emissora; si no, la web. */
+    private Emissora actual() {
+        if (natiu.teEmissora()) return natiu.emissora();
+        return web != null ? web.emissora : null;
+    }
+
+    private void commutaCor() {
+        Emissora e = actual();
+        if (e == null || e.tipus != Emissora.EMISSORA) return;
+        if (AltaveusPlugin.webEntenCotxe()) {
+            // La web la marca i ens torna la llista nova (connector, cotxe()).
+            AltaveusPlugin.emetPreferida(e);
+            return;
+        }
+        // Sense web: aquí, i quan torni la web ho aplicarà (cotxePendents).
+        CatalegDesat.canvia(this, c -> c.commutaPreferida(e) != 0);
+    }
+
+    private void commutaDormir() {
+        minutsDormir = Dormir.seguent(minutsDormir);
+        principal.removeCallbacks(adormit);
+        if (minutsDormir > 0) {
+            fiDormir = SystemClock.elapsedRealtime() + minutsDormir * 60000L;
+            principal.postDelayed(adormit, minutsDormir * 60000L);
+        }
+        mostra();
+    }
+
+    // ---------- Pintar: sessió (cotxe, bloqueig) i notificació ----------
+
+    private static final long ACCIONS = PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE
+        | PlaybackStateCompat.ACTION_PLAY_PAUSE | PlaybackStateCompat.ACTION_STOP
+        | PlaybackStateCompat.ACTION_SKIP_TO_NEXT | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
+        | PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID | PlaybackStateCompat.ACTION_PLAY_FROM_SEARCH
+        | PlaybackStateCompat.ACTION_SKIP_TO_QUEUE_ITEM;
+
+    private PlaybackStateCompat estatBuit() {
+        return new PlaybackStateCompat.Builder()
+            .setActions(ACCIONS)
+            .setState(PlaybackStateCompat.STATE_NONE, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, 0f)
+            .build();
+    }
+
     private void mostra() {
         if (destruit) return;
-        sessio.setPlaybackState(new PlaybackStateCompat.Builder()
-            .setActions(PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE | PlaybackStateCompat.ACTION_PLAY_PAUSE
-                | PlaybackStateCompat.ACTION_SKIP_TO_NEXT | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS | PlaybackStateCompat.ACTION_STOP)
-            .setState(sona ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED,
-                PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, sona ? 1f : 0f)
-            .build());
+        boolean manaNatiu = natiu.teEmissora();
+        EstatWeb w = web;
+        if (!manaNatiu && w == null) {
+            buida();
+            return;
+        }
+        Emissora e = actual();
+        String titol, subtitol;
+        boolean sona, remot = false;
+        int estat;
+        String idActual = null;
+        boolean episodiNatiu = manaNatiu && e.esEpisodi();
+        if (manaNatiu) {
+            titol = e.nom;
+            subtitol = natiu.fallada() ? getString(R.string.cotxe_no_sona)
+                : natiu.carregant() ? getString(R.string.cotxe_connectant) : e.subtitol;
+            logo = e.logo;
+            sona = natiu.sona() || natiu.carregant();
+            estat = natiu.carregant() ? PlaybackStateCompat.STATE_BUFFERING
+                : natiu.sona() ? PlaybackStateCompat.STATE_PLAYING
+                : natiu.fallada() ? PlaybackStateCompat.STATE_ERROR : PlaybackStateCompat.STATE_PAUSED;
+            idActual = natiu.idMedia();
+        } else {
+            titol = w.titol;
+            // La cançó que diu la web, si en sap; si no, el país o l'altaveu.
+            subtitol = w.canco.isEmpty() ? w.subtitol : w.canco;
+            logo = w.logo;
+            sona = w.sona;
+            remot = w.remot;
+            estat = w.sona ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED;
+            if (e != null) {
+                // La web, amb el següent i l'anterior, recorre les preferides (o la graella).
+                String llista = CatalegDesat.llegeix(this, c -> c.preferides().isEmpty()) ? Cataleg.EMISSORES : Cataleg.PREFERIDES;
+                idActual = Cataleg.idMedia(llista, e.id);
+            }
+        }
+
+        PlaybackStateCompat.Builder pb = new PlaybackStateCompat.Builder()
+            .setActions(ACCIONS | (episodiNatiu ? PlaybackStateCompat.ACTION_SEEK_TO : 0));
+        if (episodiNatiu) {
+            pb.setState(estat, natiu.posicio(), natiu.sona() ? 1f : 0f, SystemClock.elapsedRealtime());
+        } else {
+            pb.setState(estat, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, sona ? 1f : 0f);
+        }
+        if (estat == PlaybackStateCompat.STATE_ERROR) {
+            pb.setErrorMessage(PlaybackStateCompat.ERROR_CODE_UNKNOWN_ERROR, getString(R.string.cotxe_no_sona));
+        }
+        if (e != null && e.tipus == Emissora.EMISSORA) {
+            boolean fav = CatalegDesat.llegeix(this, c -> c.esPreferida(e.id));
+            pb.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(ACCIO_COR,
+                getString(fav ? R.string.cotxe_cor_treu : R.string.cotxe_cor_posa), fav ? R.drawable.ic_cor_ple : R.drawable.ic_cor).build());
+        }
+        if (episodiNatiu) {
+            pb.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(ACCIO_ENRERE, getString(R.string.cotxe_enrere), R.drawable.ic_enrere).build());
+            pb.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(ACCIO_ENDAVANT, getString(R.string.cotxe_endavant), R.drawable.ic_endavant).build());
+        }
+        String dormir = minutsDormir > 0
+            ? getString(R.string.cotxe_dormir_min, Math.max(1, (int) Math.ceil((fiDormir - SystemClock.elapsedRealtime()) / 60000.0)))
+            : getString(R.string.cotxe_dormir);
+        pb.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(ACCIO_DORMIR, dormir, R.drawable.ic_dormir).build());
+        posaCua(idActual);
+        int posCua = idActual == null ? -1 : cua.indexOf(idActual);
+        if (posCua >= 0) pb.setActiveQueueItemId(posCua);
+        sessio.setPlaybackState(pb.build());
+
         Bitmap art = logo.equals(logoCarregat) ? bitmap : null;
         MediaMetadataCompat.Builder md = new MediaMetadataCompat.Builder()
+            .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, idActual == null ? "" : idActual)
             .putString(MediaMetadataCompat.METADATA_KEY_TITLE, titol)
-            .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, subtitol);
+            .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, titol)
+            .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, subtitol)
+            .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, subtitol);
+        Uri logoUri = LogosProvider.uri(e);
+        if (logoUri != null) {
+            md.putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON_URI, logoUri.toString());
+            md.putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI, logoUri.toString());
+        }
         if (art != null) md.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, art);
+        if (episodiNatiu && natiu.durada() > 0) md.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, natiu.durada());
         sessio.setMetadata(md.build());
 
         NotificationCompat.Builder n = new NotificationCompat.Builder(this, CANAL)
@@ -184,11 +722,11 @@ public class ReproService extends Service {
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setOngoing(true)
-            .addAction(R.drawable.ic_anterior, getString(R.string.accio_anterior), boto("anterior"))
+            .addAction(R.drawable.ic_anterior, getString(R.string.accio_anterior), botoNotificacio("anterior"))
             .addAction(sona ? R.drawable.ic_pausa : R.drawable.ic_play,
-                getString(sona ? R.string.accio_pausa : R.string.accio_play), boto(sona ? "pausa" : "play"))
-            .addAction(R.drawable.ic_seguent, getString(R.string.accio_seguent), boto("seguent"))
-            .addAction(R.drawable.ic_tanca, getString(R.string.accio_tanca), boto(Boto.TANCA))
+                getString(sona ? R.string.accio_pausa : R.string.accio_play), botoNotificacio(sona ? "pausa" : "play"))
+            .addAction(R.drawable.ic_seguent, getString(R.string.accio_seguent), botoNotificacio("seguent"))
+            .addAction(R.drawable.ic_tanca, getString(R.string.accio_tanca), botoNotificacio(Boto.TANCA))
             .setStyle(new androidx.media.app.NotificationCompat.MediaStyle()
                 .setMediaSession(sessio.getSessionToken())
                 .setShowActionsInCompactView(0, 1, 2));
@@ -199,7 +737,7 @@ public class ReproService extends Service {
         int tipus = Build.VERSION.SDK_INT >= 29 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK : 0;
         try {
             ServiceCompat.startForeground(this, ID_NOTIFICACIO, notificacio, tipus);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException ex) {
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             nm.notify(ID_NOTIFICACIO, notificacio);
         }
@@ -217,6 +755,37 @@ public class ReproService extends Service {
         carregaLogo();
     }
 
+    /** Res a mostrar: fora la notificació. Si el cotxe hi és connectat, el servei hi continua. */
+    private void buida() {
+        principal.removeCallbacks(tancaPerPausa);
+        sessio.setPlaybackState(estatBuit());
+        allibera();
+        tanca();
+        AltaveusPlugin.serveiAturat();
+    }
+
+    /** La llista d'on surt el que sona, perquè el cotxe la mostri com a cua. */
+    private void posaCua(String idActual) {
+        int barra = idActual == null ? -1 : idActual.indexOf('/');
+        List<String> ids = new ArrayList<>();
+        List<MediaSessionCompat.QueueItem> items = new ArrayList<>();
+        if (barra > 0) {
+            String llista = idActual.substring(0, barra);
+            List<Emissora> l = CatalegDesat.llegeix(this, c -> c.llista(llista));
+            if (l != null) {
+                for (Emissora e : l) {
+                    if (e.esCanal()) continue;
+                    String id = Cataleg.idMedia(llista, e.id);
+                    items.add(new MediaSessionCompat.QueueItem(element(id, e).getDescription(), ids.size()));
+                    ids.add(id);
+                }
+            }
+        }
+        if (ids.equals(cua)) return;
+        cua = ids;
+        sessio.setQueue(items.isEmpty() ? null : items);
+    }
+
     private void allibera() {
         if (wake != null && wake.isHeld()) wake.release();
         if (wifi != null && wifi.isHeld()) wifi.release();
@@ -227,7 +796,7 @@ public class ReproService extends Service {
         if (url.isEmpty() || url.equals(logoCarregat) || url.equals(logoDemanat) || !url.startsWith("http")) return;
         logoDemanat = url;
         imatges.execute(() -> {
-            Bitmap b = baixa(url);
+            Bitmap b = baixaImatge(url);
             principal.post(() -> {
                 // El logotip pot arribar quan el servei ja s'ha tancat.
                 if (destruit || !url.equals(logo)) return;
@@ -238,24 +807,10 @@ public class ReproService extends Service {
         });
     }
 
-    private static Bitmap baixa(String url) {
-        HttpURLConnection c = null;
+    private static Bitmap baixaImatge(String url) {
+        byte[] dades = baixa(url, 4 * 1024 * 1024);
+        if (dades == null) return null;
         try {
-            c = (HttpURLConnection) new URL(url).openConnection();
-            c.setConnectTimeout(5000);
-            c.setReadTimeout(5000);
-            c.setInstanceFollowRedirects(true);
-            if (c.getResponseCode() >= 400) return null;
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            try (InputStream in = c.getInputStream()) {
-                byte[] buf = new byte[8192];
-                int n;
-                while ((n = in.read(buf)) > 0) {
-                    out.write(buf, 0, n);
-                    if (out.size() > 4 * 1024 * 1024) return null;
-                }
-            }
-            byte[] dades = out.toByteArray();
             BitmapFactory.Options mida = new BitmapFactory.Options();
             mida.inJustDecodeBounds = true;
             BitmapFactory.decodeByteArray(dades, 0, dades.length, mida);
@@ -263,10 +818,8 @@ public class ReproService extends Service {
             o.inSampleSize = 1;
             while (Math.max(mida.outWidth, mida.outHeight) / (o.inSampleSize * 2) >= 256) o.inSampleSize *= 2;
             return BitmapFactory.decodeByteArray(dades, 0, dades.length, o);
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             return null;
-        } finally {
-            if (c != null) c.disconnect();
         }
     }
 
@@ -275,12 +828,12 @@ public class ReproService extends Service {
         return PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    private PendingIntent boto(String accio) {
+    private PendingIntent botoNotificacio(String accio) {
         Intent i = new Intent(this, Boto.class).setAction("cat.mrdonut.radio.BOTO." + accio).putExtra(Boto.ACCIO, accio);
         return PendingIntent.getBroadcast(this, accio.hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    /** Els botons de la notificació: un avís a la web, sense haver d'arrencar res. */
+    /** Els botons de la notificació: van a qui mana (la web o el reproductor d'aquí). */
     public static class Boto extends BroadcastReceiver {
         static final String ACCIO = "accio";
         static final String TANCA = "tanca";
@@ -288,13 +841,21 @@ public class ReproService extends Service {
         @Override
         public void onReceive(Context context, Intent intent) {
             String accio = intent.getStringExtra(ACCIO);
+            ReproService s = instancia;
             if (TANCA.equals(accio)) {
                 AltaveusPlugin.emetBoto("pausa");
-                context.stopService(new Intent(context, ReproService.class));
+                if (s != null) {
+                    s.natiu.atura();
+                    s.web = null;
+                    s.buida();
+                } else {
+                    context.stopService(new Intent(context, ReproService.class));
+                }
                 AltaveusPlugin.serveiAturat();
                 return;
             }
-            AltaveusPlugin.emetBoto(accio);
+            if (s != null) s.boto(accio);
+            else AltaveusPlugin.emetBoto(accio);
         }
     }
 }

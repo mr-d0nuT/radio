@@ -1591,6 +1591,7 @@
         function saveFavs() {
             localStorage.setItem('radioFavs', JSON.stringify(favorites));
             localStorage.setItem('radioFavPods', JSON.stringify(favPods));
+            avisaCotxe();
         }
 
         function toggleAbout(obrir) {
@@ -2012,6 +2013,7 @@
 
         function paint(list) {
             allStations = list;
+            avisaCotxe();
             renderStations(allStations, true);
             const g = byId('stations-grid');
             if (g) g.scrollTop = 0;
@@ -4076,7 +4078,7 @@
         try { baixades = JSON.parse(localStorage.getItem('baixades') || '[]') || []; } catch (e) {}
         const enCursBaix = new Map();  // id → { rebut, total, fitxa, pintat }
         let persistentDemanat = false, genLocal = 0;
-        const desaBaixades = () => localStorage.setItem('baixades', JSON.stringify(baixades));
+        const desaBaixades = () => { localStorage.setItem('baixades', JSON.stringify(baixades)); avisaCotxe(); };
         const baixadaDe = url => baixades.find(b => b.url === url) || null;
         const veuBaixades = () => !!baixador && mode === 'podcasts' && (baixades.length > 0 || enCursBaix.size > 0);
 
@@ -5955,7 +5957,7 @@
         // l'APK de la darrera versió publicada a GitHub.
 
         // La darrera APK publicada (versionName d'app-android/android/app/build.gradle).
-        const APK_VERSIO = '1.1';
+        const APK_VERSIO = '1.2';
 
         /** A Android, fora de l'app, oferim l'APK; si ens han dit que ara no,
             no hi tornem fins d'aquí a un mes, o fins que n'hi hagi una de nova. */
@@ -6018,6 +6020,10 @@
                 });
                 // No en surt cap fins que alguna cosa sona de debò.
                 if (!dades || (!dades.sona && !notificacioViva)) return;
+                // Per al cotxe: què sona (les recents) i, si se sap, la cançó.
+                const b = baixadaDe(currentStation.url_resolved);
+                dades.emissora = Altaveus.emissoraCotxe(currentStation, streamCandidates(currentStation), b ? b.id : '');
+                dades.canco = cancoActual ? cancoActual.text : '';
                 notificacioViva = true;
                 P.notificacio(dades).catch(() => {});
             }, 150);
@@ -6039,6 +6045,72 @@
                 posaVolumRemot(v / 100);
                 toast(t().altVol + ' · ' + desti.nom + ': ' + v);
             });
+            // Android Auto: el que es tria al cotxe sona aquí, i el cor del cotxe també és el d'aquí.
+            P.addListener('mediaTria', d => {
+                const st = Altaveus.estacioDeCotxe(d, favorites);
+                if (st) playStation(st);
+            });
+            P.addListener('mediaPreferida', d => commutaPreferidaCotxe(d));
+            avisaCotxe();
+        }
+
+        // ---------- Android Auto ----------
+        //
+        // El cotxe no pot obrir la web: l'app li ensenya les preferides, la
+        // graella, els podcasts i els baixats que li passem d'aquí (connector,
+        // cotxe()), i ho desa per quan la web no hi sigui. Si s'hi toca el cor
+        // amb la web tancada, ens ho guarda i ho apliquem en tornar.
+
+        let cotxeTimer = 0, cotxePendentsLlegits = false;
+
+        function avisaCotxe() {
+            clearTimeout(cotxeTimer);
+            cotxeTimer = setTimeout(() => { enviaCotxe().catch(() => {}); }, 300);
+        }
+
+        async function enviaCotxe() {
+            const P = pluginNatiu();
+            // Una APK d'abans no té el cotxe.
+            if (!P || typeof P.cotxe !== 'function' || !window.Altaveus) return;
+            if (!cotxePendentsLlegits && typeof P.cotxePendents === 'function') {
+                cotxePendentsLlegits = true;
+                try {
+                    const p = await P.cotxePendents();
+                    if (p && ((p.afegir || []).length || (p.treure || []).length)) {
+                        favorites = Altaveus.aplicaPendentsCotxe(favorites, p, MAX_FAVS);
+                        localStorage.setItem('radioFavs', JSON.stringify(favorites));
+                        pintaPreferides();
+                    }
+                } catch (e) {}
+            }
+            const mapa = (l, f) => (l || []).map(f).filter(Boolean);
+            const perCotxe = s => Altaveus.emissoraCotxe(s, streamCandidates(s));
+            const baixadaId = x => { const b = x && x.episodi ? baixadaDe(x.url) : null; return b ? b.id : ''; };
+            await P.cotxe({
+                preferides: mapa(favorites, s => Altaveus.emissoraCotxe(s, streamCandidates(s))),
+                // Sense graella carregada (o en mode podcasts), el cotxe es queda la d'abans.
+                emissores: allStations.length ? mapa(allStations.slice(0, 200), perCotxe) : undefined,
+                podcasts: mapa(favPods, x => Altaveus.podcastCotxe(x, baixadaId(x))),
+                baixats: mapa(baixades, b => Altaveus.baixadaCotxe(b))
+            });
+        }
+
+        function pintaPreferides() {
+            renderFavorites();
+            updateFavIcons();
+            if (veientEmissores() && allStations.length > 0) renderStations(allStations);
+        }
+
+        /** El cor del cotxe: com el de la llista, però sempre sobre les emissores (no els podcasts). */
+        function commutaPreferidaCotxe(d) {
+            const st = Altaveus.estacioDeCotxe(d, favorites);
+            if (!st || st.episodi) return;
+            const i = favorites.findIndex(s => s.stationuuid === st.stationuuid);
+            if (i > -1) favorites.splice(i, 1);
+            else if (favorites.length >= MAX_FAVS) { toast(t().favLimit); avisaCotxe(); return; }
+            else favorites.push(st);
+            saveFavs();
+            pintaPreferides();
         }
 
         // ---------- La web normal: el selector del sistema ----------
@@ -6658,6 +6730,8 @@
                 ini.classList.add('hidden');
                 img.classList.toggle('vinyl-spin', !!isPlaying);
             });
+            // La cançó, també a la notificació i al cotxe.
+            avisaNatiu();
             if ('mediaSession' in navigator) {
                 navigator.mediaSession.metadata = new MediaMetadata({
                     title: c ? c.titol : st.name,

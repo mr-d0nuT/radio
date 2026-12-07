@@ -6,4 +6,18 @@
     <string name="accio_pausa">Pausa</string>
     <string name="accio_seguent">Següent</string>
     <string name="accio_tanca">Tanca</string>
+    <!-- Android Auto -->
+    <string name="cotxe_preferides">Preferides</string>
+    <string name="cotxe_recents">Recents</string>
+    <string name="cotxe_emissores">Emissores</string>
+    <string name="cotxe_podcasts">Podcasts</string>
+    <string name="cotxe_baixats">Baixats</string>
+    <string name="cotxe_connectant">Connectant…</string>
+    <string name="cotxe_no_sona">No sona: prova\'n una altra</string>
+    <string name="cotxe_cor_posa">Afegeix a preferides</string>
+    <string name="cotxe_cor_treu">Treu de preferides</string>
+    <string name="cotxe_dormir">Dormir</string>
+    <string name="cotxe_dormir_min">Dormir: %1$d min</string>
+    <string name="cotxe_enrere">Enrere 15 s</string>
+    <string name="cotxe_endavant">Endavant 30 s</string>
 </resources>

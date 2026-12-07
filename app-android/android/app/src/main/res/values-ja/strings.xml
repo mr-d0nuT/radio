@@ -6,4 +6,18 @@
     <string name="accio_pausa">一時停止</string>
     <string name="accio_seguent">次へ</string>
     <string name="accio_tanca">閉じる</string>
+    <!-- Android Auto -->
+    <string name="cotxe_preferides">お気に入り</string>
+    <string name="cotxe_recents">最近</string>
+    <string name="cotxe_emissores">放送局</string>
+    <string name="cotxe_podcasts">ポッドキャスト</string>
+    <string name="cotxe_baixats">ダウンロード済み</string>
+    <string name="cotxe_connectant">接続中…</string>
+    <string name="cotxe_no_sona">再生できません：別の局をお試しください</string>
+    <string name="cotxe_cor_posa">お気に入りに追加</string>
+    <string name="cotxe_cor_treu">お気に入りから削除</string>
+    <string name="cotxe_dormir">スリープタイマー</string>
+    <string name="cotxe_dormir_min">%1$d 分後に停止</string>
+    <string name="cotxe_enrere">15 秒戻る</string>
+    <string name="cotxe_endavant">30 秒進む</string>
 </resources>

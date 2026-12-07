@@ -466,9 +466,79 @@
         return null;
     }
 
+    // ---------- Android Auto ----------
+    //
+    // L'app passa al cotxe les preferides, la graella, els podcasts i els
+    // baixats (connector, cotxe()), i el que sona amb la notificació. Tot amb
+    // la mateixa forma: { tipus, id, nom, logo, subtitol, url, baixada, fonts }
+    // (tipus: 'e' emissora, 'p' episodi, 'c' canal de podcast).
+
+    const esHttp = u => typeof u === 'string' && /^https?:\/\/./i.test(u);
+    const idEpisodi = url => 'ep-' + String(url || '').slice(-40);
+    const nomBaixada = b => (typeof b === 'string' && /^[0-9a-f]{16}$/.test(b)) ? b : '';
+
+    /** Una emissora (o un episodi que sona) per al cotxe; null si no pot sonar. */
+    function emissoraCotxe(estacio, fonts, baixada) {
+        if (!estacio || !estacio.stationuuid || !esHttp(estacio.url_resolved)) return null;
+        const f = (fonts || [estacio.url_resolved]).filter((u, i, a) => esHttp(u) && a.indexOf(u) === i);
+        return {
+            tipus: estacio.episodi ? 'p' : 'e', id: String(estacio.stationuuid), nom: estacio.name || '',
+            logo: estacio.favicon || '', subtitol: estacio.country || '', url: estacio.url_resolved,
+            baixada: nomBaixada(baixada), fonts: f.length ? f : [estacio.url_resolved]
+        };
+    }
+
+    /** Una preferida de podcasts: un canal (que s'obre al cotxe) o un episodi solt. */
+    function podcastCotxe(x, baixada) {
+        if (!x) return null;
+        if (x.episodi) {
+            return emissoraCotxe({ stationuuid: idEpisodi(x.url), name: x.name, url_resolved: x.url,
+                                   country: x.artist || '', favicon: x.art || '', episodi: true }, null, baixada);
+        }
+        if (!x.id || !esHttp(x.feed)) return null;
+        return { tipus: 'c', id: String(x.id), nom: x.name || '', logo: x.art || '', subtitol: x.artist || '',
+                 url: x.feed, baixada: '', fonts: [] };
+    }
+
+    /** Un episodi baixat: sona del fitxer del mòbil, i si no, d'internet. */
+    function baixadaCotxe(b) {
+        if (!b) return null;
+        return emissoraCotxe({ stationuuid: idEpisodi(b.url), name: b.titol || '', url_resolved: b.url,
+                               country: b.podcast || '', favicon: b.art || '', episodi: true }, null, b.id);
+    }
+
+    /** El que s'ha triat al cotxe, com una emissora de la web (la mateixa, si és una preferida). */
+    function estacioDeCotxe(d, preferides) {
+        if (!d || !d.id || !esHttp(d.url)) return null;
+        if (d.tipus === 'p') {
+            return { stationuuid: d.id, name: d.nom || '', url_resolved: d.url, country: d.subtitol || '',
+                     favicon: d.logo || '', episodi: true };
+        }
+        const ja = (preferides || []).find(s => s && s.stationuuid === d.id);
+        if (ja) return ja;
+        return { stationuuid: d.id, name: d.nom || '', favicon: d.logo || '', country: d.subtitol || '', url_resolved: d.url };
+    }
+
+    /** Les preferides amb el que s'hi ha tocat al cotxe mentre la web era tancada. */
+    function aplicaPendentsCotxe(preferides, pendents, max) {
+        const llista = (preferides || []).slice();
+        if (!pendents) return llista;
+        (pendents.treure || []).forEach(t => {
+            const i = llista.findIndex(s => s && t && s.stationuuid === t.id);
+            if (i > -1) llista.splice(i, 1);
+        });
+        (pendents.afegir || []).forEach(a => {
+            const st = estacioDeCotxe(a, []);
+            if (!st || llista.length >= max || llista.some(s => s && s.stationuuid === st.stationuuid)) return;
+            llista.push(st);
+        });
+        return llista;
+    }
+
     const Altaveus = {
         crea, AltaveuError, decideixEstat, potReenganxar, selectorPerNavegador,
         dadesNotificacio, volumPerTecla, accioBotoMedia,
+        emissoraCotxe, podcastCotxe, baixadaCotxe, estacioDeCotxe, aplicaPendentsCotxe,
         parseDescripcio, parseTopologia, variantsUri, didl, escapaXml, desescapa, hmsASegons, segonsAHms
     };
 
