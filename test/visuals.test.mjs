@@ -155,6 +155,89 @@ test('en el fuego cada barra queda en su sitio y su punta es la del degradado (l
   assert.ok(barres > 10);
 });
 
+// ---------- La constel·lació ----------
+
+// Els punts que dibuixa: centre, mida i lluminositat de cadascun.
+function puntsConstel(d) {
+  const punts = [];
+  const ctx = new Proxy({}, {
+    get(o, k) {
+      if (k in o) return o[k];
+      if (k === 'arc') return (x, y, r) => punts.push({ x, y, r, llum: +String(o.fillStyle).match(/(\d+)%\)$/)[1] });
+      return () => {};
+    },
+    set(o, k, v) { o[k] = v; return true; }
+  });
+  Visuals.dibuixa('constel', ctx, d);
+  return punts;
+}
+
+function constelFixa(nivell, bass = 0) {
+  return { w: 800, h: 74, petit: false, ara: 1000, bass, banda: () => nivell, ona: new Uint8Array(1024).fill(128), estat: {} };
+}
+
+// Fins on s'obre l'hèlix: amb totes les columnes igual, el punt més allunyat del centre.
+const obertura = punts => Math.max(...punts.map(p => Math.abs(p.y - 74 / 2)));
+const mitjana = a => a.reduce((x, y) => x + y, 0) / a.length;
+
+test('en la constelación, una banda un poco por encima de lo normal se abre mucho más que una un poco por debajo', () => {
+  // rangBanda deja el nivell de siempre a media altura: la música real va de 0,3 a 0,7.
+  const radi = 74 / 2 - 5;
+  const fluix = obertura(puntsConstel(constelFixa(0.3)));
+  const fort = obertura(puntsConstel(constelFixa(0.7)));
+  assert.ok(fort - fluix > 0.5 * radi, `recorrido de ${(fort - fluix).toFixed(1)} px sobre ${radi}`);
+  assert.ok(fluix / fort < 0.4, `la floja abre ${(fluix / fort).toFixed(2)} de la fuerte`);
+});
+
+test('en la constelación, los puntos de las bandas fuertes son más grandes y más claros', () => {
+  const fluix = puntsConstel(constelFixa(0.2));
+  const fort = puntsConstel(constelFixa(0.9));
+  const mida = ps => mitjana(ps.map(p => p.r));
+  const llum = ps => mitjana(ps.map(p => p.llum));
+  assert.ok(mida(fort) > mida(fluix) * 1.3, `mida ${mida(fluix).toFixed(2)} → ${mida(fort).toFixed(2)}`);
+  assert.ok(llum(fort) > llum(fluix) + 8, `luz ${llum(fluix).toFixed(0)} → ${llum(fort).toFixed(0)}`);
+});
+
+// Uns quants fotogrames de 20 ms amb els greus a `bass`; torna els punts de l'últim.
+function fotogrames(d, bass, quants) {
+  let punts;
+  for (let f = 0; f < quants; f++) { d.ara += 20; d.bass = bass; punts = puntsConstel(d); }
+  return punts;
+}
+
+test('un golpe de bombo abre la hélice de golpe y luego vuelve a su sitio', () => {
+  const d = constelFixa(0.5);
+  const base = obertura(fotogrames(d, 0.3, 40));
+  const cop = obertura(fotogrames(d, 0.8, 1));
+  assert.ok(cop > base * 1.2, `golpe: ${base.toFixed(1)} → ${cop.toFixed(1)} px`);
+  const despres = obertura(fotogrames(d, 0.3, 40));
+  assert.ok(Math.abs(despres - base) < base * 0.05, `después: ${despres.toFixed(1)} px, antes ${base.toFixed(1)}`);
+});
+
+test('un bajo fuerte pero constante no deja la hélice abierta: lo que cuenta es el golpe', () => {
+  const d = constelFixa(0.5);
+  const base = obertura(fotogrames(d, 0.3, 40));
+  const sostingut = obertura(fotogrames(d, 0.8, 75));
+  assert.ok(Math.abs(sostingut - base) < base * 0.08, `con el bajo sostenido: ${sostingut.toFixed(1)} px, sin: ${base.toFixed(1)}`);
+});
+
+test('un golpe de bombo hace girar la hélice más deprisa un momento', () => {
+  const d = constelFixa(0.5);
+  fotogrames(d, 0.3, 40);
+  const gira = (bassos) => {
+    let suma = 0;
+    for (const b of bassos) {
+      const abans = d.estat.angle;
+      fotogrames(d, b, 1);
+      suma += (d.estat.angle - abans + 2 * Math.PI) % (2 * Math.PI);
+    }
+    return suma;
+  };
+  const calma = gira([0.3, 0.3, 0.3, 0.3, 0.3]);
+  const ambCop = gira([0.8, 0.3, 0.3, 0.3, 0.3]);
+  assert.ok(ambCop > calma * 2, `gira ${calma.toFixed(3)} rad sin golpe y ${ambCop.toFixed(3)} con golpe`);
+});
+
 // ---------- A la pàgina ----------
 
 import { readFileSync } from 'node:fs';

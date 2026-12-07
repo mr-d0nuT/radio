@@ -260,7 +260,11 @@
         ctx.drawImage(nou, 0, 0, w, h);
     }
 
-    /** La constel·lació: una doble hèlix de punts que gira; cada tram creix amb la seva banda. */
+    /**
+     * La constel·lació: una doble hèlix de punts que gira. Cada columna s'obre
+     * amb la seva banda i els seus punts hi creixen i s'hi encenen; un cop de
+     * bombo l'eixampla tota de cop i l'empeny a girar més de pressa.
+     */
     function constel(ctx, d) {
         const { w, h, petit, ara, bass } = d;
         const e = d.estat;
@@ -269,16 +273,29 @@
         const ample = Math.max(20, w - pad * 2);
         const n = petit ? 40 : Math.max(40, Math.min(140, Math.floor(ample / 9)));
         const cy = h / 2, radi = Math.max(3, h / 2 - (petit ? 3 : 5));
-        e.angle = ((e.angle || 0) + dt * 0.0016 * (1 + bass * 1.5)) % (Math.PI * 2);
+
+        // El cop: els greus per sobre del que feien fa un moment. Un baix fort
+        // però constant no compta, només l'empenta; i s'esvaeix en pocs dècims.
+        if (e.bassMit === undefined) e.bassMit = bass;
+        const empenta = Math.max(0, Math.min(1, (bass - e.bassMit) * 4));
+        e.cop = Math.max((e.cop || 0) * Math.exp(-dt / 220), empenta);
+        e.bassMit += (bass - e.bassMit) * Math.min(1, dt / 400);
+        e.angle = ((e.angle || 0) + dt * 0.0016 * (1 + bass * 1.5 + e.cop * 3)) % (Math.PI * 2);
+        const obre = 1 + 0.5 * e.cop;
+        // Amb el cop pot passar una mica del marge de sempre, fins a tocar la vora.
+        const sostre = h / 2 - (petit ? 1.5 : 2.5);
 
         const punts = [];
         for (let j = 0; j < n; j++) {
             const nivell = Math.max(0, Math.min(1, d.banda(j, n)));
-            const r = radi * (0.25 + 0.75 * nivell);
+            // rangBanda deixa el nivell de sempre a mitja alçada i la música
+            // hi balla al voltant: estirem aquest tros perquè es vegi.
+            const c = Math.max(0, Math.min(1, 0.5 + (nivell - 0.5) * 1.5));
+            const r = Math.min(sostre, radi * (0.06 + 0.9 * c) * obre);
             const x = pad + (n === 1 ? ample / 2 : j * ample / (n - 1));
             for (const fil of [0, Math.PI]) {
                 const th = j * 0.35 + e.angle + fil;
-                punts.push({ x, y: cy + Math.sin(th) * r, z: Math.cos(th), j });
+                punts.push({ x, y: cy + Math.sin(th) * r, z: Math.cos(th), j, c });
             }
         }
         // Primer els del fons, després els del davant.
@@ -286,10 +303,12 @@
         const to0 = (ara * 0.02) % 360;
         for (const p of punts) {
             const prop = (p.z + 1) / 2;
-            ctx.globalAlpha = 0.3 + 0.7 * prop;
-            ctx.fillStyle = 'hsl(' + ((to0 + p.j / n * 140) % 360).toFixed(0) + ', 100%, ' + (55 + prop * 25).toFixed(0) + '%)';
+            ctx.globalAlpha = Math.min(1, 0.25 + 0.6 * prop + 0.25 * p.c);
+            const llum = Math.min(85, 45 + prop * 20 + p.c * 25 + e.cop * 8);
+            ctx.fillStyle = 'hsl(' + ((to0 + p.j / n * 140) % 360).toFixed(0) + ', 100%, ' + llum.toFixed(0) + '%)';
             ctx.beginPath();
-            ctx.arc(p.x, p.y, (petit ? 0.8 : 1.3) + prop * (petit ? 0.9 : 2), 0, Math.PI * 2);
+            const mida = (petit ? 0.8 : 1.3) + prop * (petit ? 0.9 : 2) + p.c * (petit ? 0.9 : 1.6) + e.cop * (petit ? 0.5 : 1);
+            ctx.arc(p.x, p.y, mida, 0, Math.PI * 2);
             ctx.fill();
         }
         ctx.globalAlpha = 1;
