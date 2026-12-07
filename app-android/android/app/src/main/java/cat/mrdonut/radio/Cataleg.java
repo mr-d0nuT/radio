@@ -275,14 +275,14 @@ final class Cataleg {
 
     // ---------- Logos (LogosProvider) ----------
 
-    /** El logo d'una emissora coneguda; null si no en sabem res. */
-    String logoDe(String id) {
+    /** Una emissora coneguda, sigui a la llista que sigui; null si no en sabem res. */
+    Emissora perId(String id) {
         if (id == null) return null;
         List<List<Emissora>> totes = new ArrayList<>(llistes.values());
         totes.addAll(episodis.values());
         for (List<Emissora> l : totes) {
             Emissora e = busca(l, id);
-            if (e != null && Emissora.esHttp(e.logo)) return e.logo;
+            if (e != null) return e;
         }
         return null;
     }

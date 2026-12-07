@@ -126,6 +126,8 @@ public class ReproService extends MediaBrowserServiceCompat {
     private String logo = "";
     private String logoDemanat = null, logoCarregat = null;
     private Bitmap bitmap = null;
+    private Bitmap caratulaFeta = null;
+    private String clauCaratula = null;
     private boolean destruit = false;
     private int minutsDormir = 0;
     private long fiDormir = 0;
@@ -696,6 +698,9 @@ public class ReproService extends MediaBrowserServiceCompat {
         sessio.setPlaybackState(pb.build());
 
         Bitmap art = logo.equals(logoCarregat) ? bitmap : null;
+        // Al cotxe i a la pantalla de bloqueig, el logo dins del disc de l'app.
+        boolean esperaLogo = logo.startsWith("http") && !logo.equals(logoCarregat);
+        Bitmap caratula = caratula(art, e != null ? e.nom : titol, esperaLogo);
         MediaMetadataCompat.Builder md = new MediaMetadataCompat.Builder()
             .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, idActual == null ? "" : idActual)
             .putString(MediaMetadataCompat.METADATA_KEY_TITLE, titol)
@@ -707,7 +712,7 @@ public class ReproService extends MediaBrowserServiceCompat {
             md.putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON_URI, logoUri.toString());
             md.putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI, logoUri.toString());
         }
-        if (art != null) md.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, art);
+        if (caratula != null) md.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, caratula);
         if (episodiNatiu && natiu.durada() > 0) md.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, natiu.durada());
         sessio.setMetadata(md.build());
 
@@ -753,6 +758,17 @@ public class ReproService extends MediaBrowserServiceCompat {
         }
         if (!sona) principal.postDelayed(tancaPerPausa, PAUSA_MAXIMA_MS);
         carregaLogo();
+    }
+
+    /** El disc de la caràtula, pintat un sol cop per logo i nom. Mentre el logo baixa, res. */
+    private Bitmap caratula(Bitmap art, String nom, boolean esperaLogo) {
+        if (art == null && esperaLogo) return null;
+        String clau = System.identityHashCode(art) + "|" + nom;
+        if (!clau.equals(clauCaratula)) {
+            caratulaFeta = PintaDisc.pinta(art, nom, 320);
+            clauCaratula = clau;
+        }
+        return caratulaFeta;
     }
 
     /** Res a mostrar: fora la notificació. Si el cotxe hi és connectat, el servei hi continua. */

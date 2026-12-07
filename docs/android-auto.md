@@ -9,7 +9,8 @@
 - **Temporizador para dormir**: cada toque cambia entre 15, 30, 60 y 90 minutos y apagado.
 - **Episodios**: barra de progreso, −15 s y +30 s. Se acuerda de por dónde ibas, y los descargados suenan desde el móvil.
 - **Búsqueda**: la lupa y la voz («Pon Catalunya Ràdio en Ràdio») buscan en lo que tienes y en Radio Browser.
-- **Metadatos**: el nombre de la emisora y su logo; si la web conoce la canción, sale debajo.
+- **Metadatos**: el nombre de la emisora y, si la web conoce la canción, la canción debajo.
+- **Carátula**: el logo de cada emisora dentro de un disco de vinilo, como el de la app, pero quieto: en el coche no se puede animar nada. Si la emisora no tiene logo, el disco lleva su inicial sobre el amarillo de la app. Este disco también sale en el reproductor de la pantalla de bloqueo del móvil.
 
 ### Quién hace sonar la radio
 
@@ -22,7 +23,7 @@ Nunca suenan las dos a la vez. Si después le das al play en la app, la web toma
 
 Google no deja que una app de música dibuje su propia pantalla en el coche. Por eso se quedan en el móvil:
 
-- el ecualizador y las visualizaciones;
+- el ecualizador, las visualizaciones y el disco que gira;
 - elegir altavoces (Sonos, Chromecast);
 - añadir emisoras propias;
 - la búsqueda de podcasts nuevos.
@@ -81,8 +82,8 @@ El DHU es un «coche» de Google que se abre en una ventana del Mac.
 
 **Con la app cerrada** (quítala de recientes):
 
-1. Abre Ràdio en el coche. Salen las cuatro pestañas, y Preferidas tiene tus emisoras con su logo.
-2. Toca una emisora. Suena, y en pantalla salen el nombre y el logo.
+1. Abre Ràdio en el coche. Salen las cuatro pestañas, y Preferidas tiene tus emisoras, cada una con su logo dentro de un disco.
+2. Toca una emisora. Suena, y en pantalla salen el nombre y el disco con el logo.
 3. Prueba pausa y play, siguiente y anterior. Las dos últimas recorren la misma pestaña.
 4. Toca el corazón y quita la emisora de preferidas. Al abrir la app en el móvil, ya no es preferida.
 5. Toca el temporizador: pone «Dormir: 15 min», y a los 15 minutos se para.

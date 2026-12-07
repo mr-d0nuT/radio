@@ -206,17 +206,17 @@ public class CotxeTest {
     }
 
     @Test
-    public void elLogoDUnaEmissoraConeguda() {
+    public void unaEmissoraPerIdSiguiOnSigui() {
         Cataleg c = new Cataleg();
         c.posaPreferides(llista(em("a", "A")));
         c.haSonat(em("r", "R"));
-        assertEquals("https://logo/a.png", c.logoDe("a"));
-        assertEquals("https://logo/r.png", c.logoDe("r"));
-        // Només logos de les emissores que coneixem: el proveïdor no és un proxy obert.
-        assertNull(c.logoDe("desconeguda"));
-        assertNull(c.logoDe(null));
-        c.posaPreferides(llista(new Emissora("s", "S", "", "", "https://x", null)));
-        assertNull(c.logoDe("s"));
+        c.posaEpisodis("p", llista(ep("e", "E", "")));
+        assertEquals("A", c.perId("a").nom);
+        assertEquals("R", c.perId("r").nom);
+        assertEquals("E", c.perId("e").nom);
+        // Només les que coneixem: el proveïdor de caràtules no és un proxy obert.
+        assertNull(c.perId("cap"));
+        assertNull(c.perId(null));
     }
 
     // ---------- Qui sona: la web o el reproductor de l'app ----------

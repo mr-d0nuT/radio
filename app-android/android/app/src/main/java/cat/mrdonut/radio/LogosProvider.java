@@ -3,6 +3,8 @@ package cat.mrdonut.radio;
 import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 
@@ -15,8 +17,9 @@ import java.net.URL;
 import java.security.MessageDigest;
 
 /**
- * Els logos de les emissores per al cotxe. Android Auto no carrega imatges
- * d'internet: les vol en un content://. Aquí es baixen un cop i es guarden.
+ * Les caràtules del cotxe: el logo de cada emissora dins d'un disc (PintaDisc).
+ * Android Auto no carrega imatges d'internet: les vol en un content://. Aquí
+ * es baixen un cop, es pinten i es guarden.
  * Només els de les emissores del catàleg (per id): no és un proxy obert per a
  * qualsevol altra app del mòbil.
  */
@@ -26,10 +29,18 @@ public class LogosProvider extends ContentProvider {
     private static final long MAX_BYTES = 2 * 1024 * 1024;
     private static final long VIDA_MS = 7L * 24 * 3600 * 1000;
 
-    /** El content:// del logo d'una emissora, o null si no en té. */
+    private static final int COSTAT = 512;
+    /** Un logo que no ha baixat: el disc amb la inicial es torna a provar d'aquí a una estona. */
+    private static final long REINTENT_MS = 10 * 60 * 1000L;
+
+    /**
+     * El content:// de la caràtula d'una emissora (PintaDisc): el logo dins d'un
+     * disc, o la inicial si no en té. La clau del dibuix va a l'adreça perquè el
+     * cotxe, que les guarda, en demani una de nova si canvia el logo o el nom.
+     */
     static Uri uri(Emissora e) {
-        if (e == null || !Emissora.esHttp(e.logo)) return null;
-        return new Uri.Builder().scheme("content").authority(AUTORITAT).appendPath(e.id).build();
+        if (e == null || !e.valida()) return null;
+        return new Uri.Builder().scheme("content").authority(AUTORITAT).appendPath(Disc.clau(e)).appendPath(e.id).build();
     }
 
     @Override
@@ -41,12 +52,50 @@ public class LogosProvider extends ContentProvider {
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
         if (!"r".equals(mode)) throw new FileNotFoundException("només lectura");
         String id = uri.getLastPathSegment();
-        String logo = CatalegDesat.llegeix(getContext(), c -> c.logoDe(id));
-        if (logo == null) throw new FileNotFoundException("logo desconegut");
-        File f = new File(carpeta(), nomDe(logo));
-        if (!f.isFile() || System.currentTimeMillis() - f.lastModified() > VIDA_MS) baixa(logo, f);
-        if (!f.isFile()) throw new FileNotFoundException("no s'ha pogut baixar");
-        return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
+        Emissora e = CatalegDesat.llegeix(getContext(), c -> c.perId(id));
+        if (e == null) throw new FileNotFoundException("emissora desconeguda");
+        File disc = new File(carpeta(), "disc-" + Disc.clau(e) + ".png");
+        if (!disc.isFile() || System.currentTimeMillis() - disc.lastModified() > VIDA_MS) pintaDisc(e, disc);
+        if (!disc.isFile()) throw new FileNotFoundException("no s'ha pogut pintar");
+        return ParcelFileDescriptor.open(disc, ParcelFileDescriptor.MODE_READ_ONLY);
+    }
+
+    private void pintaDisc(Emissora e, File disc) {
+        Bitmap logo = null;
+        if (Emissora.esHttp(e.logo)) {
+            File cru = new File(carpeta(), nomDe(e.logo));
+            if (!cru.isFile() || System.currentTimeMillis() - cru.lastModified() > VIDA_MS) baixa(e.logo, cru);
+            if (cru.isFile()) logo = llegeixImatge(cru);
+        }
+        Bitmap b = PintaDisc.pinta(logo, e.nom, COSTAT);
+        File tmp = new File(disc.getPath() + ".part");
+        try (FileOutputStream out = new FileOutputStream(tmp)) {
+            b.compress(Bitmap.CompressFormat.PNG, 100, out);
+        } catch (Exception ex) {
+            tmp.delete();
+            return;
+        }
+        if (!tmp.renameTo(disc)) {
+            tmp.delete();
+            return;
+        }
+        // Tenia logo però no ha baixat (sense xarxa?): aquest disc de la inicial, només una estona.
+        if (Emissora.esHttp(e.logo) && logo == null) disc.setLastModified(System.currentTimeMillis() - VIDA_MS + REINTENT_MS);
+    }
+
+    /** El logo, reduït a la mida del disc. */
+    private static Bitmap llegeixImatge(File f) {
+        try {
+            BitmapFactory.Options mida = new BitmapFactory.Options();
+            mida.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(f.getPath(), mida);
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inSampleSize = 1;
+            while (Math.max(mida.outWidth, mida.outHeight) / (o.inSampleSize * 2) >= COSTAT) o.inSampleSize *= 2;
+            return BitmapFactory.decodeFile(f.getPath(), o);
+        } catch (RuntimeException ex) {
+            return null;
+        }
     }
 
     private File carpeta() {
@@ -108,7 +157,7 @@ public class LogosProvider extends ContentProvider {
 
     @Override
     public String getType(Uri uri) {
-        return "image/*";
+        return "image/png";
     }
 
     @Override
