@@ -247,18 +247,70 @@
      * desquadra. `obre(url, des)` demana `url` des del byte `des`. Només val
      * un 206: un 200 seria el flux des del principi enganxat a continuació. Si
      * una represa no porta res, el servidor ja no en dona més.
+     *
+     * Triton, però, no continua on ho havia deixat: el 206 torna a començar
+     * uns segons enrere. Com que és el mateix servidor, aquell tros són els
+     * mateixos bytes que ja teníem: es busca on encaixa el començament del
+     * 206 (`minCoincidencia` bytes) en el que ja havia arribat, i el que es
+     * repeteix es descarta. Si no hi encaixa, és que continua de debò.
      */
-    function lectorAmbRepresa(res, obre, { maxRepreses = 50 } = {}) {
+    function lectorAmbRepresa(res, obre, { maxRepreses = 50, minCoincidencia = 512, memoria = 1 << 20 } = {}) {
         const url = res.url;
         let lector = res.body.getReader(), rebut = 0, tros = 0, represes = 0;
+        let darrers = [], mida = 0;          // el que ha arribat, fins a `memoria` bytes
+        let mostra = null, saltar = 0;       // començament d'un 206 per encaixar; bytes repetits per treure
+
+        const guarda = v => {
+            darrers.push(v); mida += v.length;
+            while (darrers.length > 1 && mida - darrers[0].length >= memoria) mida -= darrers.shift().length;
+        };
+        const junta = parts => {
+            const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+            let i = 0; for (const p of parts) { out.set(p, i); i += p.length; }
+            return out;
+        };
+        /** Quants bytes del començament del 206 ja els teníem (0 si no encaixa). */
+        const repetits = m => {
+            const ja = junta(darrers), agulla = m.subarray(0, minCoincidencia);
+            for (let p = ja.length - agulla.length; p >= 0; p--) {
+                let k = 0;
+                while (k < agulla.length && ja[p + k] === agulla[k]) k++;
+                if (k === agulla.length) return ja.length - p;
+            }
+            return 0;
+        };
+        /** Treu el que es repeteix i apunta el que queda com a arribat. */
+        const lliura = v => {
+            if (saltar) { const s = Math.min(saltar, v.length); saltar -= s; v = v.subarray(s); }
+            if (v.length) guarda(v);
+            return v;
+        };
+
         return {
             async read() {
                 for (;;) {
                     const r = await lector.read();
                     if (!r.done) {
-                        const n = r.value ? r.value.length : 0;
-                        rebut += n; tros += n;
-                        return r;
+                        if (!r.value || !r.value.length) continue;
+                        rebut += r.value.length; tros += r.value.length;
+                        if (mostra) {
+                            mostra.push(r.value);
+                            const m = junta(mostra);
+                            if (m.length < minCoincidencia) continue;
+                            mostra = null;
+                            saltar = repetits(m);
+                            const v = lliura(m);
+                            if (v.length) return { done: false, value: v };
+                            continue;
+                        }
+                        const v = lliura(r.value);
+                        if (v.length) return { done: false, value: v };
+                        continue;
+                    }
+                    // Més curt que la mostra: no es pot saber si es repeteix; va tal qual.
+                    if (mostra) {
+                        const m = junta(mostra); mostra = null;
+                        if (m.length) { guarda(m); return { done: false, value: m }; }
                     }
                     if (!tros || represes >= maxRepreses) return r;
                     let nou = null;
@@ -269,6 +321,7 @@
                     }
                     represes++;
                     tros = 0;
+                    mostra = []; saltar = 0;
                     lector = nou.body.getReader();
                 }
             },

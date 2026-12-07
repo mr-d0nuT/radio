@@ -317,6 +317,31 @@ test('las reanudaciones tienen tope, y cancelar corta la que está en curso', as
   assert.equal(segona.lector.cancelat, true);
 });
 
+// Triton no continua on ho havia deixat: el 206 torna a començar uns
+// segons enrere, i aquell tros ja el teníem (mateix servidor, mateixos
+// bytes). Enganxat tal qual, l'anàlisi feia un salt enrere que el
+// reproductor no fa, i l'equalitzador anava 1,6 s tard (mesurat).
+test('al retomar, el trozo repetido se descarta y el flujo sigue sin salto', async () => {
+  const l = Sincro.lectorAmbRepresa(resposta([[1, 2, 3, 4], [5, 6, 7, 8]]),
+    async () => resposta([[5, 6], [7, 8, 9, 10], [11]], { status: 206 }), { minCoincidencia: 3, maxRepreses: 1 });
+  assert.deepEqual(await llegeixTot(l), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+});
+
+test('si la reanudación no repite nada, entra entera; y si es más corta que la muestra, no se busca', async () => {
+  const nova = () => Sincro.lectorAmbRepresa(resposta([[1, 2, 3, 4]]),
+    async () => resposta([[9, 10, 11, 12]], { status: 206 }), { minCoincidencia: 3, maxRepreses: 1 });
+  assert.deepEqual(await llegeixTot(nova()), [1, 2, 3, 4, 9, 10, 11, 12]);
+  const curta = Sincro.lectorAmbRepresa(resposta([[1, 2, 3, 4]]),
+    async () => resposta([[3, 4]], { status: 206 }), { minCoincidencia: 3, maxRepreses: 1 });
+  assert.deepEqual(await llegeixTot(curta), [1, 2, 3, 4, 3, 4]);
+});
+
+test('el trozo repetido puede ser más largo que lo primero que llega de la reanudación', async () => {
+  const l = Sincro.lectorAmbRepresa(resposta([[1, 2, 3, 4, 5, 6, 7, 8]]),
+    async () => resposta([[3, 4, 5], [6, 7], [8, 9]], { status: 206 }), { minCoincidencia: 3, maxRepreses: 1 });
+  assert.deepEqual(await llegeixTot(l), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+});
+
 test('el análisis aparte de un flujo lo retoma con Range cuando el servidor lo corta', () => {
   const a = cos('analitzaApart');
   assert.match(a, /Sincro\.lectorAmbRepresa\(/);
