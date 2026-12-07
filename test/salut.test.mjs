@@ -287,3 +287,24 @@ test('HLS con AirPlay: solo el nativo sale por el altavoz', () => {
   assert.equal(S.motorHls({ natiu: true, hlsJs: true, apple: false, airplay: true, mode: 0 }), 'natiu');
   assert.equal(S.motorHls({ natiu: true, hlsJs: true, apple: true, airplay: true, mode: 1 }), 'natiu');
 });
+
+// Al Mac, Safari sona StreamTheWorld des de la nostra baixada (MediaSource):
+// així l'equalitzador analitza exactament el que sona (sincro.js).
+const mac = { url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40_CAT_SC',
+              apple: true, mac: true, mse: true, mode: 0, airplay: false };
+
+test('StreamTheWorld en Safari del Mac suena desde nuestra descarga', () => {
+  assert.equal(S.fluxPropi(mac), true);
+  assert.equal(S.fluxPropi({ ...mac, url: 'https://27873.live.streamtheworld.com/LOS40_CAT_SC' }), true);
+  assert.equal(S.fluxPropi({ ...mac, url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/CADENADIAL.mp3' }), true);
+});
+
+test('fuera de eso, el reproductor de siempre', () => {
+  assert.equal(S.fluxPropi({ ...mac, mac: false }), false, "a l'iPhone i l'iPad, el natiu (pantalla bloquejada)");
+  assert.equal(S.fluxPropi({ ...mac, apple: false }), false, 'Chrome analitza el seu reproductor');
+  assert.equal(S.fluxPropi({ ...mac, mse: false }), false);
+  assert.equal(S.fluxPropi({ ...mac, mode: 1 }), false, 'el segon intent és el natiu');
+  assert.equal(S.fluxPropi({ ...mac, airplay: true }), false, 'AirPlay només surt del natiu');
+  assert.equal(S.fluxPropi({ ...mac, url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40AAC.m3u8?tdsdk=js-2.9' }), false, "l'HLS ja va bé");
+  assert.equal(S.fluxPropi({ ...mac, url: 'https://dhits.frilab.com:8443/dhits' }), false, 'les altres emissores no tallen');
+});

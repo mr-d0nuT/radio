@@ -19,6 +19,9 @@
  *  - El que el reproductor diu que té desat (`buffered`) no serveix per a D:
  *    a Safari, amb MP3 va entre 1,2 i 2,5 s per darrere del que ja li ha
  *    arribat, i amb AAC fins i tot se'n passa (el calcula a ull).
+ *  - Amb StreamTheWorld el model no s'aguanta: Triton comença cada connexió
+ *    en un punt del directe que no depèn de quan es fa. Al Mac, el
+ *    reproductor sona la nostra baixada i no cal D (repartidor, més avall).
  */
 (function (root) {
     'use strict';
@@ -84,24 +87,49 @@
      * `final` (un tros d'HLS, que no continua) el que queda surt igualment.
      */
     function tallaAdts(b, minSegons, final = false) {
+        return tallaFotogrames(b, minSegons, final, fotogramaAdts, (x, i) => 1024 / SR_ADTS[(x[i + 2] >> 2) & 15], 7);
+    }
+
+    /**
+     * El mateix per a l'MP3: el que sona des de la nostra baixada
+     * (repartidor) es reparteix a fotogrames sencers, per saber a quin segon
+     * del reproductor cau cada tros.
+     */
+    function tallaMp3(b, minSegons, final = false) {
+        return tallaFotogrames(b, minSegons, final, fotogramaMp3, duradaMp3, 4);
+    }
+
+    /** Segons que dura el fotograma MP3 que comença a `i` (n'ha de ser un). */
+    function duradaMp3(b, i) {
+        const versio = (b[i + 1] >> 3) & 3;
+        const sr = [44100, 48000, 32000][(b[i + 2] >> 2) & 3] / (versio === 3 ? 1 : versio === 2 ? 2 : 4);
+        return (versio === 3 ? 1152 : 576) / sr;
+    }
+
+    /**
+     * Fotogrames sencers del començament de `b` fins a `minSegons`: el comú
+     * de tallaAdts i tallaMp3. `fotograma` en dona la llargada (0 si no n'és
+     * un), `durada1` els segons d'un i `cap` els bytes de capçalera.
+     */
+    function tallaFotogrames(b, minSegons, final, fotograma, durada1, cap) {
         // El primer fotograma: un que en tingui un altre just darrere (o que
         // encara no hi hagi prou bytes per veure'l).
         let i = 0;
         while (i < b.length) {
-            const len = fotogramaAdts(b, i);
-            if (len && (i + len + 7 > b.length || fotogramaAdts(b, i + len))) break;
+            const len = fotograma(b, i);
+            if (len && (i + len + cap > b.length || fotograma(b, i + len))) break;
             i++;
         }
-        if (i >= b.length) return { tros: null, resta: b.slice(Math.max(0, b.length - 6)), durada: 0 };
+        if (i >= b.length) return { tros: null, resta: b.slice(Math.max(0, b.length - (cap - 1))), durada: 0 };
         const inici = i;
         let durada = 0;
-        while (i + 7 <= b.length) {
-            const len = fotogramaAdts(b, i);
+        while (i + cap <= b.length) {
+            const len = fotograma(b, i);
             // Brossa enmig: tallem el que hi ha de bo fins aquí, i la propera
             // vegada es retroba. Si ens hi quedéssim, no sortiríem mai d'aquí.
             if (!len) return { tros: durada ? b.slice(inici, i) : null, resta: b.slice(i), durada };
             if (i + len > b.length) break;              // fotograma a mitges: esperem
-            durada += 1024 / SR_ADTS[(b[i + 2] >> 2) & 15];
+            durada += durada1(b, i);
             i += len;
             if (durada >= minSegons) return { tros: b.slice(inici, i), resta: b.slice(i), durada };
         }
@@ -330,8 +358,112 @@
         };
     }
 
-    const Sincro = { formatDelFlux, tallaAdts, iniciReproductor, desfaseInicial, quanSona, AVANC_APPLE,
-                     llegeixLlista, treuId3, ancoraHls, lectorAmbRepresa };
+    // ---------- Sonar la nostra baixada (MediaSource, Safari al Mac) ----------
+    //
+    // Amb Triton no hi ha manera de saber on comença la connexió del
+    // reproductor respecte de la nostra: cada una arrenca en un punt del
+    // directe (a blocs d'un segon, i sovint en un altre servidor), i a Safari
+    // no es pot mirar què sona. Mesurat: l'equalitzador anava entre 0 i 1 s
+    // fora de lloc, i depenia de la sort de cada connexió. Al Mac, doncs, el
+    // reproductor sona la nostra baixada per un MediaSource i l'anàlisi
+    // llegeix els mateixos bytes: cada tros porta el segon on el reproductor
+    // el sona (el MediaSource numera l'MP3 fotograma a fotograma, igual que
+    // nosaltres; mesurat al motor de Safari, coincideix al mil·lisegon).
+
+    const uneix = parts => {
+        const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+        let i = 0; for (const p of parts) { out.set(p, i); i += p.length; }
+        return out;
+    };
+
+    /**
+     * Reparteix un flux en trossos de fotogrames sencers, cadascun amb el seu
+     * `tau` (on comença, en segons des del principi) i la seva `durada`.
+     * `posa` hi afegeix bytes i torna els trossos nous; `fi` treu el que
+     * quedava. Cada `lector(desDe)` els rep tots a partir del que acaba
+     * després de `desDe` (els que ja tenim i els que vindran): així l'anàlisi
+     * que arrenca tard té de seguida els segons que el reproductor té per
+     * davant. `oblida` llença el que ja ha sonat.
+     */
+    function repartidor({ minSegons = 0.25 } = {}) {
+        let resta = new Uint8Array(0), format = null, tau = 0, acabat = false;
+        const historia = [], lectors = new Set();
+        const talla = (b, final) => (format === 'aac' ? tallaAdts : tallaMp3)(b, minSegons, final);
+        const reparteix = nous => nous.forEach(t => { historia.push(t); lectors.forEach(l => l.rep(t)); });
+        const treu = final => {
+            const nous = [];
+            for (;;) {
+                const t = talla(resta, final);
+                resta = t.resta;
+                if (!t.tros) break;
+                nous.push({ tau, durada: t.durada, bytes: t.tros });
+                tau += t.durada;
+            }
+            reparteix(nous);
+            return nous;
+        };
+        return {
+            get format() { return format; },
+            get tau() { return tau; },
+            posa(v, tipus) {
+                if (acabat || !v || !v.length) return [];
+                resta = uneix([resta, v]);
+                if (!format) format = formatDelFlux(tipus, resta);
+                return format ? treu(false) : [];
+            },
+            fi() {
+                if (acabat) return [];
+                const nous = format ? treu(true) : [];
+                acabat = true;
+                lectors.forEach(l => l.tanca());
+                return nous;
+            },
+            oblida(fins) {
+                while (historia.length && historia[0].tau + historia[0].durada <= fins) historia.shift();
+            },
+            lector(desDe = -Infinity) {
+                const cua = historia.filter(t => t.tau + t.durada > desDe);
+                let espera = null, tancat = acabat;
+                const desperta = () => { if (espera) { const e = espera; espera = null; e(); } };
+                const l = { rep: t => { cua.push(t); desperta(); }, tanca: () => { tancat = true; desperta(); } };
+                if (!acabat) lectors.add(l);
+                return {
+                    inici: cua.length ? cua[0].tau : tau,
+                    async read() {
+                        for (;;) {
+                            if (cua.length) { const t = cua.shift(); return { done: false, value: t.bytes, tau: t.tau, durada: t.durada }; }
+                            if (tancat) return { done: true };
+                            await new Promise(r => { espera = r; });
+                        }
+                    },
+                    cancel() { cua.length = 0; lectors.delete(l); l.tanca(); return Promise.resolve(); }
+                };
+            }
+        };
+    }
+
+    /**
+     * Un SourceBuffer no deixa fer res mentre treballa: la cua hi posa cada
+     * feina quan ha acabat l'anterior, en ordre. Si una falla (p. ex. ple),
+     * aquella i les que vinguin la retornen com a error, en lloc de penjar-se.
+     */
+    function cuaMse(sb) {
+        let cadena = Promise.resolve();
+        const fes = feina => (cadena = cadena.then(() => new Promise((ok, ko) => {
+            const fet = () => { deixa(); ok(); }, mal = () => { deixa(); ko(new Error('SourceBuffer')); };
+            const deixa = () => { sb.removeEventListener('updateend', fet); sb.removeEventListener('error', mal); };
+            sb.addEventListener('updateend', fet);
+            sb.addEventListener('error', mal);
+            try { feina(); } catch (e) { deixa(); ko(e); }
+        })));
+        return {
+            afegeix: b => fes(() => sb.appendBuffer(b)),
+            retalla: (des, fins) => fes(() => sb.remove(des, fins))
+        };
+    }
+
+    const Sincro = { formatDelFlux, tallaAdts, tallaMp3, iniciReproductor, desfaseInicial, quanSona, AVANC_APPLE,
+                     llegeixLlista, treuId3, ancoraHls, lectorAmbRepresa, repartidor, cuaMse };
 
     root.Sincro = Sincro;
     if (typeof module === 'object' && module.exports) module.exports = Sincro;

@@ -347,3 +347,169 @@ test('el análisis aparte de un flujo lo retoma con Range cuando el servidor lo 
   assert.match(a, /Sincro\.lectorAmbRepresa\(/);
   assert.match(a, /Range: 'bytes=' \+/);
 });
+
+// ---------- Que Safari soni el que analitzem (MediaSource) ----------
+//
+// Amb Triton, cada connexió comença en un punt del directe que no es pot
+// saber des de fora (a blocs d'un segon, i sovint en servidors diferents):
+// el reproductor i l'anàlisi, cadascun amb la seva baixada, es duien entre
+// 0 i 1 s, i a Safari no hi ha manera de mirar què sona. Al Mac, el
+// reproductor sona la nostra baixada (MediaSource) i l'anàlisi llegeix els
+// mateixos bytes, cadascun amb el seu segon: el desfase és zero per força.
+
+const F = 1152 / 44100;   // un fotograma MP3 (mp3(): 417 bytes, 44,1 kHz)
+const prop = (a, b) => Math.abs(a - b) < 1e-9;
+
+test('el MP3 se corta en fotogramas enteros cuando hay un cuarto de segundo, y dice cuánto dura', () => {
+  const bytes = junta(new Uint8Array([7, 7, 0xFF, 0xFB, 3]), repeteix(mp3, 30));
+  const r = Sincro.tallaMp3(bytes, 0.25);
+  assert.equal(r.tros.length, 10 * 417);
+  assert.equal(r.tros[0], 0xFF);
+  assert.ok(prop(r.durada, 10 * F), `durada ${r.durada}`);
+  assert.equal(r.resta.length, 20 * 417);
+  assert.equal(r.resta[0], 0xFF);
+});
+
+test('con poco MP3 no corta, guarda desde el primer fotograma, y al final sale lo que haya', () => {
+  const r = Sincro.tallaMp3(junta(new Uint8Array([5, 5, 5]), repeteix(mp3, 5)), 0.25);
+  assert.equal(r.tros, null);
+  assert.equal(r.resta.length, 5 * 417);
+  const f = Sincro.tallaMp3(junta(repeteix(mp3, 5), mp3().slice(0, 100)), 0.25, true);
+  assert.equal(f.tros.length, 5 * 417, 'el fotograma a mitges no és so');
+  assert.ok(prop(f.durada, 5 * F));
+  assert.equal(Sincro.tallaMp3(new Uint8Array(0), 0.25, true).tros, null);
+});
+
+test('si en medio del MP3 hay basura, corta lo bueno de antes y luego se recupera', () => {
+  const bytes = junta(repeteix(mp3, 5), new Uint8Array(50).fill(0x33), repeteix(mp3, 30));
+  const r1 = Sincro.tallaMp3(bytes, 0.25);
+  assert.equal(r1.tros.length, 5 * 417);
+  const r2 = Sincro.tallaMp3(r1.resta, 0.25);
+  assert.equal(r2.tros[0], 0xFF);
+  assert.equal(r2.tros.length, 10 * 417);
+});
+
+test('el repartidor corta el flujo en trozos con su segundo, y quien llega tarde empieza por lo que aún no ha sonado', async () => {
+  const r = Sincro.repartidor({ minSegons: 0.25 });
+  const nous = r.posa(repeteix(mp3, 25), 'audio/mpeg');
+  assert.equal(r.format, 'mp3');
+  assert.deepEqual(nous.map(t => t.bytes.length), [10 * 417, 10 * 417]);
+  assert.ok(prop(nous[0].tau, 0) && prop(nous[1].tau, 10 * F));
+  assert.ok(prop(r.tau, 20 * F), 'els cinc que sobren esperen');
+  r.posa(repeteix(mp3, 10), 'audio/mpeg');
+  const l = r.lector(15 * F);
+  assert.ok(prop(l.inici, 10 * F), 'des del tros que sona a 15F');
+  const a = await l.read(), b = await l.read();
+  assert.ok(prop(a.tau, 10 * F) && prop(b.tau, 20 * F));
+  assert.equal(a.value.length, 10 * 417);
+});
+
+test('lo que llega después despierta al lector que espera, y al acabar se le dice', async () => {
+  const r = Sincro.repartidor({ minSegons: 0.25 });
+  const l = r.lector(0);
+  assert.equal(l.inici, 0);
+  const p = l.read();
+  r.posa(repeteix(mp3, 12), '');
+  const x = await p;
+  assert.equal(x.done, false);
+  assert.equal(x.value.length, 10 * 417);
+  r.fi();
+  const y = await l.read();
+  assert.equal(y.value.length, 2 * 417, 'el que quedava surt en acabar');
+  assert.equal((await l.read()).done, true);
+});
+
+test('cancelar suelta solo a ese lector', async () => {
+  const r = Sincro.repartidor({ minSegons: 0.25 });
+  const l1 = r.lector(0), l2 = r.lector(0);
+  const p1 = l1.read();
+  await l1.cancel();
+  assert.equal((await p1).done, true);
+  r.posa(repeteix(mp3, 10), '');
+  assert.equal((await l2.read()).value.length, 10 * 417);
+});
+
+test('el repartidor olvida lo que ya ha sonado, y sin formato aún no reparte', () => {
+  const r = Sincro.repartidor({ minSegons: 0.25 });
+  assert.deepEqual(r.posa(new Uint8Array(100), ''), []);
+  assert.equal(r.format, null);
+  r.posa(repeteix(mp3, 40), '');
+  r.oblida(25 * F);
+  assert.ok(prop(r.lector(0).inici, 20 * F));
+});
+
+// Un SourceBuffer de mentida: com el de debò, no deixa fer res mentre treballa.
+function sbFals({ falla } = {}) {
+  const fets = [], escoltes = {};
+  const sb = {
+    updating: false, fets,
+    addEventListener: (n, f) => { (escoltes[n] = escoltes[n] || new Set()).add(f); },
+    removeEventListener: (n, f) => { escoltes[n] && escoltes[n].delete(f); },
+    feina(nom) {
+      if (sb.updating) throw new Error('InvalidStateError');
+      if (falla === nom) throw new Error('QuotaExceededError');
+      sb.updating = true; fets.push(nom);
+      setTimeout(() => { sb.updating = false; [...(escoltes.updateend || [])].forEach(f => f()); }, 1);
+    },
+    appendBuffer: b => sb.feina('afegeix ' + b.length),
+    remove: (a, b) => sb.feina('treu ' + a + '-' + b)
+  };
+  return sb;
+}
+
+test('las piezas van al SourceBuffer de una en una y en orden', async () => {
+  const sb = sbFals(), q = Sincro.cuaMse(sb);
+  await Promise.all([q.afegeix(new Uint8Array(3)), q.afegeix(new Uint8Array(5)), q.retalla(0, 7)]);
+  assert.deepEqual(sb.fets, ['afegeix 3', 'afegeix 5', 'treu 0-7']);
+});
+
+test('si el SourceBuffer falla, la cola lo dice y no se queda colgada', async () => {
+  const q = Sincro.cuaMse(sbFals({ falla: 'afegeix 3' }));
+  await assert.rejects(q.afegeix(new Uint8Array(3)));
+  await assert.rejects(q.afegeix(new Uint8Array(4)), 'el que ve darrere tampoc no entra');
+});
+
+test('en el Mac, StreamTheWorld suena desde nuestra propia descarga y el análisis lee esos mismos bytes', () => {
+  const l = cos('loadCandidate');
+  assert.match(l, /Salut\.fluxPropi\(/);
+  assert.match(l, /sonaPropi\(/);
+  const s = cos('sonaPropi');
+  for (const x of [/new MediaSource\(/, /Sincro\.lectorAmbRepresa\(/, /Sincro\.repartidor\(/, /Sincro\.cuaMse\(/, /endOfStream\(/])
+    assert.match(s, x);
+  const a = cos('analitzaApart');
+  assert.match(a, /__propi/);
+  assert.match(a, /\.lector\(/);
+  assert.match(a, /-Sincro\.AVANC_APPLE/);
+});
+
+test('en pausa se deja de bajar, y al volver a darle suena el directo otra vez', () => {
+  assert.match(cos('sonaPropi'), /'pause'/);
+  const t = cos('togglePlay');
+  assert.match(t, /__propi/);
+  assert.match(t, /loadCandidate\(\)/);
+  // Una baixada vella no ha de quedar viva quan se'n carrega una altra.
+  assert.match(cos('loadCandidate'), /aturaPropi\(\)/);
+});
+
+test('si suena nuestra descarga, el análisis aparte arranca sin esperar a que el reproductor dé ceros', () => {
+  // L'element de la baixada pròpia no va lligat a la Web Audio: el camí
+  // directe no diu mai res, ni zeros, i l'anàlisi no arrencava (mesurat).
+  const d = cos('drawViz');
+  assert.match(d, /audio\.__propi && !audio\.__propi\.aturat/);
+  assert.match(d, /propiViu \|\| \(vizMutDes/);
+});
+
+test('con nuestra descarga, el contexto de audio se prepara al sonar, aunque se haya puesto con las teclas de música', () => {
+  // Sense context no hi ha anàlisi. El mode CORS el crea en sonar
+  // (connectAnalyser); la baixada pròpia no hi va lligada i, sense un clic
+  // a la pàgina, l'equalitzador no arrencava mai (mesurat).
+  assert.match(html, /if \(audioCors\) connectAnalyser\(\);\s*else if \(el\.__propi\) despertaContext\(\);/);
+});
+
+test('al tocar AirPlay, si suena nuestra descarga se pasa al reproductor de siempre', () => {
+  // Pel MediaSource no surt res per AirPlay. La baixada pròpia no va en mode
+  // CORS, i només es recarregava en mode CORS.
+  const a = cos('mostraAirPlay');
+  assert.match(a, /audio\.__propi/);
+  assert.match(a, /candMode = 1/);
+});

@@ -2653,10 +2653,13 @@
                 } catch (e) {}
             }
 
-            // Engeguem l'anàlisi en segon pla si el camí directe no té senyal
+            // Engeguem l'anàlisi en segon pla si el camí directe no té senyal.
+            // Si sona la nostra baixada, el reproductor ni es mira: no va
+            // lligat a la Web Audio i l'anàlisi ja en té els bytes.
+            const propiViu = !!(audio.__propi && !audio.__propi.aturat);
             if (!senyal && sonaAra() && !desti && !apart && !jaHiHaviaSenyal
                 && !(currentStation && apartInutil === currentStation.stationuuid)
-                && vizMutDes && ara - vizMutDes > 300
+                && (propiViu || (vizMutDes && ara - vizMutDes > 300))
                 && Date.now() - apartUltimIntent > (apartFallades >= 5 ? 12000 : 2000)) {
                 analitzaApart();
             }
@@ -4611,6 +4614,7 @@
                                      + (apart.error ? ' ERROR:' + apart.error : '')) : 'no cal') + '\n'
                   + 'captura    ' + (typeof audio.captureStream === 'function' ? 'sí'
                                    : (typeof audio.mozCaptureStream === 'function' ? 'moz' : 'NO')) + '\n'
+                  + 'so des de  ' + (audio.__propi ? 'la nostra baixada' + (audio.__propi.aturat ? ' (aturada)' : '') : 'el reproductor') + '\n'
                   + 'MSE mp3    ' + (window.MediaSource && MediaSource.isTypeSupported
                                    ? MediaSource.isTypeSupported('audio/mpeg') : 'sense MSE') + '\n'
                   + 'MSE aac    ' + (window.MediaSource && MediaSource.isTypeSupported
@@ -4641,6 +4645,10 @@
         // sempre, intacte. El que fem és baixar el mateix flux una segona
         // vegada i descodificar-lo en silenci, només per mesurar-lo. L'espectre
         // és real: és el so de debò, analitzat a part.
+        //
+        // L'excepció és StreamTheWorld a Safari del Mac: allà sona la nostra
+        // baixada (sonaPropi) i l'anàlisi en llegeix els mateixos bytes, perquè
+        // amb dues baixades de Triton no hi ha manera de quadrar-les.
         //
         // Costa una mica més de dades, i per això només s'engega on cal.
         // ============================================================
@@ -4714,16 +4722,18 @@
          */
         async function analitzaApart() {
             if (apart || !audioCtx || !currentStation) return;
+            // Sona la nostra baixada (sonaPropi): n'hi llegim els mateixos bytes.
+            const propi = audio.__propi && !audio.__propi.aturat ? audio.__propi : null;
             // Primer el que sona de debò. La fitxa guardada pot dur una adreça
             // que no és la que ha acabat sonant: n'hi ha que van per http i el
             // reproductor les fa passar per la seva bessona en https, o que
             // s'arreglen amb la taula d'adreces. Analitzant la guardada
             // demanàvem una cosa que el navegador bloqueja, no arribava res i
             // queia al dibuix mentre el so anava perfecte.
-            const url = audio.currentSrc
+            const url = (propi && propi.url) || audio.currentSrc
                      || (currentStation && (currentStation.url_resolved || currentStation.url))
                      || (candidates && candidates[candIdx]);
-            if (!url || url.indexOf('blob:') === 0) return;
+            if (!url || (!propi && url.indexOf('blob:') === 0)) return;
 
             // `cua`: trossos descodificats que esperen que el reproductor hi
             // arribi; `tau`: on comença, dins el nostre flux, el pròxim.
@@ -4743,27 +4753,38 @@
             }
 
             try {
-                // Amb temps màxim. Hi ha servidors —els de streamtheworld, per
-                // exemple— on aquesta petició es pot quedar penjada per sempre
-                // sense fallar mai: llavors no hi havia ni error ni reintent, i
-                // l'equalitzador d'aquella emissora no apareixia mai més.
-                const rellotge = setTimeout(() => { try { a.avort && a.avort.abort(); } catch (e) {} }, 8000);
-                let res;
-                a.peticio = performance.now();
-                try {
-                    res = await fetch(url, a.avort ? { signal: a.avort.signal } : undefined);
-                } finally {
-                    clearTimeout(rellotge);
+                let tipus = '';
+                if (propi) {
+                    // Cada tros ja duu el segon on el reproductor el sona: no hi
+                    // ha desfase, només l'avanç del so de Safari sobre el seu
+                    // currentTime. Comencem pel que encara no ha sonat.
+                    a.D = -Sincro.AVANC_APPLE;
+                    a.inici = audio.iniciCarrega;
+                    a.lector = propi.rep.lector(audio.currentTime - 0.5);
+                    a.tau = a.lector.inici;
+                    tipus = propi.tipus;
+                } else {
+                    // Amb temps màxim. Hi ha servidors —els de streamtheworld, per
+                    // exemple— on aquesta petició es pot quedar penjada per sempre
+                    // sense fallar mai: llavors no hi havia ni error ni reintent, i
+                    // l'equalitzador d'aquella emissora no apareixia mai més.
+                    const rellotge = setTimeout(() => { try { a.avort && a.avort.abort(); } catch (e) {} }, 8000);
+                    let res;
+                    a.peticio = performance.now();
+                    try {
+                        res = await fetch(url, a.avort ? { signal: a.avort.signal } : undefined);
+                    } finally {
+                        clearTimeout(rellotge);
+                    }
+                    if (!res.ok) { try { res.body.cancel(); } catch (e) {} throw new Error('HTTP ' + res.status); }
+                    if (!res.body || a.aturat) { try { res.body.cancel(); } catch (e) {} aturaApart(a); return; }
+                    // Si el servidor talla (StreamTheWorld, als 32 KB), es reprèn on
+                    // anava, com fa el reproductor: si no, l'equalitzador es quedava
+                    // amb un segon i mig de música i queia al dibuix.
+                    a.lector = Sincro.lectorAmbRepresa(res, (u, des) =>
+                        fetch(u, { headers: { Range: 'bytes=' + des + '-' }, signal: a.avort ? a.avort.signal : undefined }));
+                    tipus = (res.headers.get('content-type') || '').toLowerCase();
                 }
-                if (!res.ok) { try { res.body.cancel(); } catch (e) {} throw new Error('HTTP ' + res.status); }
-                if (!res.body || a.aturat) { try { res.body.cancel(); } catch (e) {} aturaApart(a); return; }
-                // Si el servidor talla (StreamTheWorld, als 32 KB), es reprèn on
-                // anava, com fa el reproductor: si no, l'equalitzador es quedava
-                // amb un segon i mig de música i queia al dibuix.
-                a.lector = Sincro.lectorAmbRepresa(res, (u, des) =>
-                    fetch(u, { headers: { Range: 'bytes=' + des + '-' }, signal: a.avort ? a.avort.signal : undefined }));
-
-                const tipus = (res.headers.get('content-type') || '').toLowerCase();
                 a.tipus = tipus || '?';
 
                 preparaApart(a);
@@ -5020,6 +5041,8 @@
         // WebKit d'Apple: Safari al Mac, i qualsevol navegador de l'iPhone o l'iPad.
         const esApple = /iP(hone|ad|od)/.test(navigator.userAgent)
             || (/Safari\//.test(navigator.userAgent) && !/Chrome|Chromium|CriOS|Edg|Firefox|FxiOS|Android/.test(navigator.userAgent));
+        // Safari al Mac (l'iPad també diu que és un Mac, però té pantalla tàctil).
+        const esMac = esApple && !/iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1);
 
         let tornCand = 0;   // cada càrrega nova deixa sense efecte el que en quedés per arribar
 
@@ -5028,19 +5051,31 @@
             tornCand++;
             if (hls) { hls.destroy(); hls = null; }
             clearCandTimer();
+            // Una baixada nostra que encara corri ja no és de ningú.
+            aturaPropi();
             const url = candidates[candIdx];
             if (!url) { failChain(); return; }
 
+            // StreamTheWorld a Safari del Mac: sona la nostra baixada (sonaPropi).
+            const propi = Salut.fluxPropi({
+                url, apple: esApple, mac: esMac, mode: candMode, airplay: preferNatiu,
+                mse: !!(window.MediaSource && MediaSource.isTypeSupported && MediaSource.isTypeSupported('audio/mpeg'))
+            });
+
             // Mode de reproducció: primer provem amb CORS per a Web Audio directe,
-            // i si cal passem a mode natiu sense CORS.
-            useAudioMode(candMode === 0);
+            // i si cal passem a mode natiu sense CORS. La baixada pròpia no es
+            // lliga a la Web Audio: l'analitzador del reproductor hi dona zeros,
+            // i l'equalitzador ja llegeix els mateixos bytes a part.
+            useAudioMode(candMode === 0 && !propi);
 
             if (candAutoplay) candTimer = setTimeout(() => {
                 console.warn('Sense resposta a temps:', url, '(mode CORS:', candMode === 0, ')');
                 nextCandidate();
             }, 9000);
 
-            if (/\.m3u8/i.test(url)) {
+            if (propi) {
+                sonaPropi(url);
+            } else if (/\.m3u8/i.test(url)) {
                 // Quin motor: no n'hi ha prou amb preguntar-ho al navegador
                 // (salut.js, motorHls, explica per què).
                 const motor = Salut.motorHls({
@@ -5085,6 +5120,92 @@
                 audio.src = url;
                 if (candAutoplay) audio.play().catch(e => console.warn('play err:', e));
             }
+        }
+
+        /**
+         * StreamTheWorld a Safari del Mac: el reproductor sona la nostra
+         * baixada (MediaSource) i no la seva. Triton comença cada connexió en
+         * un punt del directe que des de fora no es pot saber, i amb dues
+         * baixades l'equalitzador anava entre 0 i 1 s fora del so. Així
+         * l'anàlisi a part llegeix els mateixos bytes, cadascun amb el seu
+         * segon (sincro.js, repartidor). Si no va, l'element dona un error de
+         * xarxa i es passa al reproductor de sempre (nextCandidate) o es
+         * reconnecta, com si hagués fallat ell.
+         */
+        function sonaPropi(url) {
+            const el = audio, ms = new MediaSource();
+            const p = { url, el, rep: Sincro.repartidor(), tipus: '', aturat: false, lector: null,
+                        avort: (typeof AbortController === 'function') ? new AbortController() : null };
+            const senyal = p.avort ? { signal: p.avort.signal } : {};
+            const uneix = ps => {
+                if (ps.length === 1) return ps[0];
+                const o = new Uint8Array(ps.reduce((n, x) => n + x.length, 0));
+                let i = 0; for (const x of ps) { o.set(x, i); i += x.length; }
+                return o;
+            };
+            p.atura = () => {
+                if (p.aturat) return;
+                p.aturat = true;
+                try { if (p.avort) p.avort.abort(); } catch (e) {}
+                // Amb la baixada avortada, cancel·lar el lector també falla: no és res.
+                try { if (p.lector) Promise.resolve(p.lector.cancel()).catch(() => {}); } catch (e) {}
+                p.rep.fi();
+            };
+            el.__propi = p;
+            // En pausa no cal baixar res: en tornar-hi sona el directe de nou (togglePlay).
+            el.addEventListener('pause', p.atura, { once: true });
+
+            ms.addEventListener('sourceopen', async () => {
+                if (p.aturat) return;
+                let sb = null, cua = null;
+                const posa = async nous => {
+                    if (!nous.length) return;
+                    if (!cua) {
+                        sb = ms.addSourceBuffer(p.rep.format === 'aac' ? 'audio/aac' : 'audio/mpeg');
+                        // És un directe: sense durada, com el reproductor de sempre.
+                        try { ms.duration = Infinity; } catch (e) {}
+                        cua = Sincro.cuaMse(sb);
+                    }
+                    await cua.afegeix(uneix(nous.map(t => t.bytes)));
+                };
+                try {
+                    const res = await fetch(url, senyal);
+                    if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+                    p.tipus = (res.headers.get('content-type') || '').toLowerCase();
+                    // Triton talla als 32 KB: es reprèn amb Range, sense repetir res.
+                    p.lector = Sincro.lectorAmbRepresa(res, (u, des) =>
+                        fetch(u, Object.assign({ headers: { Range: 'bytes=' + des + '-' } }, senyal)));
+                    while (!p.aturat) {
+                        const { done, value } = await p.lector.read();
+                        if (done || p.aturat) break;
+                        await posa(p.rep.posa(value, p.tipus));
+                        // El que ja ha sonat fa nosa: el MediaSource té un límit.
+                        const ct = el.currentTime;
+                        if (sb && sb.buffered.length && ct - sb.buffered.start(0) > 60) await cua.retalla(0, ct - 30);
+                        p.rep.oblida(ct - 30);
+                    }
+                    if (p.aturat) return;
+                    // S'ha acabat i no s'ha pogut reprendre: sona fins on arriba
+                    // i l'element acaba ('ended'), que ja es reconnecta.
+                    await posa(p.rep.fi());
+                    if (ms.readyState === 'open') ms.endOfStream();
+                } catch (e) {
+                    if (p.aturat) return;
+                    console.warn('Baixada pròpia:', (e && e.message) || e);
+                    p.rep.fi();
+                    try { if (ms.readyState === 'open') ms.endOfStream('network'); } catch (x) {}
+                }
+            }, { once: true });
+
+            el.src = URL.createObjectURL(ms);
+            if (candAutoplay) el.play().catch(e => console.warn('play err:', e));
+        }
+
+        function aturaPropi() {
+            const p = audio && audio.__propi;
+            if (!p) return;
+            p.atura();
+            audio.__propi = null;
         }
 
         function nextCandidate() {
@@ -5811,8 +5932,9 @@
         function mostraAirPlay() {
             preferNatiu = true;
             // Tot dins del mateix toc: el navegador només obre el selector així.
-            // També en pausa: un element lligat a Web Audio no surt per AirPlay al Mac.
-            if (audioCors && currentStation) { candMode = 1; if (audio.paused) candAutoplay = false; loadCandidate(); }
+            // També en pausa: un element lligat a Web Audio no surt per AirPlay al Mac,
+            // ni el que sona la nostra baixada (MediaSource).
+            if ((audioCors || audio.__propi) && currentStation) { candMode = 1; if (audio.paused) candAutoplay = false; loadCandidate(); }
             try { audio.webkitShowPlaybackTargetPicker(); } catch (e) {}
         }
 
@@ -6044,7 +6166,12 @@
             if (externaSona()) { tancaExterna(); return; }
             // Si tota la cadena va fallar, val la pena tornar-la a provar sencera.
             if (chainFailed) { playStation(currentStation, true); return; }
-            if (audio.paused) { setStatus('loading'); audio.play().catch(() => setStatus('error')); }
+            if (audio.paused) {
+                setStatus('loading');
+                // Sonava la nostra baixada i la pausa l'ha aturada: el directe, de nou.
+                if (audio.__propi && audio.__propi.aturat) { candAutoplay = true; loadCandidate(); return; }
+                audio.play().catch(() => setStatus('error'));
+            }
             else audio.pause();
         }
 
@@ -6496,8 +6623,11 @@
             setStatus('live');
             setLiveIndicators(true);
             // Ara l'element ja té so de debò: aquest és el moment de lligar-hi
-            // l'analitzador.
+            // l'analitzador. La baixada pròpia no s'hi lliga, però l'anàlisi
+            // a part també necessita el context (pot haver sonat sense cap
+            // clic, amb les tecles de música).
             if (audioCors) connectAnalyser();
+            else if (el.__propi) despertaContext();
             aplicaVelocitat();
             marcaOffline(currentStation, false);
             if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
