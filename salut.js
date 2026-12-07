@@ -52,18 +52,36 @@
 
     /**
      * Si Safari al Mac ha de sonar aquesta emissora des de la nostra baixada
-     * (MediaSource) en lloc del seu reproductor: StreamTheWorld sense HLS. Hi
-     * ha l'equalitzador al ritme del que sona (sincro.js, repartidor): amb el
-     * reproductor de sempre, cada connexió de Triton comença en un punt
-     * diferent del directe i no es pot saber on. A l'iPhone i l'iPad no: el
-     * reproductor natiu és el que continua sonant amb la pantalla bloquejada.
-     * Només el primer intent (`mode` 0): el segon, si aquest falla, és el
-     * natiu de sempre. Amb AirPlay tampoc: només hi surt el natiu.
+     * (MediaSource) en lloc del seu reproductor: qualsevol directe MP3 o AAC
+     * que no sigui HLS. Va començar per StreamTheWorld, perquè cada connexió
+     * de Triton comença en un punt diferent del directe i l'equalitzador no
+     * podia saber on (sincro.js, repartidor). Però la resta tampoc no pot
+     * passar per la Web Audio: a Safari el so que hi travessa espetega de tant
+     * en tant, sobretot amb el Mac carregat o quan la sortida canvia de
+     * freqüència (Digital Hits, 7-12-2026; WebKit 221553, 211394). Des de la
+     * nostra baixada l'element sona pel seu compte i l'equalitzador llegeix
+     * els mateixos bytes. A l'iPhone i l'iPad no: el reproductor natiu és el
+     * que continua sonant amb la pantalla bloquejada. Només el primer intent
+     * (`mode` 0): el segon, si aquest falla, és el natiu de sempre. Amb
+     * AirPlay tampoc: només hi surt el natiu. I `vetat` vol dir que aquesta
+     * URL ja ha resultat no ser cap MP3 ni AAC (formatPropi).
      */
-    function fluxPropi({ url, apple, mac, mse, mode, airplay }) {
-        if (!apple || !mac || !mse || mode !== 0 || airplay) return false;
-        if (/\.m3u8(?:[?#]|$)/i.test(url || '')) return false;
-        return /^https?:\/\/(?:\d+\.live|playerservices)\.streamtheworld\.com(?::\d+)?\//i.test(url || '');
+    function fluxPropi({ url, apple, mac, mse, mode, airplay, vetat }) {
+        if (!apple || !mac || !mse || mode !== 0 || airplay || vetat) return false;
+        if (!/^https?:\/\//i.test(url || '')) return false;
+        // Llistes i formats que el MediaSource no sap sonar.
+        return !/\.(?:m3u8?|pls|xspf|asx|ogg|oga|opus|flac|wav)(?:[?#]|$)/i.test(url);
+    }
+
+    /**
+     * Si el Content-Type d'una baixada és so que el MediaSource sap sonar
+     * (MP3 o AAC en ADTS). Sense tipus o amb un de genèric, hi provem: el
+     * format es mira als mateixos bytes (sincro.js, formatDelFlux).
+     */
+    function formatPropi(tipus) {
+        const t = String(tipus || '').toLowerCase().split(';')[0].trim();
+        if (!t || t === 'application/octet-stream') return true;
+        return /^audio\/(?:mpeg|mp3|x-mpeg|x-mp3|mpg|aac|aacp|x-aac)$/.test(t);
     }
 
     // ---------- HLS: quin motor ----------
@@ -300,7 +318,7 @@
     }
 
     const Salut = {
-        redireccioStw, hlsStw, fluxPropi, motorHls, calProvar, amagada, anota, neteja,
+        redireccioStw, hlsStw, fluxPropi, formatPropi, motorHls, calProvar, amagada, anota, neteja,
         prova, provaAmbAudio, creaCua, episodisApple, durada
     };
 

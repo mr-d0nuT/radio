@@ -306,5 +306,24 @@ test('fuera de eso, el reproductor de siempre', () => {
   assert.equal(S.fluxPropi({ ...mac, mode: 1 }), false, 'el segon intent és el natiu');
   assert.equal(S.fluxPropi({ ...mac, airplay: true }), false, 'AirPlay només surt del natiu');
   assert.equal(S.fluxPropi({ ...mac, url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40AAC.m3u8?tdsdk=js-2.9' }), false, "l'HLS ja va bé");
-  assert.equal(S.fluxPropi({ ...mac, url: 'https://dhits.frilab.com:8443/dhits' }), false, 'les altres emissores no tallen');
+});
+
+test('les altres emissores MP3/AAC també: la Web Audio de Safari espetega', () => {
+  assert.equal(S.fluxPropi({ ...mac, url: 'https://dhits.frilab.com:8443/dhits' }), true);
+  assert.equal(S.fluxPropi({ ...mac, url: 'https://icecast.example.cat/radio.mp3' }), true);
+  assert.equal(S.fluxPropi({ ...mac, url: 'https://icecast.example.cat/radio.aac?x=1' }), true);
+});
+
+test('el que no és un directe MP3/AAC es queda amb el reproductor', () => {
+  for (const u of ['https://x.cat/llista.m3u', 'https://x.cat/llista.pls', 'https://x.cat/so.ogg', 'https://x.cat/so.opus?a=1',
+                   'https://x.cat/so.flac', 'https://x.cat/so.oga', 'https://x.cat/l.xspf', 'ftp://x.cat/so.mp3', ''])
+    assert.equal(S.fluxPropi({ ...mac, url: u }), false, u);
+  assert.equal(S.fluxPropi({ ...mac, url: 'https://dhits.frilab.com:8443/dhits', vetat: true }), false, 'ja ha fallat per aquest camí');
+});
+
+test('formatPropi: només el que el MediaSource sap sonar', () => {
+  for (const t of ['audio/mpeg', 'audio/mp3', 'audio/x-mpeg', 'audio/aac', 'audio/aacp', 'audio/x-aac', 'application/octet-stream', '', 'audio/mpeg; charset=x'])
+    assert.equal(S.formatPropi(t), true, t);
+  for (const t of ['application/ogg', 'audio/ogg', 'audio/opus', 'audio/flac', 'audio/x-mpegurl', 'audio/x-scpls', 'text/html', 'audio/mp4', 'audio/webm', 'audio/wav'])
+    assert.equal(S.formatPropi(t), false, t);
 });

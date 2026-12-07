@@ -4646,9 +4646,10 @@
         // vegada i descodificar-lo en silenci, només per mesurar-lo. L'espectre
         // és real: és el so de debò, analitzat a part.
         //
-        // L'excepció és StreamTheWorld a Safari del Mac: allà sona la nostra
-        // baixada (sonaPropi) i l'anàlisi en llegeix els mateixos bytes, perquè
-        // amb dues baixades de Triton no hi ha manera de quadrar-les.
+        // L'excepció són els directes MP3/AAC a Safari del Mac: allà sona la
+        // nostra baixada (sonaPropi) i l'anàlisi en llegeix els mateixos bytes.
+        // Amb dues baixades de Triton no hi ha manera de quadrar-les, i el so
+        // que travessa la Web Audio de Safari espetega (salut.js, fluxPropi).
         //
         // Costa una mica més de dades, i per això només s'engega on cal.
         // ============================================================
@@ -5056,9 +5057,9 @@
             const url = candidates[candIdx];
             if (!url) { failChain(); return; }
 
-            // StreamTheWorld a Safari del Mac: sona la nostra baixada (sonaPropi).
+            // Safari del Mac: els directes MP3/AAC sonen de la nostra baixada (sonaPropi).
             const propi = Salut.fluxPropi({
-                url, apple: esApple, mac: esMac, mode: candMode, airplay: preferNatiu,
+                url, apple: esApple, mac: esMac, mode: candMode, airplay: preferNatiu, vetat: sensePropi.has(url),
                 mse: !!(window.MediaSource && MediaSource.isTypeSupported && MediaSource.isTypeSupported('audio/mpeg'))
             });
 
@@ -5160,18 +5161,27 @@
                 let sb = null, cua = null;
                 const posa = async nous => {
                     if (!nous.length) return;
-                    if (!cua) {
-                        sb = ms.addSourceBuffer(p.rep.format === 'aac' ? 'audio/aac' : 'audio/mpeg');
-                        // És un directe: sense durada, com el reproductor de sempre.
-                        try { ms.duration = Infinity; } catch (e) {}
-                        cua = Sincro.cuaMse(sb);
+                    try {
+                        if (!cua) {
+                            sb = ms.addSourceBuffer(p.rep.format === 'aac' ? 'audio/aac' : 'audio/mpeg');
+                            // És un directe: sense durada, com el reproductor de sempre.
+                            try { ms.duration = Infinity; } catch (e) {}
+                            cua = Sincro.cuaMse(sb);
+                        }
+                        await cua.afegeix(uneix(nous.map(t => t.bytes)));
+                    } catch (e) {
+                        // No és la xarxa: són bytes que el MediaSource no sap sonar.
+                        const err = new Error('MediaSource: ' + ((e && e.message) || e));
+                        err.format = true;
+                        throw err;
                     }
-                    await cua.afegeix(uneix(nous.map(t => t.bytes)));
                 };
                 try {
                     const res = await fetch(url, senyal);
                     if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
                     p.tipus = (res.headers.get('content-type') || '').toLowerCase();
+                    // Un Ogg, un FLAC o una llista: aquí no hi entren.
+                    if (!Salut.formatPropi(p.tipus)) { tornaAlReproductor(p); return; }
                     // Triton talla als 32 KB: es reprèn amb Range, sense repetir res.
                     p.lector = Sincro.lectorAmbRepresa(res, (u, des) =>
                         fetch(u, Object.assign({ headers: { Range: 'bytes=' + des + '-' } }, senyal)));
@@ -5192,6 +5202,8 @@
                 } catch (e) {
                     if (p.aturat) return;
                     console.warn('Baixada pròpia:', (e && e.message) || e);
+                    // Si encara no sonava res, la mateixa URL pel reproductor de sempre.
+                    if (e && e.format && !(el.currentTime > 0)) { tornaAlReproductor(p); return; }
                     p.rep.fi();
                     try { if (ms.readyState === 'open') ms.endOfStream('network'); } catch (x) {}
                 }
@@ -5199,6 +5211,18 @@
 
             el.src = URL.createObjectURL(ms);
             if (candAutoplay) el.play().catch(e => console.warn('play err:', e));
+        }
+
+        // URLs que la baixada pròpia no sap sonar: van pel reproductor de sempre.
+        const sensePropi = new Set();
+
+        /** Aquesta baixada no és MP3 ni AAC: la mateixa emissora, pel camí de sempre. */
+        function tornaAlReproductor(p) {
+            if (p.aturat) return;
+            p.atura();
+            if (audio.__propi === p) audio.__propi = null;
+            sensePropi.add(p.url);
+            if (candidates[candIdx] === p.url) loadCandidate();
         }
 
         function aturaPropi() {

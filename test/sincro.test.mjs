@@ -482,6 +482,16 @@ test('en el Mac, StreamTheWorld suena desde nuestra propia descarga y el anális
   assert.match(a, /-Sincro\.AVANC_APPLE/);
 });
 
+test('si nuestra descarga no sabe sonar esa emisora, la misma URL vuelve al reproductor de siempre', () => {
+  const s = cos('sonaPropi');
+  assert.match(s, /Salut\.formatPropi\(/, 'un Ogg o una llista no entren al MediaSource');
+  assert.match(s, /tornaAlReproductor\(/);
+  const t = cos('tornaAlReproductor');
+  assert.match(t, /sensePropi\.add\(/);
+  assert.match(t, /loadCandidate\(\)/);
+  assert.match(cos('loadCandidate'), /vetat: sensePropi\.has\(url\)/);
+});
+
 test('en pausa se deja de bajar, y al volver a darle suena el directo otra vez', () => {
   assert.match(cos('sonaPropi'), /'pause'/);
   const t = cos('togglePlay');
