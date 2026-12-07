@@ -247,6 +247,65 @@
     }
 
     /**
+     * Un tros d'HLS, sigui MPEG-TS (3CatInfo, RNE, À Punt...) o àudio
+     * empaquetat (ID3 + ADTS): { pts, cos, format } amb l'àudio tal com ve
+     * (ADTS o MP3) i el PTS on comença, o null si no hi ha àudio que sapiguem
+     * llegir. Del TS: la PAT diu on és la PMT, la PMT quin PID porta l'àudio,
+     * i els PES d'aquest PID, sense capçaleres, són el so.
+     */
+    function trosHls(b) {
+        if (!(b.length >= 376 && b[0] === 0x47 && b[188] === 0x47)) {
+            const r = treuId3(b);
+            const format = formatDelFlux('', r.cos);
+            return format ? { pts: r.pts, cos: r.cos, format } : null;
+        }
+        let pmt = -1, pid = -1, format = null, pts = null;
+        const parts = [];
+        const seccio = (c, i) => i + 1 + c[i];          // salta el pointer_field
+        for (let o = 0; o + 188 <= b.length; o += 188) {
+            if (b[o] !== 0x47) continue;
+            const inici = (b[o + 1] & 0x40) !== 0, p = ((b[o + 1] & 0x1F) << 8) | b[o + 2], ctl = (b[o + 3] >> 4) & 3;
+            if (!(ctl & 1)) continue;                    // sense dades
+            let i = o + 4;
+            if (ctl & 2) i += 1 + b[i];                  // camp d'adaptació
+            if (i >= o + 188) continue;
+            if (p === 0 && inici && pmt < 0) {
+                const s = seccio(b, i);
+                pmt = ((b[s + 10] & 0x1F) << 8) | b[s + 11];
+            } else if (p === pmt && inici && pid < 0) {
+                const s = seccio(b, i);
+                const fi = s + 3 + (((b[s + 1] & 0x0F) << 8) | b[s + 2]) - 4;
+                let k = s + 12 + (((b[s + 10] & 0x0F) << 8) | b[s + 11]);
+                while (k + 5 <= fi && pid < 0) {
+                    const tipus = b[k], ep = ((b[k + 1] & 0x1F) << 8) | b[k + 2];
+                    if (tipus === 0x0F) { pid = ep; format = 'aac'; }
+                    else if (tipus === 0x03 || tipus === 0x04) { pid = ep; format = 'mp3'; }
+                    k += 5 + (((b[k + 3] & 0x0F) << 8) | b[k + 4]);
+                }
+            } else if (p === pid) {
+                if (inici) {
+                    if (b[i] !== 0 || b[i + 1] !== 0 || b[i + 2] !== 1) continue;
+                    if (pts == null && (b[i + 7] & 0x80)) {
+                        const q = i + 9;
+                        pts = ((b[q] >> 1) & 7) * 2 ** 30 + ((b[q + 1] << 22) | ((b[q + 2] >> 1) << 15) | (b[q + 3] << 7) | (b[q + 4] >> 1)) ;
+                        pts /= 90000;
+                    }
+                    i += 9 + b[i + 8];
+                }
+                if (i < o + 188) parts.push(b.subarray(i, o + 188));
+            }
+        }
+        if (pid < 0 || !parts.length) return null;
+        return { pts, cos: uneixTot(parts), format };
+    }
+
+    function uneixTot(ps) {
+        const out = new Uint8Array(ps.reduce((n, p) => n + p.length, 0));
+        let i = 0; for (const p of ps) { out.set(p, i); i += p.length; }
+        return out;
+    }
+
+    /**
      * L'àncora: cada lectura és PTS del primer tros de la nostra llista menys
      * on comença el que el reproductor deixa buscar (seekable). Quan la llista
      * canvia, el reproductor ho veu un o dos segons més tard i aquella lectura
@@ -405,8 +464,20 @@
         return {
             get format() { return format; },
             get tau() { return tau; },
-            posa(v, tipus) {
+            /**
+             * Amb `desDe` (un tros d'HLS: el segon on el reproductor el posa,
+             * i sencer), el que quedava es tanca i el tros comença allà.
+             */
+            posa(v, tipus, desDe) {
                 if (acabat || !v || !v.length) return [];
+                if (desDe != null) {
+                    const abans = format ? treu(true) : [];
+                    resta = new Uint8Array(0);
+                    tau = desDe;
+                    if (!format) format = formatDelFlux(tipus, v);
+                    resta = v;
+                    return format ? abans.concat(treu(true)) : abans;
+                }
                 resta = uneix([resta, v]);
                 if (!format) format = formatDelFlux(tipus, resta);
                 return format ? treu(false) : [];
@@ -463,7 +534,7 @@
     }
 
     const Sincro = { formatDelFlux, tallaAdts, tallaMp3, iniciReproductor, desfaseInicial, quanSona, AVANC_APPLE,
-                     llegeixLlista, treuId3, ancoraHls, lectorAmbRepresa, repartidor, cuaMse };
+                     llegeixLlista, treuId3, trosHls, ancoraHls, lectorAmbRepresa, repartidor, cuaMse };
 
     root.Sincro = Sincro;
     if (typeof module === 'object' && module.exports) module.exports = Sincro;

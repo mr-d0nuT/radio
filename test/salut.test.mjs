@@ -327,3 +327,17 @@ test('formatPropi: només el que el MediaSource sap sonar', () => {
   for (const t of ['application/ogg', 'audio/ogg', 'audio/opus', 'audio/flac', 'audio/x-mpegurl', 'audio/x-scpls', 'text/html', 'audio/mp4', 'audio/webm', 'audio/wav'])
     assert.equal(S.formatPropi(t), false, t);
 });
+
+test('hlsPropi: el HLS en Safari del Mac suena con hls.js (menos StreamTheWorld, que ya cuadra con el nativo)', () => {
+  const m = { url: 'https://directes-radio-int.3catdirectes.cat/live-content/catalunya-informacio-hls/master.m3u8', apple: true, mac: true, mse: true, hlsJs: true, mode: 0, airplay: false };
+  assert.equal(S.hlsPropi(m), true);
+  assert.equal(S.hlsPropi({ ...m, url: 'https://x.cat/radio/playlist.m3u8?token=1' }), true);
+  assert.equal(S.hlsPropi({ ...m, url: 'https://playerservices.streamtheworld.com/api/livestream-redirect/LOS40AAC.m3u8' }), false);
+  assert.equal(S.hlsPropi({ ...m, url: 'https://x.cat/radio.mp3' }), false, 'no és HLS');
+  assert.equal(S.hlsPropi({ ...m, mac: false }), false, "a l'iPhone, el natiu (pantalla bloquejada)");
+  assert.equal(S.hlsPropi({ ...m, apple: false }), false, 'Chrome ja ho fa amb hls.js i la Web Audio');
+  assert.equal(S.hlsPropi({ ...m, mse: false }), false);
+  assert.equal(S.hlsPropi({ ...m, hlsJs: false }), false);
+  assert.equal(S.hlsPropi({ ...m, mode: 1 }), false, 'el segon intent és el natiu');
+  assert.equal(S.hlsPropi({ ...m, airplay: true }), false, 'AirPlay només surt del natiu');
+});

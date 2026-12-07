@@ -4793,7 +4793,8 @@
             apartUltimIntent = Date.now();
 
             // Una llista HLS no és un flux: va per trossos (analitzaHls).
-            if (/\.m3u8(?:[?#]|$)/i.test(url)) {
+            // Amb hls.js al Mac (propiHls), els trossos ja són al repartidor.
+            if (!propi && /\.m3u8(?:[?#]|$)/i.test(url)) {
                 try { await analitzaHls(a); }
                 catch (e) { a.error = (e && e.message) || String(e); apartUltimError = a.error; }
                 if (!a.fets) apartFallades++; else { apartFallades = 0; apartUltimError = ''; }
@@ -4841,12 +4842,19 @@
                 let cua = new Uint8Array(0);
                 let mod = null;
                 let format = null;
+                let esperat = null;
 
                 while (!a.aturat) {
-                    const { done, value } = await a.lector.read();
+                    const r = await a.lector.read();
+                    const { done, value } = r;
                     if (done) a.tallat = true;
                     if (done || a.aturat) break;
                     if (!value || !value.length) continue;
+                    // La baixada pròpia d'un HLS va de tros en tros: si el
+                    // repartidor no continua on anàvem, el que quedava a mitges
+                    // ja no hi encaixa i el tros nou va on diu.
+                    if (r.tau != null && esperat != null && Math.abs(r.tau - esperat) > 0.1) { cua = new Uint8Array(0); a.tau = r.tau; }
+                    if (r.tau != null) esperat = r.tau + r.durada;
 
                     const j = new Uint8Array(cua.length + value.length);
                     j.set(cua, 0); j.set(value, cua.length);
@@ -5110,12 +5118,17 @@
                 url, apple: esApple, mac: esMac, mode: candMode, airplay: preferNatiu, vetat: sensePropi.has(url),
                 mse: !!(window.MediaSource && MediaSource.isTypeSupported && MediaSource.isTypeSupported('audio/mpeg'))
             });
+            // I els HLS (menys StreamTheWorld), amb hls.js: cada tros, també a l'anàlisi (propiHls).
+            const hlsPropi = Salut.hlsPropi({
+                url, apple: esApple, mac: esMac, mode: candMode, airplay: preferNatiu,
+                mse: !!window.MediaSource, hlsJs: !!(window.Hls && Hls.isSupported())
+            });
 
             // Mode de reproducció: primer provem amb CORS per a Web Audio directe,
             // i si cal passem a mode natiu sense CORS. La baixada pròpia no es
-            // lliga a la Web Audio: l'analitzador del reproductor hi dona zeros,
-            // i l'equalitzador ja llegeix els mateixos bytes a part.
-            useAudioMode(candMode === 0 && !propi);
+            // lliga a la Web Audio: a Safari el so que hi passa espetega, i
+            // l'equalitzador ja llegeix els mateixos bytes a part.
+            useAudioMode(candMode === 0 && !propi && !hlsPropi);
 
             if (candAutoplay) candTimer = setTimeout(() => {
                 console.warn('Sense resposta a temps:', url, '(mode CORS:', candMode === 0, ')');
@@ -5127,7 +5140,7 @@
             } else if (/\.m3u8/i.test(url)) {
                 // Quin motor: no n'hi ha prou amb preguntar-ho al navegador
                 // (salut.js, motorHls, explica per què).
-                const motor = Salut.motorHls({
+                const motor = hlsPropi ? 'hlsjs' : Salut.motorHls({
                     mode: candMode,
                     natiu: !!audio.canPlayType('application/vnd.apple.mpegurl'),
                     hlsJs: !!(window.Hls && Hls.isSupported()),
@@ -5135,7 +5148,9 @@
                     airplay: preferNatiu
                 });
                 if (motor === 'hlsjs') {
-                    hls = new Hls();
+                    const p = hlsPropi ? propiHls(url) : null;
+                    hls = new Hls(p ? { fLoader: p.carregador } : undefined);
+                    if (p) hls.on(Hls.Events.FRAG_BUFFERED, p.trosPosat);
                     hls.loadSource(url);
                     hls.attachMedia(audio);
                     hls.on(Hls.Events.MANIFEST_PARSED, () => { if (candAutoplay) audio.play().catch(e => console.warn('play err:', e)); });
@@ -5172,10 +5187,11 @@
         }
 
         /**
-         * StreamTheWorld a Safari del Mac: el reproductor sona la nostra
-         * baixada (MediaSource) i no la seva. Triton comença cada connexió en
-         * un punt del directe que des de fora no es pot saber, i amb dues
-         * baixades l'equalitzador anava entre 0 i 1 s fora del so. Així
+         * Els directes MP3/AAC a Safari del Mac: el reproductor sona la nostra
+         * baixada (MediaSource) i no la seva, i no passa per la Web Audio, on
+         * el so espetega. Triton comença cada connexió en un punt del directe
+         * que des de fora no es pot saber, i amb dues baixades l'equalitzador
+         * anava entre 0 i 1 s fora del so. Així
          * l'anàlisi a part llegeix els mateixos bytes, cadascun amb el seu
          * segon (sincro.js, repartidor). Si no va, l'element dona un error de
          * xarxa i es passa al reproductor de sempre (nextCandidate) o es
@@ -5259,6 +5275,50 @@
 
             el.src = URL.createObjectURL(ms);
             if (candAutoplay) el.play().catch(e => console.warn('play err:', e));
+        }
+
+        /**
+         * Un HLS a Safari del Mac, amb hls.js (salut.js, hlsPropi). Cada tros
+         * que baixa, el carregador en guarda una còpia tal com arriba; quan
+         * hls.js l'ha posat al MediaSource, sabem a quin segon sona i va al
+         * repartidor amb aquest segon. L'anàlisi a part el llegeix d'allà, com
+         * la baixada pròpia (sonaPropi): els mateixos bytes, al mateix lloc.
+         */
+        function propiHls(url) {
+            const el = audio, copies = new Map();
+            const p = { url, el, rep: Sincro.repartidor(), tipus: '', aturat: false, lector: null };
+            p.atura = () => { if (p.aturat) return; p.aturat = true; copies.clear(); p.rep.fi(); };
+            el.__propi = p;
+            const Base = Hls.DefaultConfig.loader;
+            p.carregador = class extends Base {
+                load(context, config, callbacks) {
+                    const ok = callbacks.onSuccess;
+                    super.load(context, config, Object.assign({}, callbacks, {
+                        onSuccess: (res, stats, ctx, xarxa) => {
+                            const f = ctx && ctx.frag;
+                            // Còpia: hls.js passa les dades al seu worker i les buida.
+                            if (!p.aturat && f && typeof f.sn === 'number' && res && res.data instanceof ArrayBuffer)
+                                copies.set(f.level + ':' + f.sn, new Uint8Array(res.data.slice(0)));
+                            ok(res, stats, ctx, xarxa);
+                        }
+                    }));
+                }
+            };
+            p.trosPosat = (_, d) => {
+                const f = d && d.frag;
+                if (p.aturat || !f || f.type !== 'main') return;
+                const clau = f.level + ':' + f.sn, b = copies.get(clau);
+                copies.delete(clau);
+                if (!b) return;
+                const t = Sincro.trosHls(b);
+                if (!t) return;
+                if (!p.tipus) p.tipus = t.format === 'aac' ? 'audio/aac' : 'audio/mpeg';
+                const es = f.elementaryStreams && (f.elementaryStreams.audio || f.elementaryStreams.audiovideo);
+                const inici = es && Number.isFinite(es.startPTS) ? es.startPTS : f.start;
+                p.rep.posa(t.cos, p.tipus, inici);
+                p.rep.oblida(el.currentTime - 30);
+            };
+            return p;
         }
 
         // URLs que la baixada pròpia no sap sonar: van pel reproductor de sempre.

@@ -523,3 +523,109 @@ test('al tocar AirPlay, si suena nuestra descarga se pasa al reproductor de siem
   assert.match(a, /audio\.__propi/);
   assert.match(a, /candMode = 1/);
 });
+
+// ---------- HLS en trossos TS (3CatInfo, RNE, À Punt...) ----------
+
+// Un tros MPEG-TS de prova: PAT, PMT (àudio al PID 0x100, del tipus `tipus`) i
+// els PES de l'àudio, partits en paquets de 188 bytes. `pes`: [{ pts, dades }].
+function trosTs(pes, { tipus = 0x0F, pidAudio = 0x100, ambAdaptacio = false } = {}) {
+  const paquets = [];
+  const cc = {};
+  const paquet = (pid, inici, cos) => {
+    const p = new Uint8Array(188).fill(0xFF);
+    p[0] = 0x47; p[1] = (inici ? 0x40 : 0) | (pid >> 8); p[2] = pid & 0xFF;
+    cc[pid] = ((cc[pid] ?? -1) + 1) & 15;
+    let i = 4;
+    const lliure = 184;
+    if (cos.length < lliure || ambAdaptacio) {
+      // Camp d'adaptació per omplir (o, amb ambAdaptacio, un de 7 bytes amb PCR).
+      const omplir = ambAdaptacio ? Math.max(7, lliure - cos.length - 1) : lliure - cos.length - 1;
+      p[3] = 0x30 | cc[pid];
+      p[4] = omplir;
+      if (omplir > 0) p[5] = ambAdaptacio ? 0x10 : 0x00;
+      i = 5 + omplir;
+    } else p[3] = 0x10 | cc[pid];
+    p.set(cos.subarray(0, 188 - i), i);
+    paquets.push(p);
+    return 188 - i;
+  };
+  const seccio = (pid, cos) => paquet(pid, true, junta(new Uint8Array([0]), cos));
+  // PAT: programa 1 → PMT al PID 0x1000.
+  seccio(0, new Uint8Array([0x00, 0xB0, 0x0D, 0x00, 0x01, 0xC1, 0x00, 0x00, 0x00, 0x01, 0xF0, 0x00, 0, 0, 0, 0]));
+  // PMT: un sol flux, del tipus i el PID donats.
+  seccio(0x1000, new Uint8Array([0x02, 0xB0, 0x12, 0x00, 0x01, 0xC1, 0x00, 0x00, 0xE1, 0x00, 0xF0, 0x00,
+    tipus, 0xE0 | (pidAudio >> 8), pidAudio & 0xFF, 0xF0, 0x00, 0, 0, 0, 0]));
+  for (const { pts, dades } of pes) {
+    const p5 = [((pts / 2 ** 30) & 7) << 1 | 0x21, (pts >> 22) & 0xFF, ((pts >> 15) & 0x7F) << 1 | 1, (pts >> 7) & 0xFF, (pts & 0x7F) << 1 | 1];
+    let resta = junta(new Uint8Array([0, 0, 1, 0xC0, 0, 0, 0x80, 0x80, 5, ...p5]), dades);
+    let primer = true;
+    while (resta.length) { const n = paquet(pidAudio, primer, resta); resta = resta.subarray(n); primer = false; }
+  }
+  return junta(...paquets);
+}
+
+test('un trozo TS da el AAC tal cual y el PTS de su primer PES', () => {
+  const so = repeteix(() => adts(), 40);
+  const r = Sincro.trosHls(trosTs([{ pts: 900000, dades: so.subarray(0, 6000) }, { pts: 902090, dades: so.subarray(6000) }]));
+  assert.equal(r.format, 'aac');
+  assert.ok(Math.abs(r.pts - 10) < 1e-9, `pts ${r.pts}`);
+  assert.deepEqual([...r.cos], [...so], "l'àudio sencer, en ordre, sense capçaleres");
+});
+
+test('con campos de adaptación (PCR) en medio, el sonido sale igual', () => {
+  const so = repeteix(() => adts(), 12);
+  const r = Sincro.trosHls(trosTs([{ pts: 90000, dades: so }], { ambAdaptacio: true }));
+  assert.deepEqual([...r.cos], [...so]);
+});
+
+test('el PID del audio sale de la PMT, sea cual sea', () => {
+  const so = repeteix(() => adts(), 5);
+  assert.deepEqual([...Sincro.trosHls(trosTs([{ pts: 0, dades: so }], { pidAudio: 0x1E1 })).cos], [...so]);
+});
+
+test('MP3 dentro de TS también; un TS sin audio que sepamos leer, nada', () => {
+  const so = repeteix(mp3, 4);
+  const r = Sincro.trosHls(trosTs([{ pts: 0, dades: so }], { tipus: 0x03 }));
+  assert.equal(r.format, 'mp3');
+  assert.deepEqual([...r.cos], [...so]);
+  assert.equal(Sincro.trosHls(trosTs([{ pts: 0, dades: so }], { tipus: 0x1B })), null, 'només vídeo');
+});
+
+test('un trozo de audio empaquetado (ID3 + ADTS) también vale', () => {
+  const r = Sincro.trosHls(junta(id3(1797224), repeteix(() => adts(), 3)));
+  assert.equal(r.format, 'aac');
+  assert.equal(r.cos.length, 900);
+  assert.ok(Math.abs(r.pts - 1797224 / 90000) < 1e-9);
+});
+
+test('el repartidor coloca cada trozo HLS en el segundo que le dice el reproductor', () => {
+  const rep = Sincro.repartidor();
+  const F = 1024 / 44100;
+  const a = rep.posa(repeteix(() => adts(), 43), 'audio/aac', 100);
+  assert.ok(Math.abs(a[0].tau - 100) < 1e-9, 'comença on diu');
+  assert.ok(Math.abs(rep.tau - (100 + 43 * F)) < 1e-9);
+  // El següent, encara que no enganxi del tot (hls.js hi deixa un forat o salta), on diu.
+  const b = rep.posa(repeteix(() => adts(), 43), 'audio/aac', 101.5);
+  assert.ok(Math.abs(b[0].tau - 101.5) < 1e-9);
+  // Sense segon, continua on anava (com un flux).
+  const c = rep.posa(repeteix(() => adts(), 43), 'audio/aac');
+  assert.ok(Math.abs(c[0].tau - (101.5 + 43 * F)) < 1e-9);
+});
+
+test('en Safari del Mac, el HLS (no StreamTheWorld) suena con hls.js y el análisis lee los mismos trozos', () => {
+  const l = cos('loadCandidate');
+  assert.match(l, /Salut\.hlsPropi\(/);
+  assert.match(l, /useAudioMode\(candMode === 0 && !propi && !hlsPropi\)/, 'sense Web Audio: a Safari espetega');
+  assert.match(l, /propiHls\(/);
+  const p = cos('propiHls');
+  assert.match(l, /fLoader: p\.carregador/, 'una còpia de cada tros, tal com arriba');
+  assert.match(p, /Hls\.DefaultConfig\.loader/);
+  assert.match(p, /res\.data\.slice\(0\)/, 'hls.js buida les dades en passar-les al seu worker');
+  assert.match(l, /FRAG_BUFFERED, p\.trosPosat/, 'i al repartidor, al segon on hls.js el posa');
+  assert.match(p, /startPTS/);
+  assert.match(p, /Sincro\.trosHls\(/);
+  assert.match(p, /__propi = /);
+  const a = cos('analitzaApart');
+  assert.match(a, /!propi && \/\\\.m3u8/, 'amb la baixada pròpia no va per segments');
+  assert.match(a, /r\.tau/, 'si el repartidor salta, l\'anàlisi també');
+});

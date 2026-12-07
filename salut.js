@@ -74,6 +74,23 @@
     }
 
     /**
+     * Si Safari al Mac ha de sonar aquest HLS amb hls.js (MediaSource) en lloc
+     * del seu reproductor. Les públiques (3CatInfo, RNE, À Punt...) donen una
+     * llista mestra i trossos TS: el reproductor tria la variant pel seu
+     * compte i no diu on posa cada tros, i l'anàlisi a part no s'hi podia
+     * ancorar (l'equalitzador anava al dibuix). Amb hls.js, cada tros que
+     * sona passa per les nostres mans amb el segon on va, com la baixada
+     * pròpia dels fluxos (fluxPropi). StreamTheWorld no: la seva sessió ja
+     * quadra amb el reproductor de Safari. Ni a l'iPhone ni amb AirPlay, ni
+     * al segon intent (`mode` 1), que és el natiu.
+     */
+    function hlsPropi({ url, apple, mac, mse, hlsJs, mode, airplay }) {
+        if (!apple || !mac || !mse || !hlsJs || mode !== 0 || airplay) return false;
+        if (!/\.m3u8(?:[?#]|$)/i.test(url || '')) return false;
+        return !/^https?:\/\/[^/]*streamtheworld\.com(?::\d+)?\//i.test(url);
+    }
+
+    /**
      * Si el Content-Type d'una baixada és so que el MediaSource sap sonar
      * (MP3 o AAC en ADTS). Sense tipus o amb un de genèric, hi provem: el
      * format es mira als mateixos bytes (sincro.js, formatDelFlux).
@@ -318,7 +335,7 @@
     }
 
     const Salut = {
-        redireccioStw, hlsStw, fluxPropi, formatPropi, motorHls, calProvar, amagada, anota, neteja,
+        redireccioStw, hlsStw, fluxPropi, hlsPropi, formatPropi, motorHls, calProvar, amagada, anota, neteja,
         prova, provaAmbAudio, creaCua, episodisApple, durada
     };
 
