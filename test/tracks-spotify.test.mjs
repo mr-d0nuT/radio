@@ -61,3 +61,13 @@ test('tracks.js Spotify detection and queue order helpers work cleanly', () => {
     assert.equal(shuffled.length, 5);
     assert.deepEqual([...shuffled].sort(), [0, 1, 2, 3, 4]);
 });
+
+test('findLibraryMatch reuses already downloaded tracks without re-searching', () => {
+    const lib = [
+        { id: 'aaa', title: '2-07 - DJ Reche - Don\'t Work', filename: 'Rave\\Don\'t Work.mp3', bitrate: 320 },
+        { id: 'bbb', title: 'More & More (Instrumental Mix)', filename: 'Spoiled and Zigo - More & More.flac', bitrate: 980 },
+    ];
+    assert.equal(Tracks.findLibraryMatch(lib, { title: "Don't Work", artist: 'DJ Reche' }).id, 'aaa');
+    assert.equal(Tracks.findLibraryMatch(lib, { title: 'More & More', artist: 'Spoiled and Zigo' }).id, 'bbb');
+    assert.equal(Tracks.findLibraryMatch(lib, { title: 'Nonexistent Song', artist: 'Nobody' }), null);
+});

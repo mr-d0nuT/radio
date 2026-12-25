@@ -255,6 +255,21 @@
         return arr;
     }
 
+    function findLibraryMatch(library, trk) {
+        if (!Array.isArray(library) || !trk) return null;
+        const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        const titleToks = norm(trk.title).split(' ').filter(w => w.length >= 3);
+        const artistFirst = norm(String(trk.artist || '').split(',')[0]).split(' ').filter(w => w.length >= 3);
+        if (titleToks.length === 0) return null;
+        for (const item of library) {
+            const hay = norm((item.title || '') + ' ' + (item.filename || ''));
+            const titleOk = titleToks.every(t => hay.includes(t));
+            const artistOk = artistFirst.length === 0 || artistFirst.some(a => hay.includes(a));
+            if (titleOk && artistOk) return item;
+        }
+        return null;
+    }
+
     function tr(lang) {
         return TRACKS_I18N[lang] || TRACKS_I18N.en;
     }
@@ -272,6 +287,7 @@
     function createUI({ onPlayTrack, getLang, toast }) {
         const native = getNativePlugin();
         const LS_KEY = 'radioTracksConn';
+        const LS_PL_KEY = 'radioTracksPlaylist';
         let conn = { url: 'http://127.0.0.1:8765', token: '' };
         try {
             const saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
@@ -320,10 +336,48 @@
             friends: [],
             wishlist: [],
             browse: null, // { username, dirs, info }
-            playlist: null, // { name, cover, type, tracks: [{ title, artist, duration, query, status, dlId, trackUuid }] }
+            playlist: null,
             queue: { active: false, shuffle: false, order: [], cursor: -1, currentDlId: null, runId: 0 },
             error: '',
         };
+        try {
+            const savedPl = JSON.parse(localStorage.getItem(LS_PL_KEY) || 'null');
+            if (savedPl && Array.isArray(savedPl.tracks) && savedPl.tracks.length > 0) {
+                state.playlist = {
+                    ...savedPl,
+                    loading: false,
+                    error: '',
+                    tracks: savedPl.tracks.map(t => ({ ...t, status: 'pending', dlId: null, trackUuid: null, progress: 0, speed: 0, badge: '' })),
+                };
+            }
+        } catch {}
+
+        function savePlaylistLocal() {
+            try {
+                if (!state.playlist || !state.playlist.tracks || !state.playlist.tracks.length) return;
+                localStorage.setItem(LS_PL_KEY, JSON.stringify({
+                    name: state.playlist.name,
+                    cover: state.playlist.cover,
+                    type: state.playlist.type,
+                    tracks: state.playlist.tracks.map(t => ({ title: t.title, artist: t.artist, duration: t.duration, durationMs: t.durationMs, query: t.query })),
+                }));
+            } catch {}
+        }
+
+        function syncPlaylistWithLibrary() {
+            if (!state.playlist || !Array.isArray(state.playlist.tracks)) return;
+            for (const trk of state.playlist.tracks) {
+                if (trk.status === 'playing' || trk.status === 'searching' || trk.status === 'downloading') continue;
+                const hit = findLibraryMatch(state.library, trk);
+                if (hit) {
+                    trk.dlId = hit.id;
+                    trk.trackUuid = 'trk-' + hit.id;
+                    trk.status = 'ready';
+                    trk.progress = 1;
+                    trk.badge = formatBadge({ ext: String(hit.localPath || hit.filename || '').split('.').pop(), bitrate: hit.bitrate });
+                }
+            }
+        }
 
         let container = null;
         let ws = null;
@@ -468,16 +522,44 @@
                 }
             } else if (event === 'download') {
                 upsertDownload(data);
+                // Sync playlist row progress live
+                if (state.playlist && Array.isArray(state.playlist.tracks)) {
+                    for (const trk of state.playlist.tracks) {
+                        if (trk.dlId === data.id) {
+                            trk.progress = data.progress || 0;
+                            trk.speed = data.speed || 0;
+                            if (data.state === 'completed') {
+                                trk.progress = 1;
+                                trk.speed = 0;
+                                if (trk.status !== 'playing') trk.status = 'ready';
+                                // Trigger 2-track lookahead when prefetched track finishes!
+                                if (state.queue.active) prefetchAhead(state.queue.cursor, state.queue.runId);
+                            } else if (data.state === 'failed' || data.state === 'cancelled') {
+                                trk.speed = 0;
+                                trk.status = 'missing';
+                                if (state.queue.active && state.queue.currentDlId === data.id) {
+                                    playQueueAt(state.queue.cursor + 1);
+                                } else if (state.queue.active) {
+                                    prefetchAhead(state.queue.cursor, state.queue.runId);
+                                }
+                            } else if (trk.status !== 'playing') {
+                                trk.status = 'downloading';
+                            }
+                        }
+                    }
+                }
                 maybeAutoPlay(data);
-                render();
+                // Avoid wiping inputs while user is typing inside Ajustos
+                if (state.subTab !== 'settings') render();
             } else if (event === 'upload') {
                 const idx = state.uploads.findIndex(u => u.id === data.id);
                 if (idx >= 0) state.uploads[idx] = data;
                 else state.uploads.unshift(data);
-                render();
+                if (state.subTab === 'transfers') render();
             } else if (event === 'library') {
                 state.library = Array.isArray(data) ? data : [];
-                render();
+                syncPlaylistWithLibrary();
+                if (state.subTab !== 'settings') render();
             } else if (event === 'room_message') {
                 const room = state.rooms.joined.find(r => r.name === data.room);
                 if (room) {
@@ -527,6 +609,7 @@
                 state.downloads = dls.downloads || [];
                 state.uploads = ups.uploads || [];
                 state.library = lib.items || [];
+                syncPlaylistWithLibrary();
                 state.wishlist = wish.wishlist || [];
                 state.friends = friends.friends || [];
                 connectWs();
@@ -667,11 +750,16 @@
                     error: '',
                     tracks: (data.tracks || []).map(tr => ({
                         ...tr,
-                        status: 'pending', // pending | searching | downloading | playing | ready | missing
+                        status: 'pending',
                         dlId: null,
                         trackUuid: null,
+                        progress: 0,
+                        speed: 0,
+                        badge: '',
                     })),
                 };
+                syncPlaylistWithLibrary();
+                savePlaylistLocal();
                 state.queue = { active: false, shuffle: false, order: [], cursor: -1, currentDlId: null, runId: state.queue.runId + 1 };
             } catch (e) {
                 state.playlist = { loading: false, name: '', cover: '', tracks: [], error: e.message || String(e) };
@@ -679,13 +767,45 @@
             render();
         }
 
+        const prefetchInFlight = new Set();
+
+        function prefetchAhead(cursor, runId) {
+            const pl = state.playlist;
+            const q = state.queue;
+            if (!pl || !q.active || runId !== q.runId) return;
+            // Always keep the next track downloading right away; once it's ready/missing, prefetch +2 ahead!
+            for (const offset of [1, 2]) {
+                const c = cursor + offset;
+                if (c >= q.order.length) break;
+                const idx = q.order[c];
+                const trk = pl.tracks[idx];
+                if (!trk) continue;
+                if (trk.status === 'ready' || trk.status === 'missing') continue;
+                if (trk.status === 'searching' || trk.status === 'downloading' || prefetchInFlight.has(idx)) break;
+                prefetchInFlight.add(idx);
+                resolvePlaylistTrack(idx, runId)
+                    .catch(() => {})
+                    .finally(() => prefetchInFlight.delete(idx));
+                break;
+            }
+        }
+
         async function resolvePlaylistTrack(idx, runId) {
             const pl = state.playlist;
             if (!pl || !pl.tracks[idx]) return null;
             const trk = pl.tracks[idx];
-            if (trk.dlId) {
-                const existing = state.downloads.find(d => d.id === trk.dlId) || state.library.find(l => l.id === trk.dlId);
-                if (existing) return existing;
+            // Check already downloaded library first for instant 0.01s playback
+            const libHit = trk.dlId
+                ? (state.downloads.find(d => d.id === trk.dlId) || state.library.find(l => l.id === trk.dlId))
+                : findLibraryMatch(state.library, trk);
+            if (libHit) {
+                trk.dlId = libHit.id;
+                trk.trackUuid = 'trk-' + libHit.id;
+                trk.progress = libHit.state === 'completed' || !libHit.state ? 1 : (libHit.progress || 0);
+                trk.badge = trk.badge || formatBadge({ ext: String(libHit.filename || '').split('.').pop(), bitrate: libHit.bitrate });
+                if (trk.status !== 'playing') trk.status = libHit.state === 'downloading' ? 'downloading' : 'ready';
+                render();
+                return libHit;
             }
             trk.status = 'searching';
             render();
@@ -693,7 +813,7 @@
                 const { token } = await api('/api/search', { method: 'POST', body: { query: trk.query } });
                 let bestGroup = null;
                 for (let attempt = 0; attempt < 6; attempt++) {
-                    await new Promise(r => setTimeout(r, 1200));
+                    await new Promise(r => setTimeout(r, 1100));
                     if (runId !== state.queue.runId) return null;
                     const res = await api('/api/search/' + token + '?limit=8');
                     if (res.groups && res.groups.length > 0) {
@@ -720,6 +840,8 @@
                 upsertDownload(dl);
                 trk.dlId = dl.id;
                 trk.trackUuid = 'trk-' + dl.id;
+                trk.badge = formatBadge(bestGroup.best);
+                trk.progress = dl.progress || 0;
                 trk.status = dl.state === 'completed' ? 'ready' : 'downloading';
                 render();
                 return dl;
@@ -739,12 +861,17 @@
                 render();
                 return;
             }
+            // Mark previous playing track back to ready/downloading
+            if (q.cursor >= 0 && q.cursor < q.order.length) {
+                const prev = pl.tracks[q.order[q.cursor]];
+                if (prev && prev.status === 'playing') prev.status = prev.progress >= 1 ? 'ready' : 'downloading';
+            }
             const runId = q.runId;
             q.active = true;
             q.cursor = cursor;
             const idx = q.order[cursor];
             const trk = pl.tracks[idx];
-            notify('🔍 ' + trk.query);
+            if (!trk.dlId) notify('🔍 ' + trk.query);
             const dl = await resolvePlaylistTrack(idx, runId);
             if (runId !== state.queue.runId) return;
             if (!dl) {
@@ -754,21 +881,15 @@
             }
             q.currentDlId = dl.id;
             trk.status = 'playing';
-            if (dl.state === 'completed' || (dl.downloaded || 0) >= STREAM_START_BYTES) {
+            if (!dl.state || dl.state === 'completed' || (dl.downloaded || 0) >= STREAM_START_BYTES) {
                 playItem(dl);
             } else {
                 pendingAutoPlay.add(dl.id);
                 notify('⏳ ' + trk.title + '…');
             }
             render();
-            if (cursor + 1 < q.order.length) {
-                const nextIdx = q.order[cursor + 1];
-                setTimeout(() => {
-                    if (runId === state.queue.runId && state.queue.cursor === cursor) {
-                        resolvePlaylistTrack(nextIdx, runId).catch(() => {});
-                    }
-                }, 4000);
-            }
+            // Immediately start prefetching the next 1–2 tracks in the background (0s delay!)
+            prefetchAhead(cursor, runId);
         }
 
         function startPlaylistQueue(shuffle, startIndex = -1) {
@@ -1123,20 +1244,33 @@
                 '<div class="flex flex-wrap gap-1.5">' +
                 '<button type="button" id="trk-sp-order" class="px-3 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold hover:brightness-110">' + esc(t.spPlayOrder) + '</button>' +
                 '<button type="button" id="trk-sp-shuffle" class="px-3 py-1.5 rounded-lg bg-emerald-400 text-black text-xs font-bold hover:brightness-110">' + esc(t.spPlayShuffle) + '</button>' +
-                (q.active ? '<button type="button" id="trk-sp-next" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-white text-xs font-semibold hover:bg-white/20">⏭ ' + esc(t.spNext) + '</button>' +
+                (q.active ? '<button type="button" id="trk-sp-prev" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-white text-xs font-semibold hover:bg-white/20">⏮</button>' +
+                    '<button type="button" id="trk-sp-next" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-white text-xs font-semibold hover:bg-white/20">⏭ ' + esc(t.spNext) + '</button>' +
                     '<button type="button" id="trk-sp-stop" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-white/70 text-xs hover:bg-rose-500/30">⏹</button>' : '') +
                 '</div></div>';
 
             html += '<div class="flex flex-col gap-1.5">';
             pl.tracks.forEach((tr, i) => {
                 const isCurr = q.active && q.order[q.cursor] === i;
-                html += '<div class="rounded-lg px-3 py-2 flex items-center gap-2.5 text-xs ' +
+                const pct = Math.round((tr.progress || 0) * 100);
+                const statusColor = isCurr ? 'text-[#ffd600]' : tr.status === 'ready' ? 'text-emerald-400' : tr.status === 'downloading' ? 'text-sky-300' : tr.status === 'missing' ? 'text-rose-400' : 'text-white/40';
+                html += '<div class="rounded-lg px-3 py-2 text-xs ' +
                     (isCurr ? 'bg-[#ffd600]/15 border border-[#ffd600]/40' : 'bg-white/[0.03] border border-white/5 hover:border-white/15') + '">' +
-                    '<span class="w-5 text-center shrink-0 ' + (isCurr ? 'text-[#ffd600]' : 'text-white/40') + '">' + iconOf(tr.status) + '</span>' +
+                    '<div class="flex items-center gap-2.5">' +
+                    '<span class="w-5 text-center shrink-0 ' + statusColor + '">' + iconOf(tr.status) + '</span>' +
                     '<div class="min-w-0 flex-1">' +
                     '<div class="text-white font-medium truncate">' + esc(tr.title) + '</div>' +
-                    '<div class="text-[11px] text-white/45 truncate">' + esc(tr.artist) + (tr.duration ? ' · ' + esc(fmtDur(tr.duration)) : '') + '</div></div>' +
+                    '<div class="text-[11px] text-white/45 truncate flex flex-wrap items-center gap-x-1.5">' +
+                    '<span>' + esc(tr.artist) + '</span>' +
+                    (tr.duration ? '<span>· ' + esc(fmtDur(tr.duration)) + '</span>' : '') +
+                    (tr.badge ? '<span class="px-1 rounded bg-white/10 text-[10px] font-bold text-white/75">' + esc(tr.badge) + '</span>' : '') +
+                    (tr.status === 'downloading' ? '<span class="text-sky-300">· ' + pct + '%' + (tr.speed ? ' · ' + esc(fmtSpeed(tr.speed)) : '') + '</span>' : '') +
+                    '</div></div>' +
                     '<button type="button" data-trk-sp-play="' + i + '" class="px-2.5 py-1 rounded-md bg-white/10 hover:bg-[#ffd600] hover:text-black text-white text-[11px] font-bold shrink-0">▶</button>' +
+                    '</div>' +
+                    (tr.status === 'downloading' && pct > 0 && pct < 100
+                        ? '<div class="mt-1.5 h-1 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-sky-400 transition-all duration-300" style="width:' + pct + '%"></div></div>'
+                        : '') +
                     '</div>';
             });
             return html + '</div>';
@@ -1197,6 +1331,8 @@
             if (spOrder) spOrder.onclick = () => startPlaylistQueue(false);
             const spShuffle = container.querySelector('#trk-sp-shuffle');
             if (spShuffle) spShuffle.onclick = () => startPlaylistQueue(true);
+            const spPrev = container.querySelector('#trk-sp-prev');
+            if (spPrev) spPrev.onclick = () => playQueueAt(Math.max(0, state.queue.cursor - 1));
             const spNext = container.querySelector('#trk-sp-next');
             if (spNext) spNext.onclick = () => playQueueAt(state.queue.cursor + 1);
             const spStop = container.querySelector('#trk-sp-stop');
@@ -1470,6 +1606,7 @@
         friendlyAuthError,
         isSpotifyInput,
         buildQueueOrder,
+        findLibraryMatch,
         fmtSize,
         fmtSpeed,
         fmtDur,
