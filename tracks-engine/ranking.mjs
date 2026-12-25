@@ -1,0 +1,178 @@
+/**
+ * Smart search scoring, deduplication, and automatic peer-fallback ordering.
+ * Makes Tracks cleaner and faster to pick from than a raw 2,000-row P2P table.
+ */
+import { splitVirtualPath, fileExt } from './protocol.mjs';
+
+export const AUDIO_EXTS = new Set(['flac', 'wav', 'aiff', 'aif', 'alac', 'mp3', 'm4a', 'aac', 'ogg', 'opus', 'wma']);
+export const LOSSLESS_EXTS = new Set(['flac', 'wav', 'aiff', 'aif', 'alac']);
+
+export const MIME_BY_EXT = Object.freeze({
+    mp3: 'audio/mpeg',
+    flac: 'audio/flac',
+    m4a: 'audio/mp4',
+    aac: 'audio/aac',
+    ogg: 'audio/ogg',
+    opus: 'audio/ogg',
+    wav: 'audio/wav',
+    aiff: 'audio/aiff',
+    aif: 'audio/aiff',
+    alac: 'audio/mp4',
+    wma: 'audio/x-ms-wma',
+});
+
+export function isAudioFile(filename) {
+    return AUDIO_EXTS.has(fileExt(filename));
+}
+
+export function mimeForFile(filename) {
+    return MIME_BY_EXT[fileExt(filename)] || 'application/octet-stream';
+}
+
+export function normalizeTrackKey(filename) {
+    const { name } = splitVirtualPath(filename);
+    const noExt = name.replace(/\.[a-z0-9]{2,5}$/i, '');
+    return noExt
+        .toLowerCase()
+        .replace(/^\d{1,3}\s*[-._)]\s*/, '') // strip leading track numbers
+        .replace(/\[[^\]]*\]|\([^)]*(?:flac|320|mp3|v0|remaster|web|cd)[^)]*\)/gi, ' ')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+}
+
+export function extractAlbumName(filename) {
+    const { dir } = splitVirtualPath(filename);
+    if (!dir) return '';
+    const parts = dir.split('\\').filter(Boolean);
+    return parts[parts.length - 1] || '';
+}
+
+/**
+ * Computes a quality + reliability score (0–100+) for a search result candidate.
+ * Prioritizes: lossless / high bitrate, free upload slot, short queue, fast peer, matching query.
+ */
+export function scoreResult(item, query = '') {
+    let score = 0;
+    const ext = fileExt(item.filename || '');
+    const bitrate = Number(item.bitrate) || 0;
+
+    // Codec & quality
+    if (LOSSLESS_EXTS.has(ext)) {
+        score += ext === 'flac' ? 50 : 44;
+        if ((item.bitDepth || 0) >= 24) score += 4;
+    } else if (bitrate >= 320) {
+        score += 38;
+    } else if (bitrate >= 256 || (item.vbr && bitrate >= 220)) {
+        score += 31;
+    } else if (bitrate >= 192) {
+        score += 22;
+    } else if (bitrate >= 128) {
+        score += 12;
+    } else if (isAudioFile(item.filename)) {
+        score += 16; // unknown bitrate
+    } else {
+        score -= 40; // non-audio
+    }
+
+    // Slot availability & queue length (classic Soulseek UX killer)
+    if (item.slotFree) score += 26;
+    const queue = Math.max(0, Number(item.queueLen) || 0);
+    if (queue === 0) score += 10;
+    else if (queue <= 5) score += 4;
+    else if (queue <= 20) score -= 4;
+    else score -= Math.min(24, Math.log2(queue) * 4);
+
+    // Peer speed (bytes/s)
+    const speedKB = (Number(item.avgSpeed) || 0) / 1024;
+    if (speedKB > 0) score += Math.min(18, Math.log10(speedKB + 1) * 5);
+
+    // Query relevance
+    if (query) {
+        const hay = String(item.filename || '').toLowerCase();
+        const terms = String(query).toLowerCase().split(/\s+/).filter(Boolean);
+        let hits = 0;
+        for (const term of terms) {
+            if (hay.includes(term)) hits++;
+        }
+        if (terms.length > 0) score += (hits / terms.length) * 14;
+    }
+
+    // Small boost for having duration metadata
+    if ((Number(item.duration) || 0) > 0) score += 2;
+
+    return Math.round(score * 10) / 10;
+}
+
+/**
+ * Groups identical/similar tracks across peers, sorts alternatives by score,
+ * and returns ranked track groups ready for a clean UI & instant peer fallback.
+ */
+export function groupAndRankResults(results, { query = '', audioOnly = true, format = 'all', minBitrate = 0, freeSlotOnly = false } = {}) {
+    const groups = new Map();
+
+    for (const raw of results) {
+        if (!raw || !raw.filename) continue;
+        const ext = fileExt(raw.filename);
+        if (audioOnly && !AUDIO_EXTS.has(ext)) continue;
+        if (format && format !== 'all') {
+            if (format === 'lossless' && !LOSSLESS_EXTS.has(ext)) continue;
+            if (format !== 'lossless' && ext !== format.toLowerCase()) continue;
+        }
+        if (minBitrate > 0 && !LOSSLESS_EXTS.has(ext) && (Number(raw.bitrate) || 0) < minBitrate) continue;
+        if (freeSlotOnly && !raw.slotFree) continue;
+
+        const score = scoreResult(raw, query);
+        const enriched = {
+            ...raw,
+            ext,
+            lossless: LOSSLESS_EXTS.has(ext),
+            title: splitVirtualPath(raw.filename).name.replace(/\.[a-z0-9]{2,5}$/i, ''),
+            folder: splitVirtualPath(raw.filename).dir,
+            album: extractAlbumName(raw.filename),
+            score,
+        };
+
+        const key = normalizeTrackKey(raw.filename) || `${raw.username}:${raw.filename}`;
+        let group = groups.get(key);
+        if (!group) {
+            group = {
+                key,
+                title: enriched.title,
+                album: enriched.album,
+                duration: enriched.duration || 0,
+                best: enriched,
+                peers: [],
+            };
+            groups.set(key, group);
+        }
+        group.peers.push(enriched);
+    }
+
+    const out = [];
+    for (const g of groups.values()) {
+        g.peers.sort((a, b) => b.score - a.score);
+        g.best = g.peers[0];
+        g.title = g.best.title;
+        g.album = g.best.album;
+        g.duration = g.best.duration || g.duration || 0;
+        g.peerCount = g.peers.length;
+        g.freeSlotCount = g.peers.filter(p => p.slotFree).length;
+        g.hasLossless = g.peers.some(p => p.lossless);
+        out.push(g);
+    }
+
+    out.sort((a, b) => b.best.score - a.best.score || b.freeSlotCount - a.freeSlotCount);
+    return out;
+}
+
+/**
+ * Picks the next untried peer for the same track when a transfer fails or stalls.
+ */
+export function nextFallbackPeer(candidates, triedKeys = new Set()) {
+    const sorted = [...candidates].sort((a, b) => scoreResult(b) - scoreResult(a));
+    for (const c of sorted) {
+        const id = `${c.username}\0${c.filename}`;
+        if (!triedKeys.has(id)) return c;
+    }
+    return null;
+}

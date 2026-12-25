@@ -31,6 +31,7 @@ import java.util.Map;
 final class ClientRadio extends BridgeWebViewClient {
 
     private static final String RUTA = "/__baixades__/";
+    private static final String RUTA_TRACKS = "/__tracks__/";
     private final Bridge bridge;
 
     ClientRadio(Bridge bridge) {
@@ -64,6 +65,10 @@ final class ClientRadio extends BridgeWebViewClient {
         Uri u = req.getUrl();
         String cami = u.getPath();
         if (cami == null || !"GET".equals(req.getMethod()) || req.isForMainFrame()) return null;
+        int it = cami.indexOf(RUTA_TRACKS);
+        if (it >= 0 && deLaPagina(bridge, u)) {
+            return responTrack(bridge, req, cami.substring(it + RUTA_TRACKS.length()));
+        }
         int i = cami.indexOf(RUTA);
         if (i < 0 || !deLaPagina(bridge, u)) return null;
         String nom = cami.substring(i + RUTA.length());
@@ -93,6 +98,49 @@ final class ClientRadio extends BridgeWebViewClient {
             h.put("Content-Range", "bytes " + r[0] + "-" + r[1] + "/" + total);
             h.put("Content-Length", String.valueOf(llarg));
             return new WebResourceResponse(tipus, null, 206, "Partial Content", h, new Tros(in, llarg));
+        } catch (IOException e) {
+            return buida(500, "Error", h);
+        }
+    }
+
+    /** Serveix un track de Soulseek (TracksPlugin), amb streaming en viu mentre es baixa o Range quan ja ha acabat. */
+    private static WebResourceResponse responTrack(Bridge bridge, WebResourceRequest req, String id) {
+        Map<String, String> h = new HashMap<>();
+        h.put("Cache-Control", "no-store");
+        if (!Baixada.idValid(id)) return buida(404, "Not Found", h);
+
+        SoulseekEngine.DownloadEntry dl = TracksPlugin.findDownload(id);
+        SoulseekEngine.LibraryItem lib = dl == null ? TracksPlugin.findLibraryItem(id) : null;
+        File f = dl != null ? dl.localFile : (lib != null ? new File(lib.localPath) : null);
+        String mime = dl != null ? dl.mime : (lib != null ? lib.mime : "audio/mpeg");
+        if (f == null || !f.isFile()) return buida(404, "Not Found", h);
+
+        if (dl != null && dl.isActive()) {
+            h.put("Accept-Ranges", "none");
+            InputStream live = new SoulseekEngine.GrowingFileInputStream(f, dl::isActive);
+            return new WebResourceResponse(mime, null, 200, "OK", h, live);
+        }
+
+        h.put("Accept-Ranges", "bytes");
+        try {
+            long total = f.length();
+            String rang = capcalera(req, "Range");
+            FileInputStream in = new FileInputStream(f);
+            if (rang == null) {
+                h.put("Content-Length", String.valueOf(total));
+                return new WebResourceResponse(mime, null, 200, "OK", h, in);
+            }
+            long[] r = Baixada.rang(rang, total);
+            if (r == null) {
+                in.close();
+                h.put("Content-Range", "bytes */" + total);
+                return buida(416, "Range Not Satisfiable", h);
+            }
+            in.getChannel().position(r[0]);
+            long llarg = r[1] - r[0] + 1;
+            h.put("Content-Range", "bytes " + r[0] + "-" + r[1] + "/" + total);
+            h.put("Content-Length", String.valueOf(llarg));
+            return new WebResourceResponse(mime, null, 206, "Partial Content", h, new Tros(in, llarg));
         } catch (IOException e) {
             return buida(500, "Error", h);
         }

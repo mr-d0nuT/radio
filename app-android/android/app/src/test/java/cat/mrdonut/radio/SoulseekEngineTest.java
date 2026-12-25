@@ -1,0 +1,298 @@
+package cat.mrdonut.radio;
+
+import org.junit.Test;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+public class SoulseekEngineTest {
+
+    @Test
+    public void protocolRoundtripAndCoalescedFraming() throws Exception {
+        byte[] f1 = SoulseekProtocol.encodePeerInit("alice", "F", 777);
+        byte[] raw = new byte[]{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+        byte[] joined = new byte[f1.length + raw.length];
+        System.arraycopy(f1, 0, joined, 0, f1.length);
+        System.arraycopy(raw, 0, joined, f1.length, raw.length);
+
+        SoulseekProtocol.FrameDecoder dec = new SoulseekProtocol.FrameDecoder();
+        byte[] first = dec.popOne(joined, joined.length);
+        assertNotNull(first);
+        SoulseekProtocol.ByteReader r = new SoulseekProtocol.ByteReader(first);
+        assertEquals(SoulseekProtocol.PI_PEER_INIT, r.u8());
+        assertEquals("alice", r.str());
+        assertEquals("F", r.str());
+        assertEquals(777, r.i32());
+        assertArrayEquals(raw, dec.trailingBytes());
+
+        assertEquals("127.0.0.1", SoulseekProtocol.ipFromU32LE(SoulseekProtocol.ipToU32("127.0.0.1")));
+
+        SoulseekProtocol.FileEntry fe = new SoulseekProtocol.FileEntry(
+                "Music\\Daft\\One More Time.flac", 123456L, "flac", 980, 320, false, 16);
+        byte[] sr = SoulseekProtocol.encodeFileSearchResponse("dj", 42, Collections.singletonList(fe), true, 900000, 1);
+        byte[] srFrame = new SoulseekProtocol.FrameDecoder().push(sr, sr.length).get(0);
+        SoulseekProtocol.ByteReader srReader = new SoulseekProtocol.ByteReader(srFrame);
+        assertEquals(SoulseekProtocol.P_FILE_SEARCH_RESPONSE, srReader.i32());
+        SoulseekProtocol.SearchResponse decoded = SoulseekProtocol.decodeFileSearchResponse(srReader.rest());
+        assertEquals("dj", decoded.username);
+        assertEquals(42, decoded.token);
+        assertTrue(decoded.slotFree);
+        assertEquals(1, decoded.files.size());
+        assertEquals(980, decoded.files.get(0).bitrate);
+    }
+
+    @Test
+    public void rankingGroupsAndSelectsFallback() {
+        SoulseekRanking.Candidate low = new SoulseekRanking.Candidate(
+                "slow", "a\\01 - Song.mp3", 3_000_000, 128, 200, false, 0, false, 20_000, 25);
+        SoulseekRanking.Candidate hi = new SoulseekRanking.Candidate(
+                "fast", "b\\Song [FLAC].flac", 28_000_000, 960, 200, false, 16, true, 900_000, 0);
+        SoulseekRanking.Candidate nonAudio = new SoulseekRanking.Candidate(
+                "pic", "b\\cover.jpg", 50_000, 0, 0, false, 0, true, 900_000, 0);
+
+        List<SoulseekRanking.Group> groups = SoulseekRanking.groupAndRank(
+                Arrays.asList(low, hi, nonAudio), "song", "all", 0, false, 50);
+        assertEquals(1, groups.size());
+        assertEquals("fast", groups.get(0).best.username);
+        assertEquals(2, groups.get(0).peers.size());
+
+        Set<String> tried = new HashSet<>();
+        tried.add("fast\0b\\Song [FLAC].flac");
+        SoulseekRanking.Candidate fb = SoulseekRanking.nextFallback(groups.get(0).peers, tried);
+        assertNotNull(fb);
+        assertEquals("slow", fb.username);
+    }
+
+    @Test
+    public void growingFileStreamTailsUntilDone() throws Exception {
+        File tmp = Files.createTempFile("trk-grow-", ".mp3").toFile();
+        tmp.deleteOnExit();
+        try (FileOutputStream fos = new FileOutputStream(tmp)) {
+            fos.write("PART1-".getBytes(StandardCharsets.UTF_8));
+        }
+        AtomicBoolean active = new AtomicBoolean(true);
+        Thread writer = new Thread(() -> {
+            try {
+                Thread.sleep(150);
+                try (FileOutputStream fos = new FileOutputStream(tmp, true)) {
+                    fos.write("PART2-END".getBytes(StandardCharsets.UTF_8));
+                }
+                active.set(false);
+            } catch (Exception ignored) {}
+        });
+        writer.start();
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (InputStream in = new SoulseekEngine.GrowingFileInputStream(tmp, active::get)) {
+            byte[] buf = new byte[64];
+            int n;
+            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+        }
+        assertEquals("PART1-PART2-END", out.toString(StandardCharsets.UTF_8.name()));
+        tmp.delete();
+    }
+
+    @Test
+    public void fullLoopbackLoginSearchDownloadWithFallback() throws Exception {
+        byte[] payload = "ID3-ANDROID-NATIVE-SOULSEEK-AUDIO-0123456789".getBytes(StandardCharsets.UTF_8);
+        File tmpDir = Files.createTempDirectory("trk-java-e2e-").toFile();
+
+        ServerSocket goodPeer = new ServerSocket(0);
+        ServerSocket badPeer = new ServerSocket(0);
+        ServerSocket slskSrv = new ServerSocket(0);
+
+        CompletableFuture<SoulseekEngine.DownloadEntry> dlDone = new CompletableFuture<>();
+        SoulseekEngine engine = new SoulseekEngine(tmpDir, new SoulseekEngine.EventListener() {
+            @Override public void onStatusChanged() {}
+            @Override public void onSearchResults(int token, String query, int added, int totalRaw) {}
+            @Override public void onDownloadUpdated(SoulseekEngine.DownloadEntry entry) {
+                if ("completed".equals(entry.state)) dlDone.complete(entry);
+            }
+            @Override public void onLibraryChanged() {}
+            @Override public void onRoomMessage(String room, String username, String message, long ts) {}
+            @Override public void onPrivateMessage(SoulseekEngine.ChatMsg msg) {}
+            @Override public void onFriendUpdated(SoulseekEngine.FriendEntry friend) {}
+        });
+
+        // Good peer server
+        Thread goodThread = new Thread(() -> {
+            try {
+                while (!goodPeer.isClosed()) {
+                    Socket s = goodPeer.accept();
+                    new Thread(() -> {
+                        try {
+                            SoulseekProtocol.FrameDecoder dec = new SoulseekProtocol.FrameDecoder();
+                            InputStream in = s.getInputStream();
+                            OutputStream out = s.getOutputStream();
+                            byte[] buf = new byte[4096];
+                            byte[] first = null;
+                            while (first == null) {
+                                int n = in.read(buf);
+                                if (n == -1) return;
+                                first = dec.popOne(buf, n);
+                            }
+                            SoulseekProtocol.ByteReader r = new SoulseekProtocol.ByteReader(first);
+                            r.u8(); r.str();
+                            String type = r.str();
+                            if ("F".equals(type)) {
+                                // Drain 4-byte ticket + 8-byte offset
+                                byte[] lead = dec.trailingBytes();
+                                int got = lead.length;
+                                while (got < 12) {
+                                    int n = in.read(buf);
+                                    if (n == -1) return;
+                                    got += n;
+                                }
+                                out.write(payload);
+                                out.flush();
+                                s.close();
+                                return;
+                            }
+                            for (byte[] f : dec.push(null, 0)) handleMockGoodFrame(f, out, payload.length);
+                            int n;
+                            while ((n = in.read(buf)) != -1) {
+                                for (byte[] f : dec.push(buf, n)) handleMockGoodFrame(f, out, payload.length);
+                            }
+                        } catch (Exception ignored) {}
+                    }).start();
+                }
+            } catch (Exception ignored) {}
+        });
+        goodThread.start();
+
+        // Bad peer denies transfer
+        Thread badThread = new Thread(() -> {
+            try {
+                Socket s = badPeer.accept();
+                SoulseekProtocol.FrameDecoder dec = new SoulseekProtocol.FrameDecoder();
+                InputStream in = s.getInputStream();
+                OutputStream out = s.getOutputStream();
+                byte[] buf = new byte[4096];
+                boolean init = false;
+                int n;
+                while ((n = in.read(buf)) != -1) {
+                    for (byte[] f : dec.push(buf, n)) {
+                        if (!init) { init = true; continue; }
+                        SoulseekProtocol.ByteReader r = new SoulseekProtocol.ByteReader(f);
+                        if (r.i32() == SoulseekProtocol.P_TRANSFER_REQUEST) {
+                            r.i32();
+                            int tok = r.i32();
+                            out.write(SoulseekProtocol.encodeTransferReply(tok, false, "File not shared."));
+                            out.flush();
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+        });
+        badThread.start();
+
+        // Mock Soulseek server
+        Thread srvThread = new Thread(() -> {
+            try {
+                Socket s = slskSrv.accept();
+                SoulseekProtocol.FrameDecoder dec = new SoulseekProtocol.FrameDecoder();
+                InputStream in = s.getInputStream();
+                OutputStream out = s.getOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = in.read(buf)) != -1) {
+                    for (byte[] f : dec.push(buf, n)) {
+                        SoulseekProtocol.ByteReader r = new SoulseekProtocol.ByteReader(f);
+                        int code = r.i32();
+                        if (code == SoulseekProtocol.S_LOGIN) {
+                            out.write(new SoulseekProtocol.ByteWriter()
+                                    .bool(true).str("Welcome Android").u32(SoulseekProtocol.ipToU32("127.0.0.1"))
+                                    .str("h").bool(false).frame32(SoulseekProtocol.S_LOGIN));
+                            out.flush();
+                        } else if (code == SoulseekProtocol.S_GET_PEER_ADDRESS) {
+                            String u = r.str();
+                            int port = "bad".equals(u) ? badPeer.getLocalPort() : goodPeer.getLocalPort();
+                            out.write(new SoulseekProtocol.ByteWriter()
+                                    .str(u).u32(SoulseekProtocol.ipToU32("127.0.0.1")).u32(port)
+                                    .u32(0).u16(0).frame32(SoulseekProtocol.S_GET_PEER_ADDRESS));
+                            out.flush();
+                        } else if (code == SoulseekProtocol.S_FILE_SEARCH) {
+                            int tok = r.i32();
+                            try (Socket p = new Socket("127.0.0.1", engine.listenPort)) {
+                                SoulseekProtocol.FileEntry fe = new SoulseekProtocol.FileEntry(
+                                        "Music\\Native.mp3", payload.length, "mp3", 320, 180, false, 0);
+                                p.getOutputStream().write(SoulseekProtocol.encodePeerInit("good", "P", 55));
+                                p.getOutputStream().write(SoulseekProtocol.encodeFileSearchResponse(
+                                        "good", tok, Collections.singletonList(fe), true, 500000, 0));
+                                p.getOutputStream().flush();
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+        });
+        srvThread.start();
+
+        try {
+            engine.config.serverHost = "127.0.0.1";
+            engine.config.serverPort = slskSrv.getLocalPort();
+            engine.config.username = "android_user";
+            engine.config.password = "pw";
+            engine.connect().get(5, TimeUnit.SECONDS);
+            assertTrue(engine.isConnected());
+
+            SoulseekEngine.SearchSession ss = engine.startSearch("native", false);
+            Thread.sleep(200);
+            List<SoulseekRanking.Group> groups = engine.getSearchGroups(ss.token, "all", 0, false, 10);
+            assertEquals(1, groups.size());
+            assertEquals("good", groups.get(0).best.username);
+
+            SoulseekRanking.Candidate badC = new SoulseekRanking.Candidate("bad", "Music\\Native.mp3", payload.length, 320, 180, false, 0, true, 1000, 0);
+            SoulseekRanking.Candidate goodC = new SoulseekRanking.Candidate("good", "Music\\Native.mp3", payload.length, 320, 180, false, 0, true, 500000, 0);
+            engine.enqueueDownload("bad", "Music\\Native.mp3", payload.length, 320, 180, Arrays.asList(badC, goodC));
+
+            SoulseekEngine.DownloadEntry done = dlDone.get(5, TimeUnit.SECONDS);
+            assertEquals("good", done.username);
+            assertEquals(payload.length, done.localFile.length());
+            assertArrayEquals(payload, Files.readAllBytes(done.localFile.toPath()));
+            assertEquals(1, engine.sharedFileCount());
+            assertEquals(1, engine.buildSharedDirs().size());
+            assertEquals("DonutTracks", engine.buildSharedDirs().get(0).name);
+        } finally {
+            engine.shutdown();
+            goodPeer.close();
+            badPeer.close();
+            slskSrv.close();
+            File[] fs = tmpDir.listFiles();
+            if (fs != null) for (File f : fs) f.delete();
+            tmpDir.delete();
+        }
+    }
+
+    private static void handleMockGoodFrame(byte[] frame, OutputStream out, long size) throws Exception {
+        SoulseekProtocol.ByteReader r = new SoulseekProtocol.ByteReader(frame);
+        if (r.i32() == SoulseekProtocol.P_TRANSFER_REQUEST) {
+            r.i32();
+            int tok = r.i32();
+            byte[] reply = new SoulseekProtocol.ByteWriter()
+                    .u32(tok).bool(true).u64(size).frame32(SoulseekProtocol.P_TRANSFER_REPLY);
+            out.write(reply);
+            out.flush();
+        }
+    }
+}

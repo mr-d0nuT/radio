@@ -1,0 +1,462 @@
+/**
+ * HTTP REST + Range Audio Streaming + WebSocket server for tracks-engine.
+ * Zero external dependencies, CORS-enabled (so radio's Web Audio equalizer works),
+ * protected with constant-time Bearer / ?token= auth.
+ */
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { WsHub } from './ws.mjs';
+import { fetchSpotifyList } from './spotify.mjs';
+
+function timingSafeEqualStr(a, b) {
+    const ba = Buffer.from(String(a || ''), 'utf8');
+    const bb = Buffer.from(String(b || ''), 'utf8');
+    if (ba.length !== bb.length || ba.length === 0) return false;
+    return crypto.timingSafeEqual(ba, bb);
+}
+
+function setCors(res, req) {
+    const origin = req.headers.origin || '*';
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Accept-Ranges, Content-Length');
+}
+
+function sendJson(res, status, data) {
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify(data));
+}
+
+function readJsonBody(req, maxBytes = 1024 * 1024) {
+    return new Promise((resolve, reject) => {
+        let total = 0;
+        const chunks = [];
+        req.on('data', c => {
+            total += c.length;
+            if (total > maxBytes) {
+                reject(new Error('Body too large'));
+                req.destroy();
+                return;
+            }
+            chunks.push(c);
+        });
+        req.on('end', () => {
+            try {
+                const raw = Buffer.concat(chunks).toString('utf8');
+                resolve(raw ? JSON.parse(raw) : {});
+            } catch {
+                reject(new Error('Invalid JSON'));
+            }
+        });
+        req.on('error', reject);
+    });
+}
+
+function extractToken(req, url) {
+    const auth = req.headers.authorization || '';
+    if (auth.startsWith('Bearer ')) return auth.slice(7).trim();
+    return url.searchParams.get('token') || '';
+}
+
+function streamGrowingFile(req, res, info) {
+    // Progressive live stream while Soulseek download is still writing to disk.
+    // Tails newly appended bytes until download completes/stops so playback starts
+    // immediately and never hits an early EOF mid-track.
+    res.setHeader('Content-Type', info.mime || 'audio/mpeg');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Accept-Ranges', 'none');
+    res.writeHead(200);
+
+    let pos = 0;
+    let closed = false;
+    let reading = false;
+    let timer = null;
+
+    const finish = () => {
+        if (closed) return;
+        closed = true;
+        if (timer) { clearInterval(timer); timer = null; }
+        res.end();
+    };
+
+    req.on('close', () => {
+        closed = true;
+        if (timer) { clearInterval(timer); timer = null; }
+    });
+
+    const pump = () => {
+        if (closed || reading) return;
+        let size = 0;
+        try { size = fs.statSync(info.path).size; } catch { return finish(); }
+        if (size > pos) {
+            reading = true;
+            const rs = fs.createReadStream(info.path, { start: pos, end: size - 1 });
+            pos = size;
+            rs.on('data', chunk => {
+                if (!closed) res.write(chunk);
+            });
+            rs.on('error', () => { reading = false; finish(); });
+            rs.on('end', () => {
+                reading = false;
+                if (closed) return;
+                const st = info.getState ? info.getState() : 'completed';
+                if (st === 'completed' || st === 'failed' || st === 'cancelled') {
+                    // One last check for trailing bytes written before state flip
+                    let latest = pos;
+                    try { latest = fs.statSync(info.path).size; } catch {}
+                    if (latest > pos) pump();
+                    else finish();
+                }
+            });
+            return;
+        }
+        const st = info.getState ? info.getState() : 'completed';
+        if (st === 'completed' || st === 'failed' || st === 'cancelled') finish();
+    };
+
+    pump();
+    timer = setInterval(pump, 150);
+}
+
+function serveAudioStream(req, res, info) {
+    if (info.inProgress) {
+        return streamGrowingFile(req, res, info);
+    }
+    const stat = fs.statSync(info.path);
+    const total = stat.size;
+    const range = req.headers.range;
+
+    res.setHeader('Content-Type', info.mime || 'audio/mpeg');
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Cache-Control', 'no-store');
+
+    if (range) {
+        const m = /^bytes=(\d*)-(\d*)$/.exec(range);
+        if (!m) {
+            res.writeHead(416, { 'Content-Range': `bytes */${total}` });
+            return res.end();
+        }
+        const start = m[1] ? Number(m[1]) : 0;
+        const availableEnd = Math.max(0, stat.size - 1);
+        const end = m[2] ? Math.min(Number(m[2]), availableEnd) : availableEnd;
+        if (start > end || start >= stat.size) {
+            res.writeHead(416, { 'Content-Range': `bytes */${total}` });
+            return res.end();
+        }
+        res.writeHead(206, {
+            'Content-Range': `bytes ${start}-${end}/${total}`,
+            'Content-Length': end - start + 1,
+        });
+        fs.createReadStream(info.path, { start, end }).pipe(res);
+        return;
+    }
+
+    res.writeHead(200, { 'Content-Length': stat.size });
+    fs.createReadStream(info.path).pipe(res);
+}
+
+const STATIC_MIME = {
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+    '.mjs': 'text/javascript; charset=utf-8',
+    '.json': 'application/json',
+    '.png': 'image/png',
+    '.svg': 'image/svg+xml',
+    '.css': 'text/css',
+    '.m3u': 'audio/x-mpegurl',
+};
+
+export function createTracksServer({ engine, store, staticDir = null }) {
+    const ws = new WsHub();
+
+    const forwardEvents = [
+        'status', 'search_started', 'search_results', 'download',
+        'upload', 'library', 'room_list', 'room_joined', 'room_left',
+        'room_message', 'pm', 'friend',
+    ];
+    for (const ev of forwardEvents) {
+        engine.on(ev, data => ws.broadcast(ev, data));
+    }
+
+    const isAuthorized = (req, url) => {
+        const expected = store.data.apiToken;
+        if (!expected) return true;
+        return timingSafeEqualStr(extractToken(req, url), expected);
+    };
+
+    const server = http.createServer(async (req, res) => {
+        setCors(res, req);
+        if (req.method === 'OPTIONS') {
+            res.writeHead(204);
+            return res.end();
+        }
+        const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+        const pathname = decodeURIComponent(url.pathname);
+
+        // Public health probe
+        if (pathname === '/health' && req.method === 'GET') {
+            return sendJson(res, 200, { ok: true, service: 'tracks-engine', status: engine.status });
+        }
+
+        // API routes require token auth
+        if (pathname.startsWith('/api/')) {
+            if (!isAuthorized(req, url)) {
+                return sendJson(res, 401, { error: 'Unauthorized: invalid or missing API token' });
+            }
+            try {
+                // Status & Config
+                if (pathname === '/api/status' && req.method === 'GET') {
+                    return sendJson(res, 200, engine.getStatus());
+                }
+                if (pathname === '/api/config' && req.method === 'GET') {
+                    return sendJson(res, 200, store.publicConfig());
+                }
+                if (pathname === '/api/config' && req.method === 'PUT') {
+                    const body = await readJsonBody(req);
+                    const updated = store.saveConfig(body);
+                    if (body.sharedDirs) engine.rescanShares();
+                    return sendJson(res, 200, updated);
+                }
+
+                // Connection
+                if (pathname === '/api/connect' && req.method === 'POST') {
+                    const status = await engine.connect();
+                    return sendJson(res, 200, status);
+                }
+                if (pathname === '/api/disconnect' && req.method === 'POST') {
+                    engine.disconnect();
+                    return sendJson(res, 200, engine.getStatus());
+                }
+                if (pathname === '/api/shares/rescan' && req.method === 'POST') {
+                    return sendJson(res, 200, engine.rescanShares());
+                }
+                if (pathname === '/api/shares/add-music' && req.method === 'POST') {
+                    const musicDir = path.join(os.homedir(), 'Music');
+                    const cur = Array.isArray(store.data.sharedDirs) ? store.data.sharedDirs : [];
+                    const next = cur.includes(musicDir) ? cur : [...cur, musicDir];
+                    store.saveConfig({ sharedDirs: next });
+                    const stats = engine.rescanShares();
+                    return sendJson(res, 200, { ...stats, sharedDirs: next });
+                }
+
+                // Spotify public playlist / album importer
+                if (pathname === '/api/spotify/parse' && req.method === 'POST') {
+                    const body = await readJsonBody(req);
+                    const list = await fetchSpotifyList(body.url);
+                    return sendJson(res, 200, list);
+                }
+
+                // Search
+                if (pathname === '/api/search' && req.method === 'POST') {
+                    const body = await readJsonBody(req);
+                    return sendJson(res, 200, engine.startSearch(body.query, { wishlist: Boolean(body.wishlist) }));
+                }
+                if (pathname === '/api/searches' && req.method === 'GET') {
+                    return sendJson(res, 200, { searches: engine.listSearches() });
+                }
+                const searchMatch = /^\/api\/search\/(\d+)$/.exec(pathname);
+                if (searchMatch && req.method === 'GET') {
+                    const results = engine.getSearchResults(searchMatch[1], {
+                        audioOnly: url.searchParams.get('audioOnly') !== '0',
+                        format: url.searchParams.get('format') || 'all',
+                        minBitrate: url.searchParams.get('minBitrate') || 0,
+                        freeSlotOnly: url.searchParams.get('freeSlotOnly') === '1',
+                        limit: url.searchParams.get('limit') || 120,
+                    });
+                    if (!results) return sendJson(res, 404, { error: 'Search not found' });
+                    return sendJson(res, 200, results);
+                }
+
+                // Browse & User Info
+                const browseMatch = /^\/api\/browse\/([^/]+)$/.exec(pathname);
+                if (browseMatch && req.method === 'GET') {
+                    const dirs = await engine.browseUser(browseMatch[1]);
+                    return sendJson(res, 200, { username: browseMatch[1], dirs });
+                }
+                const infoMatch = /^\/api\/user\/([^/]+)\/info$/.exec(pathname);
+                if (infoMatch && req.method === 'GET') {
+                    const info = await engine.getUserInfo(infoMatch[1]);
+                    return sendJson(res, 200, info);
+                }
+
+                // Downloads & Uploads
+                if (pathname === '/api/downloads' && req.method === 'GET') {
+                    return sendJson(res, 200, { downloads: engine.listDownloads() });
+                }
+                if (pathname === '/api/downloads' && req.method === 'POST') {
+                    const body = await readJsonBody(req);
+                    if (!body.username || !body.filename) {
+                        return sendJson(res, 400, { error: 'username and filename are required' });
+                    }
+                    return sendJson(res, 201, engine.enqueueDownload(body));
+                }
+                const dlCancelMatch = /^\/api\/downloads\/([^/]+)$/.exec(pathname);
+                if (dlCancelMatch && req.method === 'DELETE') {
+                    const resDl = engine.cancelDownload(dlCancelMatch[1]);
+                    return resDl ? sendJson(res, 200, resDl) : sendJson(res, 404, { error: 'Download not found' });
+                }
+                const dlRetryMatch = /^\/api\/downloads\/([^/]+)\/retry$/.exec(pathname);
+                if (dlRetryMatch && req.method === 'POST') {
+                    const resDl = engine.retryDownload(dlRetryMatch[1]);
+                    return resDl ? sendJson(res, 200, resDl) : sendJson(res, 404, { error: 'Download not found' });
+                }
+                if (pathname === '/api/uploads' && req.method === 'GET') {
+                    return sendJson(res, 200, { uploads: engine.listUploads() });
+                }
+
+                // Library & Audio Streaming (Range + CORS)
+                if (pathname === '/api/library' && req.method === 'GET') {
+                    return sendJson(res, 200, { items: store.getLibrary() });
+                }
+                const libDelMatch = /^\/api\/library\/([^/]+)$/.exec(pathname);
+                if (libDelMatch && req.method === 'DELETE') {
+                    const removed = store.removeLibraryItem(libDelMatch[1]);
+                    if (!removed) return sendJson(res, 404, { error: 'Item not found' });
+                    if (url.searchParams.get('deleteFile') === '1' && removed.localPath) {
+                        try { fs.unlinkSync(removed.localPath); } catch {}
+                    }
+                    ws.broadcast('library', store.getLibrary());
+                    return sendJson(res, 200, { removed });
+                }
+                const streamMatch = /^\/api\/stream\/([^/]+)$/.exec(pathname);
+                if (streamMatch && req.method === 'GET') {
+                    const info = engine.getStreamInfo(streamMatch[1]);
+                    if (!info) return sendJson(res, 404, { error: 'Audio file not ready' });
+                    return serveAudioStream(req, res, info);
+                }
+
+                // Rooms / Chat / PM
+                if (pathname === '/api/rooms' && req.method === 'GET') {
+                    engine.requestRoomList();
+                    return sendJson(res, 200, {
+                        joined: [...engine.rooms.values()].map(r => ({
+                            name: r.name,
+                            userCount: r.users.size,
+                            messages: r.messages.slice(-50),
+                        })),
+                        available: engine.roomList,
+                    });
+                }
+                const roomJoinMatch = /^\/api\/rooms\/([^/]+)\/join$/.exec(pathname);
+                if (roomJoinMatch && req.method === 'POST') {
+                    engine.joinRoom(roomJoinMatch[1]);
+                    return sendJson(res, 200, { ok: true });
+                }
+                const roomLeaveMatch = /^\/api\/rooms\/([^/]+)\/leave$/.exec(pathname);
+                if (roomLeaveMatch && req.method === 'POST') {
+                    engine.leaveRoom(roomLeaveMatch[1]);
+                    return sendJson(res, 200, { ok: true });
+                }
+                const roomMsgMatch = /^\/api\/rooms\/([^/]+)\/messages$/.exec(pathname);
+                if (roomMsgMatch && req.method === 'POST') {
+                    const body = await readJsonBody(req);
+                    engine.sayInRoom(roomMsgMatch[1], body.message);
+                    return sendJson(res, 200, { ok: true });
+                }
+                if (pathname === '/api/pm' && req.method === 'GET') {
+                    const threads = [...engine.privateMessages.entries()].map(([user, msgs]) => ({ username: user, messages: msgs }));
+                    return sendJson(res, 200, { threads });
+                }
+                if (pathname === '/api/pm' && req.method === 'POST') {
+                    const body = await readJsonBody(req);
+                    const entry = engine.sendPrivateMessage(body.username, body.message);
+                    return entry ? sendJson(res, 201, entry) : sendJson(res, 400, { error: 'username and message required' });
+                }
+
+                // Friends
+                if (pathname === '/api/friends' && req.method === 'GET') {
+                    return sendJson(res, 200, {
+                        friends: store.data.friends.map(u => engine.friends.get(u) || { username: u, status: 0 }),
+                    });
+                }
+                if (pathname === '/api/friends' && req.method === 'POST') {
+                    const body = await readJsonBody(req);
+                    if (!body.username) return sendJson(res, 400, { error: 'username required' });
+                    engine.watchFriend(body.username);
+                    return sendJson(res, 201, { friends: store.data.friends });
+                }
+                const friendDelMatch = /^\/api\/friends\/([^/]+)$/.exec(pathname);
+                if (friendDelMatch && req.method === 'DELETE') {
+                    engine.removeFriend(friendDelMatch[1]);
+                    return sendJson(res, 200, { friends: store.data.friends });
+                }
+
+                // Wishlist
+                if (pathname === '/api/wishlist' && req.method === 'GET') {
+                    return sendJson(res, 200, { wishlist: store.data.wishlist });
+                }
+                if (pathname === '/api/wishlist' && req.method === 'POST') {
+                    const body = await readJsonBody(req);
+                    return sendJson(res, 201, { wishlist: engine.addWishlist(body.query) });
+                }
+                if (pathname === '/api/wishlist' && req.method === 'DELETE') {
+                    const body = await readJsonBody(req);
+                    return sendJson(res, 200, { wishlist: engine.removeWishlist(body.query) });
+                }
+
+                return sendJson(res, 404, { error: 'API route not found' });
+            } catch (err) {
+                return sendJson(res, 500, { error: err.message || String(err) });
+            }
+        }
+
+        // Optional static serving of radio app
+        if (staticDir) {
+            const root = path.resolve(staticDir);
+            const target = path.normalize(path.join(root, pathname.endsWith('/') ? `${pathname}index.html` : pathname));
+            const rel = path.relative(root, target);
+            const escapes = rel.startsWith('..') || path.isAbsolute(rel);
+            const touchesHidden = rel.split(path.sep).some(p => p.startsWith('.') && p.length > 1);
+            if (escapes || touchesHidden) {
+                res.writeHead(403);
+                return res.end();
+            }
+            if (fs.existsSync(target) && fs.statSync(target).isFile()) {
+                const ext = path.extname(target);
+                res.writeHead(200, {
+                    'Content-Type': STATIC_MIME[ext] || 'application/octet-stream',
+                    'Cache-Control': 'no-store',
+                });
+                // When tracks-engine serves Ràdio directly (same origin), inject the
+                // local API token so the user never has to copy-paste URLs or tokens.
+                if (ext === '.html' && path.basename(target) === 'index.html') {
+                    let page = fs.readFileSync(target, 'utf8');
+                    const boot = JSON.stringify({ sameOrigin: true, token: store.data.apiToken })
+                        .replace(/</g, '\\u003c');
+                    const tag = `<script>window.__TRACKS_BOOTSTRAP__=${boot};</script></head>`;
+                    page = page.includes('</head>') ? page.replace('</head>', tag) : `${tag}${page}`;
+                    return res.end(page);
+                }
+                return fs.createReadStream(target).pipe(res);
+            }
+        }
+
+        res.writeHead(404);
+        res.end('Not found');
+    });
+
+    server.on('upgrade', (req, socket, head) => {
+        const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+        if (url.pathname !== '/ws' || !isAuthorized(req, url)) {
+            socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+            socket.destroy();
+            return;
+        }
+        ws.handleUpgrade(req, socket, head);
+    });
+
+    return {
+        server,
+        ws,
+        close: () => new Promise(resolve => {
+            ws.closeAll();
+            server.close(() => resolve());
+            if (server.closeAllConnections) server.closeAllConnections();
+        }),
+    };
+}
