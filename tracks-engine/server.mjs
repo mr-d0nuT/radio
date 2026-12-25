@@ -395,10 +395,21 @@ export function createTracksServer({ engine, store, staticDir = null }) {
                 return res.end();
             }
             if (fs.existsSync(target) && fs.statSync(target).isFile()) {
+                const ext = path.extname(target);
                 res.writeHead(200, {
-                    'Content-Type': STATIC_MIME[path.extname(target)] || 'application/octet-stream',
+                    'Content-Type': STATIC_MIME[ext] || 'application/octet-stream',
                     'Cache-Control': 'no-store',
                 });
+                // When tracks-engine serves Ràdio directly (same origin), inject the
+                // local API token so the user never has to copy-paste URLs or tokens.
+                if (ext === '.html' && path.basename(target) === 'index.html') {
+                    let page = fs.readFileSync(target, 'utf8');
+                    const boot = JSON.stringify({ sameOrigin: true, token: store.data.apiToken })
+                        .replace(/</g, '\\u003c');
+                    const tag = `<script>window.__TRACKS_BOOTSTRAP__=${boot};</script></head>`;
+                    page = page.includes('</head>') ? page.replace('</head>', tag) : `${tag}${page}`;
+                    return res.end(page);
+                }
                 return fs.createReadStream(target).pipe(res);
             }
         }

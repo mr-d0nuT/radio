@@ -12,8 +12,8 @@ export function defaultDataDir() {
     return process.env.TRACKS_DATA_DIR || path.join(os.homedir(), '.tracks-engine');
 }
 
-export function defaultDownloadDir(dataDir) {
-    return process.env.TRACKS_DOWNLOAD_DIR || path.join(dataDir, 'downloads');
+export function defaultDownloadDir() {
+    return process.env.TRACKS_DOWNLOAD_DIR || path.join(os.homedir(), 'Music', 'DonutTracks');
 }
 
 export class StateStore {
@@ -39,8 +39,11 @@ export class StateStore {
         } catch {
             parsed = {};
         }
-        const downloadDir = parsed.downloadDir || defaultDownloadDir(this.dataDir);
+        const downloadDir = parsed.downloadDir || defaultDownloadDir();
         this._ensureDir(downloadDir);
+        const sharedDirs = Array.isArray(parsed.sharedDirs) && parsed.sharedDirs.length > 0
+            ? parsed.sharedDirs
+            : [downloadDir];
         const cfg = {
             serverHost: parsed.serverHost || 'server.slsknet.org',
             serverPort: Number(parsed.serverPort) || 2242,
@@ -49,7 +52,7 @@ export class StateStore {
             password: parsed.password || '',
             apiToken: process.env.TRACKS_TOKEN || parsed.apiToken || crypto.randomBytes(24).toString('hex'),
             downloadDir,
-            sharedDirs: Array.isArray(parsed.sharedDirs) ? parsed.sharedDirs : [],
+            sharedDirs,
             maxDownloadConcurrency: Number(parsed.maxDownloadConcurrency) || 3,
             maxUploadSlots: Number(parsed.maxUploadSlots) || 3,
             autoFallback: parsed.autoFallback !== false,

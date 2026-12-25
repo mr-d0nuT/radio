@@ -41,6 +41,17 @@
         return u.href;
     }
 
+    function extractPairingParams(searchStr) {
+        const p = new URLSearchParams(String(searchStr || ''));
+        const rawUrl = p.get('tracksUrl');
+        const rawTok = p.get('tracksToken');
+        if (!rawUrl && !rawTok) return null;
+        return {
+            url: rawUrl ? normalizeBaseUrl(rawUrl) : '',
+            token: rawTok ? String(rawTok).trim() : '',
+        };
+    }
+
     function fmtSize(bytes) {
         const b = Math.max(0, Number(bytes) || 0);
         if (b >= 1e9) return (b / 1e9).toFixed(1) + ' GB';
@@ -85,7 +96,11 @@
             save: 'Desar', connected: 'Connectat', connecting: 'Connectant…', offline: 'Desconnectat',
             engineOffline: 'Connecta el teu motor Tracks (Soulseek P2P) per cercar, baixar i reproduir música amb equalitzador i altaveus de casa.',
             engineUrl: 'URL del motor', apiToken: 'API Token', slskUser: 'Usuari Soulseek',
-            slskPass: 'Contrasenya Soulseek', sharedDirs: 'Carpetes compartides (una per línia)',
+            slskPass: 'Contrasenya Soulseek', downloadDir: 'Carpeta de descàrregues',
+            sharedDirs: 'Carpetes compartides (una per línia)',
+            advanced: 'Opcions avançades',
+            loginTitle: 'Entra amb el teu compte de Soulseek',
+            loginHint: 'Només cal usuari i contrasenya. La carpeta de descàrregues ja ve configurada.',
             rescan: 'Reescanejar', autoFallback: 'Canviar de font automàticament si falla',
             noResults: 'Encara no hi ha resultats. Escriu una cerca a dalt.',
             noTransfers: 'Cap transferència activa.', noLibrary: 'Encara no tens tracks baixats.',
@@ -104,7 +119,11 @@
             save: 'Guardar', connected: 'Conectado', connecting: 'Conectando…', offline: 'Desconectado',
             engineOffline: 'Conecta tu motor Tracks (Soulseek P2P) para buscar, descargar y reproducir música con ecualizador y altavoces de casa.',
             engineUrl: 'URL del motor', apiToken: 'API Token', slskUser: 'Usuario Soulseek',
-            slskPass: 'Contraseña Soulseek', sharedDirs: 'Carpetas compartidas (una por línea)',
+            slskPass: 'Contraseña Soulseek', downloadDir: 'Carpeta de descargas',
+            sharedDirs: 'Carpetas compartidas (una por línea)',
+            advanced: 'Opciones avanzadas',
+            loginTitle: 'Entra con tu cuenta de Soulseek',
+            loginHint: 'Solo hace falta usuario y contraseña. La carpeta de descargas ya viene configurada.',
             rescan: 'Reescanear', autoFallback: 'Cambiar de peer automáticamente si falla',
             noResults: 'Aún no hay resultados. Escribe una búsqueda arriba.',
             noTransfers: 'Sin transferencias activas.', noLibrary: 'Aún no tienes tracks descargados.',
@@ -123,7 +142,11 @@
             save: 'Save', connected: 'Connected', connecting: 'Connecting…', offline: 'Offline',
             engineOffline: 'Connect your Tracks Engine (Soulseek P2P) to search, download and stream music with the equalizer and house speakers.',
             engineUrl: 'Engine URL', apiToken: 'API Token', slskUser: 'Soulseek username',
-            slskPass: 'Soulseek password', sharedDirs: 'Shared folders (one per line)',
+            slskPass: 'Soulseek password', downloadDir: 'Download folder',
+            sharedDirs: 'Shared folders (one per line)',
+            advanced: 'Advanced options',
+            loginTitle: 'Sign in with your Soulseek account',
+            loginHint: 'Just username and password. The download folder is already set up.',
             rescan: 'Rescan', autoFallback: 'Auto-switch peer on failure',
             noResults: 'No results yet. Run a search above.',
             noTransfers: 'No active transfers.', noLibrary: 'No downloaded tracks yet.',
@@ -147,6 +170,26 @@
             const saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
             if (saved && typeof saved === 'object') conn = { url: saved.url || conn.url, token: saved.token || '' };
         } catch {}
+        // Auto-configure from same-origin bootstrap or one-tap pairing link
+        const boot = (typeof window !== 'undefined' && window.__TRACKS_BOOTSTRAP__) || null;
+        if (boot && boot.sameOrigin && typeof location !== 'undefined') {
+            conn.url = location.origin;
+            if (boot.token) conn.token = boot.token;
+        }
+        if (typeof location !== 'undefined' && location.search) {
+            const paired = extractPairingParams(location.search);
+            if (paired) {
+                if (paired.url) conn.url = paired.url;
+                if (paired.token) conn.token = paired.token;
+                try {
+                    localStorage.setItem(LS_KEY, JSON.stringify(conn));
+                    const cleanUrl = new URL(location.href);
+                    cleanUrl.searchParams.delete('tracksUrl');
+                    cleanUrl.searchParams.delete('tracksToken');
+                    history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+                } catch {}
+            }
+        }
 
         const state = {
             subTab: 'search', // search | transfers | library | community | settings | browse
@@ -656,29 +699,40 @@
 
         function renderSettings(t) {
             const cfg = state.config || {};
+            const engineReachable = Boolean(state.config) && !state.error;
             return '<form id="trk-settings-form" class="max-w-lg space-y-3">' +
                 (state.error ? '<div class="rounded-lg bg-rose-500/15 border border-rose-500/40 px-3 py-2 text-xs text-rose-200">' + esc(state.error) + '</div>' : '') +
-                '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-3 space-y-2.5">' +
-                '<label class="block text-[11px] text-white/50">' + esc(t.engineUrl) +
-                '<input id="trk-cfg-url" type="text" value="' + esc(conn.url) + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-white"></label>' +
-                '<label class="block text-[11px] text-white/50">' + esc(t.apiToken) +
-                '<input id="trk-cfg-token" type="password" value="' + esc(conn.token) + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-white"></label>' +
-                '</div>' +
-                '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-3 space-y-2.5">' +
-                '<label class="block text-[11px] text-white/50">' + esc(t.slskUser) +
-                '<input id="trk-cfg-user" type="text" value="' + esc(cfg.username || '') + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-white"></label>' +
-                '<label class="block text-[11px] text-white/50">' + esc(t.slskPass) +
-                '<input id="trk-cfg-pass" type="password" placeholder="' + (cfg.hasPassword ? '••••••••' : '') + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-white"></label>' +
+                '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-4 space-y-3">' +
+                '<div><div class="text-sm font-bold text-white">' + esc(t.loginTitle) + '</div>' +
+                '<div class="text-[11px] text-white/45 mt-0.5">' + esc(t.loginHint) + '</div></div>' +
+                '<label class="block text-[11px] text-white/60">' + esc(t.slskUser) +
+                '<input id="trk-cfg-user" type="text" autocomplete="username" value="' + esc(cfg.username || '') + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#ffd600]/60"></label>' +
+                '<label class="block text-[11px] text-white/60">' + esc(t.slskPass) +
+                '<input id="trk-cfg-pass" type="password" autocomplete="current-password" placeholder="' + (cfg.hasPassword ? '••••••••' : '') + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#ffd600]/60"></label>' +
+                '<div class="flex flex-wrap items-center gap-2 pt-1">' +
+                '<button type="submit" id="trk-btn-login" class="px-5 py-2 rounded-lg bg-[#ffd600] text-black text-xs font-bold hover:brightness-110">' +
+                esc(state.status === 'connected' ? t.save : t.connect) + '</button>' +
+                (state.status === 'connected'
+                    ? '<button type="button" id="trk-btn-connect" class="px-4 py-2 rounded-lg bg-white/10 text-white text-xs font-semibold hover:bg-white/20">' + esc(t.disconnect) + '</button>'
+                    : '') +
+                (cfg.downloadDir ? '<span class="text-[10px] text-white/40 ml-auto truncate max-w-[200px]" title="' + esc(cfg.downloadDir) + '">📁 ' + esc(cfg.downloadDir) + '</span>' : '') +
+                '</div></div>' +
+                '<details class="rounded-xl bg-white/[0.03] border border-white/10 p-3 text-xs text-white/70"' + (!engineReachable && !boot ? ' open' : '') + '>' +
+                '<summary class="cursor-pointer font-semibold text-white/60 hover:text-white select-none">' + esc(t.advanced) + '</summary>' +
+                '<div class="mt-3 space-y-2.5">' +
+                '<label class="block text-[11px] text-white/50">' + esc(t.downloadDir) +
+                '<input id="trk-cfg-dldir" type="text" value="' + esc(cfg.downloadDir || '') + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"></label>' +
                 '<label class="block text-[11px] text-white/50">' + esc(t.sharedDirs) +
                 '<textarea id="trk-cfg-shares" rows="2" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-xs text-white">' + esc((cfg.sharedDirs || []).join('\n')) + '</textarea></label>' +
                 '<label class="flex items-center gap-2 text-xs text-white/75">' +
                 '<input id="trk-cfg-fallback" type="checkbox"' + (cfg.autoFallback !== false ? ' checked' : '') + '> ' + esc(t.autoFallback) + '</label>' +
-                '</div>' +
-                '<div class="flex flex-wrap gap-2">' +
-                '<button type="submit" class="px-4 py-2 rounded-lg bg-[#ffd600] text-black text-xs font-bold">' + esc(t.save) + '</button>' +
-                '<button type="button" id="trk-btn-connect" class="px-4 py-2 rounded-lg bg-emerald-500 text-black text-xs font-bold">' + esc(state.status === 'connected' ? t.disconnect : t.connect) + '</button>' +
-                '<button type="button" id="trk-btn-rescan" class="px-3 py-2 rounded-lg bg-white/10 text-white text-xs">' + esc(t.rescan) + '</button>' +
-                '</div></form>';
+                '<button type="button" id="trk-btn-rescan" class="px-3 py-1.5 rounded-lg bg-white/10 text-white text-xs hover:bg-white/20">' + esc(t.rescan) + '</button>' +
+                '<div class="pt-2 border-t border-white/10 space-y-2">' +
+                '<label class="block text-[11px] text-white/50">' + esc(t.engineUrl) +
+                '<input id="trk-cfg-url" type="text" value="' + esc(conn.url) + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"></label>' +
+                '<label class="block text-[11px] text-white/50">' + esc(t.apiToken) +
+                '<input id="trk-cfg-token" type="password" value="' + esc(conn.token) + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"></label>' +
+                '</div></div></details></form>';
         }
 
         function render() {
@@ -866,24 +920,33 @@
                 };
             });
 
-            // Settings form
+            // Settings form (single-click save + connect!)
             const cfgForm = container.querySelector('#trk-settings-form');
             if (cfgForm) cfgForm.onsubmit = async ev => {
                 ev.preventDefault();
-                conn.url = container.querySelector('#trk-cfg-url').value.trim();
-                conn.token = container.querySelector('#trk-cfg-token').value.trim();
+                const urlEl = container.querySelector('#trk-cfg-url');
+                const tokEl = container.querySelector('#trk-cfg-token');
+                if (urlEl && urlEl.value.trim()) conn.url = urlEl.value.trim();
+                if (tokEl && tokEl.value.trim()) conn.token = tokEl.value.trim();
                 saveConn();
                 const patch = {
                     username: container.querySelector('#trk-cfg-user').value.trim(),
-                    sharedDirs: container.querySelector('#trk-cfg-shares').value.split('\n').map(s => s.trim()).filter(Boolean),
                     autoFallback: container.querySelector('#trk-cfg-fallback').checked,
                 };
+                const dlEl = container.querySelector('#trk-cfg-dldir');
+                if (dlEl && dlEl.value.trim()) patch.downloadDir = dlEl.value.trim();
+                const shEl = container.querySelector('#trk-cfg-shares');
+                if (shEl) patch.sharedDirs = shEl.value.split('\n').map(s => s.trim()).filter(Boolean);
                 const pass = container.querySelector('#trk-cfg-pass').value;
                 if (pass) patch.password = pass;
                 try {
                     state.config = await api('/api/config', { method: 'PUT', body: patch });
-                    notify('Saved');
-                    loadAll();
+                    if (state.status !== 'connected') {
+                        await api('/api/connect', { method: 'POST' });
+                        state.subTab = 'search';
+                    }
+                    notify('✓');
+                    await loadAll();
                 } catch (e) {
                     state.error = e.message;
                     render();
@@ -923,6 +986,7 @@
         normalizeBaseUrl,
         streamUrlWithToken,
         wsUrlFromBase,
+        extractPairingParams,
         fmtSize,
         fmtSpeed,
         fmtDur,

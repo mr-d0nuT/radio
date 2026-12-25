@@ -26,6 +26,15 @@ test('tracks.js URL helpers sanitize schemes and append token', () => {
         Tracks.wsUrlFromBase('https://my-host.example/engine', 'xyz'),
         'wss://my-host.example/engine/ws?token=xyz'
     );
+    assert.deepEqual(
+        Tracks.extractPairingParams('?tracksUrl=http%3A%2F%2F192.168.1.5%3A8765&tracksToken=abc'),
+        { url: 'http://192.168.1.5:8765', token: 'abc' }
+    );
+    assert.deepEqual(
+        Tracks.extractPairingParams('?tracksUrl=javascript%3Aalert(1)&tracksToken=abc'),
+        { url: '', token: 'abc' }
+    );
+    assert.equal(Tracks.extractPairingParams(''), null);
 });
 
 test('tracks.js formatting helpers and i18n work cleanly', () => {

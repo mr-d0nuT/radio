@@ -37,19 +37,22 @@ server.listen(PORT, HOST, () => {
         .map(i => i.address);
 
     console.log('');
-    console.log('  Tracks Engine (clean-room Soulseek daemon · zero dependencies)');
-    console.log(`  API / WS : http://${HOST}:${PORT}`);
-    if (HOST === '0.0.0.0') {
-        ips.forEach(ip => console.log(`  LAN      : http://${ip}:${PORT}`));
-    }
+    console.log('  Tracks Engine (Soulseek P2P · sin dependencias)');
+    const uiUrl = `http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}/`;
     if (SERVE_RADIO) {
-        console.log(`  Radio UI : http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}/`);
+        console.log(`  Abre en tu navegador : ${uiUrl}`);
+        if (HOST === '0.0.0.0') {
+            ips.forEach(ip => console.log(`  Desde el móvil WiFi  : http://${ip}:${PORT}/`));
+        }
+        console.log('  (Auto-emparejado: solo necesitas tu usuario y contraseña de Soulseek.)');
+    } else {
+        console.log(`  API / WS             : http://${HOST}:${PORT}`);
+        if (HOST === '0.0.0.0') {
+            ips.forEach(ip => console.log(`  Emparejar móvil      : https://mr-d0nut.github.io/radio/?tracksUrl=${encodeURIComponent(`http://${ip}:${PORT}`)}&tracksToken=${store.data.apiToken}`));
+        }
+        console.log(`  API Token            : ${store.data.apiToken}`);
     }
-    console.log(`  Data dir : ${store.dataDir}`);
-    console.log(`  Downloads: ${store.data.downloadDir}`);
-    console.log(`  API Token: ${store.data.apiToken}`);
-    console.log('');
-    console.log('  Pega esta URL y API Token en la pestaña "Tracks" de Ràdio.');
+    console.log(`  Carpeta descargas    : ${store.data.downloadDir}`);
     console.log('');
 
     if (store.data.username && store.data.password) {
