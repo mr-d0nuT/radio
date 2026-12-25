@@ -313,12 +313,13 @@ public class TracksPlugin extends Plugin {
 
     @PluginMethod
     public void saveConfig(PluginCall call) {
-        if (call.hasOption("username")) engine.config.username = call.getString("username", "").trim();
-        if (call.hasOption("password")) {
+        JSObject data = call.getData();
+        if (data.has("username")) engine.config.username = call.getString("username", "").trim();
+        if (data.has("password")) {
             String pw = call.getString("password", "");
             if (pw != null && !pw.isEmpty()) engine.config.password = pw;
         }
-        if (call.hasOption("autoFallback")) engine.config.autoFallback = call.getBoolean("autoFallback", true);
+        if (data.has("autoFallback")) engine.config.autoFallback = call.getBoolean("autoFallback", true);
         savePrefs();
         call.resolve(configJson());
     }
