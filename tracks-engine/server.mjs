@@ -5,6 +5,7 @@
  */
 import http from 'node:http';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { WsHub } from './ws.mjs';
@@ -232,6 +233,14 @@ export function createTracksServer({ engine, store, staticDir = null }) {
                 }
                 if (pathname === '/api/shares/rescan' && req.method === 'POST') {
                     return sendJson(res, 200, engine.rescanShares());
+                }
+                if (pathname === '/api/shares/add-music' && req.method === 'POST') {
+                    const musicDir = path.join(os.homedir(), 'Music');
+                    const cur = Array.isArray(store.data.sharedDirs) ? store.data.sharedDirs : [];
+                    const next = cur.includes(musicDir) ? cur : [...cur, musicDir];
+                    store.saveConfig({ sharedDirs: next });
+                    const stats = engine.rescanShares();
+                    return sendJson(res, 200, { ...stats, sharedDirs: next });
                 }
 
                 // Search

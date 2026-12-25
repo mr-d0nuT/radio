@@ -270,6 +270,9 @@ public class SoulseekEngineTest {
             assertEquals("good", done.username);
             assertEquals(payload.length, done.localFile.length());
             assertArrayEquals(payload, Files.readAllBytes(done.localFile.toPath()));
+            assertEquals(1, engine.sharedFileCount());
+            assertEquals(1, engine.buildSharedDirs().size());
+            assertEquals("DonutTracks", engine.buildSharedDirs().get(0).name);
         } finally {
             engine.shutdown();
             goodPeer.close();

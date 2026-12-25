@@ -126,6 +126,7 @@ export class TracksEngine extends EventEmitter {
         this.downloadsByToken = new Map();   // transferToken -> id
         this.uploads = new Map();            // id -> UploadEntry
         this.uploadQueue = [];               // { username, filename, addedAt }
+        this.shareDeniedPeers = new Map();   // username -> timestamp (peers rejecting us for 0 shares/leech)
 
         this.roomList = [];                  // [{ name, users }]
         this.rooms = new Map();              // roomName -> { name, users: Map<username,status>, messages: [] }
@@ -1166,6 +1167,8 @@ export class TracksEngine extends EventEmitter {
                     addedAt: Date.now(),
                 });
                 this.emitState('library', this.store.getLibrary());
+                // Immediately advertise newly downloaded tracks to Soulseek so our share count rises in real time
+                try { this.rescanShares(); } catch {}
             });
         };
 
@@ -1214,9 +1217,24 @@ export class TracksEngine extends EventEmitter {
         });
     }
 
+    _isShareBlockReason(reason) {
+        return /(share|leech|ban|0\s*files|no\s*files|nothing\s*shared|not\s*sharing|upload\s*something)/i.test(String(reason || ''));
+    }
+
     _handleDownloadFailure(dl, reason) {
         if (!dl || dl.state === 'cancelled' || dl.state === 'completed') return;
+        if (this._isShareBlockReason(reason)) {
+            this.shareDeniedPeers.set(dl.username, Date.now());
+        }
         if (this.store.data.autoFallback && dl.fallbacks.length > 0) {
+            // Skip any peer that recently denied us for sharing/leech rules
+            const now = Date.now();
+            for (const f of dl.fallbacks) {
+                const blockedAt = this.shareDeniedPeers.get(f.username);
+                if (blockedAt && now - blockedAt < 30 * 60_000) {
+                    dl.triedKeys.add(`${f.username}\0${f.filename}`);
+                }
+            }
             const next = nextFallbackPeer(dl.fallbacks, dl.triedKeys);
             if (next) {
                 dl.triedKeys.add(`${next.username}\0${next.filename}`);
@@ -1225,7 +1243,8 @@ export class TracksEngine extends EventEmitter {
                 dl.size = next.size || dl.size;
                 dl.bitrate = next.bitrate || dl.bitrate;
                 dl.downloaded = 0;
-                dl.reason = `Fallback → ${next.username} (${reason})`;
+                const tag = this._isShareBlockReason(reason) ? 'peer exige compartir' : reason;
+                dl.reason = `Fallback → ${next.username} (${tag})`;
                 dl.updatedAt = Date.now();
                 this.emitState('download', this.publicDownload(dl));
                 this._kickDownload(dl);

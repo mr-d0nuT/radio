@@ -358,6 +358,24 @@ test('progressive streaming tails growing downloads without early EOF and dedupl
         assert.equal(res.status, 200);
         const body = await res.text();
         assert.equal(body, 'CHUNK1-CHUNK2-END');
+
+        // Anti-share-block fallback skips peers that reject for 0 shares/leech
+        assert.equal(engine._isShareBlockReason('Banned: not sharing any files'), true);
+        assert.equal(engine._isShareBlockReason('User is a leech'), true);
+        const d3 = engine.enqueueDownload({
+            username: 'strict1',
+            filename: 'Music\\Hit.mp3',
+            size: 100,
+            fallbacks: [
+                { username: 'strict1', filename: 'Music\\Hit.mp3', size: 100 },
+                { username: 'strict2', filename: 'Music\\Hit.mp3', size: 100 },
+                { username: 'friendly', filename: 'Music\\Hit.mp3', size: 100, slotFree: true },
+            ],
+        });
+        const dl3 = engine.downloads.get(d3.id);
+        engine.shareDeniedPeers.set('strict2', Date.now());
+        engine._handleDownloadFailure(dl3, 'Please share files');
+        assert.equal(dl3.username, 'friendly');
     } finally {
         engine.shutdown();
         await close();

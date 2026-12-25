@@ -228,6 +228,9 @@ public class TracksPlugin extends Plugin {
         o.put("serverHost", engine.config.serverHost);
         o.put("serverPort", engine.config.serverPort);
         o.put("listenPort", engine.listenPort);
+        int sf = engine.sharedFileCount();
+        o.put("sharedFiles", sf);
+        o.put("sharedFolders", sf > 0 ? 1 : 0);
         o.put("nativeAndroid", true);
         return o;
     }

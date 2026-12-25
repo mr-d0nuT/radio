@@ -49,6 +49,17 @@ test('tracks.js formatting helpers and i18n work cleanly', () => {
     assert.equal(Tracks.tr('xx').subSearch, 'Search');
 });
 
+test('tracks.js validates login and create-account forms (password x2)', () => {
+    const t = Tracks.tr('es');
+    assert.equal(Tracks.validateAuthForm({ username: '', password: 'abc', isSignup: true }), 'MISSING_USER');
+    assert.equal(Tracks.validateAuthForm({ username: 'u', password: 'abc', confirmPassword: 'xyz', isSignup: true }), 'PASS_MISMATCH');
+    assert.equal(Tracks.validateAuthForm({ username: 'u', password: 'abc', confirmPassword: 'abc', isSignup: true }), null);
+    assert.equal(Tracks.validateAuthForm({ username: 'u', password: '', hasSavedPassword: true, isSignup: false }), null);
+    assert.equal(Tracks.validateAuthForm({ username: 'u', password: '', hasSavedPassword: false, isSignup: false }), 'MISSING_PASS');
+    assert.equal(Tracks.friendlyAuthError('INVALIDPASS', true, t), t.errUserTaken);
+    assert.equal(Tracks.friendlyAuthError('INVALIDPASS', false, t), t.errBadPass);
+});
+
 test('Tracks tab is wired into index.html and sw.js', () => {
     assert.ok(html.includes('<script src="tracks.js"></script>'));
     assert.ok(html.includes('id="mode-tracks"'));

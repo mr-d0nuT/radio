@@ -312,6 +312,9 @@ final class SoulseekEngine {
     private volatile ServerSocket peerListener;
     private CompletableFuture<Void> loginFuture;
 
+    private static final int MAX_UPLOAD_SLOTS = 2;
+    private final AtomicInteger activeUploads = new AtomicInteger(0);
+    private final Map<String, Long> shareDeniedPeers = new ConcurrentHashMap<>();
     private final Map<String, PeerAddress> peerAddrs = new ConcurrentHashMap<>();
     private final Map<String, List<CompletableFuture<PeerAddress>>> pendingAddr = new ConcurrentHashMap<>();
     private final Map<String, Socket> peerSockets = new ConcurrentHashMap<>();
@@ -475,7 +478,7 @@ final class SoulseekEngine {
     private void onLoggedIn() {
         if (listenPort > 0) sendServer(SoulseekProtocol.encodeSetWaitPort(listenPort));
         sendServer(SoulseekProtocol.encodeSetStatus(SoulseekProtocol.STATUS_ONLINE));
-        sendServer(SoulseekProtocol.encodeSharedFoldersFiles(0, 0));
+        advertiseShares();
         sendServer(SoulseekProtocol.encodeHaveNoParent(true));
         sendServer(SoulseekProtocol.encodeAcceptChildren(false));
 
@@ -486,6 +489,57 @@ final class SoulseekEngine {
             if (isConnected()) sendServer(SoulseekProtocol.encodePing());
         }, 60, 60, TimeUnit.SECONDS);
         listener.onStatusChanged();
+    }
+
+    int sharedFileCount() {
+        int count = 0;
+        synchronized (library) {
+            for (LibraryItem item : library) {
+                if (item.localPath != null && new File(item.localPath).isFile()) count++;
+            }
+        }
+        return count;
+    }
+
+    List<SoulseekProtocol.DirEntry> buildSharedDirs() {
+        List<SoulseekProtocol.FileEntry> files = new ArrayList<>();
+        synchronized (library) {
+            for (LibraryItem item : library) {
+                File f = item.localPath == null ? null : new File(item.localPath);
+                if (f != null && f.isFile()) {
+                    files.add(new SoulseekProtocol.FileEntry(
+                            f.getName(), f.length(), SoulseekProtocol.fileExt(f.getName()),
+                            item.bitrate, item.duration, false, 0
+                    ));
+                }
+            }
+        }
+        if (files.isEmpty()) return Collections.emptyList();
+        return Collections.singletonList(new SoulseekProtocol.DirEntry("DonutTracks", files));
+    }
+
+    private File resolveSharedVirtual(String virtualPath) {
+        String name = SoulseekProtocol.splitVirtualPath(virtualPath)[1];
+        synchronized (library) {
+            for (LibraryItem item : library) {
+                File f = item.localPath == null ? null : new File(item.localPath);
+                if (f != null && f.isFile() && f.getName().equals(name)) return f;
+            }
+        }
+        return null;
+    }
+
+    void advertiseShares() {
+        int files = sharedFileCount();
+        int folders = files > 0 ? 1 : 0;
+        if (isConnected()) sendServer(SoulseekProtocol.encodeSharedFoldersFiles(folders, files));
+    }
+
+    private static boolean isShareBlockReason(String reason) {
+        if (reason == null) return false;
+        String r = reason.toLowerCase(Locale.US);
+        return r.contains("share") || r.contains("leech") || r.contains("ban")
+                || r.contains("0 files") || r.contains("no files") || r.contains("nothing shared");
     }
 
     // ---------- Server Frames ----------
@@ -594,6 +648,13 @@ final class SoulseekEngine {
                 ChatMsg msg = new ChatMsg(id, from, config.username, text, ts > 0 ? ts : System.currentTimeMillis(), false);
                 privateMessages.computeIfAbsent(from, k -> Collections.synchronizedList(new ArrayList<>())).add(msg);
                 listener.onPrivateMessage(msg);
+                break;
+            }
+            case SoulseekProtocol.S_FILE_SEARCH: {
+                String requester = r.str();
+                int token = r.i32();
+                String query = r.str();
+                pool.execute(() -> handleIncomingSearch(requester, token, query));
                 break;
             }
             case SoulseekProtocol.S_RELOGGED: {
@@ -763,7 +824,7 @@ final class SoulseekEngine {
                     break;
                 }
                 case SoulseekProtocol.P_SHARES_REQUEST: {
-                    sendPeer(sock, SoulseekProtocol.encodeSharesReply(Collections.emptyList()));
+                    sendPeer(sock, SoulseekProtocol.encodeSharesReply(buildSharedDirs()));
                     break;
                 }
                 case SoulseekProtocol.P_SHARES_REPLY: {
@@ -808,7 +869,15 @@ final class SoulseekEngine {
                             sendPeer(sock, SoulseekProtocol.encodeTransferReply(token, false, "File not queued."));
                         }
                     } else {
-                        sendPeer(sock, SoulseekProtocol.encodeTransferReply(token, false, "File not shared."));
+                        File shared = resolveSharedVirtual(filename);
+                        if (shared == null) {
+                            sendPeer(sock, SoulseekProtocol.encodeTransferReply(token, false, "File not shared."));
+                        } else if (activeUploads.get() >= MAX_UPLOAD_SLOTS) {
+                            sendPeer(sock, SoulseekProtocol.encodeTransferReply(token, false, "Queued"));
+                        } else {
+                            sendPeer(sock, SoulseekProtocol.encodeTransferReply(token, true, null));
+                            pool.execute(() -> sendUploadStream(username, token, shared));
+                        }
                     }
                     break;
                 }
@@ -1078,6 +1147,7 @@ final class SoulseekEngine {
                         dl.localFile.getAbsolutePath(), dl.mime, dl.size, dl.bitrate, dl.duration,
                         System.currentTimeMillis()
                 ));
+                advertiseShares();
             } else {
                 handleDownloadFailure(dl, "Transfer ended prematurely");
             }
@@ -1091,7 +1161,15 @@ final class SoulseekEngine {
 
     private void handleDownloadFailure(DownloadEntry dl, String reason) {
         if ("cancelled".equals(dl.state) || "completed".equals(dl.state)) return;
+        if (isShareBlockReason(reason)) shareDeniedPeers.put(dl.username, System.currentTimeMillis());
         if (config.autoFallback && !dl.fallbacks.isEmpty()) {
+            long now = System.currentTimeMillis();
+            for (SoulseekRanking.Candidate f : dl.fallbacks) {
+                Long blocked = shareDeniedPeers.get(f.username);
+                if (blocked != null && now - blocked < 30L * 60_000L) {
+                    dl.triedKeys.add(f.username + "\0" + f.filename);
+                }
+            }
             SoulseekRanking.Candidate next = SoulseekRanking.nextFallback(dl.fallbacks, dl.triedKeys);
             if (next != null) {
                 dl.triedKeys.add(next.username + "\0" + next.filename);
@@ -1100,13 +1178,78 @@ final class SoulseekEngine {
                 if (next.size > 0) dl.size = next.size;
                 if (next.bitrate > 0) dl.bitrate = next.bitrate;
                 dl.downloaded = 0;
-                setDownloadState(dl, "queued", "Fallback → " + next.username + " (" + reason + ")", 0);
+                String tag = isShareBlockReason(reason) ? "peer exige compartir" : reason;
+                setDownloadState(dl, "queued", "Fallback → " + next.username + " (" + tag + ")", 0);
                 kickDownload(dl);
                 return;
             }
         }
         dl.speed = 0;
         setDownloadState(dl, "failed", reason == null ? "Failed" : reason, 0);
+    }
+
+    private void handleIncomingSearch(String requester, int token, String query) {
+        if (requester == null || requester.equals(config.username) || query == null) return;
+        String[] terms = query.toLowerCase(Locale.US).trim().split("\\s+");
+        List<SoulseekProtocol.FileEntry> hits = new ArrayList<>();
+        synchronized (library) {
+            for (LibraryItem item : library) {
+                File f = item.localPath == null ? null : new File(item.localPath);
+                if (f == null || !f.isFile()) continue;
+                String hay = ("donuttracks\\" + f.getName()).toLowerCase(Locale.US);
+                boolean ok = true;
+                for (String t : terms) {
+                    if (!t.isEmpty() && !hay.contains(t)) { ok = false; break; }
+                }
+                if (ok) {
+                    hits.add(new SoulseekProtocol.FileEntry(
+                            "DonutTracks\\" + f.getName(), f.length(),
+                            SoulseekProtocol.fileExt(f.getName()), item.bitrate, item.duration, false, 0
+                    ));
+                    if (hits.size() >= 30) break;
+                }
+            }
+        }
+        if (hits.isEmpty()) return;
+        ensurePeerSocket(requester).whenComplete((sock, err) -> {
+            if (err != null) return;
+            boolean slotFree = activeUploads.get() < MAX_UPLOAD_SLOTS;
+            sendPeer(sock, SoulseekProtocol.encodeFileSearchResponse(
+                    config.username, token, hits, slotFree, 0, 0
+            ));
+        });
+    }
+
+    private void sendUploadStream(String username, int token, File shared) {
+        activeUploads.incrementAndGet();
+        Socket sock = null;
+        try {
+            PeerAddress addr = getPeerAddress(username).get(5, TimeUnit.SECONDS);
+            sock = connectDirect(addr.ip, addr.port, "F", 6_000);
+            OutputStream out = sock.getOutputStream();
+            out.write(SoulseekProtocol.encodeTransferTicket(token));
+            out.flush();
+            InputStream in = sock.getInputStream();
+            byte[] offBuf = new byte[8];
+            int got = 0;
+            while (got < 8) {
+                int n = in.read(offBuf, got, 8 - got);
+                if (n <= 0) return;
+                got += n;
+            }
+            long start = Math.max(0L, ByteBuffer.wrap(offBuf).order(ByteOrder.LITTLE_ENDIAN).getLong());
+            try (FileInputStream fis = new FileInputStream(shared)) {
+                if (start > 0) fis.getChannel().position(start);
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = fis.read(buf)) != -1) out.write(buf, 0, n);
+                out.flush();
+            }
+        } catch (Exception ignored) {
+        } finally {
+            activeUploads.decrementAndGet();
+            if (sock != null) { try { sock.close(); } catch (IOException ignored) {} }
+        }
     }
 
     private void setDownloadState(DownloadEntry dl, String state, String reason, int queuePlace) {

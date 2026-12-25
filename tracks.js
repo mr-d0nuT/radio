@@ -85,6 +85,35 @@
         return ext || 'AUDIO';
     }
 
+    /**
+     * Validates Soulseek login / signup form (pure helper, unit-tested).
+     * Soulseek registers a new account automatically on first LOGIN if username is free.
+     */
+    function validateAuthForm({ username, password, confirmPassword, hasSavedPassword, isSignup }) {
+        const u = String(username || '').trim();
+        const p = String(password || '');
+        const c = String(confirmPassword || '');
+        if (!u) return 'MISSING_USER';
+        if (isSignup) {
+            if (p.length < 1) return 'MISSING_PASS';
+            if (p !== c) return 'PASS_MISMATCH';
+        } else if (!p && !hasSavedPassword) {
+            return 'MISSING_PASS';
+        }
+        return null;
+    }
+
+    function friendlyAuthError(msg, isSignup, t) {
+        const s = String(msg || '');
+        if (/INVALIDPASS/i.test(s)) {
+            return isSignup ? t.errUserTaken : t.errBadPass;
+        }
+        if (s === 'MISSING_USER') return t.errMissingUser;
+        if (s === 'MISSING_PASS') return t.errMissingPass;
+        if (s === 'PASS_MISMATCH') return t.errPassMismatch;
+        return s;
+    }
+
     const TRACKS_I18N = {
         ca: {
             tab: 'Tracks', searchPh: 'Cerca artista, cançó o àlbum a Soulseek…',
@@ -101,6 +130,19 @@
             advanced: 'Opcions avançades',
             loginTitle: 'Entra amb el teu compte de Soulseek',
             loginHint: 'Només cal usuari i contrasenya. La carpeta de descàrregues ja ve configurada.',
+            modeLogin: 'Iniciar sessió', modeSignup: 'Crear compte',
+            slskPass2: 'Repeteix la contrasenya',
+            signupBtn: 'Crear compte i entrar',
+            signupHint: 'Sense email ni confirmació: Soulseek registra el teu usuari a l\'instant si està lliure.',
+            errMissingUser: 'Escriu un nom d\'usuari.',
+            errMissingPass: 'Escriu una contrasenya.',
+            errPassMismatch: 'Les dues contrasenyes no coincideixen.',
+            errUserTaken: 'Aquest usuari ja existeix (o la contrasenya no coincideix). Prova un altre nom.',
+            errBadPass: 'Usuari o contrasenya incorrectes.',
+            sharingOk: 'Compartint {n} tracks',
+            sharingZero: '0 tracks compartits · alguns usuaris bloquegen qui no comparteix res',
+            shareMusicBtn: 'Compartir ~/Music',
+            autoShareNote: 'Cada track que baixes es comparteix automàticament amb la xarxa.',
             rescan: 'Reescanejar', autoFallback: 'Canviar de font automàticament si falla',
             noResults: 'Encara no hi ha resultats. Escriu una cerca a dalt.',
             noTransfers: 'Cap transferència activa.', noLibrary: 'Encara no tens tracks baixats.',
@@ -124,6 +166,19 @@
             advanced: 'Opciones avanzadas',
             loginTitle: 'Entra con tu cuenta de Soulseek',
             loginHint: 'Solo hace falta usuario y contraseña. La carpeta de descargas ya viene configurada.',
+            modeLogin: 'Iniciar sesión', modeSignup: 'Crear cuenta',
+            slskPass2: 'Repite la contraseña',
+            signupBtn: 'Crear cuenta y entrar',
+            signupHint: 'Sin email ni confirmación: Soulseek registra tu usuario al instante si está libre.',
+            errMissingUser: 'Escribe un nombre de usuario.',
+            errMissingPass: 'Escribe una contraseña.',
+            errPassMismatch: 'Las dos contraseñas no coinciden.',
+            errUserTaken: 'Ese usuario ya existe (o la contraseña no coincide). Prueba otro nombre.',
+            errBadPass: 'Usuario o contraseña incorrectos.',
+            sharingOk: 'Compartiendo {n} tracks',
+            sharingZero: '0 tracks compartidos · algunos usuarios bloquean a quien no comparte nada',
+            shareMusicBtn: 'Compartir ~/Music',
+            autoShareNote: 'Cada track que bajas se comparte automáticamente con la red.',
             rescan: 'Reescanear', autoFallback: 'Cambiar de peer automáticamente si falla',
             noResults: 'Aún no hay resultados. Escribe una búsqueda arriba.',
             noTransfers: 'Sin transferencias activas.', noLibrary: 'Aún no tienes tracks descargados.',
@@ -147,6 +202,19 @@
             advanced: 'Advanced options',
             loginTitle: 'Sign in with your Soulseek account',
             loginHint: 'Just username and password. The download folder is already set up.',
+            modeLogin: 'Sign in', modeSignup: 'Create account',
+            slskPass2: 'Repeat password',
+            signupBtn: 'Create account & connect',
+            signupHint: 'No email or confirmation: Soulseek registers your username instantly if it is free.',
+            errMissingUser: 'Please enter a username.',
+            errMissingPass: 'Please enter a password.',
+            errPassMismatch: 'The two passwords do not match.',
+            errUserTaken: 'That username already exists (or wrong password). Try another name.',
+            errBadPass: 'Wrong username or password.',
+            sharingOk: 'Sharing {n} tracks',
+            sharingZero: '0 shared tracks · some peers block users who share nothing',
+            shareMusicBtn: 'Share ~/Music',
+            autoShareNote: 'Every track you download is automatically shared back with the network.',
             rescan: 'Rescan', autoFallback: 'Auto-switch peer on failure',
             noResults: 'No results yet. Run a search above.',
             noTransfers: 'No active transfers.', noLibrary: 'No downloaded tracks yet.',
@@ -202,6 +270,7 @@
 
         const state = {
             subTab: 'search', // search | transfers | library | community | settings | browse
+            authMode: 'login', // login | signup
             status: 'disconnected',
             engineInfo: null,
             config: null,
@@ -567,13 +636,27 @@
                 '<div class="ml-auto">' + statusPill(t) + '</div></div>';
         }
 
+        function renderShareBanner(t) {
+            if (state.status !== 'connected' || !state.engineInfo) return '';
+            const count = Number(state.engineInfo.sharedFiles) || 0;
+            if (count > 0) {
+                return '<div class="mb-2.5 flex items-center gap-2 rounded-lg bg-emerald-500/10 border border-emerald-500/25 px-3 py-1.5 text-[11px] text-emerald-200">' +
+                    '<span>📤 ' + esc(t.sharingOk.replace('{n}', String(count))) + '</span>' +
+                    '<span class="text-emerald-200/50 hidden sm:inline">· ' + esc(t.autoShareNote) + '</span></div>';
+            }
+            return '<div class="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-500/15 border border-amber-500/35 px-3 py-2 text-[11px] text-amber-100">' +
+                '<span>⚠ ' + esc(t.sharingZero) + '</span>' +
+                (native ? '' : '<button type="button" id="trk-share-music" class="px-2.5 py-1 rounded-md bg-amber-400 text-black font-bold hover:brightness-110 shrink-0">' + esc(t.shareMusicBtn) + '</button>') +
+                '</div>';
+        }
+
         function renderSearch(t) {
             const filterBtn = (label, active, attr) =>
                 '<button ' + attr + ' class="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ' +
                 (active ? 'bg-[#ffd600]/20 border-[#ffd600]/60 text-[#ffd600]' : 'bg-white/5 border-white/10 text-white/50 hover:text-white') + '">' +
                 esc(label) + '</button>';
 
-            let html =
+            let html = renderShareBanner(t) +
                 '<form id="trk-search-form" class="flex gap-2 mb-2.5">' +
                 '<input id="trk-q" type="text" value="' + esc(state.searchQuery) + '" placeholder="' + esc(t.searchPh) + '" class="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:border-[#ffd600]/50">' +
                 '<button type="submit" class="px-4 py-2 rounded-lg bg-[#ffd600] text-black text-sm font-bold hover:brightness-110 shrink-0">' + esc(t.searchBtn) + '</button>' +
@@ -773,18 +856,26 @@
         function renderSettings(t) {
             const cfg = state.config || {};
             const engineReachable = Boolean(state.config) && !state.error;
+            const isSignup = state.authMode === 'signup' && state.status !== 'connected';
             return '<form id="trk-settings-form" class="max-w-lg space-y-3">' +
                 (state.error ? '<div class="rounded-lg bg-rose-500/15 border border-rose-500/40 px-3 py-2 text-xs text-rose-200">' + esc(state.error) + '</div>' : '') +
                 '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-4 space-y-3">' +
-                '<div><div class="text-sm font-bold text-white">' + esc(t.loginTitle) + '</div>' +
-                '<div class="text-[11px] text-white/45 mt-0.5">' + esc(t.loginHint) + '</div></div>' +
+                (state.status === 'connected' ? '' :
+                    '<div class="inline-flex rounded-lg bg-black/40 p-0.5 border border-white/10">' +
+                    '<button type="button" data-trk-auth="login" class="px-3 py-1 rounded-md text-[11px] font-bold transition-colors ' + (!isSignup ? 'bg-[#ffd600] text-black' : 'text-white/60 hover:text-white') + '">' + esc(t.modeLogin) + '</button>' +
+                    '<button type="button" data-trk-auth="signup" class="px-3 py-1 rounded-md text-[11px] font-bold transition-colors ' + (isSignup ? 'bg-[#ffd600] text-black' : 'text-white/60 hover:text-white') + '">' + esc(t.modeSignup) + '</button>' +
+                    '</div>') +
+                '<div><div class="text-sm font-bold text-white">' + esc(isSignup ? t.modeSignup : t.loginTitle) + '</div>' +
+                '<div class="text-[11px] text-white/45 mt-0.5">' + esc(isSignup ? t.signupHint : t.loginHint) + '</div></div>' +
                 '<label class="block text-[11px] text-white/60">' + esc(t.slskUser) +
                 '<input id="trk-cfg-user" type="text" autocomplete="username" value="' + esc(cfg.username || '') + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#ffd600]/60"></label>' +
                 '<label class="block text-[11px] text-white/60">' + esc(t.slskPass) +
-                '<input id="trk-cfg-pass" type="password" autocomplete="current-password" placeholder="' + (cfg.hasPassword ? '••••••••' : '') + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#ffd600]/60"></label>' +
+                '<input id="trk-cfg-pass" type="password" autocomplete="' + (isSignup ? 'new-password' : 'current-password') + '" placeholder="' + (!isSignup && cfg.hasPassword ? '••••••••' : '') + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#ffd600]/60"></label>' +
+                (isSignup ? '<label class="block text-[11px] text-white/60">' + esc(t.slskPass2) +
+                '<input id="trk-cfg-pass2" type="password" autocomplete="new-password" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#ffd600]/60"></label>' : '') +
                 '<div class="flex flex-wrap items-center gap-2 pt-1">' +
                 '<button type="submit" id="trk-btn-login" class="px-5 py-2 rounded-lg bg-[#ffd600] text-black text-xs font-bold hover:brightness-110">' +
-                esc(state.status === 'connected' ? t.save : t.connect) + '</button>' +
+                esc(state.status === 'connected' ? t.save : (isSignup ? t.signupBtn : t.connect)) + '</button>' +
                 (state.status === 'connected'
                     ? '<button type="button" id="trk-btn-connect" class="px-4 py-2 rounded-lg bg-white/10 text-white text-xs font-semibold hover:bg-white/20">' + esc(t.disconnect) + '</button>'
                     : '') +
@@ -993,10 +1084,47 @@
                 };
             });
 
-            // Settings form (single-click save + connect!)
+            container.querySelectorAll('[data-trk-auth]').forEach(btn => {
+                btn.onclick = () => {
+                    state.authMode = btn.dataset.trkAuth === 'signup' ? 'signup' : 'login';
+                    state.error = '';
+                    render();
+                };
+            });
+
+            const shareMusicBtn = container.querySelector('#trk-share-music');
+            if (shareMusicBtn) shareMusicBtn.onclick = async () => {
+                try {
+                    const st = await api('/api/shares/add-music', { method: 'POST' });
+                    notify('📤 ' + st.files + ' files / ' + st.folders + ' folders');
+                    await loadAll();
+                } catch (e) { notify(e.message); }
+            };
+
+            // Settings form (single-click save + connect / create account!)
             const cfgForm = container.querySelector('#trk-settings-form');
             if (cfgForm) cfgForm.onsubmit = async ev => {
                 ev.preventDefault();
+                const t = lang();
+                const isSignup = state.authMode === 'signup' && state.status !== 'connected';
+                const username = container.querySelector('#trk-cfg-user').value.trim();
+                const pass = container.querySelector('#trk-cfg-pass').value;
+                const pass2El = container.querySelector('#trk-cfg-pass2');
+                const confirmPassword = pass2El ? pass2El.value : '';
+
+                const vErr = validateAuthForm({
+                    username,
+                    password: pass,
+                    confirmPassword,
+                    hasSavedPassword: Boolean(state.config && state.config.hasPassword),
+                    isSignup,
+                });
+                if (vErr) {
+                    state.error = friendlyAuthError(vErr, isSignup, t);
+                    render();
+                    return;
+                }
+
                 const urlEl = container.querySelector('#trk-cfg-url');
                 const tokEl = container.querySelector('#trk-cfg-token');
                 if (urlEl && urlEl.value.trim()) conn.url = urlEl.value.trim();
@@ -1004,25 +1132,26 @@
                 saveConn();
                 const fbEl = container.querySelector('#trk-cfg-fallback');
                 const patch = {
-                    username: container.querySelector('#trk-cfg-user').value.trim(),
+                    username,
                     autoFallback: fbEl ? fbEl.checked : true,
                 };
                 const dlEl = container.querySelector('#trk-cfg-dldir');
                 if (dlEl && dlEl.value.trim()) patch.downloadDir = dlEl.value.trim();
                 const shEl = container.querySelector('#trk-cfg-shares');
                 if (shEl) patch.sharedDirs = shEl.value.split('\n').map(s => s.trim()).filter(Boolean);
-                const pass = container.querySelector('#trk-cfg-pass').value;
                 if (pass) patch.password = pass;
                 try {
+                    state.error = '';
                     state.config = await api('/api/config', { method: 'PUT', body: patch });
                     if (state.status !== 'connected') {
                         await api('/api/connect', { method: 'POST' });
+                        state.authMode = 'login';
                         state.subTab = 'search';
                     }
                     notify('✓');
                     await loadAll();
                 } catch (e) {
-                    state.error = e.message;
+                    state.error = friendlyAuthError(e.message, isSignup, t);
                     render();
                 }
             };
@@ -1061,6 +1190,8 @@
         streamUrlWithToken,
         wsUrlFromBase,
         extractPairingParams,
+        validateAuthForm,
+        friendlyAuthError,
         fmtSize,
         fmtSpeed,
         fmtDur,
