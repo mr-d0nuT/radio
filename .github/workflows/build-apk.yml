@@ -3,6 +3,7 @@ name: Build radio.apk
 on:
   push:
     branches:
+      - main
       - feat/tracks
   pull_request:
     branches:

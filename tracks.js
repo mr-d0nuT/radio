@@ -347,7 +347,7 @@
 
     // ---------- Browser UI Controller ----------
 
-    function createUI({ onPlayTrack, getLang, toast }) {
+    function createUI({ onPlayTrack, onQueueChange, getLang, toast }) {
         const native = getNativePlugin();
         const LS_KEY = 'radioTracksConn';
         const LS_PL_KEY = 'radioTracksPlaylist';
@@ -1006,6 +1006,7 @@
             const q = state.queue;
             if (cursor < 0 || cursor >= q.order.length) {
                 q.active = false;
+                emitQueue();
                 render();
                 return;
             }
@@ -1035,6 +1036,7 @@
                 pendingAutoPlay.add(dl.id);
                 notify('⏳ ' + trk.title + '…');
             }
+            emitQueue();
             render();
             // Immediately start prefetching the next 1–2 tracks in the background (0s delay!)
             prefetchAhead(cursor, runId);
@@ -1057,7 +1059,66 @@
                 if (pos > 0) { order.splice(pos, 1); order.unshift(startIndex); }
             }
             state.queue = { active: true, shuffle, order, cursor: 0, currentDlId: null, runId: state.queue.runId + 1 };
+            emitQueue();
             playQueueAt(cursor);
+        }
+
+        function emitQueue() {
+            if (!onQueueChange) return;
+            const q = state.queue;
+            onQueueChange({
+                active: Boolean(q.active && state.playlist && state.playlist.tracks.length),
+                shuffle: Boolean(q.shuffle),
+                cursor: q.cursor,
+                total: q.order.length,
+            });
+        }
+
+        function queuePrev() {
+            if (!state.queue.active) return;
+            playQueueAt(Math.max(0, state.queue.cursor - 1));
+        }
+
+        function queueNext() {
+            if (!state.queue.active) return;
+            playQueueAt(state.queue.cursor + 1);
+        }
+
+        function queueStop() {
+            state.queue.active = false;
+            state.queue.runId++;
+            emitQueue();
+            render();
+        }
+
+        function queueSetShuffle(shuffle) {
+            const pl = state.playlist;
+            if (!pl || !pl.tracks.length) return;
+            const currIdx = state.queue.active && state.queue.order[state.queue.cursor] !== undefined
+                ? state.queue.order[state.queue.cursor]
+                : -1;
+            if (!state.queue.active) {
+                startPlaylistQueue(shuffle);
+                return;
+            }
+            // Live switch between sequential and shuffled order without interrupting the playing song!
+            const nextOrder = buildQueueOrder(pl.tracks.length, shuffle);
+            let nextCursor = 0;
+            if (currIdx >= 0) {
+                if (shuffle) {
+                    const pos = nextOrder.indexOf(currIdx);
+                    if (pos > 0) { nextOrder.splice(pos, 1); nextOrder.unshift(currIdx); }
+                    nextCursor = 0;
+                } else {
+                    nextCursor = currIdx;
+                }
+            }
+            state.queue.shuffle = Boolean(shuffle);
+            state.queue.order = nextOrder;
+            state.queue.cursor = nextCursor;
+            emitQueue();
+            prefetchAhead(nextCursor, state.queue.runId);
+            render();
         }
 
         function onTrackEnded(station) {
@@ -1071,6 +1132,7 @@
                 return true;
             }
             state.queue.active = false;
+            emitQueue();
             render();
             return false;
         }
@@ -1445,12 +1507,9 @@
                 (q.active ? ' · ' + esc(t.spQueue) + ' ' + (q.cursor + 1) + '/' + q.order.length + (q.shuffle ? ' 🔀' : '') : '') +
                 '</div></div>' +
                 '<div class="flex flex-wrap gap-1.5">' +
-                '<button type="button" id="trk-sp-order" class="px-3 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold hover:brightness-110">' + esc(t.spPlayOrder) + '</button>' +
-                '<button type="button" id="trk-sp-shuffle" class="px-3 py-1.5 rounded-lg bg-emerald-400 text-black text-xs font-bold hover:brightness-110">' + esc(t.spPlayShuffle) + '</button>' +
+                (q.active ? '' : '<button type="button" id="trk-sp-order" class="px-3 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold hover:brightness-110">' + esc(t.spPlayOrder) + '</button>' +
+                    '<button type="button" id="trk-sp-shuffle" class="px-3 py-1.5 rounded-lg bg-emerald-400 text-black text-xs font-bold hover:brightness-110">' + esc(t.spPlayShuffle) + '</button>') +
                 '<button type="button" id="trk-sp-all" class="px-3 py-1.5 rounded-lg bg-sky-400/90 text-black text-xs font-bold hover:brightness-110">' + esc(state.bulkDownloading ? t.spDownloadingAll : t.spDownloadAll) + '</button>' +
-                (q.active ? '<button type="button" id="trk-sp-prev" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-white text-xs font-semibold hover:bg-white/20">⏮</button>' +
-                    '<button type="button" id="trk-sp-next" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-white text-xs font-semibold hover:bg-white/20">⏭ ' + esc(t.spNext) + '</button>' +
-                    '<button type="button" id="trk-sp-stop" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-white/70 text-xs hover:bg-rose-500/30">⏹</button>' : '') +
                 '</div></div>';
 
             html += '<div class="flex flex-col gap-1.5">';
@@ -1876,7 +1935,7 @@
             loadAll();
         }
 
-        return { mount, render, loadAll, onTrackEnded };
+        return { mount, render, loadAll, onTrackEnded, queuePrev, queueNext, queueStop, queueSetShuffle };
     }
 
     const Tracks = {
