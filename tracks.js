@@ -161,9 +161,18 @@
         return TRACKS_I18N[lang] || TRACKS_I18N.en;
     }
 
+    function getNativePlugin() {
+        if (typeof window === 'undefined') return null;
+        const C = window.Capacitor;
+        if (!C || !C.isNativePlatform || !C.isNativePlatform() || !C.Plugins) return null;
+        if (C.isPluginAvailable && !C.isPluginAvailable('Tracks')) return null;
+        return C.Plugins.Tracks || null;
+    }
+
     // ---------- Browser UI Controller ----------
 
     function createUI({ onPlayTrack, getLang, toast }) {
+        const native = getNativePlugin();
         const LS_KEY = 'radioTracksConn';
         let conn = { url: 'http://127.0.0.1:8765', token: '' };
         try {
@@ -217,6 +226,7 @@
         let container = null;
         let ws = null;
         let wsRetry = null;
+        let nativeListenerAdded = false;
         let pollSearchTimer = null;
         const pendingAutoPlay = new Set(); // download ids waiting for first playable chunk
         const STREAM_START_BYTES = 131072; // 128 KB buffer before launching progressive <audio>
@@ -245,7 +255,59 @@
             }
         }
 
+        async function apiNative(path, opts = {}) {
+            const method = (opts.method || 'GET').toUpperCase();
+            const body = opts.body && typeof opts.body === 'string' ? JSON.parse(opts.body) : (opts.body || {});
+            const [route, qs] = path.split('?');
+            const q = new URLSearchParams(qs || '');
+
+            if (route === '/api/status') return native.status();
+            if (route === '/api/config' && method === 'GET') return native.config();
+            if (route === '/api/config' && method === 'PUT') return native.saveConfig(body);
+            if (route === '/api/connect') return native.connect();
+            if (route === '/api/disconnect') return native.disconnect();
+            if (route === '/api/shares/rescan') return { folders: 0, files: 0 };
+            if (route === '/api/search' && method === 'POST') return native.search(body);
+            let m = /^\/api\/search\/(\d+)$/.exec(route);
+            if (m) return native.searchResults({
+                token: Number(m[1]),
+                format: q.get('format') || 'all',
+                minBitrate: Number(q.get('minBitrate') || 0),
+                freeSlotOnly: q.get('freeSlotOnly') === '1',
+                limit: Number(q.get('limit') || 100),
+            });
+            m = /^\/api\/browse\/([^/]+)$/.exec(route);
+            if (m) return native.browse({ username: decodeURIComponent(m[1]) });
+            m = /^\/api\/user\/([^/]+)\/info$/.exec(route);
+            if (m) return native.userInfo({ username: decodeURIComponent(m[1]) });
+            if (route === '/api/downloads' && method === 'GET') return native.downloads();
+            if (route === '/api/downloads' && method === 'POST') return native.enqueueDownload(body);
+            m = /^\/api\/downloads\/([^/]+)$/.exec(route);
+            if (m && method === 'DELETE') return native.cancelDownload({ id: m[1] });
+            if (route === '/api/uploads') return { uploads: [] };
+            if (route === '/api/library' && method === 'GET') return native.library();
+            m = /^\/api\/library\/([^/]+)$/.exec(route);
+            if (m && method === 'DELETE') return native.deleteLibrary({ id: m[1] });
+            if (route === '/api/rooms') return native.rooms();
+            m = /^\/api\/rooms\/([^/]+)\/join$/.exec(route);
+            if (m) return native.joinRoom({ room: decodeURIComponent(m[1]) });
+            m = /^\/api\/rooms\/([^/]+)\/leave$/.exec(route);
+            if (m) return native.leaveRoom({ room: decodeURIComponent(m[1]) });
+            m = /^\/api\/rooms\/([^/]+)\/messages$/.exec(route);
+            if (m) return native.sayInRoom({ room: decodeURIComponent(m[1]), message: body.message });
+            if (route === '/api/pm') return { threads: [] };
+            if (route === '/api/friends' && method === 'GET') return native.friends();
+            if (route === '/api/friends' && method === 'POST') return native.addFriend(body);
+            m = /^\/api\/friends\/([^/]+)$/.exec(route);
+            if (m && method === 'DELETE') return native.removeFriend({ username: decodeURIComponent(m[1]) });
+            if (route === '/api/wishlist' && method === 'GET') return native.wishlist();
+            if (route === '/api/wishlist' && method === 'POST') return native.addWishlist(body);
+            if (route === '/api/wishlist' && method === 'DELETE') return native.removeWishlist(body);
+            throw new Error('Unsupported native route: ' + route);
+        }
+
         async function api(path, opts = {}) {
+            if (native) return apiNative(path, opts);
             const base = normalizeBaseUrl(conn.url);
             if (!base) throw new Error('Invalid engine URL');
             const headers = { ...(opts.headers || {}) };
@@ -262,6 +324,15 @@
         }
 
         function connectWs() {
+            if (native) {
+                if (!nativeListenerAdded && native.addListener) {
+                    nativeListenerAdded = true;
+                    native.addListener('tracksEvent', payload => {
+                        if (payload && payload.event) handleWsEvent(payload.event, payload.data);
+                    });
+                }
+                return;
+            }
             if (ws) { try { ws.close(); } catch {} ws = null; }
             if (wsRetry) { clearTimeout(wsRetry); wsRetry = null; }
             const url = wsUrlFromBase(conn.url, conn.token);
@@ -399,7 +470,9 @@
         }
 
         function playItem(item) {
-            const url = streamUrlWithToken(conn.url, item.streamUrl || ('/api/stream/' + item.id), conn.token);
+            const url = native
+                ? new URL('__tracks__/' + item.id, location.href).href
+                : streamUrlWithToken(conn.url, item.streamUrl || ('/api/stream/' + item.id), conn.token);
             if (!url) return;
             const rawAlbum = String(item.album || '').trim();
             const subtitleBase = rawAlbum.length > 1 ? rawAlbum : (item.username || 'Soulseek');
@@ -516,10 +589,10 @@
 
             if (state.status !== 'connected') {
                 html += '<div class="rounded-xl bg-white/5 border border-white/10 p-4 text-xs text-white/70 space-y-2">' +
-                    '<p>' + esc(t.engineOffline) + '</p>' +
-                    '<p class="text-white/45">' + esc(t.startHint) + '</p>' +
-                    '<code class="block bg-black/50 rounded-lg px-3 py-2 text-[#ffd600] select-all">node tracks-engine/index.mjs --serve-radio</code>' +
-                    '<button data-trk-tab="settings" class="mt-2 px-3 py-1.5 rounded-lg bg-[#ffd600] text-black font-bold">' + esc(t.subSettings) + '</button>' +
+                    '<p>' + esc(native ? t.loginHint : t.engineOffline) + '</p>' +
+                    (native ? '' : '<p class="text-white/45">' + esc(t.startHint) + '</p>' +
+                    '<code class="block bg-black/50 rounded-lg px-3 py-2 text-[#ffd600] select-all">node tracks-engine/index.mjs --serve-radio</code>') +
+                    '<button data-trk-tab="settings" class="mt-2 px-3 py-1.5 rounded-lg bg-[#ffd600] text-black font-bold">' + esc(native ? t.connect : t.subSettings) + '</button>' +
                     '</div>';
                 return html;
             }
@@ -717,7 +790,7 @@
                     : '') +
                 (cfg.downloadDir ? '<span class="text-[10px] text-white/40 ml-auto truncate max-w-[200px]" title="' + esc(cfg.downloadDir) + '">📁 ' + esc(cfg.downloadDir) + '</span>' : '') +
                 '</div></div>' +
-                '<details class="rounded-xl bg-white/[0.03] border border-white/10 p-3 text-xs text-white/70"' + (!engineReachable && !boot ? ' open' : '') + '>' +
+                (native ? '' : '<details class="rounded-xl bg-white/[0.03] border border-white/10 p-3 text-xs text-white/70"' + (!engineReachable && !boot ? ' open' : '') + '>' +
                 '<summary class="cursor-pointer font-semibold text-white/60 hover:text-white select-none">' + esc(t.advanced) + '</summary>' +
                 '<div class="mt-3 space-y-2.5">' +
                 '<label class="block text-[11px] text-white/50">' + esc(t.downloadDir) +
@@ -732,7 +805,7 @@
                 '<input id="trk-cfg-url" type="text" value="' + esc(conn.url) + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"></label>' +
                 '<label class="block text-[11px] text-white/50">' + esc(t.apiToken) +
                 '<input id="trk-cfg-token" type="password" value="' + esc(conn.token) + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"></label>' +
-                '</div></div></details></form>';
+                '</div></div></details>') + '</form>';
         }
 
         function render() {
@@ -929,9 +1002,10 @@
                 if (urlEl && urlEl.value.trim()) conn.url = urlEl.value.trim();
                 if (tokEl && tokEl.value.trim()) conn.token = tokEl.value.trim();
                 saveConn();
+                const fbEl = container.querySelector('#trk-cfg-fallback');
                 const patch = {
                     username: container.querySelector('#trk-cfg-user').value.trim(),
-                    autoFallback: container.querySelector('#trk-cfg-fallback').checked,
+                    autoFallback: fbEl ? fbEl.checked : true,
                 };
                 const dlEl = container.querySelector('#trk-cfg-dldir');
                 if (dlEl && dlEl.value.trim()) patch.downloadDir = dlEl.value.trim();

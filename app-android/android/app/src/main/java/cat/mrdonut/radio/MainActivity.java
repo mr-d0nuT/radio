@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(AltaveusPlugin.class);
         registerPlugin(BaixadesPlugin.class);
+        registerPlugin(TracksPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Els episodis baixats es serveixen des d'aquí, amb Range (ClientRadio).
