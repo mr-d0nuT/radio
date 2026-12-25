@@ -1674,16 +1674,23 @@
             if (state.library.length === 0) {
                 return '<p class="text-xs text-white/40 py-8 text-center">' + esc(t.noLibrary) + '</p>';
             }
-            return '<div class="flex flex-col gap-2">' + state.library.map(item =>
-                '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-3 flex items-center gap-3">' +
-                '<div class="min-w-0 flex-1">' +
-                '<div class="text-sm font-semibold text-white truncate">' + esc(item.title || item.filename) + '</div>' +
-                '<div class="text-[11px] text-white/45">' + esc(item.album || item.username || '') + ' · ' + esc(fmtSize(item.size)) + (item.bitrate ? ' · ' + item.bitrate + 'k' : '') + '</div>' +
-                '</div>' +
-                '<button data-trk-lib-play="' + esc(item.id) + '" class="px-3 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold">▶ ' + esc(t.play) + '</button>' +
-                '<button data-trk-lib-del="' + esc(item.id) + '" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-rose-500/30 text-white/60 text-xs">' + esc(t.del) + '</button>' +
-                '</div>'
-            ).join('') + '</div>';
+            const playSvg = '<svg viewBox="0 0 24 24" class="w-4 h-4 fill-current translate-x-[1px]" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
+            const closeSvg = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+            return '<div class="flex flex-col gap-2">' + state.library.map(item => {
+                const isPlayingRow = state.playingId === item.id;
+                return '<div class="rounded-xl border px-3 py-2.5 flex items-center gap-2.5 transition-colors ' +
+                    (isPlayingRow ? 'bg-[#ffd600]/10 border-[#ffd600]/50' : 'bg-white/[0.04] border-white/10 hover:border-white/25') + '">' +
+                    '<div data-trk-lib-play="' + esc(item.id) + '" class="min-w-0 flex-1 cursor-pointer">' +
+                    '<div class="text-sm font-semibold text-white truncate flex items-center gap-1.5">' +
+                    (isPlayingRow ? '<span class="text-[#ffd600] text-xs shrink-0">♪</span>' : '') +
+                    '<span class="truncate">' + esc(item.title || item.filename) + '</span></div>' +
+                    '<div class="text-[11px] text-white/50 truncate mt-0.5">' + esc(item.album || item.username || '') + ' · ' + esc(fmtSize(item.size)) + (item.bitrate ? ' · ' + item.bitrate + 'k' : '') + '</div>' +
+                    '</div>' +
+                    '<div class="flex items-center gap-1.5 shrink-0">' +
+                    '<button type="button" data-trk-lib-play="' + esc(item.id) + '" title="' + esc(t.play) + '" aria-label="' + esc(t.play) + '" class="w-9 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + playSvg + '</button>' +
+                    '<button type="button" data-trk-lib-del="' + esc(item.id) + '" title="' + esc(t.del) + '" aria-label="' + esc(t.del) + '" class="w-9 h-9 rounded-lg bg-rose-600 hover:bg-rose-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + closeSvg + '</button>' +
+                    '</div></div>';
+            }).join('') + '</div>';
         }
 
         function renderBrowse(t) {
