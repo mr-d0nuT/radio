@@ -450,6 +450,7 @@
             downloads: [],
             uploads: [],
             library: [],
+            libFilter: '',
             playingId: null,
             rooms: { joined: [], available: [] },
             activeRoom: '',
@@ -1434,37 +1435,44 @@
             return false;
         }
 
+        const ICO_PLAY = '<svg viewBox="0 0 24 24" class="w-4 h-4 fill-current translate-x-[1px]" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
+        const ICO_CLOSE = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+        const ICO_DOWN = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>';
+        const ICO_RETRY = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5"/></svg>';
+        const ICO_GEAR = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.2.6.7 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+        const ICO_SEARCH = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
+        const ICO_HEART = '<svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/></svg>';
+
         function renderSubNav(t) {
             const dlCount = state.downloads.filter(d => d.state === 'downloading' || d.state === 'connecting' || d.state === 'queued').length;
-            const tabs = [
-                ['search', t.subSearch],
-                ['spotify', 'Spotify' + (state.playlists.length ? ' (' + state.playlists.length + ')' : '')],
-                ['transfers', t.subTransfers + (dlCount ? ' (' + dlCount + ')' : '')],
-                ['library', t.subLibrary + (state.library.length ? ' (' + state.library.length + ')' : '')],
-                ['community', t.subCommunity],
-                ['settings', t.subSettings],
-            ];
-            return '<div class="flex flex-wrap items-center gap-1.5 mb-3 pb-2 border-b border-white/10">' +
-                tabs.map(([id, lbl]) => {
-                    const active = state.subTab === id;
-                    return '<button data-trk-tab="' + id + '" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ' +
-                        (active ? 'bg-[#ffd600] text-black' : 'bg-white/5 text-white/60 hover:text-white hover:bg-white/10') + '">' +
-                        esc(lbl) + '</button>';
-                }).join('') +
-                '<div class="ml-auto">' + statusPill(t) + '</div></div>';
+            const dot = state.status === 'connected' ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]'
+                : state.status === 'connecting' ? 'bg-amber-400 animate-pulse' : 'bg-rose-400';
+            const statusTitle = (state.status === 'connected' ? t.connected : state.status === 'connecting' ? t.connecting : t.offline)
+                + (state.engineInfo && state.engineInfo.username && state.status === 'connected' ? ' · ' + state.engineInfo.username : '');
+            const pill = (id, label, active) =>
+                '<button type="button" data-trk-tab="' + id + '" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all ' +
+                (active ? 'bg-[#ffd600] text-black shadow-sm' : 'bg-white/[0.06] text-white/75 hover:text-white hover:bg-white/12') + '">' +
+                label + '</button>';
+            const badge = n => n > 0 ? ' <span class="opacity-70 text-[10px] font-bold">' + n + '</span>' : '';
+            return '<div class="flex items-center gap-1.5 mb-2.5 pb-2 border-b border-white/10 overflow-x-auto">' +
+                pill('search', esc(t.subSearch), state.subTab === 'search' || state.subTab === 'browse') +
+                pill('spotify', 'Spotify' + badge(state.playlists.length), state.subTab === 'spotify') +
+                '<button type="button" data-trk-tab="transfers" title="' + esc(t.subTransfers) + '" aria-label="' + esc(t.subTransfers) + '" class="h-8 px-2 rounded-lg flex items-center gap-1 text-xs font-semibold shrink-0 transition-all ' +
+                (state.subTab === 'transfers' ? 'bg-[#ffd600] text-black shadow-sm' : 'bg-white/[0.06] text-white/75 hover:text-white hover:bg-white/12') + '">' +
+                ICO_DOWN + (dlCount ? '<span class="text-[10px] font-bold">' + dlCount + '</span>' : '') + '</button>' +
+                pill('library', esc(t.subLibrary) + badge(state.library.length), state.subTab === 'library') +
+                '<button type="button" data-trk-tab="settings" title="' + esc(t.subSettings + ' · ' + statusTitle) + '" aria-label="' + esc(t.subSettings) + '" class="ml-auto h-8 px-2 rounded-lg flex items-center gap-1.5 shrink-0 transition-all ' +
+                (state.subTab === 'settings' || state.subTab === 'community' ? 'bg-[#ffd600] text-black shadow-sm' : 'bg-white/[0.06] text-white/80 hover:text-white hover:bg-white/12') + '">' +
+                '<span class="w-2 h-2 rounded-full ' + dot + '"></span>' + ICO_GEAR + '</button></div>';
         }
 
         function renderShareBanner(t) {
             if (state.status !== 'connected' || !state.engineInfo) return '';
             const count = Number(state.engineInfo.sharedFiles) || 0;
-            if (count > 0) {
-                return '<div class="mb-2.5 flex items-center gap-2 rounded-lg bg-emerald-500/10 border border-emerald-500/25 px-3 py-1.5 text-[11px] text-emerald-200">' +
-                    '<span>📤 ' + esc(t.sharingOk.replace('{n}', String(count))) + '</span>' +
-                    '<span class="text-emerald-200/50 hidden sm:inline">· ' + esc(t.autoShareNote) + '</span></div>';
-            }
-            return '<div class="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-500/15 border border-amber-500/35 px-3 py-2 text-[11px] text-amber-100">' +
-                '<span>⚠ ' + esc(t.sharingZero) + '</span>' +
-                (native ? '' : '<button type="button" id="trk-share-music" class="px-2.5 py-1 rounded-md bg-amber-400 text-black font-bold hover:brightness-110 shrink-0">' + esc(t.shareMusicBtn) + '</button>') +
+            if (count > 0) return '';
+            return '<div class="mb-2 flex items-center justify-between gap-2 rounded-lg bg-amber-500/15 border border-amber-500/35 px-2.5 py-1.5 text-[11px] text-amber-100">' +
+                '<span class="truncate">⚠ ' + esc(t.sharingZero) + '</span>' +
+                (native ? '' : '<button type="button" id="trk-share-music" class="px-2 py-0.5 rounded bg-amber-400 text-black font-bold hover:brightness-110 shrink-0">' + esc(t.shareMusicBtn) + '</button>') +
                 '</div>';
         }
 
@@ -1526,28 +1534,30 @@
             }
 
             const filterBtn = (label, active, attr) =>
-                '<button ' + attr + ' class="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ' +
-                (active ? 'bg-[#ffd600]/20 border-[#ffd600]/60 text-[#ffd600]' : 'bg-white/5 border-white/10 text-white/50 hover:text-white') + '">' +
+                '<button ' + attr + ' class="px-2.5 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap shrink-0 transition-colors ' +
+                (active ? 'bg-[#ffd600]/20 border-[#ffd600]/60 text-[#ffd600]' : 'bg-white/5 border-white/10 text-white/60 hover:text-white') + '">' +
                 esc(label) + '</button>';
 
             let html = renderShareBanner(t) +
-                '<form id="trk-search-form" class="flex gap-2 mb-2.5">' +
-                '<input id="trk-q" type="text" value="' + esc(state.searchQuery) + '" placeholder="' + esc(t.searchPh) + '" class="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:border-[#ffd600]/50">' +
-                '<button type="submit" class="px-4 py-2 rounded-lg bg-[#ffd600] text-black text-sm font-bold hover:brightness-110 shrink-0">' + esc(t.searchBtn) + '</button>' +
+                '<form id="trk-search-form" class="flex gap-1.5 mb-2">' +
+                '<div class="relative flex-1 min-w-0">' +
+                '<input id="trk-q" type="text" value="' + esc(state.searchQuery) + '" placeholder="' + esc(t.searchPh) + '" class="w-full bg-black/30 border border-white/15 rounded-xl pl-3.5 pr-8 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:border-[#ffd600]/60">' +
+                (state.searchQuery ? '<button type="button" id="trk-q-clear" class="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white/10 hover:bg-white/20 text-white/70 flex items-center justify-center text-xs" aria-label="Clear">×</button>' : '') +
+                '</div>' +
+                '<button type="submit" title="' + esc(t.searchBtn) + '" aria-label="' + esc(t.searchBtn) + '" class="w-10 h-10 rounded-xl bg-[#ffd600] text-black flex items-center justify-center font-bold hover:brightness-110 active:scale-95 transition shrink-0 shadow-sm">' + ICO_SEARCH + '</button>' +
                 '</form>' +
-                '<div class="flex flex-wrap items-center gap-1.5 mb-3">' +
+                '<div class="flex items-center gap-1.5 mb-2.5 overflow-x-auto">' +
                 filterBtn(t.all, state.filters.format === 'all' && !state.filters.minBitrate, 'data-trk-fmt="all"') +
                 filterBtn(t.lossless, state.filters.format === 'lossless', 'data-trk-fmt="lossless"') +
-                filterBtn('MP3 320+', state.filters.minBitrate >= 320, 'data-trk-fmt="320"') +
+                filterBtn('320k', state.filters.minBitrate >= 320, 'data-trk-fmt="320"') +
                 filterBtn(t.freeSlot, state.filters.freeSlotOnly, 'data-trk-slot="1"') +
-                (state.searchQuery ? '<button data-trk-wish-add="' + esc(state.searchQuery) + '" class="ml-auto px-2.5 py-1 rounded-full text-[11px] bg-white/5 border border-white/10 text-white/60 hover:text-white">+ ' + esc(t.wishlist) + '</button>' : '') +
-                (state.totalRaw ? '<span class="text-[11px] text-white/35 ml-2">' + state.searchGroups.length + ' / ' + state.totalRaw + ' raw</span>' : '') +
+                (state.searchQuery ? '<button type="button" data-trk-wish-add="' + esc(state.searchQuery) + '" title="' + esc(t.addWish) + '" aria-label="' + esc(t.addWish) + '" class="ml-auto w-7 h-7 rounded-full bg-white/5 border border-white/10 text-white/60 hover:text-[#ffd600] flex items-center justify-center shrink-0">' + ICO_HEART + '</button>' : '') +
                 '</div>';
 
             if (state.searching) {
-                html += '<div class="flex items-center gap-2 text-[11px] text-[#ffd600]/90 mb-2.5 px-1">' +
+                html += '<div class="flex items-center gap-2 text-[11px] text-[#ffd600]/90 mb-2 px-1">' +
                     '<span class="w-2 h-2 rounded-full bg-[#ffd600] animate-ping shrink-0"></span>' +
-                    '<span>' + esc(t.searching) + (state.totalRaw ? ' · ' + state.searchGroups.length + ' tracks (' + state.totalRaw + ')' : '') + '</span></div>';
+                    '<span>' + esc(t.searching) + (state.searchGroups.length ? ' · ' + state.searchGroups.length : '') + '</span></div>';
             }
 
             if (state.searchGroups.length === 0) {
@@ -1605,22 +1615,21 @@
                     (g.peerCount > 1 ? '<button type="button" data-trk-expand="' + esc(g.key) + '" class="underline text-white/60 hover:text-white">+' + (g.peerCount - 1) + ' ' + esc(t.peers) + '</button>' : '') +
                     '</div></div>' +
                     '<div class="flex items-center gap-1.5 shrink-0">' +
-                    '<button data-trk-browse="' + esc(b.username) + '" class="px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-white text-[11px]" title="' + esc(t.browse) + '">📁</button>' +
-                    (!libHit ? '<button data-trk-grab="' + esc(g.key) + '" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold">' + esc(t.grab) + '</button>' : '') +
-                    '<button data-trk-play-grab="' + esc(g.key) + '" class="px-2.5 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold hover:brightness-110">▶</button>' +
+                    (!libHit ? '<button type="button" data-trk-grab="' + esc(g.key) + '" title="' + esc(t.grab) + '" aria-label="' + esc(t.grab) + '" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 active:scale-95 text-white flex items-center justify-center transition">' + ICO_DOWN + '</button>' : '') +
+                    '<button type="button" data-trk-play-grab="' + esc(g.key) + '" title="' + esc(t.play) + '" aria-label="' + esc(t.play) + '" class="w-9 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + ICO_PLAY + '</button>' +
                     '</div></div>' +
                     (isDownloading ? '<div class="mt-2 h-1 rounded-full bg-white/10 overflow-hidden"><div class="h-full rounded-full bg-sky-400 transition-all duration-300" style="width:' + Math.max(2, pct) + '%"></div></div>' : '');
 
                 if (expanded) {
                     html += '<div class="mt-2 pt-2 border-t border-white/10 flex flex-col gap-1">';
                     for (const p of g.peers.slice(0, 12)) {
-                        html += '<div class="flex items-center justify-between text-[11px] text-white/60 py-1 px-2 rounded bg-black/25">' +
+                        html += '<div class="flex items-center justify-between text-[11px] text-white/65 py-1 px-2 rounded-lg bg-black/25 gap-2">' +
                             '<div class="truncate flex-1"><span class="' + (p.slotFree ? 'text-emerald-400' : 'text-white/40') + '">' + esc(p.username) + '</span> · ' +
                             esc(formatBadge(p)) + (p.playable === false ? ' ⚠' : '') + ' · ' + esc(fmtSize(p.size)) + (p.queueLen ? ' · q:' + p.queueLen : '') + '</div>' +
-                            '<div class="flex items-center gap-2 shrink-0 ml-2">' +
-                            '<button data-trk-browse="' + esc(p.username) + '" class="text-white/50 hover:text-white">' + esc(t.browse) + '</button>' +
-                            '<button data-trk-grab-peer="' + esc(g.key) + '|' + esc(p.username) + '" class="text-white/80 hover:text-white font-semibold">' + esc(t.grab) + '</button>' +
-                            '<button data-trk-play-peer="' + esc(g.key) + '|' + esc(p.username) + '" class="px-2 py-0.5 rounded bg-[#ffd600] text-black font-bold">▶</button>' +
+                            '<div class="flex items-center gap-1.5 shrink-0">' +
+                            '<button type="button" data-trk-browse="' + esc(p.username) + '" title="' + esc(t.browse) + '" class="w-7 h-7 rounded bg-white/5 hover:bg-white/15 flex items-center justify-center text-white/65 hover:text-white">📁</button>' +
+                            '<button type="button" data-trk-grab-peer="' + esc(g.key) + '|' + esc(p.username) + '" title="' + esc(t.grab) + '" class="w-7 h-7 rounded bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">' + ICO_DOWN + '</button>' +
+                            '<button type="button" data-trk-play-peer="' + esc(g.key) + '|' + esc(p.username) + '" title="' + esc(t.play) + '" class="w-7 h-7 rounded bg-emerald-600 hover:bg-emerald-500 flex items-center justify-center text-white">' + ICO_PLAY + '</button>' +
                             '</div></div>';
                     }
                     html += '</div>';
@@ -1651,9 +1660,9 @@
                     (d.reason ? ' · <span class="text-amber-300">' + esc(d.reason) + '</span>' : '') +
                     '</div></div>' +
                     '<div class="flex items-center gap-1.5 shrink-0">' +
-                    (canStream ? '<button data-trk-stream="' + esc(d.id) + '" class="px-2.5 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold">▶</button>' : '') +
-                    (d.state === 'failed' ? '<button data-trk-retry="' + esc(d.id) + '" class="px-2.5 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold">↻</button>' : '') +
-                    (d.state !== 'completed' && d.state !== 'cancelled' ? '<button data-trk-cancel="' + esc(d.id) + '" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-rose-500/30 text-white/70 text-xs">' + esc(t.cancel) + '</button>' : '') +
+                    (canStream ? '<button type="button" data-trk-stream="' + esc(d.id) + '" title="' + esc(t.play) + '" aria-label="' + esc(t.play) + '" class="w-9 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + ICO_PLAY + '</button>' : '') +
+                    (d.state === 'failed' ? '<button type="button" data-trk-retry="' + esc(d.id) + '" title="Reintentar" aria-label="Reintentar" class="w-9 h-9 rounded-lg bg-amber-500 hover:bg-amber-400 active:scale-95 text-black flex items-center justify-center shadow-sm transition">' + ICO_RETRY + '</button>' : '') +
+                    (d.state !== 'completed' && d.state !== 'cancelled' ? '<button type="button" data-trk-cancel="' + esc(d.id) + '" title="' + esc(t.cancel) + '" aria-label="' + esc(t.cancel) + '" class="w-9 h-9 rounded-lg bg-rose-600 hover:bg-rose-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + ICO_CLOSE + '</button>' : '') +
                     '</div></div>' +
                     '<div class="mt-2 h-1.5 rounded-full bg-white/10 overflow-hidden">' +
                     '<div class="h-full rounded-full bg-[#ffd600] transition-all duration-300" style="width:' + pct + '%"></div>' +
@@ -1674,9 +1683,18 @@
             if (state.library.length === 0) {
                 return '<p class="text-xs text-white/40 py-8 text-center">' + esc(t.noLibrary) + '</p>';
             }
-            const playSvg = '<svg viewBox="0 0 24 24" class="w-4 h-4 fill-current translate-x-[1px]" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
-            const closeSvg = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-            return '<div class="flex flex-col gap-2">' + state.library.map(item => {
+            const needle = state.libFilter.trim().toLowerCase();
+            const items = needle
+                ? state.library.filter(x => ((x.title || '') + ' ' + (x.album || '') + ' ' + (x.filename || '')).toLowerCase().includes(needle))
+                : state.library;
+            let html = '';
+            if (state.library.length >= 6) {
+                html += '<div class="relative mb-2">' +
+                    '<input id="trk-lib-filter" type="text" value="' + esc(state.libFilter) + '" placeholder="' + esc(t.subSearch + ' ' + t.subLibrary.toLowerCase() + '…') + '" class="w-full bg-black/30 border border-white/10 rounded-xl pl-3.5 pr-8 py-1.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#ffd600]/50">' +
+                    (state.libFilter ? '<button type="button" id="trk-lib-clear" class="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-white/10 text-white/70 flex items-center justify-center text-[10px]">×</button>' : '') +
+                    '</div>';
+            }
+            return html + '<div class="flex flex-col gap-2">' + items.map(item => {
                 const isPlayingRow = state.playingId === item.id;
                 return '<div class="rounded-xl border px-3 py-2.5 flex items-center gap-2.5 transition-colors ' +
                     (isPlayingRow ? 'bg-[#ffd600]/10 border-[#ffd600]/50' : 'bg-white/[0.04] border-white/10 hover:border-white/25') + '">' +
@@ -1687,8 +1705,8 @@
                     '<div class="text-[11px] text-white/50 truncate mt-0.5">' + esc(item.album || item.username || '') + ' · ' + esc(fmtSize(item.size)) + (item.bitrate ? ' · ' + item.bitrate + 'k' : '') + '</div>' +
                     '</div>' +
                     '<div class="flex items-center gap-1.5 shrink-0">' +
-                    '<button type="button" data-trk-lib-play="' + esc(item.id) + '" title="' + esc(t.play) + '" aria-label="' + esc(t.play) + '" class="w-9 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + playSvg + '</button>' +
-                    '<button type="button" data-trk-lib-del="' + esc(item.id) + '" title="' + esc(t.del) + '" aria-label="' + esc(t.del) + '" class="w-9 h-9 rounded-lg bg-rose-600 hover:bg-rose-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + closeSvg + '</button>' +
+                    '<button type="button" data-trk-lib-play="' + esc(item.id) + '" title="' + esc(t.play) + '" aria-label="' + esc(t.play) + '" class="w-9 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + ICO_PLAY + '</button>' +
+                    '<button type="button" data-trk-lib-del="' + esc(item.id) + '" title="' + esc(t.del) + '" aria-label="' + esc(t.del) + '" class="w-9 h-9 rounded-lg bg-rose-600 hover:bg-rose-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + ICO_CLOSE + '</button>' +
                     '</div></div>';
             }).join('') + '</div>';
         }
@@ -1770,7 +1788,14 @@
             const cfg = state.config || {};
             const engineReachable = Boolean(state.config) && !state.error;
             const isSignup = state.authMode === 'signup' && state.status !== 'connected';
-            return '<form id="trk-settings-form" class="max-w-lg space-y-3">' +
+            const sharedCount = (state.engineInfo && Number(state.engineInfo.sharedFiles)) || 0;
+            return '<form id="trk-settings-form" class="max-w-lg mx-auto space-y-2.5">' +
+                '<div class="flex items-center justify-between gap-2 rounded-xl bg-white/[0.04] border border-white/10 px-3.5 py-2.5">' +
+                '<div class="min-w-0">' + statusPill(t) +
+                (state.status === 'connected' ? '<div class="text-[10px] text-emerald-200/75 mt-1 truncate">📤 ' + esc(t.sharingOk.replace('{n}', String(sharedCount))) + '</div>' : '') +
+                '</div>' +
+                '<button type="button" data-trk-tab="community" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white shrink-0">' + esc(t.subCommunity) + ' →</button>' +
+                '</div>' +
                 (state.error ? '<div class="rounded-lg bg-rose-500/15 border border-rose-500/40 px-3 py-2 text-xs text-rose-200">' + esc(state.error) + '</div>' : '') +
                 '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-4 space-y-3">' +
                 (state.status === 'connected' ? '' :
@@ -1856,7 +1881,7 @@
                     '<button type="button" data-trk-pl-order="' + esc(pl.id) + '" class="px-2.5 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold hover:brightness-110" title="' + esc(t.spPlayOrder) + '">▶</button>' +
                     '<button type="button" data-trk-pl-shuffle="' + esc(pl.id) + '" class="px-2.5 py-1.5 rounded-lg bg-emerald-400 text-black text-xs font-bold hover:brightness-110" title="' + esc(t.spPlayShuffle) + '">🔀</button>' +
                     '<button type="button" data-trk-pl-all="' + esc(pl.id) + '" class="px-2.5 py-1.5 rounded-lg bg-sky-400/90 text-black text-xs font-bold hover:brightness-110" title="' + esc(t.spDownloadAll) + '">⬇</button>' +
-                    '<button type="button" data-trk-pl-del="' + esc(pl.id) + '" class="w-7 h-7 flex items-center justify-center rounded-lg bg-white/5 hover:bg-rose-500/35 text-white/50 hover:text-rose-100 text-sm font-bold transition-colors ml-0.5" title="' + esc(t.del) + '">×</button>' +
+                    '<button type="button" data-trk-pl-del="' + esc(pl.id) + '" class="w-8 h-8 flex items-center justify-center rounded-lg bg-rose-600/90 hover:bg-rose-500 text-white active:scale-95 transition shrink-0" title="' + esc(t.del) + '" aria-label="' + esc(t.del) + '">' + ICO_CLOSE + '</button>' +
                     '</div></div>';
 
                 if (pl.expanded) {
@@ -1877,7 +1902,7 @@
                             (tr.badge ? '<span class="px-1 rounded bg-white/10 text-[10px] font-bold text-white/75">' + esc(tr.badge) + '</span>' : '') +
                             (tr.status === 'downloading' ? '<span class="text-sky-300">· ' + pct + '%' + (tr.speed ? ' · ' + esc(fmtSpeed(tr.speed)) : '') + '</span>' : '') +
                             '</div></div>' +
-                            '<button type="button" data-trk-sp-play="' + esc(pl.id) + ':' + i + '" class="px-2.5 py-1 rounded-md bg-white/10 hover:bg-[#ffd600] hover:text-black text-white text-[11px] font-bold shrink-0">▶</button>' +
+                            '<button type="button" data-trk-sp-play="' + esc(pl.id) + ':' + i + '" title="' + esc(t.play) + '" aria-label="' + esc(t.play) + '" class="w-8 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shrink-0 transition">' + ICO_PLAY + '</button>' +
                             '</div>' +
                             (tr.status === 'downloading' && pct > 0 && pct < 100
                                 ? '<div class="mt-1.5 h-1 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-sky-400 transition-all duration-300" style="width:' + pct + '%"></div></div>'
@@ -1984,6 +2009,25 @@
                 }
             };
 
+            const qClear = container.querySelector('#trk-q-clear');
+            if (qClear) qClear.onclick = () => {
+                state.searchQuery = '';
+                state.searchGroups = [];
+                state.totalRaw = 0;
+                state.searching = false;
+                clearSearchPolls();
+                render();
+            };
+            const libFilter = container.querySelector('#trk-lib-filter');
+            if (libFilter) libFilter.oninput = ev => {
+                const pos = ev.target.selectionStart || 0;
+                state.libFilter = ev.target.value;
+                render();
+                const next = container.querySelector('#trk-lib-filter');
+                if (next) { next.focus(); try { next.setSelectionRange(pos, pos); } catch {} }
+            };
+            const libClear = container.querySelector('#trk-lib-clear');
+            if (libClear) libClear.onclick = () => { state.libFilter = ''; render(); };
             const sf = container.querySelector('#trk-search-form');
             if (sf) sf.onsubmit = async ev => {
                 ev.preventDefault();

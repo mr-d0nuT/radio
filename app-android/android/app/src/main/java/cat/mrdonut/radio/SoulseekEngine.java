@@ -1182,13 +1182,13 @@ final class SoulseekEngine {
             if (dl.size == 0 || dl.downloaded >= dl.size) {
                 dl.size = Math.max(dl.size, dl.downloaded);
                 dl.speed = 0;
-                setDownloadState(dl, "completed", "", 0);
                 addLibraryItem(new LibraryItem(
                         dl.id, dl.title, dl.album, dl.username, dl.filename,
                         dl.localFile.getAbsolutePath(), dl.mime, dl.size, dl.bitrate, dl.duration,
                         System.currentTimeMillis()
                 ));
                 advertiseShares();
+                setDownloadState(dl, "completed", "", 0);
             } else {
                 handleDownloadFailure(dl, "Transfer ended prematurely");
             }
