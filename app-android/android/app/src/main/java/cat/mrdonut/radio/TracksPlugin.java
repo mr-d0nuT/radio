@@ -129,6 +129,11 @@ public class TracksPlugin extends Plugin {
         sharedEngine = engine;
         loadPrefs();
         loadLibrary();
+        // Auto-login on app open whenever Soulseek credentials are already saved
+        if (engine.config.username != null && !engine.config.username.trim().isEmpty()
+                && engine.config.password != null && !engine.config.password.isEmpty()) {
+            engine.connect();
+        }
     }
 
     @Override

@@ -459,6 +459,7 @@
         let ws = null;
         let wsRetry = null;
         let nativeListenerAdded = false;
+        let autoLoginTried = false;
         let pollSearchTimer = null;
         const pendingAutoPlay = new Set(); // download ids waiting for first playable chunk
         const STREAM_START_BYTES = 131072; // 128 KB buffer before launching progressive <audio>
@@ -710,7 +711,25 @@
                 state.engineInfo = st;
                 state.status = st.status || 'disconnected';
                 state.config = cfg;
-                if (cfg && cfg.username && cfg.hasPassword) state.authMode = 'login';
+                if (cfg && cfg.username && cfg.hasPassword) {
+                    state.authMode = 'login';
+                    if (!autoLoginTried && state.status === 'disconnected') {
+                        autoLoginTried = true;
+                        state.status = 'connecting';
+                        api('/api/connect', { method: 'POST' })
+                            .then(newSt => {
+                                if (newSt && newSt.status) {
+                                    state.engineInfo = newSt;
+                                    state.status = newSt.status;
+                                }
+                                render();
+                            })
+                            .catch(() => {
+                                state.status = 'disconnected';
+                                render();
+                            });
+                    }
+                }
                 state.downloads = dls.downloads || [];
                 state.uploads = ups.uploads || [];
                 state.library = lib.items || [];

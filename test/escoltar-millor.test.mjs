@@ -143,13 +143,16 @@ test('los textos de −15 y +30 están en los diez idiomas', () => {
   assert.equal(textos('endavant'), 10);
 });
 
-test('móvil en vertical: los botones secundarios bajan a una segunda fila y el título tiene sitio', () => {
+test('móvil en vertical: los botones secundarios viven bajo las banderas y el título tiene sitio', () => {
   const i = html.indexOf('@media (max-width: 520px)');
   assert.ok(i > 0, 'falta el bloque del móvil en vertical');
   const b = html.slice(i, html.indexOf('\n        }\n', i));
   assert.match(b, /#player-bar\s*\{[^}]*flex-wrap:\s*wrap/);
   assert.match(b, /#player-controls,\s*#player-controls > \.flex\s*\{\s*display:\s*contents/);
   assert.match(b, /#player-bar::after\s*\{[^}]*flex-basis:\s*100%/);
+  const hu = html.indexOf('id="header-utils"');
+  assert.ok(hu > 0, 'falta #header-utils bajo las banderas');
+  const utilsBlock = html.slice(hu, html.indexOf('</div>', hu));
   for (const id of ['btn-pantalla', 'btn-altaveus', 'btn-velocitat', 'btn-dormir', 'btn-copy-link'])
-    assert.match(b, new RegExp(`#${id}[,\\s]`), `${id} tiene que bajar a la segunda fila`);
+    assert.ok(utilsBlock.includes(`id="${id}"`), `${id} tiene que estar en #header-utils`);
 });
