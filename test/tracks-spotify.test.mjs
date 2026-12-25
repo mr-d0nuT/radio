@@ -71,3 +71,13 @@ test('findLibraryMatch reuses already downloaded tracks without re-searching', (
     assert.equal(Tracks.findLibraryMatch(lib, { title: 'More & More', artist: 'Spoiled and Zigo' }).id, 'bbb');
     assert.equal(Tracks.findLibraryMatch(lib, { title: 'Nonexistent Song', artist: 'Nobody' }), null);
 });
+
+test('pickFreshCandidate skips failed/unshared users across result groups', () => {
+    const groups = [
+        { best: { username: 'bad1' }, peers: [{ username: 'bad1' }, { username: 'bad2' }] },
+        { best: { username: 'hero' }, peers: [{ username: 'hero', slotFree: true }] },
+    ];
+    const picked = Tracks.pickFreshCandidate(groups, new Set(['bad1', 'bad2']));
+    assert.equal(picked.best.username, 'hero');
+    assert.equal(Tracks.pickFreshCandidate(groups, new Set(['bad1', 'bad2', 'hero'])), null);
+});

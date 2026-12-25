@@ -118,6 +118,7 @@
         ca: {
             tab: 'Tracks', searchPh: 'Cerca cançó o enganxa un link de Spotify…',
             spPlayOrder: '▶ En ordre', spPlayShuffle: '🔀 Aleatori',
+            spDownloadAll: '⬇ Baixar llista', spDownloadingAll: 'Baixant llista…',
             spNext: 'Següent', spStop: 'Aturar', spEmpty: 'Enganxa un link de playlist o àlbum públic de Spotify a la cerca.',
             spLoading: 'Llegint playlist de Spotify…', spQueue: 'Cua',
             searchBtn: 'Cercar', subSearch: 'Cerca', subTransfers: 'Descàrregues',
@@ -157,6 +158,7 @@
         es: {
             tab: 'Tracks', searchPh: 'Busca canción o pega un link de Spotify…',
             spPlayOrder: '▶ En orden', spPlayShuffle: '🔀 Aleatorio',
+            spDownloadAll: '⬇ Bajar lista', spDownloadingAll: 'Bajando lista…',
             spNext: 'Siguiente', spStop: 'Parar', spEmpty: 'Pega un link de playlist o álbum público de Spotify en la búsqueda.',
             spLoading: 'Leyendo playlist de Spotify…', spQueue: 'Cola',
             searchBtn: 'Buscar', subSearch: 'Buscar', subTransfers: 'Transferencias',
@@ -196,6 +198,7 @@
         en: {
             tab: 'Tracks', searchPh: 'Search track or paste a Spotify link…',
             spPlayOrder: '▶ In order', spPlayShuffle: '🔀 Shuffle',
+            spDownloadAll: '⬇ Grab all', spDownloadingAll: 'Grabbing all…',
             spNext: 'Next', spStop: 'Stop', spEmpty: 'Paste a public Spotify playlist or album link in search.',
             spLoading: 'Loading Spotify playlist…', spQueue: 'Queue',
             searchBtn: 'Search', subSearch: 'Search', subTransfers: 'Transfers',
@@ -270,6 +273,22 @@
         return null;
     }
 
+    /**
+     * Picks the best untried peer from search result groups, skipping users that
+     * already failed or stopped sharing this track.
+     */
+    function pickFreshCandidate(groups, excludedUsers = new Set()) {
+        if (!Array.isArray(groups)) return null;
+        for (const g of groups) {
+            const peers = Array.isArray(g.peers) && g.peers.length > 0 ? g.peers : (g.best ? [g.best] : []);
+            const untried = peers.filter(p => p && p.username && !excludedUsers.has(p.username));
+            if (untried.length > 0) {
+                return { best: untried[0], peers: untried };
+            }
+        }
+        return null;
+    }
+
     function tr(lang) {
         return TRACKS_I18N[lang] || TRACKS_I18N.en;
     }
@@ -337,6 +356,7 @@
             wishlist: [],
             browse: null, // { username, dirs, info }
             playlist: null,
+            bulkDownloading: false,
             queue: { active: false, shuffle: false, order: [], cursor: -1, currentDlId: null, runId: 0 },
             error: '',
         };
@@ -538,11 +558,37 @@
                                 if (state.queue.active) prefetchAhead(state.queue.cursor, state.queue.runId);
                             } else if (data.state === 'failed' || data.state === 'cancelled') {
                                 trk.speed = 0;
-                                trk.status = 'missing';
-                                if (state.queue.active && state.queue.currentDlId === data.id) {
-                                    playQueueAt(state.queue.cursor + 1);
-                                } else if (state.queue.active) {
-                                    prefetchAhead(state.queue.cursor, state.queue.runId);
+                                if (!trk.failedUsers) trk.failedUsers = new Set();
+                                if (data.username) trk.failedUsers.add(data.username);
+                                // Auto re-search a brand-new peer before ever giving up!
+                                if (data.state === 'failed' && (trk.reSearches || 0) < 2) {
+                                    trk.dlId = null;
+                                    trk.reSearches = (trk.reSearches || 0) + 1;
+                                    const wasCurrent = state.queue.active && state.queue.currentDlId === data.id;
+                                    const idx = state.playlist.tracks.indexOf(trk);
+                                    const runId = state.queue.runId;
+                                    notify('🔄 ' + trk.title + ' (buscando otra fuente…)');
+                                    resolvePlaylistTrack(idx, runId, true).then(newDl => {
+                                        if (runId !== state.queue.runId) return;
+                                        if (newDl && wasCurrent) {
+                                            state.queue.currentDlId = newDl.id;
+                                            trk.status = 'playing';
+                                            if (!newDl.state || newDl.state === 'completed' || (newDl.downloaded || 0) >= STREAM_START_BYTES) playItem(newDl);
+                                            else pendingAutoPlay.add(newDl.id);
+                                            render();
+                                        } else if (!newDl && wasCurrent) {
+                                            playQueueAt(state.queue.cursor + 1);
+                                        }
+                                    }).catch(() => {
+                                        if (wasCurrent) playQueueAt(state.queue.cursor + 1);
+                                    });
+                                } else {
+                                    trk.status = 'missing';
+                                    if (state.queue.active && state.queue.currentDlId === data.id) {
+                                        playQueueAt(state.queue.cursor + 1);
+                                    } else if (state.queue.active) {
+                                        prefetchAhead(state.queue.cursor, state.queue.runId);
+                                    }
                                 }
                             } else if (trk.status !== 'playing') {
                                 trk.status = 'downloading';
@@ -770,60 +816,113 @@
         }
 
         const prefetchInFlight = new Set();
+        const PREFETCH_CONCURRENCY = 3;
 
         function prefetchAhead(cursor, runId) {
             const pl = state.playlist;
             const q = state.queue;
             if (!pl || !q.active || runId !== q.runId) return;
-            // Always keep the next track downloading right away; once it's ready/missing, prefetch +2 ahead!
-            for (const offset of [1, 2]) {
+            // Keep up to 3 upcoming tracks downloading simultaneously so transitions are always gapless!
+            let activeAhead = 0;
+            for (let offset = 1; offset <= 5; offset++) {
                 const c = cursor + offset;
                 if (c >= q.order.length) break;
                 const idx = q.order[c];
                 const trk = pl.tracks[idx];
                 if (!trk) continue;
-                if (trk.status === 'ready' || trk.status === 'missing') continue;
-                if (trk.status === 'searching' || trk.status === 'downloading' || prefetchInFlight.has(idx)) break;
+                if (trk.status === 'searching' || trk.status === 'downloading' || prefetchInFlight.has(idx)) {
+                    activeAhead++;
+                }
+            }
+            for (let offset = 1; offset <= 5 && activeAhead < PREFETCH_CONCURRENCY; offset++) {
+                const c = cursor + offset;
+                if (c >= q.order.length) break;
+                const idx = q.order[c];
+                const trk = pl.tracks[idx];
+                if (!trk || trk.status === 'ready' || trk.status === 'missing') continue;
+                if (trk.status === 'searching' || trk.status === 'downloading' || prefetchInFlight.has(idx)) continue;
+                activeAhead++;
                 prefetchInFlight.add(idx);
-                resolvePlaylistTrack(idx, runId)
+                resolvePlaylistTrack(idx, runId, false)
                     .catch(() => {})
-                    .finally(() => prefetchInFlight.delete(idx));
-                break;
+                    .finally(() => {
+                        prefetchInFlight.delete(idx);
+                        if (runId === state.queue.runId && state.queue.active) {
+                            prefetchAhead(state.queue.cursor, runId);
+                        }
+                    });
             }
         }
 
-        async function resolvePlaylistTrack(idx, runId) {
+        async function downloadEntirePlaylist() {
+            const pl = state.playlist;
+            if (!pl || !pl.tracks.length || state.bulkDownloading) return;
+            if (state.status !== 'connected') {
+                state.subTab = 'settings';
+                render();
+                notify(lang().loginHint);
+                return;
+            }
+            state.bulkDownloading = true;
+            const runId = state.queue.runId;
+            render();
+            notify(lang().spDownloadingAll);
+            const indices = pl.tracks.map((_, i) => i).filter(i => {
+                const t = pl.tracks[i];
+                return t.status !== 'ready' && t.status !== 'playing';
+            });
+            let nextPtr = 0;
+            const worker = async () => {
+                while (state.bulkDownloading && nextPtr < indices.length) {
+                    const idx = indices[nextPtr++];
+                    const trk = pl.tracks[idx];
+                    if (!trk || trk.status === 'ready' || trk.status === 'playing') continue;
+                    await resolvePlaylistTrack(idx, runId, false).catch(() => {});
+                }
+            };
+            try {
+                await Promise.all([worker(), worker(), worker()]);
+            } finally {
+                state.bulkDownloading = false;
+                render();
+            }
+        }
+
+        async function resolvePlaylistTrack(idx, runId, freshSearch = false) {
             const pl = state.playlist;
             if (!pl || !pl.tracks[idx]) return null;
             const trk = pl.tracks[idx];
-            // Check already downloaded library first for instant 0.01s playback
-            const libHit = trk.dlId
-                ? (state.downloads.find(d => d.id === trk.dlId) || state.library.find(l => l.id === trk.dlId))
-                : findLibraryMatch(state.library, trk);
-            if (libHit) {
-                trk.dlId = libHit.id;
-                trk.trackUuid = 'trk-' + libHit.id;
-                trk.progress = libHit.state === 'completed' || !libHit.state ? 1 : (libHit.progress || 0);
-                trk.badge = trk.badge || formatBadge({ ext: String(libHit.filename || '').split('.').pop(), bitrate: libHit.bitrate });
-                if (trk.status !== 'playing') trk.status = libHit.state === 'downloading' ? 'downloading' : 'ready';
-                render();
-                return libHit;
+            if (!trk.failedUsers) trk.failedUsers = new Set();
+
+            // Check already downloaded library first for instant 0.01s playback (unless forcing fresh source)
+            if (!freshSearch) {
+                const libHit = trk.dlId
+                    ? (state.downloads.find(d => d.id === trk.dlId && d.state !== 'failed') || state.library.find(l => l.id === trk.dlId))
+                    : findLibraryMatch(state.library, trk);
+                if (libHit) {
+                    trk.dlId = libHit.id;
+                    trk.trackUuid = 'trk-' + libHit.id;
+                    trk.progress = libHit.state === 'completed' || !libHit.state ? 1 : (libHit.progress || 0);
+                    trk.badge = trk.badge || formatBadge({ ext: String(libHit.filename || '').split('.').pop(), bitrate: libHit.bitrate });
+                    if (trk.status !== 'playing') trk.status = libHit.state === 'downloading' ? 'downloading' : 'ready';
+                    render();
+                    return libHit;
+                }
             }
             trk.status = 'searching';
             render();
             try {
                 const { token } = await api('/api/search', { method: 'POST', body: { query: trk.query } });
-                let bestGroup = null;
-                for (let attempt = 0; attempt < 6; attempt++) {
+                let picked = null;
+                const maxAttempts = freshSearch ? 8 : 6;
+                for (let attempt = 0; attempt < maxAttempts; attempt++) {
                     await new Promise(r => setTimeout(r, 1100));
-                    if (runId !== state.queue.runId) return null;
-                    const res = await api('/api/search/' + token + '?limit=8');
-                    if (res.groups && res.groups.length > 0) {
-                        bestGroup = res.groups[0];
-                        if (bestGroup.best && bestGroup.best.slotFree && attempt >= 1) break;
-                    }
+                    if (runId !== state.queue.runId && !state.bulkDownloading) return null;
+                    const res = await api('/api/search/' + token + '?limit=12');
+                    picked = pickFreshCandidate(res.groups, trk.failedUsers);
+                    if (picked && picked.best && picked.best.slotFree && attempt >= 1) break;
                 }
-                if (!bestGroup || !bestGroup.best) {
+                if (!picked || !picked.best) {
                     trk.status = 'missing';
                     render();
                     return null;
@@ -831,18 +930,18 @@
                 const dl = await api('/api/downloads', {
                     method: 'POST',
                     body: {
-                        username: bestGroup.best.username,
-                        filename: bestGroup.best.filename,
-                        size: bestGroup.best.size,
-                        bitrate: bestGroup.best.bitrate,
-                        duration: bestGroup.best.duration || trk.duration || 0,
-                        fallbacks: bestGroup.peers || [],
+                        username: picked.best.username,
+                        filename: picked.best.filename,
+                        size: picked.best.size,
+                        bitrate: picked.best.bitrate,
+                        duration: picked.best.duration || trk.duration || 0,
+                        fallbacks: picked.peers,
                     },
                 });
                 upsertDownload(dl);
                 trk.dlId = dl.id;
                 trk.trackUuid = 'trk-' + dl.id;
-                trk.badge = formatBadge(bestGroup.best);
+                trk.badge = formatBadge(picked.best);
                 trk.progress = dl.progress || 0;
                 trk.status = dl.state === 'completed' ? 'ready' : 'downloading';
                 render();
@@ -1247,6 +1346,7 @@
                 '<div class="flex flex-wrap gap-1.5">' +
                 '<button type="button" id="trk-sp-order" class="px-3 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold hover:brightness-110">' + esc(t.spPlayOrder) + '</button>' +
                 '<button type="button" id="trk-sp-shuffle" class="px-3 py-1.5 rounded-lg bg-emerald-400 text-black text-xs font-bold hover:brightness-110">' + esc(t.spPlayShuffle) + '</button>' +
+                '<button type="button" id="trk-sp-all" class="px-3 py-1.5 rounded-lg bg-sky-400/90 text-black text-xs font-bold hover:brightness-110">' + esc(state.bulkDownloading ? t.spDownloadingAll : t.spDownloadAll) + '</button>' +
                 (q.active ? '<button type="button" id="trk-sp-prev" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-white text-xs font-semibold hover:bg-white/20">⏮</button>' +
                     '<button type="button" id="trk-sp-next" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-white text-xs font-semibold hover:bg-white/20">⏭ ' + esc(t.spNext) + '</button>' +
                     '<button type="button" id="trk-sp-stop" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-white/70 text-xs hover:bg-rose-500/30">⏹</button>' : '') +
@@ -1334,6 +1434,8 @@
             if (spOrder) spOrder.onclick = () => startPlaylistQueue(false);
             const spShuffle = container.querySelector('#trk-sp-shuffle');
             if (spShuffle) spShuffle.onclick = () => startPlaylistQueue(true);
+            const spAll = container.querySelector('#trk-sp-all');
+            if (spAll) spAll.onclick = () => downloadEntirePlaylist();
             const spPrev = container.querySelector('#trk-sp-prev');
             if (spPrev) spPrev.onclick = () => playQueueAt(Math.max(0, state.queue.cursor - 1));
             const spNext = container.querySelector('#trk-sp-next');
@@ -1615,6 +1717,7 @@
         isSpotifyInput,
         buildQueueOrder,
         findLibraryMatch,
+        pickFreshCandidate,
         fmtSize,
         fmtSpeed,
         fmtDur,
