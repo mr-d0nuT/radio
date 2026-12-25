@@ -116,7 +116,10 @@
 
     const TRACKS_I18N = {
         ca: {
-            tab: 'Tracks', searchPh: 'Cerca artista, cançó o àlbum a Soulseek…',
+            tab: 'Tracks', searchPh: 'Cerca cançó o enganxa un link de Spotify…',
+            spPlayOrder: '▶ En ordre', spPlayShuffle: '🔀 Aleatori',
+            spNext: 'Següent', spStop: 'Aturar', spEmpty: 'Enganxa un link de playlist o àlbum públic de Spotify a la cerca.',
+            spLoading: 'Llegint playlist de Spotify…', spQueue: 'Cua',
             searchBtn: 'Cercar', subSearch: 'Cerca', subTransfers: 'Descàrregues',
             subLibrary: 'Biblioteca', subCommunity: 'Comunitat', subSettings: 'Ajustos',
             all: 'Tot', lossless: 'FLAC', freeSlot: 'Slot lliure', peers: 'fonts',
@@ -152,7 +155,10 @@
             queued: 'A la cua', downloading: 'Baixant', completed: 'Completat', failed: 'Error', cancelled: 'Cancel·lat',
         },
         es: {
-            tab: 'Tracks', searchPh: 'Busca artista, canción o álbum en Soulseek…',
+            tab: 'Tracks', searchPh: 'Busca canción o pega un link de Spotify…',
+            spPlayOrder: '▶ En orden', spPlayShuffle: '🔀 Aleatorio',
+            spNext: 'Siguiente', spStop: 'Parar', spEmpty: 'Pega un link de playlist o álbum público de Spotify en la búsqueda.',
+            spLoading: 'Leyendo playlist de Spotify…', spQueue: 'Cola',
             searchBtn: 'Buscar', subSearch: 'Buscar', subTransfers: 'Transferencias',
             subLibrary: 'Biblioteca', subCommunity: 'Comunidad', subSettings: 'Ajustes',
             all: 'Todo', lossless: 'FLAC', freeSlot: 'Slot libre', peers: 'fuentes',
@@ -188,7 +194,10 @@
             queued: 'En cola', downloading: 'Descargando', completed: 'Completado', failed: 'Error', cancelled: 'Cancelado',
         },
         en: {
-            tab: 'Tracks', searchPh: 'Search artist, track or album on Soulseek…',
+            tab: 'Tracks', searchPh: 'Search track or paste a Spotify link…',
+            spPlayOrder: '▶ In order', spPlayShuffle: '🔀 Shuffle',
+            spNext: 'Next', spStop: 'Stop', spEmpty: 'Paste a public Spotify playlist or album link in search.',
+            spLoading: 'Loading Spotify playlist…', spQueue: 'Queue',
             searchBtn: 'Search', subSearch: 'Search', subTransfers: 'Transfers',
             subLibrary: 'Library', subCommunity: 'Community', subSettings: 'Settings',
             all: 'All', lossless: 'FLAC', freeSlot: 'Free slot', peers: 'peers',
@@ -224,6 +233,27 @@
             queued: 'Queued', downloading: 'Downloading', completed: 'Completed', failed: 'Failed', cancelled: 'Cancelled',
         },
     };
+
+    function isSpotifyInput(raw) {
+        const s = String(raw || '').trim();
+        return /^spotify:(playlist|album):[A-Za-z0-9]{15,32}$/i.test(s)
+            || /^https?:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}(?:-[a-z]{2})?\/)?(?:embed\/)?(playlist|album)\/[A-Za-z0-9]{15,32}/i.test(s);
+    }
+
+    /** Fisher-Yates shuffle returning a new index order array [0..n-1]. */
+    function buildQueueOrder(length, shuffle, rng = Math.random) {
+        const n = Math.max(0, Math.floor(Number(length) || 0));
+        const arr = [];
+        for (let i = 0; i < n; i++) arr.push(i);
+        if (!shuffle) return arr;
+        for (let i = n - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            const tmp = arr[i];
+            arr[i] = arr[j];
+            arr[j] = tmp;
+        }
+        return arr;
+    }
 
     function tr(lang) {
         return TRACKS_I18N[lang] || TRACKS_I18N.en;
@@ -289,6 +319,8 @@
             friends: [],
             wishlist: [],
             browse: null, // { username, dirs, info }
+            playlist: null, // { name, cover, type, tracks: [{ title, artist, duration, query, status, dlId, trackUuid }] }
+            queue: { active: false, shuffle: false, order: [], cursor: -1, currentDlId: null, runId: 0 },
             error: '',
         };
 
@@ -372,6 +404,7 @@
             if (route === '/api/wishlist' && method === 'GET') return native.wishlist();
             if (route === '/api/wishlist' && method === 'POST') return native.addWishlist(body);
             if (route === '/api/wishlist' && method === 'DELETE') return native.removeWishlist(body);
+            if (route === '/api/spotify/parse' && method === 'POST') return native.spotifyParse(body);
             throw new Error('Unsupported native route: ' + route);
         }
 
@@ -617,10 +650,166 @@
                 '</span>';
         }
 
+        // ---------- Spotify Playlist Queue Engine ----------
+
+        async function importSpotify(url) {
+            state.playlist = { loading: true, name: '', cover: '', tracks: [], error: '' };
+            state.subTab = 'spotify';
+            render();
+            try {
+                const data = await api('/api/spotify/parse', { method: 'POST', body: { url } });
+                state.playlist = {
+                    loading: false,
+                    name: data.name || 'Spotify Playlist',
+                    cover: data.cover || '',
+                    type: data.type || 'playlist',
+                    error: '',
+                    tracks: (data.tracks || []).map(tr => ({
+                        ...tr,
+                        status: 'pending', // pending | searching | downloading | playing | ready | missing
+                        dlId: null,
+                        trackUuid: null,
+                    })),
+                };
+                state.queue = { active: false, shuffle: false, order: [], cursor: -1, currentDlId: null, runId: state.queue.runId + 1 };
+            } catch (e) {
+                state.playlist = { loading: false, name: '', cover: '', tracks: [], error: e.message || String(e) };
+            }
+            render();
+        }
+
+        async function resolvePlaylistTrack(idx, runId) {
+            const pl = state.playlist;
+            if (!pl || !pl.tracks[idx]) return null;
+            const trk = pl.tracks[idx];
+            if (trk.dlId) {
+                const existing = state.downloads.find(d => d.id === trk.dlId) || state.library.find(l => l.id === trk.dlId);
+                if (existing) return existing;
+            }
+            trk.status = 'searching';
+            render();
+            try {
+                const { token } = await api('/api/search', { method: 'POST', body: { query: trk.query } });
+                let bestGroup = null;
+                for (let attempt = 0; attempt < 6; attempt++) {
+                    await new Promise(r => setTimeout(r, 1200));
+                    if (runId !== state.queue.runId) return null;
+                    const res = await api('/api/search/' + token + '?limit=8');
+                    if (res.groups && res.groups.length > 0) {
+                        bestGroup = res.groups[0];
+                        if (bestGroup.best && bestGroup.best.slotFree && attempt >= 1) break;
+                    }
+                }
+                if (!bestGroup || !bestGroup.best) {
+                    trk.status = 'missing';
+                    render();
+                    return null;
+                }
+                const dl = await api('/api/downloads', {
+                    method: 'POST',
+                    body: {
+                        username: bestGroup.best.username,
+                        filename: bestGroup.best.filename,
+                        size: bestGroup.best.size,
+                        bitrate: bestGroup.best.bitrate,
+                        duration: bestGroup.best.duration || trk.duration || 0,
+                        fallbacks: bestGroup.peers || [],
+                    },
+                });
+                upsertDownload(dl);
+                trk.dlId = dl.id;
+                trk.trackUuid = 'trk-' + dl.id;
+                trk.status = dl.state === 'completed' ? 'ready' : 'downloading';
+                render();
+                return dl;
+            } catch {
+                trk.status = 'missing';
+                render();
+                return null;
+            }
+        }
+
+        async function playQueueAt(cursor) {
+            const pl = state.playlist;
+            if (!pl || !pl.tracks.length) return;
+            const q = state.queue;
+            if (cursor < 0 || cursor >= q.order.length) {
+                q.active = false;
+                render();
+                return;
+            }
+            const runId = q.runId;
+            q.active = true;
+            q.cursor = cursor;
+            const idx = q.order[cursor];
+            const trk = pl.tracks[idx];
+            notify('🔍 ' + trk.query);
+            const dl = await resolvePlaylistTrack(idx, runId);
+            if (runId !== state.queue.runId) return;
+            if (!dl) {
+                if (cursor + 1 < q.order.length) playQueueAt(cursor + 1);
+                else { q.active = false; render(); }
+                return;
+            }
+            q.currentDlId = dl.id;
+            trk.status = 'playing';
+            if (dl.state === 'completed' || (dl.downloaded || 0) >= STREAM_START_BYTES) {
+                playItem(dl);
+            } else {
+                pendingAutoPlay.add(dl.id);
+                notify('⏳ ' + trk.title + '…');
+            }
+            render();
+            if (cursor + 1 < q.order.length) {
+                const nextIdx = q.order[cursor + 1];
+                setTimeout(() => {
+                    if (runId === state.queue.runId && state.queue.cursor === cursor) {
+                        resolvePlaylistTrack(nextIdx, runId).catch(() => {});
+                    }
+                }, 4000);
+            }
+        }
+
+        function startPlaylistQueue(shuffle, startIndex = -1) {
+            const pl = state.playlist;
+            if (!pl || !pl.tracks.length) return;
+            if (state.status !== 'connected') {
+                state.subTab = 'settings';
+                render();
+                notify(lang().loginHint);
+                return;
+            }
+            const order = buildQueueOrder(pl.tracks.length, shuffle);
+            let cursor = 0;
+            if (startIndex >= 0 && !shuffle) cursor = startIndex;
+            else if (startIndex >= 0 && shuffle) {
+                const pos = order.indexOf(startIndex);
+                if (pos > 0) { order.splice(pos, 1); order.unshift(startIndex); }
+            }
+            state.queue = { active: true, shuffle, order, cursor: 0, currentDlId: null, runId: state.queue.runId + 1 };
+            playQueueAt(cursor);
+        }
+
+        function onTrackEnded(station) {
+            if (!state.queue.active || !station || !station.stationuuid) return false;
+            if (!String(station.stationuuid).startsWith('trk-')) return false;
+            const dlId = String(station.stationuuid).slice(4);
+            if (state.queue.currentDlId && dlId !== state.queue.currentDlId) return false;
+            const nextCursor = state.queue.cursor + 1;
+            if (nextCursor < state.queue.order.length) {
+                playQueueAt(nextCursor);
+                return true;
+            }
+            state.queue.active = false;
+            render();
+            return false;
+        }
+
         function renderSubNav(t) {
             const dlCount = state.downloads.filter(d => d.state === 'downloading' || d.state === 'connecting' || d.state === 'queued').length;
             const tabs = [
                 ['search', t.subSearch],
+                ['spotify', 'Spotify' + (state.playlist && state.playlist.tracks.length ? ' (' + state.playlist.tracks.length + ')' : '')],
                 ['transfers', t.subTransfers + (dlCount ? ' (' + dlCount + ')' : '')],
                 ['library', t.subLibrary + (state.library.length ? ' (' + state.library.length + ')' : '')],
                 ['community', t.subCommunity],
@@ -899,11 +1088,60 @@
                 '</div></div></details>') + '</form>';
         }
 
+        function renderSpotify(t) {
+            const pl = state.playlist;
+            let html = '<form id="trk-sp-form" class="flex gap-2 mb-3">' +
+                '<input id="trk-sp-url" type="text" placeholder="https://open.spotify.com/playlist/..." class="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:border-emerald-400/60">' +
+                '<button type="submit" class="px-4 py-2 rounded-lg bg-emerald-400 text-black text-sm font-bold hover:brightness-110 shrink-0">Importar</button>' +
+                '</form>';
+
+            if (!pl) {
+                return html + '<p class="text-xs text-white/45 py-8 text-center">' + esc(t.spEmpty) + '</p>';
+            }
+            if (pl.loading) {
+                return html + '<p class="text-xs text-emerald-300 py-8 text-center">' + esc(t.spLoading) + '</p>';
+            }
+            if (pl.error) {
+                return html + '<div class="rounded-xl bg-rose-500/15 border border-rose-500/40 p-3 text-xs text-rose-200">' + esc(pl.error) + '</div>';
+            }
+
+            const q = state.queue;
+            const iconOf = st => st === 'playing' ? '▶' : st === 'searching' ? '🔍' : st === 'downloading' ? '↓' : st === 'ready' ? '✓' : st === 'missing' ? '✗' : '·';
+            html += '<div class="rounded-xl bg-white/[0.04] border border-emerald-400/25 p-3 mb-3 flex flex-wrap items-center gap-3">' +
+                (pl.cover ? '<img src="' + esc(pl.cover) + '" alt="" class="w-14 h-14 rounded-lg object-cover shrink-0 bg-black/40">' : '') +
+                '<div class="min-w-0 flex-1">' +
+                '<div class="text-sm font-bold text-white truncate">' + esc(pl.name) + '</div>' +
+                '<div class="text-[11px] text-white/50">' + pl.tracks.length + ' tracks' +
+                (q.active ? ' · ' + esc(t.spQueue) + ' ' + (q.cursor + 1) + '/' + q.order.length + (q.shuffle ? ' 🔀' : '') : '') +
+                '</div></div>' +
+                '<div class="flex flex-wrap gap-1.5">' +
+                '<button type="button" id="trk-sp-order" class="px-3 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold hover:brightness-110">' + esc(t.spPlayOrder) + '</button>' +
+                '<button type="button" id="trk-sp-shuffle" class="px-3 py-1.5 rounded-lg bg-emerald-400 text-black text-xs font-bold hover:brightness-110">' + esc(t.spPlayShuffle) + '</button>' +
+                (q.active ? '<button type="button" id="trk-sp-next" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-white text-xs font-semibold hover:bg-white/20">⏭ ' + esc(t.spNext) + '</button>' +
+                    '<button type="button" id="trk-sp-stop" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-white/70 text-xs hover:bg-rose-500/30">⏹</button>' : '') +
+                '</div></div>';
+
+            html += '<div class="flex flex-col gap-1.5">';
+            pl.tracks.forEach((tr, i) => {
+                const isCurr = q.active && q.order[q.cursor] === i;
+                html += '<div class="rounded-lg px-3 py-2 flex items-center gap-2.5 text-xs ' +
+                    (isCurr ? 'bg-[#ffd600]/15 border border-[#ffd600]/40' : 'bg-white/[0.03] border border-white/5 hover:border-white/15') + '">' +
+                    '<span class="w-5 text-center shrink-0 ' + (isCurr ? 'text-[#ffd600]' : 'text-white/40') + '">' + iconOf(tr.status) + '</span>' +
+                    '<div class="min-w-0 flex-1">' +
+                    '<div class="text-white font-medium truncate">' + esc(tr.title) + '</div>' +
+                    '<div class="text-[11px] text-white/45 truncate">' + esc(tr.artist) + (tr.duration ? ' · ' + esc(fmtDur(tr.duration)) : '') + '</div></div>' +
+                    '<button type="button" data-trk-sp-play="' + i + '" class="px-2.5 py-1 rounded-md bg-white/10 hover:bg-[#ffd600] hover:text-black text-white text-[11px] font-bold shrink-0">▶</button>' +
+                    '</div>';
+            });
+            return html + '</div>';
+        }
+
         function render() {
             if (!container) return;
             const t = lang();
             let body = '';
             if (state.subTab === 'search') body = renderSearch(t);
+            else if (state.subTab === 'spotify') body = renderSpotify(t);
             else if (state.subTab === 'transfers') body = renderTransfers(t);
             else if (state.subTab === 'library') body = renderLibrary(t);
             else if (state.subTab === 'browse') body = renderBrowse(t);
@@ -928,6 +1166,10 @@
                 ev.preventDefault();
                 const q = container.querySelector('#trk-q').value.trim();
                 if (!q) return;
+                if (isSpotifyInput(q)) {
+                    await importSpotify(q);
+                    return;
+                }
                 state.searchQuery = q;
                 state.searchGroups = [];
                 state.totalRaw = 0;
@@ -938,6 +1180,28 @@
                     setTimeout(loadSearchResults, 1200);
                 } catch (e) { notify(e.message); }
             };
+
+            const spf = container.querySelector('#trk-sp-form');
+            if (spf) spf.onsubmit = async ev => {
+                ev.preventDefault();
+                const u = container.querySelector('#trk-sp-url').value.trim();
+                if (u) await importSpotify(u);
+            };
+            const spOrder = container.querySelector('#trk-sp-order');
+            if (spOrder) spOrder.onclick = () => startPlaylistQueue(false);
+            const spShuffle = container.querySelector('#trk-sp-shuffle');
+            if (spShuffle) spShuffle.onclick = () => startPlaylistQueue(true);
+            const spNext = container.querySelector('#trk-sp-next');
+            if (spNext) spNext.onclick = () => playQueueAt(state.queue.cursor + 1);
+            const spStop = container.querySelector('#trk-sp-stop');
+            if (spStop) spStop.onclick = () => {
+                state.queue.active = false;
+                state.queue.runId++;
+                render();
+            };
+            container.querySelectorAll('[data-trk-sp-play]').forEach(btn => {
+                btn.onclick = () => startPlaylistQueue(false, Number(btn.dataset.trkSpPlay));
+            });
 
             container.querySelectorAll('[data-trk-fmt]').forEach(btn => {
                 btn.onclick = () => {
@@ -1181,7 +1445,7 @@
             loadAll();
         }
 
-        return { mount, render, loadAll };
+        return { mount, render, loadAll, onTrackEnded };
     }
 
     const Tracks = {
@@ -1192,6 +1456,8 @@
         extractPairingParams,
         validateAuthForm,
         friendlyAuthError,
+        isSpotifyInput,
+        buildQueueOrder,
         fmtSize,
         fmtSpeed,
         fmtDur,

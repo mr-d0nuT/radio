@@ -13,13 +13,19 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Native Soulseek P2P plugin for Capacitor Android.
@@ -610,5 +616,97 @@ public class TracksPlugin extends Plugin {
         engine.removeWishlist(call.getString("query", ""));
         savePrefs();
         wishlist(call);
+    }
+
+    // ---------- Spotify public playlist / album parser ----------
+
+    private static final Pattern SPOTIFY_URI = Pattern.compile("^spotify:(playlist|album):([A-Za-z0-9]{15,32})$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SPOTIFY_URL = Pattern.compile("^https?://open\\.spotify\\.com/(?:intl-[a-z]{2}(?:-[a-z]{2})?/)?(?:embed/)?(playlist|album)/([A-Za-z0-9]{15,32})", Pattern.CASE_INSENSITIVE);
+    private static final Pattern NEXT_DATA = Pattern.compile("<script\\s+id=\"__NEXT_DATA__\"\\s+type=\"application/json\">([\\s\\S]*?)</script>", Pattern.CASE_INSENSITIVE);
+
+    @PluginMethod
+    public void spotifyParse(PluginCall call) {
+        String raw = call.getString("url", "").trim();
+        Matcher m = SPOTIFY_URI.matcher(raw);
+        if (!m.find()) {
+            m = SPOTIFY_URL.matcher(raw);
+            if (!m.find()) {
+                call.reject("Enlace de Spotify no válido");
+                return;
+            }
+        }
+        String type = m.group(1).toLowerCase();
+        String id = m.group(2);
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                URL u = new URL("https://open.spotify.com/embed/" + type + "/" + id);
+                conn = (HttpURLConnection) u.openConnection();
+                conn.setConnectTimeout(10_000);
+                conn.setReadTimeout(12_000);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36");
+                int code = conn.getResponseCode();
+                if (code != 200) {
+                    call.reject("Spotify devolvió HTTP " + code);
+                    return;
+                }
+                InputStream in = conn.getInputStream();
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) != -1) bos.write(buf, 0, n);
+                String html = bos.toString(StandardCharsets.UTF_8.name());
+                Matcher dm = NEXT_DATA.matcher(html);
+                if (!dm.find()) {
+                    call.reject("No se pudo leer la lista de Spotify");
+                    return;
+                }
+                JSONObject root = new JSONObject(dm.group(1));
+                JSONObject entity = root.getJSONObject("props").getJSONObject("pageProps")
+                        .getJSONObject("state").getJSONObject("data").getJSONObject("entity");
+                String name = entity.optString("name", entity.optString("title", "Spotify Playlist")).replace('\u00a0', ' ').trim();
+                String cover = "";
+                JSONObject vi = entity.optJSONObject("visualIdentity");
+                if (vi != null) {
+                    JSONArray imgs = vi.optJSONArray("image");
+                    if (imgs != null && imgs.length() > 0) cover = imgs.getJSONObject(0).optString("url", "");
+                }
+                JSONArray tl = entity.optJSONArray("trackList");
+                JSArray tracks = new JSArray();
+                if (tl != null) {
+                    for (int i = 0; i < tl.length(); i++) {
+                        JSONObject item = tl.getJSONObject(i);
+                        String title = item.optString("title", item.optString("name", "")).replace('\u00a0', ' ').trim();
+                        String artist = item.optString("subtitle", "").replace('\u00a0', ' ').trim();
+                        long durMs = item.optLong("duration", 0);
+                        if (title.isEmpty()) continue;
+                        String firstArtist = artist.split(",")[0].trim();
+                        String q = (firstArtist + " " + title).trim();
+                        JSObject t = new JSObject();
+                        t.put("title", title);
+                        t.put("artist", artist);
+                        t.put("durationMs", durMs);
+                        t.put("duration", durMs > 0 ? Math.round(durMs / 1000f) : 0);
+                        t.put("query", q);
+                        tracks.put(t);
+                    }
+                }
+                if (tracks.length() == 0) {
+                    call.reject("La lista está vacía o no es pública");
+                    return;
+                }
+                JSObject out = new JSObject();
+                out.put("type", type);
+                out.put("name", name);
+                out.put("cover", cover);
+                out.put("total", tracks.length());
+                out.put("tracks", tracks);
+                call.resolve(out);
+            } catch (Exception e) {
+                call.reject(e.getMessage() == null ? "Error leyendo Spotify" : e.getMessage());
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }).start();
     }
 }

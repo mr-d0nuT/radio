@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { WsHub } from './ws.mjs';
+import { fetchSpotifyList } from './spotify.mjs';
 
 function timingSafeEqualStr(a, b) {
     const ba = Buffer.from(String(a || ''), 'utf8');
@@ -241,6 +242,13 @@ export function createTracksServer({ engine, store, staticDir = null }) {
                     store.saveConfig({ sharedDirs: next });
                     const stats = engine.rescanShares();
                     return sendJson(res, 200, { ...stats, sharedDirs: next });
+                }
+
+                // Spotify public playlist / album importer
+                if (pathname === '/api/spotify/parse' && req.method === 'POST') {
+                    const body = await readJsonBody(req);
+                    const list = await fetchSpotifyList(body.url);
+                    return sendJson(res, 200, list);
                 }
 
                 // Search

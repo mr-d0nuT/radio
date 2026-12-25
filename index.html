@@ -7114,6 +7114,8 @@
         el.addEventListener('ended', () => {
             // Una emissora en directe no s'acaba: és el servidor que ha tallat.
             if (el === audio && reconnecta('final')) return;
+            // Si sona una cua de Tracks (playlist de Spotify), passa al següent tema.
+            if (tracksUI && tracksUI.onTrackEnded && tracksUI.onTrackEnded(currentStation)) return;
             // S'ha acabat: ja no hi ha res per recordar.
             if (currentStation && currentStation.episodi) {
                 delete onAnava[clauEpisodi(currentStation.url_resolved)];
