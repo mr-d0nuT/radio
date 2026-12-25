@@ -371,12 +371,20 @@
             50%      { box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 5px 14px rgba(0,0,0,.32), 0 0 18px rgba(52,211,153,.58); }
         }
         #tracks-queue-controls {
+            display: inline-flex; align-items: center; gap: 6px;
             animation: qBarIn .3s cubic-bezier(.34,1.4,.64,1);
         }
+        #tracks-queue-controls.hidden { display: none !important; }
         @keyframes qBarIn {
-            from { opacity: 0; transform: translateY(6px) scale(.94); }
+            from { opacity: 0; transform: translateY(4px) scale(.95); }
             to   { opacity: 1; transform: none; }
         }
+        /* Quan hi ha cua activa a escriptori, compactem lleument la separació per encaixar tot net en una sola fila */
+        #player-bar.amb-cua #player-controls > .flex { gap: 0.65rem; }
+        #player-bar.amb-cua #player-info { width: 28%; }
+        #player-bar.amb-cua #player-volume { width: auto; }
+        #player-bar.amb-cua .btn-q-glass { width: 32px; height: 32px; border-radius: 10px; }
+        #player-bar.amb-cua .btn-q-glass svg { width: 14px; height: 14px; }
         @media (prefers-reduced-motion: reduce) {
             .btn-q-glass, .btn-q-glass::before, #tracks-queue-controls { animation: none !important; transition: opacity .15s ease; }
         }
@@ -659,11 +667,19 @@
            (De costat el mòbil fa més de 520px i la barra continua d'una fila.) */
         @media (max-width: 520px) {
             #player-bar { flex-wrap: wrap; row-gap: 0; justify-content: space-around; }
+            #player-bar.amb-cua #player-info { width: auto; }
             #player-controls, #player-controls > .flex { display: contents; }
             #player-info { order: 0; flex: 1 1 0; }
             #btn-fav-main { order: 1; }
             #btn-play { order: 2; }
             #player-bar::after { content: ''; order: 3; flex-basis: 100%; height: 0; }
+            #tracks-queue-controls {
+                order: 5; flex: 0 0 100%; justify-content: center;
+                margin-top: 8px; padding-top: 6px;
+                border-top: 1px solid rgba(255,255,255,.07);
+                gap: 8px;
+            }
+            #player-bar.amb-cua .btn-q-glass { width: 34px; height: 34px; border-radius: 10px; }
             #btn-pantalla, #btn-altaveus, #btn-velocitat, #btn-dormir, #btn-copy-link {
                 order: 4; margin-top: 6px; padding: 6px;
             }
@@ -3329,9 +3345,11 @@
 
         function paintQueueDeck(q) {
             const bar = byId('tracks-queue-controls');
+            const pBar = byId('player-bar');
             if (!bar) return;
             const active = Boolean(q && q.active);
             bar.classList.toggle('hidden', !active);
+            if (pBar) pBar.classList.toggle('amb-cua', active);
             if (!active) return;
             const oBtn = byId('btn-q-order');
             const sBtn = byId('btn-q-shuffle');

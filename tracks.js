@@ -1522,8 +1522,8 @@
 
         function renderSpotify(t) {
             let html = '<form id="trk-sp-form" class="flex gap-2 mb-3">' +
-                '<input id="trk-sp-url" type="text" placeholder="https://open.spotify.com/playlist/..." class="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:border-emerald-400/60">' +
-                '<button type="submit" class="px-4 py-2 rounded-lg bg-emerald-400 text-black text-sm font-bold hover:brightness-110 shrink-0">Importar</button>' +
+                '<input id="trk-sp-url" type="text" placeholder="https://open.spotify.com/playlist/..." class="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:border-emerald-400/60">' +
+                '<button type="submit" class="px-3.5 py-2 rounded-lg bg-emerald-400 text-black text-sm font-bold hover:brightness-110 shrink-0">Importar</button>' +
                 '</form>';
 
             if (state.playlistLoading) {
@@ -1546,17 +1546,17 @@
                 const readyCount = pl.tracks.filter(x => x.status === 'ready' || x.status === 'playing').length;
 
                 html += '<div class="rounded-xl bg-white/[0.04] border ' + (isPlayingThis ? 'border-[#ffd600]/40' : 'border-emerald-400/20') + ' overflow-hidden">' +
-                    '<div class="p-3 flex flex-wrap items-center gap-2.5">' +
+                    '<div class="p-3 flex flex-col sm:flex-row sm:items-center gap-2.5">' +
                     '<button type="button" data-trk-pl-toggle="' + esc(pl.id) + '" class="flex items-center gap-2.5 min-w-0 flex-1 text-left group">' +
                     '<span class="text-white/50 group-hover:text-white text-xs w-4 text-center shrink-0 transition-transform">' + (pl.expanded ? '▾' : '▸') + '</span>' +
                     (pl.cover ? '<img src="' + esc(pl.cover) + '" alt="" class="w-11 h-11 rounded-lg object-cover shrink-0 bg-black/40">' : '') +
                     '<div class="min-w-0 flex-1">' +
                     '<div class="text-sm font-bold text-white truncate">' + esc(pl.name) + '</div>' +
-                    '<div class="text-[11px] text-white/50">' + pl.tracks.length + ' tracks' +
+                    '<div class="text-[11px] text-white/50 truncate">' + pl.tracks.length + ' tracks' +
                     (readyCount ? ' · <span class="text-emerald-300">' + readyCount + ' ✓</span>' : '') +
                     (isPlayingThis ? ' · <span class="text-[#ffd600]">' + esc(t.spQueue) + ' ' + (q.cursor + 1) + '/' + q.order.length + (q.shuffle ? ' 🔀' : '') + '</span>' : '') +
                     '</div></div></button>' +
-                    '<div class="flex items-center gap-1.5 shrink-0">' +
+                    '<div class="flex items-center justify-end gap-1.5 shrink-0 pl-6 sm:pl-0">' +
                     '<button type="button" data-trk-pl-order="' + esc(pl.id) + '" class="px-2.5 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold hover:brightness-110" title="' + esc(t.spPlayOrder) + '">▶</button>' +
                     '<button type="button" data-trk-pl-shuffle="' + esc(pl.id) + '" class="px-2.5 py-1.5 rounded-lg bg-emerald-400 text-black text-xs font-bold hover:brightness-110" title="' + esc(t.spPlayShuffle) + '">🔀</button>' +
                     '<button type="button" data-trk-pl-all="' + esc(pl.id) + '" class="px-2.5 py-1.5 rounded-lg bg-sky-400/90 text-black text-xs font-bold hover:brightness-110" title="' + esc(t.spDownloadAll) + '">⬇</button>' +
