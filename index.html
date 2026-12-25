@@ -666,7 +666,7 @@
            a sota la resta de botons, repartits. Tots en una fila deixaven el títol en una lletra.
            (De costat el mòbil fa més de 520px i la barra continua d'una fila.) */
         @media (max-width: 520px) {
-            #player-bar { flex-wrap: wrap; row-gap: 0; justify-content: space-around; }
+            #player-bar { flex-wrap: wrap; row-gap: 0; justify-content: space-around; height: auto; padding-top: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
             #player-bar.amb-cua #player-info { width: auto; }
             #player-controls, #player-controls > .flex { display: contents; }
             #player-info { order: 0; flex: 1 1 0; }
@@ -674,16 +674,12 @@
             #btn-play { order: 2; }
             #player-bar::after { content: ''; order: 3; flex-basis: 100%; height: 0; }
             #tracks-queue-controls {
-                order: 5; flex: 0 0 100%; justify-content: center;
-                margin-top: 8px; padding-top: 6px;
+                order: 4; flex: 0 0 100%; justify-content: center;
+                margin-top: 8px; padding-top: 7px;
                 border-top: 1px solid rgba(255,255,255,.07);
                 gap: 8px;
             }
             #player-bar.amb-cua .btn-q-glass { width: 34px; height: 34px; border-radius: 10px; }
-            #btn-pantalla, #btn-altaveus, #btn-velocitat, #btn-dormir, #btn-copy-link {
-                order: 4; margin-top: 6px; padding: 6px;
-            }
-            #btn-velocitat { padding: 2px 6px; }
         }
     </style>
 </head>
@@ -764,24 +760,40 @@
                 </div>
             </div>
 
-            <div id="flags-row" class="flex flex-wrap items-center gap-1.5 justify-end shrink-0 max-w-[206px] gap-y-1.5">
-                <button data-region="Catalunya" onclick="changeLanguage('ca', 'Catalunya')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Catalunya">
-                    <svg viewBox="0 0 900 600" class="w-full h-full object-cover"><rect width="900" height="600" fill="#fcd116"/><rect width="900" height="66.66" y="66.66" fill="#ce1126"/><rect width="900" height="66.66" y="200" fill="#ce1126"/><rect width="900" height="66.66" y="333.33" fill="#ce1126"/><rect width="900" height="66.66" y="466.66" fill="#ce1126"/></svg>
-                </button>
-                <button data-region="ES" onclick="changeLanguage('es', 'ES')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="España"><img src="https://flagcdn.com/w20/es.png" class="w-full h-full object-cover"></button>
-                <button data-region="FR" onclick="changeLanguage('fr', 'FR')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="France"><img src="https://flagcdn.com/w20/fr.png" class="w-full h-full object-cover"></button>
-                <button data-region="IT" onclick="changeLanguage('it', 'IT')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Italia"><img src="https://flagcdn.com/w20/it.png" class="w-full h-full object-cover"></button>
-                <button data-region="DE" onclick="changeLanguage('de', 'DE')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Deutschland"><img src="https://flagcdn.com/w20/de.png" class="w-full h-full object-cover"></button>
-                <button data-region="CN" onclick="changeLanguage('zh', 'CN')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="China"><img src="https://flagcdn.com/w20/cn.png" class="w-full h-full object-cover"></button>
-                <button data-region="JP" onclick="changeLanguage('ja', 'JP')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Japan"><img src="https://flagcdn.com/w20/jp.png" class="w-full h-full object-cover"></button>
-                <button data-region="MA" onclick="changeLanguage('ar', 'MA')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Morocco"><img src="https://flagcdn.com/w20/ma.png" class="w-full h-full object-cover"></button>
-                <button data-region="GB" onclick="changeLanguage('en', 'GB')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="United Kingdom"><img src="https://flagcdn.com/w20/gb.png" class="w-full h-full object-cover"></button>
-                <button data-region="US" onclick="changeLanguage('en', 'US')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="United States"><img src="https://flagcdn.com/w20/us.png" class="w-full h-full object-cover"></button>
-                <button data-region="PT" onclick="changeLanguage('pt', 'PT')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Portugal"><img src="https://flagcdn.com/w20/pt.png" class="w-full h-full object-cover"></button>
-                <button data-region="BR" onclick="changeLanguage('pt', 'BR')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Brasil"><img src="https://flagcdn.com/w20/br.png" class="w-full h-full object-cover"></button>
-                <button data-region="AR" onclick="changeLanguage('es', 'AR')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Argentina"><img src="https://flagcdn.com/w20/ar.png" class="w-full h-full object-cover"></button>
-                <button data-region="CO" onclick="changeLanguage('es', 'CO')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Colombia"><img src="https://flagcdn.com/w20/co.png" class="w-full h-full object-cover"></button>
-                <button data-region="CL" onclick="changeLanguage('es', 'CL')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Chile"><img src="https://flagcdn.com/w20/cl.png" class="w-full h-full object-cover"></button>
+            <div id="header-right" class="flex flex-col items-end gap-1.5 shrink-0">
+                <div id="flags-row" class="flex flex-wrap items-center gap-1.5 justify-end shrink-0 max-w-[206px] gap-y-1.5">
+                    <button data-region="Catalunya" onclick="changeLanguage('ca', 'Catalunya')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Catalunya">
+                        <svg viewBox="0 0 900 600" class="w-full h-full object-cover"><rect width="900" height="600" fill="#fcd116"/><rect width="900" height="66.66" y="66.66" fill="#ce1126"/><rect width="900" height="66.66" y="200" fill="#ce1126"/><rect width="900" height="66.66" y="333.33" fill="#ce1126"/><rect width="900" height="66.66" y="466.66" fill="#ce1126"/></svg>
+                    </button>
+                    <button data-region="ES" onclick="changeLanguage('es', 'ES')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="España"><img src="https://flagcdn.com/w20/es.png" class="w-full h-full object-cover"></button>
+                    <button data-region="FR" onclick="changeLanguage('fr', 'FR')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="France"><img src="https://flagcdn.com/w20/fr.png" class="w-full h-full object-cover"></button>
+                    <button data-region="IT" onclick="changeLanguage('it', 'IT')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Italia"><img src="https://flagcdn.com/w20/it.png" class="w-full h-full object-cover"></button>
+                    <button data-region="DE" onclick="changeLanguage('de', 'DE')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Deutschland"><img src="https://flagcdn.com/w20/de.png" class="w-full h-full object-cover"></button>
+                    <button data-region="CN" onclick="changeLanguage('zh', 'CN')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="China"><img src="https://flagcdn.com/w20/cn.png" class="w-full h-full object-cover"></button>
+                    <button data-region="JP" onclick="changeLanguage('ja', 'JP')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Japan"><img src="https://flagcdn.com/w20/jp.png" class="w-full h-full object-cover"></button>
+                    <button data-region="MA" onclick="changeLanguage('ar', 'MA')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Morocco"><img src="https://flagcdn.com/w20/ma.png" class="w-full h-full object-cover"></button>
+                    <button data-region="GB" onclick="changeLanguage('en', 'GB')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="United Kingdom"><img src="https://flagcdn.com/w20/gb.png" class="w-full h-full object-cover"></button>
+                    <button data-region="US" onclick="changeLanguage('en', 'US')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="United States"><img src="https://flagcdn.com/w20/us.png" class="w-full h-full object-cover"></button>
+                    <button data-region="PT" onclick="changeLanguage('pt', 'PT')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Portugal"><img src="https://flagcdn.com/w20/pt.png" class="w-full h-full object-cover"></button>
+                    <button data-region="BR" onclick="changeLanguage('pt', 'BR')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Brasil"><img src="https://flagcdn.com/w20/br.png" class="w-full h-full object-cover"></button>
+                    <button data-region="AR" onclick="changeLanguage('es', 'AR')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Argentina"><img src="https://flagcdn.com/w20/ar.png" class="w-full h-full object-cover"></button>
+                    <button data-region="CO" onclick="changeLanguage('es', 'CO')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Colombia"><img src="https://flagcdn.com/w20/co.png" class="w-full h-full object-cover"></button>
+                    <button data-region="CL" onclick="changeLanguage('es', 'CL')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Chile"><img src="https://flagcdn.com/w20/cl.png" class="w-full h-full object-cover"></button>
+                </div>
+                <div id="header-utils" class="flex items-center gap-3.5 pr-0.5 pt-0.5">
+                    <button id="btn-pantalla" onclick="tocaPantalla()" class="hidden-app text-white/50 hover:text-white transition-colors" title="Pantalla completa">
+                        <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 9V5a1 1 0 011-1h4M20 9V5a1 1 0 00-1-1h-4M4 15v4a1 1 0 001 1h4M20 15v4a1 1 0 01-1 1h-4"/></svg>
+                    </button>
+                    <button id="btn-altaveus" onclick="obreAltaveus(event)" class="hidden-app text-white/50 hover:text-white transition-colors" title="Altaveus">
+                        <svg class="w-[17px] h-[17px] pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><circle cx="12" cy="14.5" r="3.6"/><circle cx="12" cy="7" r="1" fill="currentColor"/></svg>
+                    </button>
+                    <button id="btn-velocitat" onclick="obreVelocitat(event)" class="hidden text-[10px] font-bold tabular-nums text-white/60 hover:text-white border border-white/25 rounded-md px-1.5 py-0.5 transition-colors leading-none" title="Velocitat">1×</button>
+                    <button id="btn-dormir" onclick="obreDormir(event)" class="relative text-white/50 hover:text-white transition-colors" title="Temporitzador">
+                        <svg class="w-[17px] h-[17px] pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 14.6A8.5 8.5 0 019.4 3.6a8.5 8.5 0 1011 11z"/></svg>
+                        <span id="dormir-queden" class="hidden absolute -top-2 -right-3 min-w-[18px] px-1 rounded-full bg-[#ffd600] text-black text-[9px] font-bold leading-[14px] text-center pointer-events-none"></span>
+                    </button>
+                    <button class="text-white/50 hover:text-white transition-colors" id="btn-copy-link" title="Copiar enllaç"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg></button>
+                </div>
             </div>
         </div>
 
@@ -956,19 +968,6 @@
                         </button>
                         <span id="q-bar-count" class="text-[10px] font-bold tabular-nums text-white/65 px-2 py-1 rounded-lg bg-white/5 border border-white/10 backdrop-blur-md"></span>
                     </div>
-
-                    <button id="btn-pantalla" onclick="tocaPantalla()" class="hidden-app text-white/40 hover:text-white transition-colors" title="Pantalla completa">
-                        <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 9V5a1 1 0 011-1h4M20 9V5a1 1 0 00-1-1h-4M4 15v4a1 1 0 001 1h4M20 15v4a1 1 0 01-1 1h-4"/></svg>
-                    </button>
-                    <button id="btn-altaveus" onclick="obreAltaveus(event)" class="hidden-app text-white/40 hover:text-white transition-colors" title="Altaveus">
-                        <svg class="w-[18px] h-[18px] pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><circle cx="12" cy="14.5" r="3.6"/><circle cx="12" cy="7" r="1" fill="currentColor"/></svg>
-                    </button>
-                    <button id="btn-velocitat" onclick="obreVelocitat(event)" class="hidden text-[11px] font-bold tabular-nums text-white/50 hover:text-white border border-white/20 rounded-md px-1.5 py-0.5 transition-colors" title="Velocitat">1×</button>
-                    <button id="btn-dormir" onclick="obreDormir(event)" class="relative text-white/40 hover:text-white transition-colors" title="Temporitzador">
-                        <svg class="w-[18px] h-[18px] pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 14.6A8.5 8.5 0 019.4 3.6a8.5 8.5 0 1011 11z"/></svg>
-                        <span id="dormir-queden" class="hidden absolute -top-2 -right-3 min-w-[18px] px-1 rounded-full bg-[#ffd600] text-black text-[9px] font-bold leading-[14px] text-center pointer-events-none"></span>
-                    </button>
-                    <button class="text-white/40 hover:text-white transition-colors" id="btn-copy-link" title="Copiar enllaç"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg></button>
                 </div>
             </div>
 
@@ -5817,7 +5816,8 @@
             if (!p.classList.contains('hidden-app')) { tancaAltaveus(); return; }
             // Just a sobre del botó, sense sortir de la pantalla.
             const r = byId('btn-altaveus').getBoundingClientRect();
-            p.style.bottom = Math.max(8, window.innerHeight - r.top + 14) + 'px';
+            if (r.top < window.innerHeight / 2) { p.style.top = Math.round(r.bottom + 10) + 'px'; p.style.bottom = 'auto'; }
+            else { p.style.top = 'auto'; p.style.bottom = Math.max(8, window.innerHeight - r.top + 14) + 'px'; }
             p.style.left = Math.min(Math.max(r.left + r.width / 2, 152), window.innerWidth - 152) + 'px';
             p.classList.remove('hidden-app');
             pintaAltaveus();
@@ -6824,7 +6824,8 @@
             if (!p.classList.contains('hidden-app')) { tancaDormir(); return; }
             tancaAltaveus();
             const r = byId('btn-dormir').getBoundingClientRect();
-            p.style.bottom = Math.max(8, window.innerHeight - r.top + 14) + 'px';
+            if (r.top < window.innerHeight / 2) { p.style.top = Math.round(r.bottom + 10) + 'px'; p.style.bottom = 'auto'; }
+            else { p.style.top = 'auto'; p.style.bottom = Math.max(8, window.innerHeight - r.top + 14) + 'px'; }
             p.style.left = Math.min(Math.max(r.left + r.width / 2, 128), window.innerWidth - 128) + 'px';
             pintaOpcionsDormir();
             p.classList.remove('hidden-app');
@@ -6947,7 +6948,8 @@
             tancaAltaveus();
             tancaDormir();
             const r = byId('btn-velocitat').getBoundingClientRect();
-            p.style.bottom = Math.max(8, window.innerHeight - r.top + 14) + 'px';
+            if (r.top < window.innerHeight / 2) { p.style.top = Math.round(r.bottom + 10) + 'px'; p.style.bottom = 'auto'; }
+            else { p.style.top = 'auto'; p.style.bottom = Math.max(8, window.innerHeight - r.top + 14) + 'px'; }
             p.style.left = Math.min(Math.max(r.left + r.width / 2, 136), window.innerWidth - 136) + 'px';
             pintaOpcionsVelocitat();
             p.classList.remove('hidden-app');
