@@ -150,6 +150,7 @@
             spNext: 'Següent', spStop: 'Aturar',
             spImport: 'Importar', spQueue: 'Cua',
             searchBtn: 'Cercar', subSearch: 'Cerca', subTransfers: 'Descàrregues',
+            subFavs: 'Preferides', noFavs: 'Encara no tens res amb el cor. Fes sonar una cançó i toca el cor de baix, o el d\'una cançó o llista de la Biblioteca.', favCancons: 'Cançons preferides', favTreu: 'Treure de preferides', favPosa: 'Afegir a preferides', favObre: 'Veure-la a la Biblioteca',
             subLibrary: 'Biblioteca', subCommunity: 'Comunitat', subSettings: 'Ajustos',
             all: 'Tot', lossless: 'FLAC', freeSlot: 'Slot lliure', peers: 'fonts',
             play: 'Reproduir', grab: 'Baixar', grabAlbum: 'Baixar àlbum', browse: 'Explorar',
@@ -221,6 +222,7 @@
             spNext: 'Siguiente', spStop: 'Parar',
             spImport: 'Importar', spQueue: 'Cola',
             searchBtn: 'Buscar', subSearch: 'Buscar', subTransfers: 'Transferencias',
+            subFavs: 'Favoritas', noFavs: 'Aún no tienes nada con el corazón. Pon una canción y toca el corazón de abajo, o el de una canción o lista de la Biblioteca.', favCancons: 'Canciones favoritas', favTreu: 'Quitar de favoritas', favPosa: 'Añadir a favoritas', favObre: 'Ver en la Biblioteca',
             subLibrary: 'Biblioteca', subCommunity: 'Comunidad', subSettings: 'Ajustes',
             all: 'Todo', lossless: 'FLAC', freeSlot: 'Slot libre', peers: 'fuentes',
             play: 'Reproducir', grab: 'Bajar', grabAlbum: 'Bajar álbum', browse: 'Explorar',
@@ -292,6 +294,7 @@
             spNext: 'Next', spStop: 'Stop',
             spImport: 'Import', spQueue: 'Queue',
             searchBtn: 'Search', subSearch: 'Search', subTransfers: 'Transfers',
+            subFavs: 'Favourites', noFavs: 'Nothing here yet. Play a song and tap the heart below, or the one on a song or list in your Library.', favCancons: 'Favourite songs', favTreu: 'Remove from favourites', favPosa: 'Add to favourites', favObre: 'See it in Library',
             subLibrary: 'Library', subCommunity: 'Community', subSettings: 'Settings',
             all: 'All', lossless: 'FLAC', freeSlot: 'Free slot', peers: 'peers',
             play: 'Play', grab: 'Grab', grabAlbum: 'Grab album', browse: 'Browse',
@@ -541,7 +544,7 @@
 
     // ---------- Browser UI Controller ----------
 
-    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, getLang, toast }) {
+    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, onPreferides = () => {}, getLang, toast }) {
         const native = getNativePlugin();
         const LS_KEY = 'radioTracksConn';
         const LS_PL_KEY = 'radioTracksPlaylist';
@@ -572,7 +575,7 @@
         }
 
         const state = {
-            subTab: 'search', // search | spotify | transfers | library | community | settings | browse
+            subTab: 'search', // search | transfers | library | favs | community | settings | browse
             authMode: 'signup', // default to 10-second signup for new users; auto-switches to login if saved user exists
             showPass: false,
             submittingAuth: false,
@@ -619,6 +622,7 @@
                     name: p.name || 'Spotify Playlist',
                     cover: p.cover || '',
                     type: p.type || 'playlist',
+                    fav: Boolean(p.fav),
                     expanded: p.expanded !== false && idx === 0,
                     tracks: p.tracks.map(t => ({ ...t, status: 'pending', dlId: t.dlId || null, trackUuid: null, progress: 0, speed: 0, badge: '' })),
                 }));
@@ -632,10 +636,54 @@
                     name: pl.name,
                     cover: pl.cover,
                     type: pl.type,
+                    fav: pl.fav || undefined,
                     expanded: Boolean(pl.expanded),
                     tracks: pl.tracks.map(t => ({ title: t.title, artist: t.artist, duration: t.duration, durationMs: t.durationMs, query: t.query, dlId: t.dlId || undefined })),
                 }))));
             } catch {}
+        }
+
+        // ---------- Preferides de Spoty ----------
+        // Les cançons es desen aquí i les llistes porten la marca `fav`. No tenen res a
+        // veure amb les emissores preferides de la ràdio, ni el seu límit.
+        const LS_FAVS = 'radioTracksFavs';
+        const PREFERIDES = 'preferides';
+        let favs = [];                                   // [{ id, title }], la darrera al davant
+        try { favs = (JSON.parse(localStorage.getItem(LS_FAVS) || '[]') || []).filter(f => f && f.id); } catch {}
+        const prefs = { id: PREFERIDES, name: '', tracks: [] };   // fa de llista, per poder-la fer sonar
+        const desaFavs = () => { try { localStorage.setItem(LS_FAVS, JSON.stringify(favs)); } catch {} };
+        const idDe = uuid => String(uuid || '').replace(/^trk-/, '');
+        const esPreferida = uuid => favs.some(f => f.id === idDe(uuid));
+
+        /** Les preferides que hi ha baixades. Si se n'ha tornat a baixar una, té un altre codi: es busca pel títol. */
+        function cansPreferides() {
+            const surten = [];
+            let canvi = false;
+            for (const f of favs) {
+                let x = state.library.find(y => y.id === f.id);
+                if (!x && f.title && (x = state.library.find(y => y.title === f.title && !favs.some(g => g.id === y.id)))) { f.id = x.id; canvi = true; }
+                if (x) surten.push(x);
+            }
+            if (canvi) desaFavs();
+            return surten;
+        }
+
+        function refaPreferides() {
+            const cans = cansPreferides();
+            if (cans.length === prefs.tracks.length && cans.every((x, i) => prefs.tracks[i].dlId === x.id)) return;
+            refaLlista(prefs, cans.map(x => prefs.tracks.find(y => y.dlId === x.id) || comAPista(x)));
+        }
+
+        /** El cor d'una cançó. Torna si ha quedat com a preferida. */
+        function commutaPreferida(station) {
+            const id = idDe(station.stationuuid), hiEra = esPreferida(id);
+            const item = state.library.find(x => x.id === id);
+            favs = hiEra ? favs.filter(f => f.id !== id) : [{ id, title: (item && item.title) || station.name || '' }, ...favs];
+            desaFavs();
+            refaPreferides();
+            render();
+            onPreferides();
+            return !hiEra;
         }
 
         function syncPlaylistWithLibrary() {
@@ -653,6 +701,7 @@
                     }
                 }
             }
+            refaPreferides();
             savePlaylistLocal();
         }
 
@@ -672,6 +721,7 @@
                 }
             }
             state.library = state.library.filter(x => !gone.has(x.id));
+            refaPreferides();
             savePlaylistLocal();
             if (gone.size < ids.length) notify('⚠ ' + lang().libDelFail.replace('{n}', ids.length - gone.size));
             await loadAll();
@@ -1682,7 +1732,7 @@
         }
 
         function selectPlaylist(plId) {
-            const found = state.playlists.find(p => p.id === plId);
+            const found = plId === PREFERIDES ? prefs : state.playlists.find(p => p.id === plId);
             if (found) {
                 state.playlist = found;
                 found.expanded = true; // que a Descàrregues se'n vegi el progrés
@@ -2306,16 +2356,18 @@
          * ho deixa) → pausa → continuar. `dades` és el que fa quan és play.
          */
         function botoPlay(id, dades, t, { espera = false, atura = { 'trk-stop': id || '' }, titol = t.play, classe = '' } = {}) {
-            if (espera) return boto({ led: 'ambre', ico: 'gira', titol: t.spStop, dades: atura, classe: classe + ' carrega' });
-            if (id && state.playingId === id) return boto({ led: 'ambre', ico: 'pausa', titol: t.pause, dades: { 'trk-pausa': id }, classe: classe + ' encen viu' });
+            if (espera) return boto({ cristall: true, ico: 'gira', titol: t.spStop, dades: atura, classe: classe + ' carrega' });
+            if (id && state.playingId === id) return boto({ cristall: true, ico: 'pausa', titol: t.pause, dades: { 'trk-pausa': id }, classe: classe + ' encen viu' });
             const pausat = id && state.pausedId === id;
-            return boto({ led: 'verd', ico: 'play', titol: pausat ? t.resume : titol, dades: pausat ? { 'trk-cont': id } : dades, classe: classe + (pausat ? ' encen viu' : '') });
+            return boto({ cristall: true, ico: 'play', titol: pausat ? t.resume : titol, dades: pausat ? { 'trk-cont': id } : dades, classe: classe + (pausat ? ' encen viu' : '') });
         }
         const ICO_SPIN = '<svg viewBox="0 0 24 24" class="w-4 h-4 animate-spin stroke-current" fill="none" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg>';
         const ICO_SEARCH_NAV = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.6 15.6L20 20"/></svg>';
         const ICO_DOWN = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>';
         const ICO_GEAR = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.2.6.7 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
         const ICO_SEARCH = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
+        // Un prestatge de discos, amb la nota
+        const ICO_LIB = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16M8.5 4v16"/><path d="M14.5 17.5V6l6-1.6v11.2"/><circle cx="12.7" cy="17.6" r="1.9"/><circle cx="18.7" cy="15.8" r="1.9"/></svg>';
         const ICO_HEART = '<svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/></svg>';
 
         function renderSubNav(t) {
@@ -2324,18 +2376,19 @@
                 : state.status === 'connecting' ? 'bg-amber-400 animate-pulse' : 'bg-rose-400';
             const statusTitle = (state.status === 'connected' ? t.connected : state.status === 'connecting' ? t.connecting : t.offline)
                 + (state.engineInfo && state.engineInfo.username && state.status === 'connected' ? ' · ' + state.engineInfo.username : '');
-            const pill = (id, label, active) =>
-                '<button type="button" data-trk-tab="' + id + '" class="btn-led led-text led-m' + (active ? ' led-or encen' : '') + '">' +
+            const pill = (id, titol, label, active, sino = '') =>
+                '<button type="button" data-trk-tab="' + id + '" title="' + esc(titol) + '" aria-label="' + esc(titol) + '" class="btn-led led-text led-m ' + (active ? 'led-or encen' : sino) + '">' +
                 label + '</button>';
             const badge = n => n > 0 ? ' <span class="opacity-70 text-[10px] font-bold">' + n + '</span>' : '';
             const searchActive = state.subTab === 'search' || state.subTab === 'browse';
             return '<div class="flex items-center gap-1.5 mb-2.5 pb-2 border-b border-white/10 overflow-x-auto px-2 -mx-2 pt-2 -mt-2">' +
                 '<button type="button" data-trk-tab="search" title="' + esc(t.subSearch) + '" aria-label="' + esc(t.subSearch) + '" class="btn-led led-m' + (searchActive ? ' led-or encen' : '') + '">' +
                 ICO_SEARCH_NAV + '</button>' +
-                '<button type="button" data-trk-tab="transfers" title="' + esc(t.subTransfers) + '" aria-label="' + esc(t.subTransfers) + '" class="btn-led led-text led-m' + (state.subTab === 'transfers' ? ' led-or encen' : dlCount ? ' led-blau carrega' : '') + '">' +
+                pill('library', t.subLibrary, ICO_LIB + badge(state.library.length), state.subTab === 'library') +
+                pill('favs', t.subFavs, Botons.ICO.cor + badge(prefs.tracks.length + state.playlists.filter(pl => pl.fav).length), state.subTab === 'favs', 'led-rosa encen') +
+                '<button type="button" data-trk-tab="transfers" title="' + esc(t.subTransfers) + '" aria-label="' + esc(t.subTransfers) + '" class="ml-auto btn-led led-text led-m' + (state.subTab === 'transfers' ? ' led-or encen' : dlCount ? ' led-blau carrega' : '') + '">' +
                 ICO_DOWN + (dlCount ? '<span class="text-[10px] font-bold">' + dlCount + '</span>' : '') + '</button>' +
-                pill('library', esc(t.subLibrary) + badge(state.library.length), state.subTab === 'library') +
-                '<button type="button" data-trk-tab="settings" title="' + esc(t.subSettings + ' · ' + statusTitle) + '" aria-label="' + esc(t.subSettings) + '" class="ml-auto btn-led led-text led-m' + (state.subTab === 'settings' || state.subTab === 'community' ? ' led-or encen' : '') + '">' +
+                '<button type="button" data-trk-tab="settings" title="' + esc(t.subSettings + ' · ' + statusTitle) + '" aria-label="' + esc(t.subSettings) + '" class="btn-led led-text led-m' + (state.subTab === 'settings' || state.subTab === 'community' ? ' led-or encen' : '') + '">' +
                 '<span class="w-2 h-2 rounded-full ' + dot + '"></span>' + ICO_GEAR + '</button></div>';
         }
 
@@ -2520,7 +2573,7 @@
                             '<div class="flex items-center gap-1.5 shrink-0">' +
                             '<button type="button" data-trk-browse="' + esc(p.username) + '" title="' + esc(t.browse) + '" class="btn-led led-m">📁</button>' +
                             boto({ led: 'blau', ico: 'baixa', titol: t.grab, dades: { 'trk-grab-peer': g.key + '|' + p.username }, classe: 'led-m' }) +
-                            boto({ led: 'verd', ico: 'play', titol: t.play, dades: { 'trk-play-peer': g.key + '|' + p.username }, classe: 'led-m' }) +
+                            boto({ cristall: true, ico: 'play', titol: t.play, dades: { 'trk-play-peer': g.key + '|' + p.username }, classe: 'led-m' }) +
                             '</div></div>';
                     }
                     html += '</div>';
@@ -2579,8 +2632,78 @@
             const sona = sonaLlista(pl), barreja = sona && state.queue.shuffle;
             return (sona
                 ? botoPlay(state.queue.currentDlId, {}, t, { espera: preparaLlista(pl), atura: { 'trk-pl-stop': pl.id } })
-                : boto({ led: 'verd', ico: 'play', titol: t.spPlayOrder, dades: { 'trk-lib-order': pl.id } })) +
-                boto({ led: 'or', ico: 'barreja', titol: t.spPlayShuffle, dades: { 'trk-lib-shuffle': pl.id }, premut: barreja, classe: barreja ? 'encen viu' : '' });
+                : boto({ cristall: true, ico: 'play', titol: t.spPlayOrder, dades: { 'trk-lib-order': pl.id } })) +
+                boto({ led: barreja ? 'or' : '', ico: 'barreja', titol: t.spPlayShuffle, dades: { 'trk-lib-shuffle': pl.id }, premut: barreja, classe: barreja ? 'encen viu ple' : '' });
+        }
+
+        const cor = (dades, posat, t, classe = 'led-m') => boto({ led: 'rosa', ico: 'cor', titol: posat ? t.favTreu : t.favPosa, dades, premut: posat, classe: classe + (posat ? ' encen' : '') });
+
+        /** La fila d'una cançó desada. A les preferides no hi ha paperera. */
+        function filaCanco(item, t, preferida = false) {
+            const isPlayingRow = state.playingId === item.id;
+            return '<div data-fila="' + esc(item.id) + '"' + (preferida ? '' : ' data-trk-mou="' + esc(item.id) + '"') + ' class="rounded-lg border px-2.5 py-1 leading-tight flex items-center gap-2 transition-colors ' +
+                (isPlayingRow ? 'bg-[#ffd600]/10 border-[#ffd600]/50' : 'bg-white/[0.04] border-white/10 hover:border-white/25') + '">' +
+                '<div data-trk-lib-play="' + esc(item.id) + '" class="min-w-0 flex-1 cursor-pointer">' +
+                '<div class="text-[13px] font-semibold text-white truncate flex items-center gap-1.5">' +
+                (isPlayingRow ? '<span class="text-[#ffd600] text-xs shrink-0">♪</span>' : '') +
+                '<span class="truncate">' + esc(item.title || item.filename) + '</span></div>' +
+                '<div class="text-[10.5px] text-white/50 truncate">' + esc(item.album || item.username || '') + ' · ' + esc(fmtSize(item.size)) + (item.bitrate ? ' · ' + item.bitrate + 'k' : '') + '</div>' +
+                '</div>' +
+                '<div class="flex items-center gap-1.5 shrink-0">' +
+                botoPlay(item.id, { 'trk-lib-play': item.id }, t, { classe: 'led-m' }) +
+                cor({ 'trk-fav': item.id }, esPreferida(item.id), t) +
+                (preferida ? '' : confirma('can:' + item.id, { 'trk-lib-del': item.id }, { titol: t.del, segur: t.sure, classe: 'led-m' })) +
+                '</div></div>';
+        }
+
+        /** Una llista: portada, botons i, si és oberta, les seves cançons. */
+        function targetaLlista(pl, items, shown, open, t, groups) {
+            let html = '<div data-fila="' + esc(pl.id) + '" data-trk-cau="' + esc(pl.id) + '" class="rounded-xl bg-white/[0.04] border border-emerald-400/20 overflow-hidden">' +
+                '<div class="px-2.5 py-2 flex flex-col gap-1.5">' +
+                '<button type="button" data-trk-lib-toggle="' + esc(pl.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '" class="flex items-center gap-2 min-w-0 w-full text-left group">' +
+                '<span class="text-white/50 group-hover:text-white text-xs w-3 text-center shrink-0">' + (open ? '▾' : '▸') + '</span>' +
+                (pl.cover ? '<img src="' + esc(pl.cover) + '" alt="" class="w-11 h-11 rounded-lg object-cover shrink-0 bg-black/40">' : '') +
+                '<div class="min-w-0 flex-1">' +
+                '<div class="dues-linies text-sm font-bold leading-tight text-white break-words">' + esc(pl.name) + '</div>' +
+                '<div class="text-[11px] text-white/50 truncate">' + esc(t.libOf.replace('{n}', items.length).replace('{total}', pl.tracks.length)) + '</div>' +
+                '</div></button>' +
+                '<div class="flex items-center justify-center gap-4">' + botonsLlista(pl, t) +
+                (pl.tracks.every(esDesada) || demanades.has(pl.id) ? '' : boto({ led: 'blau', ico: 'baixa', titol: t.spDownloadAll, dades: { 'trk-pl-all': pl.id } })) +
+                cor({ 'trk-pl-fav': pl.id }, Boolean(pl.fav), t, '') +
+                confirma('llista:' + pl.id, { 'trk-lib-del-list': pl.id }, { titol: t.libDelList, segur: items.length ? t.sure : t.sureList }) +
+                '</div></div>';
+            if (armat.es('llista:' + pl.id)) {
+                const shared = items.filter(x => groups.some(g => g.playlist !== pl && g.items.includes(x))).length;
+                html += '<div class="px-3 py-2.5 border-t border-rose-500/40 bg-rose-500/15 text-xs text-rose-100" role="status">' +
+                    esc(!items.length ? t.sureList : items.length === 1 ? t.libAskOne : t.libAsk.replace('{n}', items.length)) +
+                    (shared ? ' ' + esc(t.libShared.replace('{n}', shared)) : '') + '</div>';
+            }
+            if (open) html += '<div data-trk-mou-pl="' + esc(pl.id) + '" class="px-2 py-1.5 border-t border-white/10 flex flex-col gap-1">' + shown.map(x => filaCanco(x, t)).join('') + '</div>';
+            return html + '</div>';
+        }
+
+        function renderPreferides(t) {
+            const cans = prefs.tracks.map(x => state.library.find(y => y.id === x.dlId)).filter(Boolean);
+            const llistes = state.playlists.filter(pl => pl.fav);
+            if (!cans.length && !llistes.length) return '<p class="text-xs text-white/50 py-8 px-4 text-center">' + esc(t.noFavs) + '</p>';
+            let html = '<div class="flex flex-col gap-2">';
+            // Les cançons d'una llista només són a la Biblioteca: aquí hi ha la drecera, i no es repeteix res
+            for (const pl of llistes) {
+                html += '<div data-fila="' + esc(pl.id) + '" class="rounded-xl bg-white/[0.04] border border-rose-400/25 px-2.5 py-2 flex items-center gap-2.5">' +
+                    '<button type="button" data-trk-fav-obre="' + esc(pl.id) + '" title="' + esc(t.favObre) + '" class="min-w-0 flex-1 flex items-center gap-2.5 text-left">' +
+                    (pl.cover ? '<img src="' + esc(pl.cover) + '" alt="" class="w-10 h-10 rounded-lg object-cover shrink-0 bg-black/40">' : '') +
+                    '<div class="min-w-0"><div class="dues-linies text-sm font-bold leading-tight text-white break-words">' + esc(pl.name) + '</div>' +
+                    '<div class="text-[11px] text-white/50">' + esc(t.favObre) + ' ›</div></div></button>' +
+                    botonsLlista(pl, t) + cor({ 'trk-pl-fav': pl.id }, true, t, '') + '</div>';
+            }
+            if (cans.length) {
+                html += '<div data-fila="' + PREFERIDES + '" class="rounded-xl bg-white/[0.04] border border-rose-400/25 overflow-hidden">' +
+                    '<div class="px-2.5 py-2 flex items-center gap-2.5">' +
+                    '<div class="min-w-0 flex-1 text-sm font-bold leading-tight text-white">' + esc(t.favCancons) + ' <span class="text-white/50 font-semibold">' + cans.length + '</span></div>' +
+                    botonsLlista(prefs, t) + '</div>' +
+                    '<div class="px-2 py-1.5 border-t border-white/10 flex flex-col gap-1">' + cans.map(x => filaCanco(x, t, true)).join('') + '</div></div>';
+            }
+            return html + '</div>';
         }
 
         function renderLibrary(t) {
@@ -2599,21 +2722,7 @@
                     (state.libFilter ? '<button type="button" id="trk-lib-clear" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 btn-led led-xs">×</button>' : '') +
                     '</div>';
             }
-            const row = item => {
-                const isPlayingRow = state.playingId === item.id;
-                return '<div data-fila="' + esc(item.id) + '"' + ' data-trk-mou="' + esc(item.id) + '" class="rounded-lg border px-2.5 py-1 leading-tight flex items-center gap-2 transition-colors ' +
-                    (isPlayingRow ? 'bg-[#ffd600]/10 border-[#ffd600]/50' : 'bg-white/[0.04] border-white/10 hover:border-white/25') + '">' +
-                    '<div data-trk-lib-play="' + esc(item.id) + '" class="min-w-0 flex-1 cursor-pointer">' +
-                    '<div class="text-[13px] font-semibold text-white truncate flex items-center gap-1.5">' +
-                    (isPlayingRow ? '<span class="text-[#ffd600] text-xs shrink-0">♪</span>' : '') +
-                    '<span class="truncate">' + esc(item.title || item.filename) + '</span></div>' +
-                    '<div class="text-[10.5px] text-white/50 truncate">' + esc(item.album || item.username || '') + ' · ' + esc(fmtSize(item.size)) + (item.bitrate ? ' · ' + item.bitrate + 'k' : '') + '</div>' +
-                    '</div>' +
-                    '<div class="flex items-center gap-1.5 shrink-0">' +
-                    botoPlay(item.id, { 'trk-lib-play': item.id }, t, { classe: 'led-m' }) +
-                    confirma('can:' + item.id, { 'trk-lib-del': item.id }, { titol: t.del, segur: t.sure, classe: 'led-m' }) +
-                    '</div></div>';
-            };
+            const row = item => filaCanco(item, t);
 
             html += '<div class="flex flex-col gap-2">';
             for (const { playlist: pl, items } of groups) {
@@ -2622,27 +2731,7 @@
                 const shown = byName ? items : items.filter(matches);
                 if (shown.length === 0 && !byName) continue;
                 const open = shown.length > 0 && (state.libOpen.has(pl.id) || !byName);
-                html += '<div data-fila="' + esc(pl.id) + '" data-trk-cau="' + esc(pl.id) + '" class="rounded-xl bg-white/[0.04] border border-emerald-400/20 overflow-hidden">' +
-                    '<div class="px-2.5 py-2 flex flex-col gap-1.5">' +
-                    '<button type="button" data-trk-lib-toggle="' + esc(pl.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '" class="flex items-center gap-2 min-w-0 w-full text-left group">' +
-                    '<span class="text-white/50 group-hover:text-white text-xs w-3 text-center shrink-0">' + (open ? '▾' : '▸') + '</span>' +
-                    (pl.cover ? '<img src="' + esc(pl.cover) + '" alt="" class="w-11 h-11 rounded-lg object-cover shrink-0 bg-black/40">' : '') +
-                    '<div class="min-w-0 flex-1">' +
-                    '<div class="dues-linies text-sm font-bold leading-tight text-white break-words">' + esc(pl.name) + '</div>' +
-                    '<div class="text-[11px] text-white/50 truncate">' + esc(t.libOf.replace('{n}', items.length).replace('{total}', pl.tracks.length)) + '</div>' +
-                    '</div></button>' +
-                    '<div class="flex items-center justify-center gap-4">' + botonsLlista(pl, t) +
-                    (pl.tracks.every(esDesada) || demanades.has(pl.id) ? '' : boto({ led: 'blau', ico: 'baixa', titol: t.spDownloadAll, dades: { 'trk-pl-all': pl.id } })) +
-                    confirma('llista:' + pl.id, { 'trk-lib-del-list': pl.id }, { titol: t.libDelList, segur: items.length ? t.sure : t.sureList }) +
-                    '</div></div>';
-                if (armat.es('llista:' + pl.id)) {
-                    const shared = items.filter(x => groups.some(g => g.playlist !== pl && g.items.includes(x))).length;
-                    html += '<div class="px-3 py-2.5 border-t border-rose-500/40 bg-rose-500/15 text-xs text-rose-100" role="status">' +
-                        esc(!items.length ? t.sureList : items.length === 1 ? t.libAskOne : t.libAsk.replace('{n}', items.length)) +
-                        (shared ? ' ' + esc(t.libShared.replace('{n}', shared)) : '') + '</div>';
-                }
-                if (open) html += '<div data-trk-mou-pl="' + esc(pl.id) + '" class="px-2 py-1.5 border-t border-white/10 flex flex-col gap-1">' + shown.map(row).join('') + '</div>';
-                html += '</div>';
+                html += targetaLlista(pl, items, shown, open, t, groups);
             }
             const looseShown = ordenaSoltes(loose).filter(matches);
             if (!groups.length && !looseShown.length) return html + '</div>';
@@ -2870,6 +2959,7 @@
             if (state.subTab === 'search') body = renderSearch(t);
             else if (state.subTab === 'transfers') body = renderTransfers(t);
             else if (state.subTab === 'library') body = renderLibrary(t);
+            else if (state.subTab === 'favs') body = renderPreferides(t);
             else if (state.subTab === 'browse') body = renderBrowse(t);
             else if (state.subTab === 'community') body = renderCommunity(t);
             else body = renderSettings(t);
@@ -3185,6 +3275,29 @@
                     if (armat.toca('can:' + id)) return deleteFromLibrary([id]);
                 };
             });
+            container.querySelectorAll('[data-trk-fav]').forEach(btn => {
+                btn.onclick = () => commutaPreferida({ stationuuid: btn.dataset.trkFav });
+            });
+            container.querySelectorAll('[data-trk-fav-obre]').forEach(btn => {
+                btn.onclick = () => {
+                    const id = btn.dataset.trkFavObre;
+                    state.libOpen.add(id);
+                    state.libFilter = '';
+                    state.subTab = 'library';
+                    render();
+                    const targeta = [...(container.querySelectorAll('[data-trk-cau]') || [])].find(x => x.dataset.trkCau === id);
+                    if (targeta && targeta.scrollIntoView) targeta.scrollIntoView({ block: 'start' });
+                };
+            });
+            container.querySelectorAll('[data-trk-pl-fav]').forEach(btn => {
+                btn.onclick = () => {
+                    const pl = state.playlists.find(x => x.id === btn.dataset.trkPlFav);
+                    if (!pl) return;
+                    pl.fav = !pl.fav;
+                    savePlaylistLocal();
+                    render();
+                };
+            });
             container.querySelectorAll('[data-trk-lib-toggle]').forEach(btn => {
                 btn.onclick = () => {
                     const id = btn.dataset.trkLibToggle;
@@ -3386,7 +3499,7 @@
             loadAll();
         }
 
-        return { mount, render, loadAll, hiHaDesades, onTrackEnded, onTrackError, onPlaybackState, queuePrev, queueNext, queueStop, queueSetShuffle, saltaCua, mouCanco, estatFitxer, text: k => lang()[k] };
+        return { mount, render, loadAll, hiHaDesades, onTrackEnded, onTrackError, onPlaybackState, queuePrev, queueNext, queueStop, queueSetShuffle, saltaCua, mouCanco, esPreferida, commutaPreferida, estatFitxer, text: k => lang()[k] };
     }
 
     const Tracks = {

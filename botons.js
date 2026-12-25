@@ -22,17 +22,25 @@
         creu: linia('<path d="M6 6l12 12M18 6L6 18"/>', 2.6),
         paperera: linia('<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.2 10.8v5M13.8 10.8v5"/>', 2),
         baixa: linia('<path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/>'),
+        cor: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20.5S3 15 3 8.9A4.9 4.9 0 0 1 12 6.2A4.9 4.9 0 0 1 21 8.9C21 15 12 20.5 12 20.5z"/></svg>',
         torna: linia('<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5"/>'),
     };
 
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-    /** Un botó de símbol, o de `text`. `dades` són els data-*; `classe`, estats i mides. */
-    function html({ led = '', ico, text = '', titol = text, dades = {}, classe = '', inactiu = false, premut, estil = '' }) {
+    // Les peces del play gran del reproductor (.btn-3d), en petit
+    const cristall3d = ico => `<i class="so-anell"></i><i class="so-cos"></i><i class="so-vidre"></i><span class="glif">${ICO[ico] || ''}</span>`;
+
+    /**
+     * Un botó de símbol, o de `text`. `dades` són els data-*; `classe`, estats i mides.
+     * `cristall`: com el play gran, verd per sonar i taronja per aturar.
+     */
+    function html({ cristall = false, led = '', ico, text = '', titol = text, dades = {}, classe = '', inactiu = false, premut, estil = '' }) {
         const d = Object.entries(dades).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
         return `<button type="button"${d}${inactiu ? ' disabled' : ''}${premut === undefined ? '' : ` aria-pressed="${Boolean(premut)}"`}`
-            + ` title="${esc(titol)}" aria-label="${esc(titol)}" class="btn-led${led ? ' led-' + led : ''}${text ? ' led-text' : ''}${classe ? ' ' + classe : ''}"`
-            + `${estil ? ` style="${esc(estil)}"` : ''}>${text ? esc(text) : ICO[ico] || ''}</button>`;
+            + ` title="${esc(titol)}" aria-label="${esc(titol)}" class="btn-led${led ? ' led-' + led : ''}${text ? ' led-text' : ''}`
+            + `${cristall ? ' btn-3d mini ' + (ico === 'play' ? 'btn-so-play' : 'btn-so-pause') : ''}${classe ? ' ' + classe : ''}"`
+            + `${estil ? ` style="${esc(estil)}"` : ''}>${text ? esc(text) : cristall ? cristall3d(ico) : ICO[ico] || ''}</button>`;
     }
 
     /**

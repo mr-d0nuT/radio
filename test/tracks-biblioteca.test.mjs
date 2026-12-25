@@ -669,3 +669,81 @@ test('el botó de descarregar desapareix en prémer-lo, només en aquella llista
     await p.prem('data-trk-tab', 'library');
     assert.ok(p.te('data-trk-pl-all', 'pl1'));
 });
+
+// ---------- Preferides de Spoty: cançons i llistes ----------
+const PREF = { stationuuid: 'trk-b', name: 'Banda Blava - Nit Clara' };
+const files = p => [...p._html.matchAll(/<div data-trk-lib-play="([^"]*)"/g)].map(m => m[1]);
+
+test('el cor desa la cançó que sona a la pestanya del cor, i es recorda', async () => {
+    const { p, ui } = await obre({ cancons: CANCONS, llistes: LLISTES });
+    assert.equal(ui.esPreferida('trk-b'), false);
+    assert.equal(ui.commutaPreferida(PREF), true);
+    ui.commutaPreferida({ stationuuid: 'trk-c', name: 'Cor del Poble - Himne' });
+    await p.prem('data-trk-tab', 'favs');
+    assert.deepEqual(files(p), ['c', 'b'], 'la darrera, al davant');
+    const altre = await obre({ cancons: CANCONS, llistes: LLISTES });
+    await altre.p.prem('data-trk-tab', 'favs');
+    assert.deepEqual(files(altre.p), ['c', 'b']);
+    await altre.p.prem('data-trk-fav', 'c');
+    assert.deepEqual([files(altre.p), esborrades], [['b'], []], 'treure-la no esborra el fitxer');
+});
+
+test('les preferides no tenen límit, i sonen seguides', async () => {
+    const moltes = Array.from({ length: 25 }, (_, i) => can('m' + i, 'Grup - Tema ' + i));
+    const { p, ui } = await obre({ cancons: moltes });
+    for (const x of moltes) ui.commutaPreferida({ stationuuid: 'trk-' + x.id, name: x.title });
+    await p.prem('data-trk-tab', 'favs');
+    assert.equal(files(p).length, 25);
+    await p.prem('data-trk-lib-order', 'preferides');
+    ui.commutaPreferida({ stationuuid: 'trk-m24' });      // treta mentre sona: no es talla
+    assert.equal(aturades, 0);
+    ui.onTrackEnded(EN('m24')); await espera();
+    ui.onTrackEnded(EN('m23')); await espera();
+    assert.deepEqual(engegades, ['trk-m24', 'trk-m23', 'trk-m22']);
+});
+
+test('una llista sencera també es pot guardar amb el cor, i s\'hi obre i hi sona', async () => {
+    const { p } = await obre({ cancons: CANCONS, llistes: LLISTES });
+    await p.prem('data-trk-pl-fav', 'pl1');
+    await p.prem('data-trk-tab', 'favs');
+    assert.ok(p.te('data-trk-fav-obre', 'pl1') && !p.te('data-trk-lib-del-list', 'pl1'), 'aquí no s\'esborra res');
+    assert.deepEqual(files(p), [], 'les seves cançons només són a la Biblioteca');
+    await p.prem('data-trk-fav-obre', 'pl1');
+    assert.deepEqual(files(p), ['a', 'b', 'c'], 'hi porta, amb la llista oberta');
+    const altre = await obre({ cancons: CANCONS, llistes: JSON.parse(desat.get('radioTracksPlaylist')) });
+    await altre.p.prem('data-trk-tab', 'favs');
+    await altre.p.prem('data-trk-lib-order', 'pl1');
+    assert.deepEqual(engegades, ['trk-a']);
+    await altre.p.prem('data-trk-pl-fav', 'pl1');
+    assert.ok(!altre.p.te('data-trk-fav-obre', 'pl1') && altre.p._html.includes(Tracks.esc(t.noFavs)));
+});
+
+test('esborrar una preferida la treu; tornada a baixar amb un altre codi, torna a ser-ho', async () => {
+    const { p, ui, motor } = await obre({ cancons: CANCONS });
+    ui.commutaPreferida(PREF);
+    await p.esborra('data-trk-lib-del', 'b');
+    await p.prem('data-trk-tab', 'favs');
+    assert.deepEqual(files(p), []);
+    motor.items.push(can('nou', 'Banda Blava - Nit Clara'));
+    await ui.loadAll();
+    assert.deepEqual([files(p), ui.esPreferida('trk-nou')], [['nou'], true]);
+});
+
+test('la barra: lupa, biblioteca i cor a l\'esquerra; descàrregues al costat de l\'engranatge', async () => {
+    const { p } = await obre({ cancons: CANCONS });
+    const barra = p._html.slice(0, p._html.indexOf('data-trk-tab="settings"') + 30);
+    assert.deepEqual([...barra.matchAll(/data-trk-tab="([^"]*)"/g)].map(m => m[1]), ['search', 'library', 'favs', 'transfers', 'settings']);
+    assert.ok(!barra.includes('>' + t.subLibrary) && barra.includes('aria-label="' + t.subLibrary + '"'));
+});
+
+test('a la Biblioteca, cada cançó té el cor entre el play i la paperera', async () => {
+    const { p, ui } = await obre({ cancons: CANCONS });
+    const fila = p._html.slice(p._html.indexOf('data-fila="b"'));
+    const lloc = a => fila.indexOf(a);
+    assert.ok(lloc('<button type="button" data-trk-lib-play="b"') < lloc('data-trk-fav="b"') && lloc('data-trk-fav="b"') < lloc('data-trk-lib-del="b"'));
+    await p.prem('data-trk-fav', 'b');
+    assert.equal(ui.esPreferida('trk-b'), true);
+    assert.match(p._html, /data-trk-fav="b" aria-pressed="true"/);
+    await p.prem('data-trk-tab', 'favs');
+    assert.deepEqual(files(p), ['b']);
+});

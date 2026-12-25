@@ -10,8 +10,8 @@ const llegeix = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const html = llegeix('index.html'), tracks = llegeix('tracks.js'), sw = llegeix('sw.js');
 
 test('cap botó d\'acció es queda sense l\'estil comú', () => {
-    // Fora: les banderes, les pestanyes grans, i les capçaleres que despleguen una llista
-    const exclos = /data-region=|class="mode-btn"|data-trk-pl-toggle|data-trk-lib-toggle/;
+    // Fora: les banderes, les pestanyes grans, i les capçaleres que despleguen o obren una llista
+    const exclos = /data-region=|class="mode-btn"|data-trk-pl-toggle|data-trk-lib-toggle|data-trk-fav-obre/;
     for (const [nom, codi] of [['index.html', html], ['tracks.js', tracks]]) {
         for (const l of codi.split('\n')) {
             for (const m of l.matchAll(/<button\b.*?(?=<button\b|$)/g)) {
@@ -57,4 +57,12 @@ test('dos tocs: el primer arma, el segon confirma, i un doble toc sense voler no
     caduca();
     assert.ok(!a.es('y'), 'caduca sol');
     assert.ok(canvis >= 4);
+});
+
+test('el cristall del play gran, en petit: verd per sonar, taronja per aturar o mentre es prepara', () => {
+    const peces = ico => Botons.html({ cristall: true, ico, titol: 'x', dades: { a: 1 } });
+    assert.match(peces('play'), /class="btn-led btn-3d mini btn-so-play"/);
+    for (const ico of ['pausa', 'gira']) assert.match(peces(ico), /btn-so-pause/);
+    for (const p of ['so-anell', 'so-cos', 'so-vidre', 'glif']) assert.ok(peces('play').includes(p), p);
+    assert.ok(!Botons.html({ ico: 'play', titol: 'x' }).includes('btn-3d'));
 });
