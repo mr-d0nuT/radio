@@ -35,6 +35,11 @@ test('html(): el que arriba de fora hi va escapat', () => {
     assert.ok(b.includes('btn-led') && b.includes('led-verd') && b.includes('<svg'));
 });
 
+test('html(): amb text, el botó no porta icona', () => {
+    const b = Botons.html({ text: 'Cancel·lar <', dades: { 'trk-x': '1' } });
+    assert.ok(b.includes('>Cancel·lar &lt;</button>') && b.includes('led-text') && b.includes('title="Cancel·lar &lt;"') && !b.includes('<svg'));
+});
+
 test('dos tocs: el primer arma, el segon confirma, i un doble toc sense voler no esborra', () => {
     let ara = 1000, caduca = null, canvis = 0;
     const a = Botons.creaArmat({ ara: () => ara, programa: fn => { caduca = fn; return 1; }, anulla: () => { caduca = null; }, onCanvi: () => canvis++ });

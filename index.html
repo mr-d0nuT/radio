@@ -4527,11 +4527,61 @@
         /** En obrir un episodi, el deixem on el vam deixar. */
         function reprenOnAnava() {
             if (!currentStation || !currentStation.episodi) return;
+            if (saltPendent && saltPendent.st === currentStation) { audio.currentTime = saltPendent.on; saltPendent = null; return; }
             const g = onAnava[clauEpisodi(currentStation.url_resolved)];
             if (!g || !isFinite(audio.duration) || audio.duration <= 0) return;
             if (g.t < 20 || g.t > audio.duration - 25) return;
             if (audio.currentTime > 5) return;      // ja s'havia mogut sol
-            try { audio.currentTime = g.t; } catch (e) {}
+            vesA(g.t, true);
+        }
+
+        // ============================================================
+        // AVANÇAR UNA CANÇÓ DE SPOTY
+        //
+        // Dos casos en què el reproductor no hi pot saltar tot sol:
+        // - Va començar a sonar mentre es baixava: aquell flux no té salts, i
+        //   la tornava al principi.
+        // - A l'app d'Android, la WebView es torna a saltar els bytes que l'app
+        //   ja s'ha saltat: passada la meitat, error (i abans, un altre punt).
+        // Si ja és sencera, es carrega tota a la memòria i s'hi salta de debò.
+        // ============================================================
+        let saltPendent = null, blobCanco = '', tornSalt = 0, posCanco = 0;
+        const recuperades = new Set();   // cançons que ja s'han tornat a carregar un cop
+        const esCanco = st => String((st && st.stationuuid) || '').startsWith('trk-');
+
+        function vesA(on, callat) {
+            if (!isFinite(on)) return;
+            const f = esCanco(currentStation) && tracksUI ? tracksUI.estatFitxer(currentStation) : null;
+            if (!f || /^blob:/.test(audio.currentSrc) || (!f.viu && !esAppNativa())) {
+                try { audio.currentTime = on; } catch (e) {}
+                return;
+            }
+            if (f.sencera) { carregaSencera(currentStation, on, !audio.paused); return; }
+            if (!callat) toast(tracksUI.text('seekWait'));
+        }
+
+        /** Torna 'be', 'falta' (el fitxer ja no hi és) o 'error'. */
+        async function carregaSencera(st, on, sona) {
+            const torn = ++tornSalt;
+            let tros;
+            try {
+                const r = await fetch(st.url_resolved, { cache: 'no-store' });
+                if (r.status === 404) return 'falta';
+                if (!r.ok) return 'error';
+                tros = await r.blob();
+                if (!tros.size) return 'error';
+            } catch (e) { return 'error'; }
+            // Mentrestant s'ha triat una altra cosa, o un altre punt
+            if (torn !== tornSalt || currentStation !== st || desti) return 'be';
+            if (blobCanco) URL.revokeObjectURL(blobCanco);
+            blobCanco = URL.createObjectURL(tros);
+            saltPendent = { st, on };
+            candidates = [blobCanco];
+            candIdx = 0;
+            candAutoplay = sona;
+            chainFailed = false;
+            loadCandidate();
+            return 'be';
         }
 
         function syncSeek() {
@@ -4567,7 +4617,7 @@
                 controlador(desti).salta(on).catch(() => {});
                 return;
             }
-            if (isFinite(audio.duration)) audio.currentTime = Math.max(0, Math.min(audio.duration - 1, audio.currentTime + d));
+            if (isFinite(audio.duration)) vesA(Math.max(0, Math.min(audio.duration - 1, audio.currentTime + d)));
         }
 
         // Endarrere i endavant a la pantalla de bloqueig, només quan es pot.
@@ -5499,7 +5549,17 @@
             const isTrk = Boolean(currentStation && String(currentStation.stationuuid || '').startsWith('trk-'));
             // Tracks (Soulseek P2P): never search Radio Browser; let tracksUI retry/fallback cleanly.
             if (isTrk) {
-                if (tracksUI && tracksUI.onTrackError && tracksUI.onTrackError(currentStation)) {
+                // Una cançó sencera que falla: es torna a carregar un cop allà on era. I
+                // només si el fitxer no hi és de debò es deixa que Spoty la descarti.
+                let com = 'error';
+                const st = currentStation;
+                if (tracksUI && tracksUI.estatFitxer(st).sencera && !recuperades.has(st.stationuuid)) {
+                    recuperades.add(st.stationuuid);
+                    setStatus('loading');
+                    com = await carregaSencera(st, posCanco, true);
+                    if (com === 'be' || currentStation !== st) return;
+                }
+                if (tracksUI && tracksUI.onTrackError && tracksUI.onTrackError(currentStation, com === 'falta')) {
                     setStatus('loading');
                     return;
                 }
@@ -6555,6 +6615,9 @@
             cancoActual = null;
             aturaCanco();
             currentStation = station;
+            tornSalt++; saltPendent = null; posCanco = 0;
+            recuperades.delete(station.stationuuid);
+            if (blobCanco) { URL.revokeObjectURL(blobCanco); blobCanco = ''; }
             vizMutDes = 0; vizIntents = 0;
             localStorage.setItem('radioLast', JSON.stringify(station));
 
@@ -7170,6 +7233,7 @@
         el.addEventListener('timeupdate', () => {
             if (el !== audio) return;
             darrerAvanc = Date.now();
+            if (el.currentTime > 0) posCanco = el.currentTime;
             const ara = Date.now();
             if (ara - (el.__apunt || 0) < 4000) return;   // cada quatre segons n'hi ha prou
             el.__apunt = ara;
@@ -7251,7 +7315,7 @@
         document.getElementById('seek').addEventListener('change', () => {
             const on = byId('seek').value / 1000 * duradaActual();
             if (desti && isFinite(on)) { posAlt.posicio = on; controlador(desti).salta(on).catch(() => {}); }
-            else if (isFinite(audio.duration)) audio.currentTime = on;
+            else if (isFinite(audio.duration)) vesA(on);
             arrossegant = false;
         });
 

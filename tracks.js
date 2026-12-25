@@ -153,7 +153,7 @@
             subLibrary: 'Biblioteca', subCommunity: 'Comunitat', subSettings: 'Ajustos',
             all: 'Tot', lossless: 'FLAC', freeSlot: 'Slot lliure', peers: 'fonts',
             play: 'Reproduir', grab: 'Baixar', grabAlbum: 'Baixar àlbum', browse: 'Explorar',
-            cancel: 'Cancel·lar', del: 'Esborrar', connect: 'Connectar', disconnect: 'Desconnectar',
+            cancel: 'Cancel·lar', del: 'Esborrar', treu: 'Eliminar', segurCurt: 'Segur?', connect: 'Connectar', disconnect: 'Desconnectar',
             save: 'Desar', connected: 'Connectat', connecting: 'Connectant…', offline: 'Desconnectat',
             engineOffline: 'Connecta el teu motor Tracks (Soulseek P2P) per cercar, baixar i reproduir música amb equalitzador i altaveus de casa.',
             engineUrl: 'URL del motor', apiToken: 'API Token', slskUser: 'Usuari Soulseek',
@@ -199,6 +199,7 @@
             inLibrary: 'Biblioteca',
             playingNow: 'Sonant',
             switchingSource: 'Provant una altra font…',
+            seekWait: 'Encara s\'està baixant: podràs avançar quan hi sigui sencera.', playFail: 'No s\'ha pogut reproduir. La cançó continua a la Biblioteca.',
             fileMissing: 'Aquest arxiu ja no és al disc. Cercant una altra font…',
             trackUnavailable: 'No s\'ha pogut reproduir aquest tema. Prova una altra font.',
             unplayableFmt: 'Format no compatible',
@@ -223,7 +224,7 @@
             subLibrary: 'Biblioteca', subCommunity: 'Comunidad', subSettings: 'Ajustes',
             all: 'Todo', lossless: 'FLAC', freeSlot: 'Slot libre', peers: 'fuentes',
             play: 'Reproducir', grab: 'Bajar', grabAlbum: 'Bajar álbum', browse: 'Explorar',
-            cancel: 'Cancelar', del: 'Borrar', connect: 'Conectar', disconnect: 'Desconectar',
+            cancel: 'Cancelar', del: 'Borrar', treu: 'Eliminar', segurCurt: '¿Seguro?', connect: 'Conectar', disconnect: 'Desconectar',
             save: 'Guardar', connected: 'Conectado', connecting: 'Conectando…', offline: 'Desconectado',
             engineOffline: 'Conecta tu motor Tracks (Soulseek P2P) para buscar, descargar y reproducir música con ecualizador y altavoces de casa.',
             engineUrl: 'URL del motor', apiToken: 'API Token', slskUser: 'Usuario Soulseek',
@@ -269,6 +270,7 @@
             inLibrary: 'Biblioteca',
             playingNow: 'Sonando',
             switchingSource: 'Probando otra fuente…',
+            seekWait: 'Aún se está descargando: podrás avanzar cuando esté entera.', playFail: 'No se ha podido reproducir. La canción sigue en la Biblioteca.',
             fileMissing: 'Este archivo ya no está en disco. Buscando otra fuente…',
             trackUnavailable: 'No se pudo reproducir este tema. Prueba otra fuente.',
             unplayableFmt: 'Formato no compatible',
@@ -293,7 +295,7 @@
             subLibrary: 'Library', subCommunity: 'Community', subSettings: 'Settings',
             all: 'All', lossless: 'FLAC', freeSlot: 'Free slot', peers: 'peers',
             play: 'Play', grab: 'Grab', grabAlbum: 'Grab album', browse: 'Browse',
-            cancel: 'Cancel', del: 'Delete', connect: 'Connect', disconnect: 'Disconnect',
+            cancel: 'Cancel', del: 'Delete', treu: 'Remove', segurCurt: 'Sure?', connect: 'Connect', disconnect: 'Disconnect',
             save: 'Save', connected: 'Connected', connecting: 'Connecting…', offline: 'Offline',
             engineOffline: 'Connect your Tracks Engine (Soulseek P2P) to search, download and stream music with the equalizer and house speakers.',
             engineUrl: 'Engine URL', apiToken: 'API Token', slskUser: 'Soulseek username',
@@ -339,6 +341,7 @@
             inLibrary: 'Library',
             playingNow: 'Playing',
             switchingSource: 'Trying another peer…',
+            seekWait: 'Still downloading: you can skip ahead once it is complete.', playFail: 'Could not play it. The song is still in your Library.',
             fileMissing: 'File is no longer on disk. Searching another source…',
             trackUnavailable: 'Could not play this track. Try another peer.',
             unplayableFmt: 'Unsupported format',
@@ -689,6 +692,8 @@
         const autoPlayTimers = new Map();  // download id -> stuck-at-0% watchdog timer
         const singleFallbacks = new Map(); // standalone download id -> { title, peers, triedUsers }
         const retriedCompleted = new Set(); // download ids already retried once after completion
+        const cancelades = new Set(); // les que ha cancel·lat l'usuari: es veuen fins que les elimina
+        const viues = new Set(); // han començat a sonar mentre es baixaven
         const nomesSencera = new Set(); // han fallat a mig baixar: només sonaran senceres
         const STREAM_START_BYTES = 131072; // 128 KB default buffer before launching progressive <audio>
 
@@ -817,7 +822,7 @@
                             const runId = state.queue.runId;
                             notify('⚡ ' + trk.title + ' (' + lang().switchingSource + ')');
                             resolvePlaylistTrack(idx, runId, true).then(newDl => {
-                                if (runId !== state.queue.runId) return;
+                                if (runId !== state.queue.runId || trk.status === 'cancelled') return;
                                 if (newDl) {
                                     state.queue.currentDlId = newDl.id;
                                     trk.status = 'playing';
@@ -1025,12 +1030,15 @@
                     scheduleSearchRefresh();
                 }
             } else if (event === 'download') {
+                // Un avís que ja venia de camí no ressuscita la que s'acaba de cancel·lar
+                if (cancelades.has(data.id) && data.state !== 'cancelled' && data.state !== 'completed') return;
                 const stateChanged = upsertDownload(data);
                 let plStateChanged = false;
                 for (const pl of state.playlists) {
                     if (!pl || !Array.isArray(pl.tracks)) continue;
                     for (const trk of pl.tracks) {
                         if (trk.dlId !== data.id) continue;
+                        if (trk.status === 'cancelled' && data.state !== 'completed') { trk.speed = 0; continue; }
                         trk.progress = data.progress || 0;
                         trk.speed = data.speed || 0;
                         const prevSt = trk.status;
@@ -1045,12 +1053,13 @@
                             if (data.username) trk.failedUsers.add(data.username);
                             if (data.state === 'failed' && !trk._resolving && (trk.reSearches || 0) < 2 && state.playlist === pl) {
                                 trk.dlId = null;
+                                oblida(data.id); // la que ha fallat ja no compta: se'n busca una altra
                                 trk.reSearches = (trk.reSearches || 0) + 1;
                                 const wasCurrent = state.queue.active && state.queue.currentDlId === data.id;
                                 const idx = pl.tracks.indexOf(trk);
                                 const runId = state.queue.runId;
                                 resolvePlaylistTrack(idx, runId, true).then(newDl => {
-                                    if (runId !== state.queue.runId) return;
+                                    if (runId !== state.queue.runId || trk.status === 'cancelled') return;
                                     if (newDl && wasCurrent) {
                                         state.queue.currentDlId = newDl.id;
                                         trk.status = 'playing';
@@ -1068,6 +1077,8 @@
                                 }).catch(() => {
                                     if (wasCurrent) playQueueAt(state.queue.cursor + 1);
                                 });
+                            } else if (data.state === 'cancelled' && !trk._resolving) {
+                                if (trk.status !== 'playing') trk.status = 'missing'; // l'app l'ha deixat córrer
                             } else if (data.state === 'failed' && !trk._resolving) {
                                 trk.status = 'missing';
                                 if (state.queue.active && state.playlist === pl && state.queue.currentDlId === data.id) {
@@ -1275,6 +1286,14 @@
             }
         }
 
+        const sencera = id => state.library.some(x => x.id === id) || state.downloads.some(d => d.id === id && d.state === 'completed');
+
+        /** Com és el fitxer del que sona: si ja hi és tot, i si es va engegar abans d'hora. */
+        function estatFitxer(station) {
+            const id = String((station && station.stationuuid) || '').slice(4);
+            return { sencera: sencera(id), viu: viues.has(id) };
+        }
+
         function playItem(item) {
             const url = native
                 ? new URL('__tracks__/' + item.id, location.href).href
@@ -1282,6 +1301,7 @@
             if (!url) return;
             state.playingId = item.id;
             state.pausedId = null;
+            if (sencera(item.id)) viues.delete(item.id); else viues.add(item.id);
             const rawAlbum = String(item.album || '').trim();
             const subtitleBase = rawAlbum.length > 1 ? rawAlbum : (item.username || 'Soulseek');
             if (onPlayTrack) {
@@ -1296,7 +1316,8 @@
             }
         }
 
-        function onTrackError(station) {
+        /** `falta`: s'ha comprovat que el fitxer ja no hi és. Sense saber-ho, no s'esborra mai res. */
+        function onTrackError(station, falta = false) {
             if (!station || !String(station.stationuuid || '').startsWith('trk-')) return false;
             const id = String(station.stationuuid).slice(4);
             const dl = state.downloads.find(d => d.id === id);
@@ -1314,6 +1335,14 @@
                     notify('⏳ ' + (dl.title || station.name || 'Track') + '…');
                 }
                 return true;
+            }
+            if (!falta && state.library.some(x => x.id === id)) {
+                const q = state.queue;
+                state.playingId = state.pausedId = null;
+                notify('⚠ ' + (station.name ? station.name + ' — ' : '') + lang().playFail);
+                if (q.active && q.currentDlId === id && q.cursor + 1 < q.order.length) { playQueueAt(q.cursor + 1); return true; }
+                scheduleRender();
+                return false;
             }
             // Standalone search result failed playback? Try the next peer automatically!
             if (tryNextSinglePeer(id, lang().switchingSource)) return true;
@@ -1342,7 +1371,7 @@
                     notify('⚡ ' + trk.title + ' (' + lang().switchingSource + ')');
                     scheduleRender();
                     resolvePlaylistTrack(idx, runId, true).then(newDl => {
-                        if (runId !== state.queue.runId || !state.queue.active) return;
+                        if (runId !== state.queue.runId || !state.queue.active || trk.status === 'cancelled') return;
                         if (newDl) {
                             state.queue.currentDlId = newDl.id;
                             trk.status = 'playing';
@@ -1556,6 +1585,88 @@
             return found || null;
         }
 
+        /** Treu-la del motor sense dir res: un cop cancel·lada, a Descàrregues no hi surt. */
+        const oblida = id => api('/api/downloads/' + id, { method: 'DELETE' }).catch(() => {});
+
+        /** La cançó ja no vol la baixada que tenia: que no surti com una de solta. */
+        function deixa(trk) {
+            if (!trk.dlId || esDesada(trk)) return;
+            cancelades.delete(trk.dlId);
+            oblida(trk.dlId);
+        }
+
+        /** Tornar a engegar una llista (o una cançó) desfà el que s'hi havia cancel·lat. */
+        function recupera(pl, idx = -1) {
+            pl.tracks.forEach((x, i) => {
+                if (x.status !== 'cancelled' || (idx >= 0 && i !== idx)) return;
+                deixa(x);
+                Object.assign(x, { status: 'pending', dlId: null, progress: 0, speed: 0 });
+            });
+        }
+
+        const enMarxa = trk => ['searching', 'downloading', 'playing'].includes(trk.status);
+
+        /** Atura una baixada. Si és la que sona, la llista passa a la següent. */
+        async function cancelaBaixada(id) {
+            const dl = state.downloads.find(d => d.id === id);
+            if (!dl || dl.state === 'completed') return;
+            const abans = dl.state;
+            cancelades.add(id);
+            pendingAutoPlay.delete(id);
+            clearAutoPlayTimer(id);
+            singleFallbacks.delete(id);
+            upsertDownload({ ...dl, state: 'cancelled', speed: 0 });
+            const eraDeLaCua = state.queue.active && state.queue.currentDlId === id;
+            if (!eraDeLaCua && (state.playingId === id || state.pausedId === id)) stopActiveTrack();
+            render();
+            try {
+                await api('/api/downloads/' + id, { method: 'DELETE' });
+            } catch (e) {
+                cancelades.delete(id);
+                const ara = state.downloads.find(d => d.id === id);
+                if (ara && ara.state === 'cancelled') upsertDownload({ ...ara, state: abans });
+                notify('⚠ ' + (e.message || e));
+                render();
+            }
+        }
+
+        function cancelaCancons(pl, cancons) {
+            const actual = state.queue.active && state.playlist === pl ? pl.tracks[state.queue.order[state.queue.cursor]] : null;
+            for (const trk of cancons) {
+                Object.assign(trk, { status: 'cancelled', speed: 0 });
+                if (trk.dlId) cancelaBaixada(trk.dlId);
+            }
+            if (cancons.includes(actual)) {
+                const queden = state.queue.order.slice(state.queue.cursor + 1).some(i => pl.tracks[i].status !== 'cancelled');
+                if (queden) playQueueAt(state.queue.cursor + 1); else stopActiveTrack();
+            } else if (actual) prefetchAhead(state.queue.cursor, state.queue.runId);
+            render();
+        }
+
+        /** Treu cançons de la llista. La cua apunta per posició: es refà perquè no salti. */
+        function treuCancons(pl, cancons) {
+            const q = state.queue, deLaCua = state.playlist === pl;
+            const cua = deLaCua ? q.order.map(i => pl.tracks[i]) : [];
+            const abans = cua.slice(0, q.cursor).filter(x => !cancons.includes(x)).length;
+            cancons.forEach(deixa);
+            pl.tracks = pl.tracks.filter(x => !cancons.includes(x));
+            if (deLaCua) {
+                q.order = cua.filter(x => !cancons.includes(x)).map(x => pl.tracks.indexOf(x));
+                q.cursor = abans;
+            }
+            if (!pl.tracks.length) return removePlaylist(pl.id);
+            savePlaylistLocal();
+            render();
+        }
+
+        /** Tota la llista: atura el que baixa i el que encara havia de baixar. */
+        function cancelaLlista(pl) {
+            if (state.bulkPlId === pl.id) { state.bulkDownloading = false; state.bulkPlId = null; }
+            cancelaCancons(pl, pl.tracks.filter(x => !esDesada(x)));
+        }
+
+        const llistaEnMarxa = pl => (state.bulkDownloading && state.bulkPlId === pl.id) || pl.tracks.some(x => !esDesada(x) && enMarxa(x));
+
         const prefetchInFlight = new Set();
         const PREFETCH_CONCURRENCY = 2;
 
@@ -1570,7 +1681,7 @@
                 const idx = q.order[c];
                 const trk = pl.tracks[idx];
                 if (!trk) continue;
-                if (trk.status === 'searching' || trk.status === 'downloading' || prefetchInFlight.has(idx)) {
+                if (trk.status === 'searching' || trk.status === 'downloading' || prefetchInFlight.has(trk)) {
                     activeAhead++;
                 }
             }
@@ -1579,14 +1690,14 @@
                 if (c >= q.order.length) break;
                 const idx = q.order[c];
                 const trk = pl.tracks[idx];
-                if (!trk || trk.status === 'ready' || trk.status === 'missing') continue;
-                if (trk.status === 'searching' || trk.status === 'downloading' || prefetchInFlight.has(idx)) continue;
+                if (!trk || trk.status === 'ready' || trk.status === 'missing' || trk.status === 'cancelled') continue;
+                if (trk.status === 'searching' || trk.status === 'downloading' || prefetchInFlight.has(trk)) continue;
                 activeAhead++;
-                prefetchInFlight.add(idx);
+                prefetchInFlight.add(trk);
                 resolvePlaylistTrack(idx, runId, false)
                     .catch(() => {})
                     .finally(() => {
-                        prefetchInFlight.delete(idx);
+                        prefetchInFlight.delete(trk);
                         if (runId === state.queue.runId && state.queue.active) {
                             prefetchAhead(state.queue.cursor, runId);
                         }
@@ -1615,17 +1726,15 @@
             const runId = state.queue.runId;
             render();
             notify(lang().spDownloadingAll);
-            const indices = pl.tracks.map((_, i) => i).filter(i => {
-                const t = pl.tracks[i];
-                return t.status !== 'ready' && t.status !== 'playing';
-            });
+            recupera(pl);
+            const falten = pl.tracks.filter(x => x.status !== 'ready' && x.status !== 'playing');
             let nextPtr = 0;
             const worker = async () => {
-                while (state.bulkDownloading && state.bulkPlId === pl.id && nextPtr < indices.length) {
-                    const idx = indices[nextPtr++];
-                    const trk = pl.tracks[idx];
-                    if (!trk || trk.status === 'ready' || trk.status === 'playing') continue;
-                    await resolvePlaylistTrack(idx, runId, false).catch(() => {});
+                while (state.bulkDownloading && state.bulkPlId === pl.id && nextPtr < falten.length) {
+                    const trk = falten[nextPtr++];
+                    const idx = pl.tracks.indexOf(trk);
+                    if (idx < 0 || ['ready', 'playing', 'cancelled'].includes(trk.status)) continue;
+                    await resolvePlaylistTrack(idx, runId, false, pl).catch(() => {});
                 }
             };
             try {
@@ -1639,8 +1748,7 @@
             }
         }
 
-        async function resolvePlaylistTrack(idx, runId, freshSearch = false) {
-            const pl = state.playlist;
+        async function resolvePlaylistTrack(idx, runId, freshSearch = false, pl = state.playlist) {
             if (!pl || !pl.tracks[idx]) return null;
             const trk = pl.tracks[idx];
             if (trk._resolving && !freshSearch) return trk._resolving;
@@ -1669,11 +1777,12 @@
                     const maxAttempts = freshSearch ? 7 : 6;
                     for (let attempt = 0; attempt < maxAttempts; attempt++) {
                         await new Promise(r => setTimeout(r, 1100));
-                        if (runId !== state.queue.runId && !state.bulkDownloading) return null;
+                        if (trk.status === 'cancelled' || (runId !== state.queue.runId && !state.bulkDownloading)) return null;
                         const res = await api('/api/search/' + token + '?limit=20');
                         picked = pickFreshCandidate(res.groups, trk.failedUsers);
                         if (picked && picked.best && picked.best.slotFree && attempt >= 1) break;
                     }
+                    if (trk.status === 'cancelled') return null;
                     if (!picked || !picked.best) {
                         trk.status = 'missing';
                         scheduleRender();
@@ -1690,7 +1799,9 @@
                             fallbacks: picked.peers,
                         },
                     });
+                    if (trk.status === 'cancelled') { oblida(dl.id); return null; }
                     upsertDownload(dl);
+                    if (trk.dlId !== dl.id) deixa(trk);
                     trk.dlId = dl.id;
                     trk.trackUuid = 'trk-' + dl.id;
                     trk.badge = formatBadge(picked.best);
@@ -1701,7 +1812,7 @@
                     scheduleRender();
                     return dl;
                 } catch {
-                    trk.status = 'missing';
+                    if (trk.status !== 'cancelled') trk.status = 'missing';
                     scheduleRender();
                     return null;
                 }
@@ -1732,11 +1843,14 @@
             q.cursor = cursor;
             const idx = q.order[cursor];
             const trk = pl.tracks[idx];
+            if (trk.status === 'cancelled') return playQueueAt(cursor + 1);
             trk.status = 'playing';
             render();
 
             const dl = await resolvePlaylistTrack(idx, runId);
-            if (runId !== state.queue.runId || !state.queue.active) return;
+            // Mentre es buscava s'ha passat a una altra (o s'ha cancel·lat aquesta)
+            if (runId !== state.queue.runId || !state.queue.active || pl.tracks[q.order[q.cursor]] !== trk) return;
+            cursor = q.cursor;
             if (!dl) {
                 if (cursor + 1 < q.order.length) playQueueAt(cursor + 1);
                 else { q.active = false; render(); }
@@ -1775,6 +1889,7 @@
             }
             const order = ordreCua(pl, shuffle, desades);
             if (!order.length) return;
+            recupera(pl, startIndex);
             let cursor = 0;
             if (startIndex >= 0 && !shuffle) cursor = startIndex;
             else if (startIndex >= 0 && shuffle) {
@@ -1787,7 +1902,9 @@
 
         function queuePrev() {
             if (!state.queue.active) return;
-            playQueueAt(Math.max(0, state.queue.cursor - 1));
+            let i = Math.max(0, state.queue.cursor - 1);
+            while (i > 0 && state.playlist.tracks[state.queue.order[i]].status === 'cancelled') i--;
+            playQueueAt(i);
         }
 
         function queueNext() {
@@ -2080,7 +2197,7 @@
         function renderTransfers(t) {
             const llistes = renderPendents(t);
             const deLlista = new Set(llistesPendents().flatMap(pl => pl.tracks.map(x => x.dlId)));
-            const activeDownloads = state.downloads.filter(d => d.state !== 'completed' && d.state !== 'cancelled' && !deLlista.has(d.id));
+            const activeDownloads = state.downloads.filter(d => d.state !== 'completed' && (d.state !== 'cancelled' || cancelades.has(d.id)) && !deLlista.has(d.id));
             if (!llistes && activeDownloads.length === 0 && state.uploads.length === 0) {
                 return '<p class="text-xs text-white/40 py-8 text-center">' + esc(t.noTransfers) + '</p>';
             }
@@ -2091,6 +2208,7 @@
                 // Sense botons: tocant-la sona, o si ha fallat, es torna a provar
                 const toc = d.state === 'downloading' ? 'data-trk-stream' : d.state === 'failed' ? 'data-trk-retry' : '';
                 html += '<div data-fila="' + esc(d.id) + '"' + (toc ? ' ' + toc + '="' + esc(d.id) + '"' : '') + ' class="' + (toc ? 'cursor-pointer ' : '') + 'rounded-xl bg-white/[0.04] border border-white/10 p-3">' +
+                    '<div class="flex items-center gap-2.5"><div class="min-w-0 flex-1">' +
                     '<div class="text-sm font-semibold text-white truncate">' + esc(d.title || d.filename) + '</div>' +
                     '<div data-dl-meta="' + esc(d.id) + '" data-dl-meta-mode="full" class="text-[11px] text-white/45 mt-0.5">' + esc(d.username) + ' · ' + esc(stateLabel) +
                     (d.queuePlace ? ' #' + d.queuePlace : '') +
@@ -2099,6 +2217,9 @@
                     (d.reason ? ' · ' + esc(d.reason) : '') +
                     '</div>' +
                     (d.state === 'failed' ? '<div class="text-[11px] text-[#ffd600] mt-0.5">' + esc(t.tapRetry) + '</div>' : '') +
+                    '</div>' + (d.state === 'failed' || d.state === 'cancelled'
+                        ? boto({ led: 'vermell', text: t.treu, dades: { 'trk-dl-treu': d.id }, classe: 'led-m' })
+                        : boto({ led: 'ambre', text: t.cancel, dades: { 'trk-cancel': d.id }, classe: 'led-m' })) + '</div>' +
                     '<div class="mt-2 h-1.5 rounded-full bg-white/10 overflow-hidden">' +
                     '<div data-dl-bar="' + esc(d.id) + '" class="h-full rounded-full bg-[#ffd600] transition-all duration-200" style="width:' + pct + '%"></div>' +
                     '</div></div>';
@@ -2354,7 +2475,7 @@
                 const readyCount = pl.tracks.filter(esDesada).length;
 
                 html += '<div data-fila="' + esc(pl.id) + '" class="rounded-xl bg-white/[0.04] border ' + (isPlayingThis ? 'border-[#ffd600]/45 shadow-[0_0_20px_rgba(255,214,0,0.08)]' : 'border-emerald-400/20') + ' overflow-hidden">' +
-                    '<div class="p-3 flex flex-col sm:flex-row sm:items-center gap-2.5">' +
+                    '<div class="p-3 flex items-center gap-2.5">' +
                     '<button type="button" data-trk-pl-toggle="' + esc(pl.id) + '" aria-expanded="' + (pl.expanded ? 'true' : 'false') + '" class="flex items-center gap-2.5 min-w-0 flex-1 text-left group">' +
                     (pl.cover ? '<img src="' + esc(pl.cover) + '" alt="" class="w-11 h-11 rounded-lg object-cover shrink-0 bg-black/40">' : '') +
                     '<div class="min-w-0 flex-1">' +
@@ -2362,7 +2483,10 @@
                     '<div class="text-[11px] text-white/50 truncate">' + esc(readyCount ? t.libOf.replace('{n}', readyCount).replace('{total}', pl.tracks.length) : pl.tracks.length + ' tracks') +
                     (isPlayingThis ? ' · <span class="text-[#ffd600] font-semibold">' + esc(t.spQueue) + ' ' + (q.cursor + 1) + '/' + q.order.length + '</span>' : '') +
                     '</div></div></button>' +
-                    '</div>';
+                    '<div class="flex justify-end shrink-0">' + (llistaEnMarxa(pl)
+                        ? boto({ led: 'ambre', text: t.cancel, dades: { 'trk-pl-cancel': pl.id }, classe: 'led-m' })
+                        : boto({ led: 'vermell', text: armat.es('pendents:' + pl.id) ? t.segurCurt : t.treu, dades: { 'trk-pl-treu': pl.id }, classe: 'led-m' + (armat.es('pendents:' + pl.id) ? ' armat' : ''), estil: armat.es('pendents:' + pl.id) ? '--fet:-' + armat.fa() + 'ms' : '' })) +
+                    '</div></div>';
 
                 if (pl.expanded) {
                     html += '<div class="px-2.5 pb-2.5 pt-1 border-t border-white/10 flex flex-col gap-1.5">';
@@ -2371,19 +2495,23 @@
                         const isCurr = Boolean(isPlayingThis && q.order[q.cursor] === i);
                         const pct = Math.round((tr.progress || 0) * 100);
                         const showBar = (tr.status === 'downloading' || (isCurr && tr.progress > 0 && tr.progress < 1)) && tr.dlId;
-                        const nota = tr.dlId && (tr.status === 'downloading' || (isCurr && tr.progress < 1))
+                        const nota = tr.status === 'cancelled' ? '<span>' + esc(t.cancelled) + '</span>' : tr.dlId && (tr.status === 'downloading' || (isCurr && tr.progress < 1))
                             ? '<span data-dl-meta="' + esc(tr.dlId) + '" class="text-sky-300">' + pct + '%' + (tr.speed ? ' · ' + esc(fmtSpeed(tr.speed)) : '') + '</span>'
                             : tr.status === 'searching' || (isCurr && tr._resolving) ? '<span class="text-[#ffd600]">' + esc(t.searching) + '</span>'
                             : tr.status === 'missing' ? '<span class="text-rose-300">' + esc(t.spMissing) + '</span>' : '';
                         // Sense botons: tocant la fila, sona
                         html += '<div data-fila="' + i + '" data-trk-sp-play="' + esc(pl.id) + ':' + i + '" class="cursor-pointer rounded-lg px-3 py-2 text-xs transition-colors ' +
                             (isCurr ? 'bg-[#ffd600]/15 border border-[#ffd600]/45' : 'bg-white/[0.03] border border-white/5 hover:border-white/15') + '">' +
+                            '<div class="flex items-center gap-2.5"><div class="min-w-0 flex-1">' +
                             '<div class="text-white font-medium truncate">' + esc(tr.title) + '</div>' +
                             '<div class="text-[11px] text-white/45 truncate flex flex-wrap items-center gap-x-1.5">' +
                             '<span>' + esc(tr.artist) + '</span>' +
                             (tr.duration ? '<span>· ' + esc(fmtDur(tr.duration)) + '</span>' : '') +
                             (tr.badge ? '<span class="px-1 rounded bg-white/10 text-[10px] font-bold text-white/75">' + esc(tr.badge) + '</span>' : '') +
-                            nota + '</div>' +
+                            nota + '</div></div>' +
+                            (isCurr || enMarxa(tr) ? boto({ led: 'ambre', text: t.cancel, dades: { 'trk-sp-cancel': pl.id + ':' + i }, classe: 'led-m' })
+                                : tr.status === 'cancelled' || tr.status === 'missing' ? boto({ led: 'vermell', text: t.treu, dades: { 'trk-sp-treu': pl.id + ':' + i }, classe: 'led-m' }) : '') +
+                            '</div>' +
                             (showBar
                                 ? '<div class="mt-1.5 h-1 rounded-full bg-white/10 overflow-hidden"><div data-dl-bar="' + esc(tr.dlId) + '" class="h-full bg-sky-400 transition-all duration-200" style="width:' + Math.max(2, pct) + '%"></div></div>'
                                 : '') +
@@ -2662,11 +2790,33 @@
                     await api('/api/downloads/' + btn.dataset.trkRetry + '/retry', { method: 'POST' }).catch(e => notify(e.message));
                 };
             });
-            container.querySelectorAll('[data-trk-cancel]').forEach(btn => {
-                btn.onclick = async () => {
-                    await api('/api/downloads/' + btn.dataset.trkCancel, { method: 'DELETE' }).catch(() => {});
-                };
+            // Van dins d'una fila que també es toca: que no soni
+            const clic = (attr, fes) => container.querySelectorAll('[' + attr + ']').forEach(btn => {
+                btn.onclick = ev => { ev.stopPropagation(); return fes(btn.getAttribute(attr)); };
             });
+            const canco = (k, fes) => {
+                const [plId, i] = k.split(':'), pl = state.playlists.find(x => x.id === plId);
+                if (pl && pl.tracks[i]) fes(pl, [pl.tracks[i]]);
+            };
+            const llista = (id, fes) => { const pl = state.playlists.find(x => x.id === id); if (pl) fes(pl); };
+            clic('data-trk-cancel', id => {
+                for (const pl of state.playlists) {
+                    const seva = pl.tracks.filter(x => x.dlId === id && !esDesada(x));
+                    if (seva.length) return cancelaCancons(pl, seva);
+                }
+                return cancelaBaixada(id);
+            });
+            clic('data-trk-dl-treu', id => {
+                cancelades.delete(id);
+                state.downloads = state.downloads.filter(d => d.id !== id);
+                render();
+                return oblida(id);
+            });
+            clic('data-trk-sp-cancel', k => canco(k, cancelaCancons));
+            clic('data-trk-sp-treu', k => canco(k, treuCancons));
+            clic('data-trk-pl-cancel', id => llista(id, cancelaLlista));
+            // Les baixades es queden a la Biblioteca: només es treu el que faltava
+            clic('data-trk-pl-treu', id => { if (armat.toca('pendents:' + id)) llista(id, pl => treuCancons(pl, pl.tracks.filter(x => !esDesada(x)))); });
             container.querySelectorAll('[data-trk-lib-play]').forEach(btn => {
                 btn.onclick = () => {
                     toggleItem(state.library.find(x => x.id === btn.dataset.trkLibPlay));
@@ -2707,6 +2857,10 @@
                     if (!armat.toca('llista:' + plId)) return;
                     const g = groupLibrary(state.library, state.playlists).groups.find(x => x.playlist.id === plId);
                     if (state.bulkPlId === plId) { state.bulkDownloading = false; state.bulkPlId = null; }
+                    // El que encara estava baixant tampoc no ha d'arribar
+                    for (const x of (state.playlists.find(q => q.id === plId) || { tracks: [] }).tracks) {
+                        if (!esDesada(x)) { x.status = 'cancelled'; deixa(x); }
+                    }
                     if (g) await deleteFromLibrary(g.items.map(x => x.id));
                     // Si alguna no s'ha pogut esborrar, la llista es queda amb ella
                     const pl = state.playlists.find(x => x.id === plId);
@@ -2888,7 +3042,7 @@
             loadAll();
         }
 
-        return { mount, render, loadAll, onTrackEnded, onTrackError, onPlaybackState, queuePrev, queueNext, queueStop, queueSetShuffle, saltaCua };
+        return { mount, render, loadAll, onTrackEnded, onTrackError, onPlaybackState, queuePrev, queueNext, queueStop, queueSetShuffle, saltaCua, estatFitxer, text: k => lang()[k] };
     }
 
     const Tracks = {

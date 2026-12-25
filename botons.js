@@ -27,12 +27,12 @@
 
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-    /** Un botó de símbol. `dades` són els data-*; `classe`, estats i mides. */
-    function html({ led = '', ico, titol = '', dades = {}, classe = '', inactiu = false, premut, estil = '' }) {
+    /** Un botó de símbol, o de `text`. `dades` són els data-*; `classe`, estats i mides. */
+    function html({ led = '', ico, text = '', titol = text, dades = {}, classe = '', inactiu = false, premut, estil = '' }) {
         const d = Object.entries(dades).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
         return `<button type="button"${d}${inactiu ? ' disabled' : ''}${premut === undefined ? '' : ` aria-pressed="${Boolean(premut)}"`}`
-            + ` title="${esc(titol)}" aria-label="${esc(titol)}" class="btn-led${led ? ' led-' + led : ''}${classe ? ' ' + classe : ''}"`
-            + `${estil ? ` style="${esc(estil)}"` : ''}>${ICO[ico] || ''}</button>`;
+            + ` title="${esc(titol)}" aria-label="${esc(titol)}" class="btn-led${led ? ' led-' + led : ''}${text ? ' led-text' : ''}${classe ? ' ' + classe : ''}"`
+            + `${estil ? ` style="${esc(estil)}"` : ''}>${text ? esc(text) : ICO[ico] || ''}</button>`;
     }
 
     /**
