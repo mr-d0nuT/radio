@@ -292,3 +292,29 @@ test('Full loopback E2E: login → search → browse → download (w/ fallback) 
         fs.rmSync(tmp, { recursive: true, force: true });
     }
 });
+
+test('static serving works inside dot-prefixed parent dirs and blocks hidden repo files', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'trk-static-'));
+    const hiddenParent = path.join(tmp, '.gemini', 'radio');
+    fs.mkdirSync(path.join(hiddenParent, '.git'), { recursive: true });
+    fs.writeFileSync(path.join(hiddenParent, 'index.html'), '<h1>ok</h1>');
+    fs.writeFileSync(path.join(hiddenParent, '.git', 'config'), 'secret');
+
+    const store = new StateStore(path.join(tmp, 'data'));
+    const engine = new TracksEngine(store);
+    const { server, close } = createTracksServer({ engine, store, staticDir: hiddenParent });
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    try {
+        const okRes = await fetch(`${base}/`);
+        assert.equal(okRes.status, 200);
+        assert.equal(await okRes.text(), '<h1>ok</h1>');
+
+        const blockedRes = await fetch(`${base}/.git/config`);
+        assert.equal(blockedRes.status, 403);
+    } finally {
+        engine.shutdown();
+        await close();
+        fs.rmSync(tmp, { recursive: true, force: true });
+    }
+});

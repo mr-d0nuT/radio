@@ -324,7 +324,10 @@ export function createTracksServer({ engine, store, staticDir = null }) {
         if (staticDir) {
             const root = path.resolve(staticDir);
             const target = path.normalize(path.join(root, pathname.endsWith('/') ? `${pathname}index.html` : pathname));
-            if (!target.startsWith(root + path.sep) || target.split(path.sep).some(p => p.startsWith('.') && p.length > 1)) {
+            const rel = path.relative(root, target);
+            const escapes = rel.startsWith('..') || path.isAbsolute(rel);
+            const touchesHidden = rel.split(path.sep).some(p => p.startsWith('.') && p.length > 1);
+            if (escapes || touchesHidden) {
                 res.writeHead(403);
                 return res.end();
             }
