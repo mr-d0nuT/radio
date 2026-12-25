@@ -265,8 +265,7 @@ test('si mentrestant ha sonat una emissora, play torna a engegar la cançó', as
 
 test('una llista sense cap cançó baixada també surt a la Biblioteca, amb els seus botons', async () => {
     const { p } = await obre({ cancons: [], llistes: LLISTES });
-    for (const x of ['data-trk-lib-order', 'data-trk-lib-shuffle', 'data-trk-lib-del-list']) assert.ok(p.te(x, 'pl1'), x);
-    assert.ok(!p.innerHTML.includes('data-trk-pl-all'), 'a la Biblioteca no hi ha botó de descarregar');
+    for (const x of ['data-trk-lib-order', 'data-trk-lib-shuffle', 'data-trk-pl-all', 'data-trk-lib-del-list']) assert.ok(p.te(x, 'pl1'), x);
     assert.ok(p.innerHTML.includes(t.libOf.replace('{n}', 0).replace('{total}', 3)));
     await p.prem('data-trk-lib-del-list', 'pl1');
     assert.ok(p.innerHTML.includes('Estiu al Port'), 'el primer toc només pregunta');
@@ -656,4 +655,17 @@ test('si ja hi era, no es repeteix; i una llista buida es queda, també en torna
     altre.ui.mouCanco('pl3', 'd', null, 'pl2');
     await altre.p.prem('data-trk-lib-toggle', 'pl2');
     assert.deepEqual(zones(altre.p).pl2, ['d']);
+});
+
+test('el botó de descarregar desapareix en prémer-lo, només en aquella llista; si es cancel·la, torna', async () => {
+    const falta = (id, nom) => llista(id, nom, [{ title: 'Falta ' + nom, artist: 'Ningú', query: nom }]);
+    const { p, motor } = await obre({ cancons: [], llistes: [falta('pl1', 'Estiu'), falta('pl2', 'Hivern')] });
+    motor.search = () => new Promise(() => {});
+    p.prem('data-trk-pl-all', 'pl1');
+    await espera();
+    assert.deepEqual([p.te('data-trk-pl-all', 'pl1'), p.te('data-trk-pl-all', 'pl2')].map(Boolean), [false, true]);
+    await p.prem('data-trk-tab', 'transfers');
+    await p.prem('data-trk-pl-cancel', 'pl1');
+    await p.prem('data-trk-tab', 'library');
+    assert.ok(p.te('data-trk-pl-all', 'pl1'));
 });

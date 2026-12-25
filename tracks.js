@@ -146,7 +146,7 @@
         ca: {
             tab: 'Spoty', searchPh: 'Cerca cançó o enganxa un link de Spotify…',
             spPlayOrder: '▶ En ordre', spPlayShuffle: '🔀 Aleatori',
-           
+            spDownloadAll: '⬇ Baixar llista', spDownloadingAll: 'Baixant llista…',
             spNext: 'Següent', spStop: 'Aturar',
             spImport: 'Importar', spQueue: 'Cua',
             searchBtn: 'Cercar', subSearch: 'Cerca', subTransfers: 'Descàrregues',
@@ -217,7 +217,7 @@
         es: {
             tab: 'Spoty', searchPh: 'Busca canción o pega un link de Spotify…',
             spPlayOrder: '▶ En orden', spPlayShuffle: '🔀 Aleatorio',
-           
+            spDownloadAll: '⬇ Bajar lista', spDownloadingAll: 'Bajando lista…',
             spNext: 'Siguiente', spStop: 'Parar',
             spImport: 'Importar', spQueue: 'Cola',
             searchBtn: 'Buscar', subSearch: 'Buscar', subTransfers: 'Transferencias',
@@ -288,7 +288,7 @@
         en: {
             tab: 'Spoty', searchPh: 'Search track or paste a Spotify link…',
             spPlayOrder: '▶ In order', spPlayShuffle: '🔀 Shuffle',
-           
+            spDownloadAll: '⬇ Grab all', spDownloadingAll: 'Grabbing all…',
             spNext: 'Next', spStop: 'Stop',
             spImport: 'Import', spQueue: 'Queue',
             searchBtn: 'Search', subSearch: 'Search', subTransfers: 'Transfers',
@@ -604,6 +604,8 @@
             playlists: [],
             playlistLoading: false,
             playlistError: '',
+            bulkDownloading: false,
+            bulkPlId: null,
             queue: { active: false, shuffle: false, order: [], cursor: -1, currentDlId: null, runId: 0 },
             error: '',
         };
@@ -1973,10 +1975,12 @@
 
         /** Tota la llista: atura el que baixa i el que encara havia de baixar. */
         function cancelaLlista(pl) {
+            if (state.bulkPlId === pl.id) { state.bulkDownloading = false; state.bulkPlId = null; }
+            demanades.delete(pl.id);
             cancelaCancons(pl, pl.tracks.filter(x => !esDesada(x)));
         }
 
-        const llistaEnMarxa = pl => pl.tracks.some(x => !esDesada(x) && enMarxa(x));
+        const llistaEnMarxa = pl => (state.bulkDownloading && state.bulkPlId === pl.id) || pl.tracks.some(x => !esDesada(x) && enMarxa(x));
 
         const prefetchInFlight = new Set();
         const PREFETCH_CONCURRENCY = 2;
@@ -2016,6 +2020,47 @@
             }
         }
 
+        const demanades = new Set(); // llistes on ja s'ha premut: el botó hi sobra, si no es cancel·la
+
+        async function downloadEntirePlaylist() {
+            const pl = state.playlist;
+            if (!pl || !pl.tracks.length) return;
+            if (state.bulkDownloading) return;
+            if (state.status !== 'connected') {
+                if (potEntrarSol()) { notify(lang().connecting); despertaEntrada(); return; }
+                state.subTab = 'settings';
+                render();
+                notify(lang().loginHint);
+                return;
+            }
+            state.bulkDownloading = true;
+            state.bulkPlId = pl.id;
+            demanades.add(pl.id);
+            const runId = state.queue.runId;
+            render();
+            notify(lang().spDownloadingAll);
+            recupera(pl);
+            const falten = pl.tracks.filter(x => x.status !== 'ready' && x.status !== 'playing');
+            let nextPtr = 0;
+            const worker = async () => {
+                while (state.bulkDownloading && state.bulkPlId === pl.id && nextPtr < falten.length) {
+                    const trk = falten[nextPtr++];
+                    const idx = pl.tracks.indexOf(trk);
+                    if (idx < 0 || ['ready', 'playing', 'cancelled'].includes(trk.status)) continue;
+                    await resolvePlaylistTrack(idx, runId, false, pl).catch(() => {});
+                }
+            };
+            try {
+                await Promise.all([worker(), worker()]);
+            } finally {
+                if (state.bulkPlId === pl.id) {
+                    state.bulkDownloading = false;
+                    state.bulkPlId = null;
+                }
+                render();
+            }
+        }
+
         async function resolvePlaylistTrack(idx, runId, freshSearch = false, pl = state.playlist) {
             if (!pl || !pl.tracks[idx]) return null;
             const trk = pl.tracks[idx];
@@ -2045,7 +2090,7 @@
                     const maxAttempts = freshSearch ? 7 : 6;
                     for (let attempt = 0; attempt < maxAttempts; attempt++) {
                         await new Promise(r => setTimeout(r, 1100));
-                        if (trk.status === 'cancelled' || runId !== state.queue.runId) return null;
+                        if (trk.status === 'cancelled' || (runId !== state.queue.runId && !state.bulkDownloading)) return null;
                         const res = await api('/api/search/' + token + '?limit=20');
                         picked = pickFreshCandidate(res.groups, trk.failedUsers);
                         if (picked && picked.best && picked.best.slotFree && attempt >= 1) break;
@@ -2587,6 +2632,7 @@
                     '<div class="text-[11px] text-white/50 truncate">' + esc(t.libOf.replace('{n}', items.length).replace('{total}', pl.tracks.length)) + '</div>' +
                     '</div></button>' +
                     '<div class="flex items-center justify-center gap-4">' + botonsLlista(pl, t) +
+                    (pl.tracks.every(esDesada) || demanades.has(pl.id) ? '' : boto({ led: 'blau', ico: 'baixa', titol: t.spDownloadAll, dades: { 'trk-pl-all': pl.id } })) +
                     confirma('llista:' + pl.id, { 'trk-lib-del-list': pl.id }, { titol: t.libDelList, segur: items.length ? t.sure : t.sureList }) +
                     '</div></div>';
                 if (armat.es('llista:' + pl.id)) {
@@ -2976,6 +3022,11 @@
             container.querySelectorAll('[data-trk-lib-shuffle]').forEach(btn => {
                 btn.onclick = () => barreja(btn.dataset.trkLibShuffle);
             });
+            container.querySelectorAll('[data-trk-pl-all]').forEach(btn => {
+                btn.onclick = () => {
+                    if (selectPlaylist(btn.dataset.trkPlAll)) downloadEntirePlaylist();
+                };
+            });
             container.querySelectorAll('[data-trk-sp-play]').forEach(btn => {
                 btn.onclick = () => {
                     const [plId, idxStr] = btn.dataset.trkSpPlay.split(':');
@@ -3146,6 +3197,7 @@
                     const plId = btn.dataset.trkLibDelList;
                     if (!armat.toca('llista:' + plId)) return;
                     const g = groupLibrary(state.library, state.playlists).groups.find(x => x.playlist.id === plId);
+                    if (state.bulkPlId === plId) { state.bulkDownloading = false; state.bulkPlId = null; }
                     // El que encara estava baixant tampoc no ha d'arribar
                     for (const x of (state.playlists.find(q => q.id === plId) || { tracks: [] }).tracks) {
                         if (!esDesada(x)) { x.status = 'cancelled'; deixa(x); }
