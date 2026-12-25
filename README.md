@@ -1,5 +1,7 @@
 https://mr-d0nut.github.io/radio/
 
+**App d'Android (`radio.apk`):** https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk
+
 # Ràdio
 
 Emissores de ràdio en directe i podcasts d'arreu del món, en un sol fitxer
@@ -48,9 +50,9 @@ mateixa web de GitHub Pages: cada canvi a `index.html` li arriba sense
 reinstal·lar res. Només cal recompilar-la si canvia el codi natiu
 (`app-android/`).
 
-Per instal·lar-la, obre `radio.apk` al mòbil i deixa que el navegador
-instal·li apps quan t'ho demani. És una APK de depuració, fora de la Play
-Store.
+Per instal·lar-la, descarrega [radio.apk](https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk) i obre-la al mòbil deixant que el navegador instal·li apps quan t'ho demani. És una APK de depuració, fora de la Play Store.
+
+> Les compilacions més recents de la branca `feat/tracks` (amb la pestanya **Tracks**) es generen automàticament a [GitHub Actions → Build radio.apk](https://github.com/mr-d0nuT/radio/actions/workflows/build-apk.yml) (artifact **`radio-apk`**).
 
 ## Detalls que costen de veure
 
