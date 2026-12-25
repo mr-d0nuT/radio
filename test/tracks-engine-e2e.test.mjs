@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import http from 'node:http';
 import net from 'node:net';
 import {
     FrameDecoder,
@@ -315,6 +316,12 @@ test('static serving works inside dot-prefixed parent dirs and blocks hidden rep
         assert.ok(body.includes('<h1>ok</h1>'));
         assert.ok(body.includes('window.__TRACKS_BOOTSTRAP__='));
         assert.ok(body.includes(store.data.apiToken));
+
+        // Un domini forà que apunti a 127.0.0.1 no s'emporta el token
+        const fora = await new Promise((ok, ko) => http.get(`${base}/`, { headers: { Host: 'fora.example' } }, r => {
+            let t = ''; r.on('data', d => { t += d; }).on('end', () => ok(t));
+        }).on('error', ko));
+        assert.ok(!fora.includes(store.data.apiToken));
 
         const blockedRes = await fetch(`${base}/.git/config`);
         assert.equal(blockedRes.status, 403);

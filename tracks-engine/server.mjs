@@ -473,7 +473,10 @@ export function createTracksServer({ engine, store, staticDir = null }) {
                 // local API token so the user never has to copy-paste URLs or tokens.
                 if (ext === '.html' && path.basename(target) === 'index.html') {
                     let page = fs.readFileSync(target, 'utf8');
-                    const boot = JSON.stringify({ sameOrigin: true, token: store.data.apiToken })
+                    // El token, només a qui ve per IP o localhost: un domini forà que
+                    // apunti aquí (DNS rebinding) no se'l pot endur.
+                    const propi = /^(localhost|\d+\.\d+\.\d+\.\d+|\[[\da-f:]+\])(:\d+)?$/i.test(req.headers.host || '');
+                    const boot = JSON.stringify({ sameOrigin: true, token: propi ? store.data.apiToken : '' })
                         .replace(/</g, '\\u003c');
                     const tag = `<script>window.__TRACKS_BOOTSTRAP__=${boot};</script></head>`;
                     page = page.includes('</head>') ? page.replace('</head>', tag) : `${tag}${page}`;

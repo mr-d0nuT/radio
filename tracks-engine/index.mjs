@@ -20,7 +20,7 @@ const getArg = (flag, fallback) => {
 const PORT = Number(process.env.TRACKS_PORT || getArg('--port', 8765));
 const HOST = process.env.TRACKS_HOST || getArg('--host', '127.0.0.1');
 const SERVE_RADIO = args.includes('--serve-radio');
-const RADIO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const RADIO_ROOT = process.env.TRACKS_WEB_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const store = new StateStore();
 const engine = new TracksEngine(store);
@@ -28,6 +28,11 @@ const { server, close } = createTracksServer({
     engine,
     store,
     staticDir: SERVE_RADIO ? RADIO_ROOT : null,
+});
+
+server.on('error', e => {
+    console.error(e.code === 'EADDRINUSE' ? `  El puerto ${PORT} ya está en uso.` : `  ${e.message}`);
+    process.exit(e.code === 'EADDRINUSE' ? 3 : 1);
 });
 
 server.listen(PORT, HOST, () => {

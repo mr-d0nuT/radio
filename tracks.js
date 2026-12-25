@@ -113,6 +113,17 @@
         return 'donut_' + w + num;
     }
 
+    const platformOf = nav => (/Android/i.test(nav.userAgent) ? 'android'
+        : /Mac/i.test(nav.platform || nav.userAgent) && !(nav.maxTouchPoints > 1) ? 'mac' : 'altres');
+
+    /** Els botons de qui obre Spoty des d'un navegador, que no té motor: cap a l'app. */
+    function bridgeButtons(platform) {
+        const obre = { id: 'obre-mac', text: 'openMacBtn', ico: '💻', led: 'led-or encen', href: 'donutradio://obre' };
+        const mac = { id: 'baixa-mac', text: 'downloadMacBtn', ico: '⬇️', led: 'led-blau', href: 'https://github.com/mr-d0nuT/radio/releases/download/mac-v1.0/Radio-Mac.zip' };
+        const apk = { id: 'baixa-apk', text: 'downloadApkBtn', ico: '📱', led: 'led-verd', href: 'https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk' };
+        return platform === 'mac' ? [obre, mac] : platform === 'android' ? [apk] : [mac, apk];
+    }
+
     function isEngineUnreachableError(msg) {
         return /(load failed|failed to fetch|networkerror|econnrefused)/i.test(String(msg || ''));
     }
@@ -160,8 +171,9 @@
             errPassMismatch: 'Les dues contrasenyes no coincideixen.',
             errUserTaken: 'Aquest usuari ja existeix (o la contrasenya no coincideix). Prova un altre nom.',
             errBadPass: 'Usuari o contrasenya incorrectes.',
-            errEngineOffline: 'Els navegadors web no poden obrir connexions P2P directes: a Android obre l\'app radio.apk; al Mac obre http://127.0.0.1:8765.',
-            openLocalBtn: 'Obrir al Mac (127.0.0.1:8765)',
+            errEngineOffline: 'Un navegador no pot fer de motor de Spoty. L\'app sí: el porta a dins, tant al Mac com a Android. Obre-la i ja està.',
+            openMacBtn: 'Obrir l\'app Ràdio',
+            downloadMacBtn: 'Baixar l\'app per a Mac',
             downloadApkBtn: 'Baixar radio.apk (Android)',
             heroTitle: 'La teva música, sense anuncis ni límits',
             heroPerk1: 'Cerca qualsevol tema (FLAC / MP3)',
@@ -198,7 +210,7 @@
             libShared: 'També en una altra llista: {n}.', libDelFail: 'No s\'han pogut esborrar: {n}',
             rooms: 'Salas', join: 'Entrar', leave: 'Sortir', send: 'Enviar',
             friends: 'Amics', wishlist: 'Wishlist', addWish: 'Afegir a Wishlist',
-            pm: 'Missatges privats', startHint: 'Arranca el motor al teu Mac o servidor:',
+            pm: 'Missatges privats',
             queued: 'A la cua', downloading: 'Baixant', completed: 'Completat', failed: 'Error', cancelled: 'Cancel·lat',
         },
         es: {
@@ -229,8 +241,9 @@
             errPassMismatch: 'Las dos contraseñas no coinciden.',
             errUserTaken: 'Ese usuario ya existe (o la contraseña no coincide). Prueba otro nombre.',
             errBadPass: 'Usuario o contraseña incorrectos.',
-            errEngineOffline: 'Los navegadores web no pueden abrir conexiones P2P directas: en Android usa la app radio.apk; en Mac abre http://127.0.0.1:8765.',
-            openLocalBtn: 'Abrir en Mac (127.0.0.1:8765)',
+            errEngineOffline: 'Un navegador no puede hacer de motor de Spoty. La app sí: lo lleva dentro, tanto en el Mac como en Android. Ábrela y ya está.',
+            openMacBtn: 'Abrir la app Ràdio',
+            downloadMacBtn: 'Descargar la app para Mac',
             downloadApkBtn: 'Descargar radio.apk (Android)',
             heroTitle: 'Tu música, sin anuncios ni límites',
             heroPerk1: 'Busca cualquier tema (FLAC / MP3)',
@@ -267,7 +280,7 @@
             libShared: 'También en otra lista: {n}.', libDelFail: 'No se han podido borrar: {n}',
             rooms: 'Salas', join: 'Entrar', leave: 'Salir', send: 'Enviar',
             friends: 'Amigos', wishlist: 'Wishlist', addWish: 'Añadir a Wishlist',
-            pm: 'Mensajes privados', startHint: 'Arranca el motor en tu Mac o servidor:',
+            pm: 'Mensajes privados',
             queued: 'En cola', downloading: 'Descargando', completed: 'Completado', failed: 'Error', cancelled: 'Cancelado',
         },
         en: {
@@ -298,8 +311,9 @@
             errPassMismatch: 'The two passwords do not match.',
             errUserTaken: 'That username already exists (or wrong password). Try another name.',
             errBadPass: 'Wrong username or password.',
-            errEngineOffline: 'Web browsers cannot open raw P2P sockets: on Android use the radio.apk app; on Mac open http://127.0.0.1:8765.',
-            openLocalBtn: 'Open on Mac (127.0.0.1:8765)',
+            errEngineOffline: 'A browser cannot run the Spoty engine. The app can: it is built in, on Mac and on Android. Just open it.',
+            openMacBtn: 'Open the Ràdio app',
+            downloadMacBtn: 'Download the Mac app',
             downloadApkBtn: 'Download radio.apk (Android)',
             heroTitle: 'Your music, no ads and no limits',
             heroPerk1: 'Search any track (FLAC / MP3)',
@@ -336,7 +350,7 @@
             libShared: 'Also in another list: {n}.', libDelFail: 'Could not delete: {n}',
             rooms: 'Rooms', join: 'Join', leave: 'Leave', send: 'Send',
             friends: 'Friends', wishlist: 'Wishlist', addWish: 'Save to Wishlist',
-            pm: 'Direct messages', startHint: 'Start the engine on your Mac or server:',
+            pm: 'Direct messages',
             queued: 'Queued', downloading: 'Downloading', completed: 'Completed', failed: 'Failed', cancelled: 'Cancelled',
         },
     };
@@ -1876,12 +1890,8 @@
                 '<div class="text-base font-extrabold text-white">' + esc(t.heroTitle) + '</div>' +
                 '<p class="text-white/70 leading-relaxed">' + esc(t.errEngineOffline) + '</p>' +
                 '<div class="flex flex-col gap-2 pt-1">' +
-                '<a href="http://127.0.0.1:8765/" class="w-full py-2.5 px-4 rounded-xl bg-[#ffd600] hover:brightness-110 text-black text-center text-xs font-extrabold shadow-md transition">💻 ' + esc(t.openLocalBtn) + ' ↗</a>' +
-                '<a href="https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk" class="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-center text-xs font-extrabold shadow-md transition">📱 ' + esc(t.downloadApkBtn) + '</a>' +
-                '</div>' +
-                '<div class="pt-1 border-t border-white/10 space-y-1.5">' +
-                '<p class="text-[11px] text-white/45">' + esc(t.startHint) + '</p>' +
-                '<code class="block bg-black/50 rounded-lg px-3 py-2 text-[#ffd600] text-[11px] select-all">node tracks-engine/index.mjs --serve-radio</code>' +
+                bridgeButtons(platformOf(navigator)).map(b =>
+                    '<a href="' + b.href + '" data-trk-app="' + b.id + '" class="w-full h-11 btn-led led-text ' + b.led + '">' + b.ico + ' ' + esc(t[b.text]) + '</a>').join('') +
                 '</div></div>';
         }
 
@@ -2615,6 +2625,12 @@
                     toggleItem(state.library.find(x => x.id === btn.dataset.trkLibPlay));
                 };
             });
+            // En obrir l'app, aquesta pàgina també s'hi connecta sense haver-la de recarregar
+            container.querySelectorAll('[data-trk-app="obre-mac"]').forEach(a => {
+                a.onclick = () => {
+                    for (const s of [3, 6, 10, 15]) setTimeout(() => { if (!state.config) loadAll(); }, s * 1000);
+                };
+            });
             container.querySelectorAll('[data-trk-pausa]').forEach(btn => {
                 btn.onclick = ev => { ev.stopPropagation(); pauseTrack(btn.dataset.trkPausa); };
             });
@@ -2840,6 +2856,7 @@
         findLibraryMatchForFile,
         findLibraryMatch,
         groupLibrary,
+        bridgeButtons,
         pickFreshCandidate,
         fmtSize,
         fmtSpeed,
