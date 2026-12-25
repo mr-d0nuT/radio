@@ -596,3 +596,64 @@ test('el play no va a buscar res abans d\'engegar la primera', async () => {
     await espera();
     assert.deepEqual(engegades, ['trk-a']);
 });
+
+// ---------- Moure entre llistes, treure'n i ficar-hi les soltes ----------
+/** El que es veu, per zones: { pl1: [...], '': [soltes] }. */
+const zones = p => Object.fromEntries([...p._html.matchAll(/data-trk-mou-pl="([^"]*)"([\s\S]*?)(?=data-trk-mou-pl=|$)/g)].map(m => [m[1], [...m[2].matchAll(/ data-trk-mou="([^"]*)"/g)].map(x => x[1])]));
+const QUATRE = [...TRES, can('s', 'Trio Nord - Gel'), can('z', 'Cor del Poble - Himne')];
+const DUES = () => [llista('pl1', 'Estiu', ['Mar Endins', 'Nit Clara'].map(title => ({ title, artist: 'Banda Blava' }))), llista('pl2', 'Hivern', [{ title: 'Boira', artist: 'Banda Blava' }])];
+const obreDues = async () => { const x = await obre({ cancons: QUATRE, llistes: DUES() }); await x.p.prem('data-trk-lib-toggle', 'pl1'); await x.p.prem('data-trk-lib-toggle', 'pl2'); return x; };
+
+test('d\'una llista a una altra, a la posició triada; i es desa', async () => {
+    const { p, ui } = await obreDues();
+    assert.deepEqual(zones(p), { pl1: ['a', 'b'], pl2: ['d'], '': ['s', 'z'] });
+    ui.mouCanco('pl1', 'a', 'd', 'pl2');
+    assert.deepEqual(zones(p), { pl1: ['b'], pl2: ['a', 'd'], '': ['s', 'z'] });
+    const [u, dos] = JSON.parse(desat.get('radioTracksPlaylist'));
+    assert.deepEqual([u.tracks.map(x => x.title), dos.tracks.map(x => x.title)], [['Nit Clara'], ['Mar Endins', 'Boira']]);
+});
+
+test('treure-la de la llista la deixa solta, on s\'ha deixat anar, sense esborrar-la', async () => {
+    const { p, ui, motor } = await obreDues();
+    ui.mouCanco('pl1', 'a', 'z', null);
+    assert.deepEqual(zones(p), { pl1: ['b'], pl2: ['d'], '': ['s', 'a', 'z'] });
+    assert.ok(motor.items.some(x => x.id === 'a'));
+    ui.mouCanco(null, 'z', 's', null);         // i les soltes també s'ordenen
+    assert.deepEqual(zones(p)[''], ['z', 's', 'a']);
+    const altre = await obre({ cancons: QUATRE, llistes: JSON.parse(desat.get('radioTracksPlaylist')) });
+    assert.deepEqual(zones(altre.p)[''], ['z', 's', 'a'], 'en tornar a obrir, igual');
+});
+
+test('una de solta entra a la llista on es vol, i hi sona', async () => {
+    const { p, ui } = await obreDues();
+    ui.mouCanco(null, 's', 'b', 'pl1');
+    assert.deepEqual(zones(p), { pl1: ['a', 's', 'b'], pl2: ['d'], '': ['z'] });
+    const nova = JSON.parse(desat.get('radioTracksPlaylist'))[0].tracks[1];
+    assert.deepEqual([nova.title, nova.artist, nova.dlId], ['Gel', 'Trio Nord', 's']);
+    await p.prem('data-trk-lib-order', 'pl1');
+    for (const id of ['a', 's']) { ui.onTrackEnded(EN(id)); await espera(); }
+    assert.deepEqual(engegades, ['trk-a', 'trk-s', 'trk-b']);
+});
+
+test('sonant: treure la que sona no la talla i segueix per la que toca; ficar-n\'hi una, sona al seu torn', async () => {
+    const { p, ui } = await obreDues();
+    await p.prem('data-trk-lib-order', 'pl1');
+    ui.mouCanco('pl1', 'a', null, 'pl2');      // sonava la primera
+    ui.mouCanco(null, 's', 'b', 'pl1');
+    assert.deepEqual([engegades, aturades], [['trk-a'], 0]);
+    ui.onTrackEnded(EN('a')); await espera();
+    ui.onTrackEnded(EN('s')); await espera();
+    assert.deepEqual(engegades, ['trk-a', 'trk-s', 'trk-b']);
+});
+
+test('si ja hi era, no es repeteix; i una llista buida es queda, també en tornar a obrir', async () => {
+    const { p, ui } = await obre({ cancons: QUATRE, llistes: [...DUES(), llista('pl3', 'Repetida', [{ title: 'Boira', artist: 'Banda Blava' }, { title: 'Mar Endins', artist: 'Banda Blava' }])] });
+    for (const id of ['pl1', 'pl2', 'pl3']) await p.prem('data-trk-lib-toggle', id);
+    ui.mouCanco('pl2', 'd', null, 'pl3');
+    assert.deepEqual(zones(p).pl3, ['a', 'd']);
+    const altre = await obre({ cancons: QUATRE, llistes: JSON.parse(desat.get('radioTracksPlaylist')) });
+    assert.ok(altre.p._html.includes('Hivern'), 'la llista buida hi és');
+    altre.ui.mouCanco('pl3', 'd', null, 'pl2');
+    await altre.p.prem('data-trk-lib-toggle', 'pl2');
+    assert.deepEqual(zones(altre.p).pl2, ['d']);
+});

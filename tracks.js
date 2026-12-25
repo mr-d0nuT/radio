@@ -206,7 +206,7 @@
             tapRetry: 'Toca per tornar-ho a provar', spMissing: 'No trobada',
             noTransfers: 'Cap transferència activa.', noLibrary: 'Encara no tens tracks baixats.',
             pause: 'Pausa', resume: 'Continuar', sure: 'Toca un altre cop per esborrar', sureList: 'Toca un altre cop per treure la llista',
-            libLoose: 'Cançons soltes', libOf: '{n} de {total} baixades', libDelList: 'Esborrar la llista i les seves cançons',
+            libLoose: 'Cançons soltes', libTreu: 'Deixa-la anar aquí per treure-la de la llista', libOf: '{n} de {total} baixades', libDelList: 'Esborrar la llista i les seves cançons',
             libAsk: 'Esborrar la llista i {n} cançons d\'aquest dispositiu? Toca un altre cop el botó.', libAskOne: 'Esborrar la llista i 1 cançó d\'aquest dispositiu? Toca un altre cop el botó.',
             libShared: 'També en una altra llista: {n}.', libDelFail: 'No s\'han pogut esborrar: {n}',
             rooms: 'Salas', join: 'Entrar', leave: 'Sortir', send: 'Enviar',
@@ -277,7 +277,7 @@
             tapRetry: 'Toca para reintentar', spMissing: 'No encontrada',
             noTransfers: 'Sin transferencias activas.', noLibrary: 'Aún no tienes tracks descargados.',
             pause: 'Pausa', resume: 'Continuar', sure: 'Toca otra vez para borrar', sureList: 'Toca otra vez para quitar la lista',
-            libLoose: 'Canciones sueltas', libOf: '{n} de {total} descargadas', libDelList: 'Borrar la lista y sus canciones',
+            libLoose: 'Canciones sueltas', libTreu: 'Suéltala aquí para sacarla de la lista', libOf: '{n} de {total} descargadas', libDelList: 'Borrar la lista y sus canciones',
             libAsk: '¿Borrar la lista y {n} canciones de este dispositivo? Toca otra vez el botón.', libAskOne: '¿Borrar la lista y 1 canción de este dispositivo? Toca otra vez el botón.',
             libShared: 'También en otra lista: {n}.', libDelFail: 'No se han podido borrar: {n}',
             rooms: 'Salas', join: 'Entrar', leave: 'Salir', send: 'Enviar',
@@ -348,7 +348,7 @@
             tapRetry: 'Tap to retry', spMissing: 'Not found',
             noTransfers: 'No active transfers.', noLibrary: 'No downloaded tracks yet.',
             pause: 'Pause', resume: 'Resume', sure: 'Tap again to delete', sureList: 'Tap again to remove the list',
-            libLoose: 'Other songs', libOf: '{n} of {total} downloaded', libDelList: 'Delete the list and its songs',
+            libLoose: 'Other songs', libTreu: 'Drop it here to take it out of the list', libOf: '{n} of {total} downloaded', libDelList: 'Delete the list and its songs',
             libAsk: 'Delete the list and {n} songs from this device? Tap the button again.', libAskOne: 'Delete the list and 1 song from this device? Tap the button again.',
             libShared: 'Also in another list: {n}.', libDelFail: 'Could not delete: {n}',
             rooms: 'Rooms', join: 'Join', leave: 'Leave', send: 'Send',
@@ -611,7 +611,7 @@
             const rawSaved = JSON.parse(localStorage.getItem(LS_PL_KEY) || 'null');
             const arr = Array.isArray(rawSaved) ? rawSaved : (rawSaved && Array.isArray(rawSaved.tracks) ? [rawSaved] : []);
             state.playlists = arr
-                .filter(p => p && Array.isArray(p.tracks) && p.tracks.length > 0)
+                .filter(p => p && Array.isArray(p.tracks))   // buida també: s'hi poden arrossegar cançons
                 .map((p, idx) => ({
                     id: p.id || ('pl-' + Date.now() + '-' + idx),
                     name: p.name || 'Spotify Playlist',
@@ -1762,32 +1762,73 @@
             render();
         }
 
-        /** Posa la cançó `id` just abans de `abansDe` (o al final, si és null) dins la llista. */
-        function mouCanco(plId, id, abansDe) {
-            const pl = state.playlists.find(x => x.id === plId);
-            const mogudes = pl ? pl.tracks.filter(x => x.dlId === id) : [];
-            if (!mogudes.length || id === abansDe) return;
+        /** Canvia les cançons d'una llista. La cua apunta per posició: si sona aquesta, es refà. */
+        function refaLlista(pl, tracks) {
             const q = state.queue, deLaCua = q.active && state.playlist === pl;
             const cua = deLaCua ? q.order.map(i => pl.tracks[i]) : [], ara = cua[q.cursor];
-            const resta = pl.tracks.filter(x => x.dlId !== id);
-            const on = abansDe == null ? resta.length : resta.findIndex(x => x.dlId === abansDe);
-            if (on < 0) return;
-            pl.tracks = [...resta.slice(0, on), ...mogudes, ...resta.slice(on)];
-            if (deLaCua) {
-                // La cua apunta per posició. En ordre, segueix el nou; en aleatori, el que ja tenia
-                q.order = q.shuffle ? cua.map(x => pl.tracks.indexOf(x))
-                    : ordreCua(pl, false, q.desades, q.natural).filter(i => cua.includes(pl.tracks[i]));
-                q.cursor = q.order.indexOf(pl.tracks.indexOf(ara));
+            const abans = cua.slice(0, Math.max(0, q.cursor)).filter(x => tracks.includes(x)).length;
+            const segueixen = [...cua.filter(x => tracks.includes(x)), ...tracks.filter(x => !pl.tracks.includes(x))];
+            pl.tracks = tracks;
+            if (!deLaCua) return;
+            // En ordre, segueix el nou; en aleatori, el que ja tenia
+            q.order = q.shuffle ? segueixen.map(x => tracks.indexOf(x))
+                : ordreCua(pl, false, q.desades, q.natural).filter(i => segueixen.includes(tracks[i]));
+            q.cursor = tracks.includes(ara) ? q.order.indexOf(tracks.indexOf(ara)) : abans - 1;
+        }
+
+        // Les que no són de cap llista també tenen l'ordre que se'ls posa
+        const LS_SOLTES = 'radioTracksSoltes';
+        let ordreSoltes = [];
+        try { ordreSoltes = JSON.parse(localStorage.getItem(LS_SOLTES) || '[]') || []; } catch {}
+        /** Les noves, al davant; les altres, on s'han deixat. */
+        const ordenaSoltes = xs => [...xs.filter(x => !ordreSoltes.includes(x.id)),
+            ...xs.filter(x => ordreSoltes.includes(x.id)).sort((a, b) => ordreSoltes.indexOf(a.id) - ordreSoltes.indexOf(b.id))];
+
+        /** Una cançó de la Biblioteca, com a cançó de llista. */
+        function comAPista(item) {
+            const [artist, ...resta] = String(item.title || item.filename || '').split(' - ');
+            const title = resta.join(' - ') || artist;
+            return { title, artist: resta.length ? artist : '', duration: item.duration || 0, query: (resta.length ? artist + ' ' : '') + title,
+                dlId: item.id, trackUuid: 'trk-' + item.id, status: 'ready', progress: 1, speed: 0, badge: '' };
+        }
+
+        /**
+         * Mou la cançó `id` de la llista `deId` a la `aId`, just abans de `abansDe` (o al
+         * final, si és null). Llista null: les soltes. No s'esborra mai cap fitxer.
+         */
+        function mouCanco(deId, id, abansDe, aId = deId) {
+            const de = state.playlists.find(x => x.id === deId), a = state.playlists.find(x => x.id === aId);
+            const item = state.library.find(x => x.id === id);
+            const seves = de ? de.tracks.filter(x => x.dlId === id) : [];
+            if ((deId && !seves.length) || (aId && !a) || !item || id === abansDe) return;
+            const sense = pl => pl.tracks.filter(x => x.dlId !== id);
+            if (a) {
+                const resta = sense(a), jaHiEs = a.tracks.filter(x => x.dlId === id);
+                const on = abansDe == null ? resta.length : resta.findIndex(x => x.dlId === abansDe);
+                if (on < 0) return;
+                const posa = jaHiEs.length ? jaHiEs : [seves.length ? { ...seves[0], status: 'ready' } : comAPista(item)];
+                refaLlista(a, [...resta.slice(0, on), ...posa, ...resta.slice(on)]);
+            }
+            if (de && de !== a) refaLlista(de, sense(de));
+            if (!a) {
+                const ids = ordenaSoltes(groupLibrary(state.library, state.playlists).loose).map(x => x.id).filter(x => x !== id);
+                const on = abansDe == null ? -1 : ids.indexOf(abansDe);
+                ids.splice(on < 0 ? ids.length : on, 0, id);
+                ordreSoltes = ids;
+                try { localStorage.setItem(LS_SOLTES, JSON.stringify(ids)); } catch {}
             }
             savePlaylistLocal();
             render();
         }
 
         // ---------- Mantenir premuda una cançó i arrossegar-la ----------
+        // La fila es queda a la pàgina fent de forat, i se'n mou una còpia sota el dit: així
+        // el forat pot canviar de llista i la resta de files es posen soles a lloc.
         const PREMUDA = 400;      // ms quiet abans d'agafar-la
         const TREMOLOR = 10;      // px que es pot moure el dit sense que compti
         const VORA = 70;          // px de dalt i de baix on la llista corre sola
-        let mou = null;           // { fila, files, ... } mentre s'arrossega
+        const OBRE = 600;         // ms a sobre d'una llista plegada perquè s'obri
+        let mou = null;           // { fila, copia, ... } mentre s'arrossega
         let pintaDespres = false; // s'ha demanat un repintat mentre s'arrossegava
 
         function escoltaArrossega(el) {
@@ -1796,35 +1837,71 @@
             let espera = null, x0 = 0, y0 = 0, y = 0, acabada = false, bucle = 0;
 
             const deixaEsperar = () => { clearTimeout(espera); espera = null; };
+            const files = caixa => [...caixa.children].filter(f => f.dataset.trkMou);
 
             function comenca(fila) {
                 espera = null;
                 if (!fila.isConnected) return;
-                const files = [...fila.parentNode.children].filter(f => f.dataset.trkMou);
-                const caixes = files.map(f => f.getBoundingClientRect());
-                const i = files.indexOf(fila);
-                mou = {
-                    fila, files, i, fins: i, y0: y, sc0: el.scrollTop, caixes,
-                    pas: files.length > 1 ? Math.abs(caixes[1].top - caixes[0].top) : 0,
-                    plId: fila.parentNode.dataset.trkMouPl,
-                };
-                fila.classList.add('agafada');
-                files.forEach(f => { if (f !== fila) f.style.transition = 'transform .16s ease'; });
+                const r = fila.getBoundingClientRect(), copia = fila.cloneNode(true);
+                copia.classList.add('agafada', 'copia');
+                Object.assign(copia.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+                document.body.appendChild(copia);
+                mou = { fila, copia, y0: y, mig: r.top + r.height / 2, de: fila.parentNode, seguent: fila.nextSibling, sobre: null, plegada: null, des: 0 };
+                fila.classList.add('forat');
+                el.classList.add('movent');
                 try { if (navigator.vibrate) navigator.vibrate(18); } catch {}
                 bucle = requestAnimationFrame(corre);
             }
 
-            function situa() {
-                const { fila, files, i, caixes, pas } = mou;
-                const baixa = y - mou.y0 + (el.scrollTop - mou.sc0);
-                fila.style.transform = 'translateY(' + baixa + 'px) scale(1.02)';
-                const centre = caixes[i].top + caixes[i].height / 2 + baixa;
-                mou.fins = files.filter((f, k) => k !== i && caixes[k].top + caixes[k].height / 2 < centre).length;
-                files.forEach((f, k) => {
-                    if (k === i) return;
-                    const d = k > i && k <= mou.fins ? -pas : k < i && k >= mou.fins ? pas : 0;
-                    f.style.transform = d ? 'translateY(' + d + 'px)' : '';
+            /** Porta el forat a `caixa`, davant d'`abans`, i les altres hi llisquen. */
+            function posaForat(caixa, abans) {
+                const { fila } = mou;
+                const tocades = [...new Set([...files(fila.parentNode), ...files(caixa)])].filter(f => f !== fila);
+                const eren = tocades.map(f => f.getBoundingClientRect().top);
+                caixa.insertBefore(fila, abans);
+                tocades.forEach((f, k) => {
+                    const d = eren[k] - f.getBoundingClientRect().top;
+                    if (d && f.animate) f.animate([{ transform: 'translateY(' + d + 'px)' }, { transform: 'none' }], { duration: 150, easing: 'ease-out' });
                 });
+            }
+
+            /** Una llista plegada s'obre si s'hi espera a sobre, per poder triar el lloc. */
+            function desplega(id) {
+                const m = mou;
+                m.de.insertBefore(m.fila, m.seguent);
+                state.libOpen.add(id);
+                mou = null;
+                render();
+                mou = m;
+                m.de = m.fila.parentNode;
+                m.seguent = m.fila.nextSibling;
+                m.fila.classList.add('forat');
+            }
+
+            function situa(potObrir = true) {
+                const { fila, copia } = mou, baixa = y - mou.y0, mig = mou.mig + baixa;
+                copia.style.transform = 'translateY(' + baixa + 'px) scale(1.03)';
+                let sobre = null, prop = Infinity;
+                for (const cau of el.querySelectorAll('[data-trk-cau]')) {
+                    const r = cau.getBoundingClientRect(), d = !r.height ? Infinity : Math.max(r.top - mig, mig - r.bottom, 0);
+                    if (d < prop) { prop = d; sobre = cau; }
+                }
+                if (!sobre) return;
+                if (sobre !== mou.sobre && mou.sobre) mou.sobre.classList.remove('cau');
+                mou.sobre = sobre;
+                sobre.classList.add('cau');
+                const caixa = sobre.querySelector('[data-trk-mou-pl]');
+                if (!caixa) {
+                    if (mou.plegada !== sobre) { mou.plegada = sobre; mou.des = Date.now(); }
+                    else if (potObrir && Date.now() - mou.des > OBRE) { mou.des = Infinity; desplega(sobre.dataset.trkCau); }
+                    return;
+                }
+                mou.plegada = null;
+                // offsetTop no compta el que encara llisca
+                const dalt = caixa.getBoundingClientRect().top - caixa.offsetTop;
+                const abans = files(caixa).find(f => f !== fila && dalt + f.offsetTop + f.offsetHeight / 2 > mig) || null;
+                const seguent = files(caixa)[files(caixa).indexOf(fila) + 1] || null;
+                if (fila.parentNode !== caixa || seguent !== abans) posaForat(caixa, abans);
             }
 
             /** Prop de la vora, la llista corre perquè s'hi pugui arribar. */
@@ -1841,16 +1918,27 @@
                 deixaEsperar();
                 if (!mou) return;
                 cancelAnimationFrame(bucle);
-                if (val) situa();
-                const { fila, files, i, fins, plId } = mou;
+                if (val) situa(false);
+                const { fila, copia, de, seguent, sobre, plegada } = mou, id = fila.dataset.trkMou;
+                const caixa = fila.parentNode, veines = files(caixa);
+                const abans = plegada ? null : veines.slice(veines.indexOf(fila) + 1).find(f => f.dataset.trkMou !== id);
+                const deId = de.dataset.trkMouPl, aId = plegada ? plegada.dataset.trkCau : caixa.dataset.trkMouPl;
+                const moguda = val && (aId !== deId || fila.nextSibling !== seguent);
+                // Tot com era: qui la mou de debò és el repintat
+                de.insertBefore(fila, seguent);
                 mou = null;
-                files.forEach(f => { f.style.transition = f.style.transform = ''; });
-                fila.classList.remove('agafada');
+                copia.remove();
+                fila.classList.remove('forat');
+                el.classList.remove('movent');
+                if (sobre) sobre.classList.remove('cau');
                 // El clic que ve en deixar-la anar no l'ha de fer sonar
                 acabada = true;
                 setTimeout(() => { acabada = false; }, 60);
-                const altres = files.filter(f => f !== fila);
-                if (val && fins !== i) mouCanco(plId, fila.dataset.trkMou, altres[fins] ? altres[fins].dataset.trkMou : null);
+                if (moguda) {
+                    mouCanco(deId || null, id, abans ? abans.dataset.trkMou : null, aId || null);
+                    const pl = plegada && state.playlists.find(x => x.id === aId);
+                    if (pl) notify('✓ ' + pl.name);
+                }
                 if (pintaDespres) { pintaDespres = false; render(); }
             }
 
@@ -2466,9 +2554,9 @@
                     (state.libFilter ? '<button type="button" id="trk-lib-clear" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 btn-led led-xs">×</button>' : '') +
                     '</div>';
             }
-            const row = (item, mobil) => {
+            const row = item => {
                 const isPlayingRow = state.playingId === item.id;
-                return '<div data-fila="' + esc(item.id) + '"' + (mobil === true ? ' data-trk-mou="' + esc(item.id) + '"' : '') + ' class="rounded-lg border px-2.5 py-1 leading-tight flex items-center gap-2 transition-colors ' +
+                return '<div data-fila="' + esc(item.id) + '"' + ' data-trk-mou="' + esc(item.id) + '" class="rounded-lg border px-2.5 py-1 leading-tight flex items-center gap-2 transition-colors ' +
                     (isPlayingRow ? 'bg-[#ffd600]/10 border-[#ffd600]/50' : 'bg-white/[0.04] border-white/10 hover:border-white/25') + '">' +
                     '<div data-trk-lib-play="' + esc(item.id) + '" class="min-w-0 flex-1 cursor-pointer">' +
                     '<div class="text-[13px] font-semibold text-white truncate flex items-center gap-1.5">' +
@@ -2489,7 +2577,7 @@
                 const shown = byName ? items : items.filter(matches);
                 if (shown.length === 0 && !byName) continue;
                 const open = shown.length > 0 && (state.libOpen.has(pl.id) || !byName);
-                html += '<div data-fila="' + esc(pl.id) + '" class="rounded-xl bg-white/[0.04] border border-emerald-400/20 overflow-hidden">' +
+                html += '<div data-fila="' + esc(pl.id) + '" data-trk-cau="' + esc(pl.id) + '" class="rounded-xl bg-white/[0.04] border border-emerald-400/20 overflow-hidden">' +
                     '<div class="px-2.5 py-2 flex flex-col gap-1.5">' +
                     '<button type="button" data-trk-lib-toggle="' + esc(pl.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '" class="flex items-center gap-2 min-w-0 w-full text-left group">' +
                     '<span class="text-white/50 group-hover:text-white text-xs w-3 text-center shrink-0">' + (open ? '▾' : '▸') + '</span>' +
@@ -2507,12 +2595,15 @@
                         esc(!items.length ? t.sureList : items.length === 1 ? t.libAskOne : t.libAsk.replace('{n}', items.length)) +
                         (shared ? ' ' + esc(t.libShared.replace('{n}', shared)) : '') + '</div>';
                 }
-                if (open) html += '<div data-trk-mou-pl="' + esc(pl.id) + '" class="px-2 py-1.5 border-t border-white/10 flex flex-col gap-1">' + shown.map(x => row(x, true)).join('') + '</div>';
+                if (open) html += '<div data-trk-mou-pl="' + esc(pl.id) + '" class="px-2 py-1.5 border-t border-white/10 flex flex-col gap-1">' + shown.map(row).join('') + '</div>';
                 html += '</div>';
             }
-            const looseShown = loose.filter(matches);
-            if (groups.length && looseShown.length) html += '<div class="text-[11px] font-semibold text-white/50 px-1 pt-2">' + esc(t.libLoose) + '</div>';
-            return html + looseShown.map(x => row(x)).join('') + '</div>';
+            const looseShown = ordenaSoltes(loose).filter(matches);
+            if (!groups.length && !looseShown.length) return html + '</div>';
+            // Sense cap de solta no es veu fins que se n'arrossega una: és on es treuen de la llista
+            return html + '<div data-fila="soltes" data-trk-cau="" class="soltes flex flex-col gap-1' + (looseShown.length ? '' : ' buida') + '">' +
+                (groups.length ? '<div class="text-[11px] font-semibold text-white/50 px-1 pt-1">' + esc(looseShown.length ? t.libLoose : t.libTreu) + '</div>' : '') +
+                '<div data-trk-mou-pl="" class="flex flex-col gap-1">' + looseShown.map(row).join('') + '</div></div></div>';
         }
 
         function renderBrowse(t) {

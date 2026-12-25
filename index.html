@@ -243,6 +243,15 @@
             background-color: #2a2440; border-color: rgba(255, 214, 0, .7);
             box-shadow: 0 14px 34px rgba(0, 0, 0, .55), 0 0 20px rgba(255, 214, 0, .3);
         }
+        /* La còpia que segueix el dit, el forat on caurà, i la llista que té a sota */
+        [data-trk-mou].copia { position: fixed; z-index: 400; margin: 0; pointer-events: none; }
+        [data-trk-mou].forat { opacity: .4; border: 1px dashed rgba(255, 214, 0, .9); }
+        [data-trk-mou].forat > * { visibility: hidden; }
+        [data-trk-cau]:not(.soltes) { transition: box-shadow .15s ease, border-color .15s ease; }
+        .movent [data-trk-cau].cau:not(.soltes) { border-color: rgba(255, 214, 0, .75); box-shadow: 0 0 18px rgba(255, 214, 0, .22); }
+        .soltes.buida { display: none; }
+        .movent .soltes.buida { display: flex; min-height: 56px; padding: 6px 8px; border: 1px dashed rgba(255, 255, 255, .3); border-radius: 12px; }
+        .movent .soltes.buida.cau { border-color: rgba(255, 214, 0, .85); }
         /* Amb :where les utilitats (hidden, absolute, w-…) sempre guanyen */
         :where(.btn-led) {
             position: relative; flex-shrink: 0;
@@ -334,11 +343,83 @@
         .btn-led.armat::after { animation: ledRespira .8s ease-in-out infinite; }
         @keyframes ledCompta { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
-        /* El play gran */
-        .btn-led.btn-so { border-radius: 14px; }
-        .btn-so-play  { --led: 74, 222, 128; --to: .34; --vora: .72; }
-        .btn-so-pause { --led: 251, 191, 36; --to: .34; --vora: .72; }
-        .btn-so::before { width: 18px; margin-left: -9px; bottom: 4px; }
+        /* Els botons del reproductor: peces de veritat, per capes. Un marc fosc, un canal de
+           LED que hi dona voltes, i a sobre un bloc de cristall bombat amb la llum
+           a dins. Verd per sonar, taronja per aturar, vermell el cor. Tot el que es mou és
+           transform i opacity: ho fa la gràfica, sense repintar res. */
+        .btn-led.btn-3d {
+            --r: 15px; border-radius: var(--r); border: 0; color: #fff;
+            background: linear-gradient(160deg, #4a4d5c, #14151c 38%, #050508 70%, #2c2e3a);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.4), inset 0 -1px 1px rgba(0,0,0,.8),
+                0 1px 0 rgba(255,255,255,.12), 0 5px 10px rgba(0,0,0,.6);
+        }
+        .btn-so-play  { --led: 60, 255, 140; --clar: 150, 255, 190; --ple: 14, 170, 72; --fosc: 2, 74, 32; --volta: 5s; --batec: 2.6s; }
+        .btn-so-pause { --led: 255, 140, 30; --clar: 255, 214, 140; --ple: 244, 104, 6; --fosc: 122, 38, 0; --volta: 2s; --batec: 1.1s; }
+        .btn-led.btn-3d::before { display: none; }
+        .btn-led.btn-3d::after {
+            box-shadow: 0 0 9px 1px rgba(var(--led), .95), 0 0 26px 6px rgba(var(--led), .55);
+            animation-duration: var(--batec);
+        }
+        .so-anell, .so-cos { position: absolute; overflow: hidden; pointer-events: none; }
+        /* El canal: apagat és una línia fosca del color; el feix hi passa pel damunt */
+        .so-anell { inset: 2px; border-radius: calc(var(--r) - 2px); background: rgba(var(--led), .38); }
+        .so-anell::before {
+            content: ''; position: absolute; inset: -30%;
+            background: conic-gradient(transparent 0 8%, rgba(var(--led), .9) 26%, #fff 36%, rgba(var(--led), .9) 39%, transparent 46% 58%, rgba(var(--led), .9) 76%, #fff 86%, rgba(var(--led), .9) 89%, transparent 96%);
+            animation: spin-slow var(--volta) linear infinite;
+        }
+        /* El bloc de cristall */
+        .so-cos {
+            inset: 4.5px; border-radius: calc(var(--r) - 4.5px);
+            background:
+                radial-gradient(75% 55% at 50% 104%, rgba(var(--clar), .95), rgba(var(--led), .5) 45%, transparent 75%),
+                linear-gradient(180deg, rgb(var(--ple)), rgb(var(--fosc)));
+            box-shadow: 0 0 0 1px rgba(0,0,0,.55),
+                inset 0 0 0 1px rgba(var(--clar), .45), inset 0 2px 2px rgba(255,255,255,.55),
+                inset 3px 0 5px -2px rgba(255,255,255,.35), inset -3px 0 5px -2px rgba(0,0,0,.45),
+                inset 0 -5px 7px -2px rgba(0,0,0,.45);
+        }
+        /* La llum de dins, que batega */
+        .so-cos::before {
+            content: ''; position: absolute; inset: 0;
+            background: radial-gradient(60% 60% at 50% 60%, rgba(var(--clar), .95), rgba(var(--led), .55) 50%, transparent 80%);
+            animation: soBatec var(--batec) ease-in-out infinite;
+        }
+        /* Un reflex que creua el cristall de tant en tant */
+        .so-cos::after {
+            content: ''; position: absolute; top: -20%; bottom: -20%; left: 0; width: 45%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,.75), transparent);
+            transform: translateX(-160%) skewX(-20deg); animation: soReflex 4.2s ease-in-out infinite;
+        }
+        /* La cúpula: el reflex del sostre, corbat, a la meitat de dalt */
+        .so-vidre {
+            position: absolute; left: 15%; right: 15%; top: 12.5%; height: 40%; pointer-events: none;
+            border-radius: 8px 8px 50% 50% / 8px 8px 38% 38%;
+            background: linear-gradient(180deg, rgba(255,255,255,.78), rgba(255,255,255,.08));
+        }
+        .btn-3d .glif { z-index: 1; filter: drop-shadow(0 0 4px rgba(var(--clar), .9)); }
+        .btn-3d .so-cos, .btn-3d .so-vidre, .btn-3d .glif { transition: transform .16s cubic-bezier(.34,1.56,.64,1); }
+        /* Premut s'enfonsa dins del marc */
+        .btn-3d:active .so-cos { transform: scale(.93); }
+        .btn-3d:active .so-vidre { transform: translateY(1.5px) scale(.9); }
+        .btn-3d:active .glif { transform: scale(.88); }
+        @keyframes soBatec { 0%, 100% { opacity: .12; } 50% { opacity: .85; } }
+        @keyframes soReflex { 0%, 55% { transform: translateX(-160%) skewX(-20deg); } 85%, 100% { transform: translateX(330%) skewX(-20deg); } }
+        /* El cor: vermell amb el LED apagat; quan és preferida s'encén com els altres */
+        .btn-led.btn-cor { --r: 12px; --led: 130, 14, 38; --clar: 225, 90, 112; --ple: 150, 14, 40; --fosc: 48, 2, 14; --volta: 3.4s; --batec: 1.8s; color: rgba(255,225,230,.85); }
+        .btn-led.btn-cor.led-m { --r: 10px; }
+        .btn-led.btn-cor.encen { --led: 255, 36, 78; --clar: 255, 176, 190; --ple: 228, 12, 52; --fosc: 104, 0, 26; color: #fff; }
+        .btn-cor:not(.encen) .so-anell::before, .btn-cor:not(.encen) .so-cos::before, .btn-cor:not(.encen) .so-cos::after { animation: none; opacity: 0; }
+        .btn-cor:not(.encen) .so-anell { background: rgba(var(--led), .28); }
+        .btn-cor:not(.encen) .so-vidre { opacity: .6; }
+        .btn-led.btn-cor.encen::after { animation: ledRespira var(--batec) ease-in-out infinite; }
+        .btn-led.btn-cor .glif { width: 50%; height: 50%; }
+        .btn-led.btn-cor:not(.encen) .glif { filter: none; }
+        .btn-led.btn-cor svg { width: 100%; height: 100%; color: inherit; }
+        /* L'instant d'encendre's: una ona de llum que surt del botó */
+        .so-ona { position: absolute; inset: 0; border-radius: var(--r); border: 2px solid rgb(var(--led)); opacity: 0; pointer-events: none; }
+        .btn-cor.encen.acaba .so-ona { animation: soOna .7s ease-out; }
+        @keyframes soOna { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.9); } }
         #btn-play { animation: respiraBoto 2.4s ease-in-out infinite; }
         #btn-play:hover, #btn-play:active { animation: none; }
         @keyframes respiraBoto { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.045); } }
@@ -347,7 +428,7 @@
         #btn-add-station.encen svg { transform: rotate(45deg); }
 
         @media (prefers-reduced-motion: reduce) {
-            .btn-led, .btn-led::before, .btn-led::after, #btn-play { animation: none !important; transition: opacity .15s ease; }
+            .btn-led, .btn-led::before, .btn-led::after, .btn-3d i, .btn-3d i::before, .btn-3d i::after, #btn-play { animation: none !important; transition: opacity .15s ease; }
             .btn-led.viu::after, .btn-led.armat::after { opacity: .6; }
         }
 
@@ -891,9 +972,9 @@
 
             <div id="player-controls" class="flex-1 flex flex-col items-center justify-center gap-2">
                 <div class="flex items-center gap-6">
-                    <button id="btn-fav-main" class="btn-led led-rosa" title="Preferida"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg></button>
+                    <button id="btn-fav-main" class="btn-led btn-3d btn-cor" title="Preferida"><i class="so-anell"></i><i class="so-cos"></i><i class="so-vidre"></i><i class="so-ona"></i><span class="glif"></span></button>
 
-                    <button id="btn-play" class="btn-led viu btn-so btn-so-play w-12 h-12">
+                    <button id="btn-play" class="btn-led viu btn-3d btn-so btn-so-play w-12 h-12"><i class="so-anell"></i><i class="so-cos"></i><i class="so-vidre"></i>
                         <span class="glif"><svg class="g-play" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"><path d="M9.7 6.6 17.8 12l-8.1 5.4z"/></svg><svg class="g-pausa" viewBox="0 0 24 24" fill="currentColor"><rect x="7.2" y="5" width="3.9" height="14" rx="1.95"/><rect x="12.9" y="5" width="3.9" height="14" rx="1.95"/></svg></span>
                     </button>
                 </div>
@@ -985,13 +1066,13 @@
                 <button id="btn-open-tab-gadget" onclick="openStreamInTab()" class="hidden btn-led led-text led-xs led-or encen mt-1 self-start">▶</button>
                 <button id="btn-close-extern-gadget" onclick="tornaAlaApp()" class="hidden btn-led led-text led-xs led-vermell mt-1 self-start" title="Tancar"></button>
             </div>
-            <button id="btn-gadget-fav" class="btn-led led-m led-rosa" title="Preferida"></button>
+            <button id="btn-gadget-fav" class="btn-led led-m btn-3d btn-cor" title="Preferida"><i class="so-anell"></i><i class="so-cos"></i><i class="so-vidre"></i><i class="so-ona"></i><span class="glif"></span></button>
         </div>
 
         <div id="gadget-controls" class="flex items-center justify-between pt-3 border-t border-white/10 shrink-0">
             <button id="btn-gadget-prev" class="btn-led" title="Anterior (←)"><svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M8.445 14.832A1 1 0 0010 14v-2.798l5.445 3.63A1 1 0 0017 14V6a1 1 0 00-1.555-.832L10 8.798V6a1 1 0 00-1.555-.832l-6 4a1 1 0 000 1.664l6 4z"></path></svg></button>
 
-            <button id="btn-gadget-play" class="btn-led viu btn-so btn-so-play w-14 h-14" title="Reproduir / pausar (Espai)">
+            <button id="btn-gadget-play" class="btn-led viu btn-3d btn-so btn-so-play w-14 h-14" title="Reproduir / pausar (Espai)"><i class="so-anell"></i><i class="so-cos"></i><i class="so-vidre"></i>
             <span class="glif"><svg class="g-play" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"><path d="M9.7 6.6 17.8 12l-8.1 5.4z"/></svg><svg class="g-pausa" viewBox="0 0 24 24" fill="currentColor"><rect x="7.2" y="5" width="3.9" height="14" rx="1.95"/><rect x="12.9" y="5" width="3.9" height="14" rx="1.95"/></svg></span>
         </button>
 
@@ -2440,7 +2521,7 @@
             renderFavorites();
             if (veientEmissores() && allStations.length > 0) renderStations(allStations);
             if (mode === 'podcasts') { if (currentPodcast) refreshEpisodes(); else paintPodcasts(allPodcasts); }
-            updateFavIcons();
+            updateFavIcons();            if (i < 0) document.querySelectorAll('.btn-cor.encen').forEach(b => b.classList.add('acaba'));
         }
 
         /** Allò que el cor ha de marcar: el podcast si sona un episodi. */
@@ -2457,11 +2538,12 @@
         function updateFavIcons() {
             const x = itemPreferible();
             const isFav = x && favList().some(f => mode === 'podcasts' ? f.id === x.id : f.stationuuid === x.stationuuid);
-            const main = byId('btn-fav-main');
-            const gadget = byId('btn-gadget-fav');
-            [main, gadget].forEach(b => { if (b) b.classList.toggle('encen', !!isFav); });
-            if (main)   main.innerHTML   = isFav ? ICON.heartOn('w-5 h-5') : ICON.heartOff('w-5 h-5');
-            if (gadget) gadget.innerHTML = isFav ? ICON.heartOn('w-4 h-4') : ICON.heartOff('w-4 h-4');
+            [byId('btn-fav-main'), byId('btn-gadget-fav')].forEach(b => {
+                if (!b) return;
+                b.classList.toggle('encen', !!isFav);
+                if (!isFav) b.classList.remove('acaba');
+                b.querySelector('.glif').innerHTML = isFav ? ICON.heartOn('') : ICON.heartOff('');
+            });
         }
 
         // ============================================================
