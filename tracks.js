@@ -147,7 +147,7 @@
             tab: 'Spoty', subPlaylists: 'Llistes', searchPh: 'Cerca cançó o enganxa un link de Spotify…',
             spPlayOrder: '▶ En ordre', spPlayShuffle: '🔀 Aleatori',
             spDownloadAll: '⬇ Baixar llista', spDownloadingAll: 'Baixant llista…',
-            spNext: 'Següent', spStop: 'Aturar', spEmpty: 'Enganxa un link de playlist o àlbum públic de Spotify a la cerca.',
+            spNext: 'Següent', spStop: 'Aturar', spAllInLib: 'Ja les tens totes a la Biblioteca.', spEmpty: 'Enganxa un link de playlist o àlbum públic de Spotify a la cerca.',
             spLoading: 'Llegint playlist de Spotify…', spQueue: 'Cua',
             searchBtn: 'Cercar', subSearch: 'Cerca', subTransfers: 'Descàrregues',
             subLibrary: 'Biblioteca', subCommunity: 'Comunitat', subSettings: 'Ajustos',
@@ -217,7 +217,7 @@
             tab: 'Spoty', subPlaylists: 'Listas', searchPh: 'Busca canción o pega un link de Spotify…',
             spPlayOrder: '▶ En orden', spPlayShuffle: '🔀 Aleatorio',
             spDownloadAll: '⬇ Bajar lista', spDownloadingAll: 'Bajando lista…',
-            spNext: 'Siguiente', spStop: 'Parar', spEmpty: 'Pega un link de playlist o álbum público de Spotify en la búsqueda.',
+            spNext: 'Siguiente', spStop: 'Parar', spAllInLib: 'Ya las tienes todas en la Biblioteca.', spEmpty: 'Pega un link de playlist o álbum público de Spotify en la búsqueda.',
             spLoading: 'Leyendo playlist de Spotify…', spQueue: 'Cola',
             searchBtn: 'Buscar', subSearch: 'Buscar', subTransfers: 'Transferencias',
             subLibrary: 'Biblioteca', subCommunity: 'Comunidad', subSettings: 'Ajustes',
@@ -287,7 +287,7 @@
             tab: 'Spoty', subPlaylists: 'Playlists', searchPh: 'Search track or paste a Spotify link…',
             spPlayOrder: '▶ In order', spPlayShuffle: '🔀 Shuffle',
             spDownloadAll: '⬇ Grab all', spDownloadingAll: 'Grabbing all…',
-            spNext: 'Next', spStop: 'Stop', spEmpty: 'Paste a public Spotify playlist or album link in search.',
+            spNext: 'Next', spStop: 'Stop', spAllInLib: 'They are all in your Library.', spEmpty: 'Paste a public Spotify playlist or album link in search.',
             spLoading: 'Loading Spotify playlist…', spQueue: 'Queue',
             searchBtn: 'Search', subSearch: 'Search', subTransfers: 'Transfers',
             subLibrary: 'Library', subCommunity: 'Community', subSettings: 'Settings',
@@ -1690,23 +1690,34 @@
             scheduleRender();
         }
 
-        function startPlaylistQueue(shuffle, startIndex = -1) {
+        const esDesada = trk => Boolean(trk.dlId && state.library.some(x => x.id === trk.dlId));
+
+        const llistesPendents = () => state.playlists.filter(pl => !pl.tracks.every(esDesada));
+
+        /** L'ordre de la cua. Des de la Biblioteca (`desades`), només les que ja hi són. */
+        function ordreCua(pl, shuffle, desades) {
+            const ordre = buildQueueOrder(pl.tracks.length, shuffle);
+            return desades ? ordre.filter(i => esDesada(pl.tracks[i])) : ordre;
+        }
+
+        function startPlaylistQueue(shuffle, startIndex = -1, desades = false) {
             const pl = state.playlist;
             if (!pl || !pl.tracks.length) return;
-            if (state.status !== 'connected') {
+            if (!desades && state.status !== 'connected') {
                 state.subTab = 'settings';
                 render();
                 notify(lang().loginHint);
                 return;
             }
-            const order = buildQueueOrder(pl.tracks.length, shuffle);
+            const order = ordreCua(pl, shuffle, desades);
+            if (!order.length) return;
             let cursor = 0;
             if (startIndex >= 0 && !shuffle) cursor = startIndex;
             else if (startIndex >= 0 && shuffle) {
                 const pos = order.indexOf(startIndex);
                 if (pos > 0) { order.splice(pos, 1); order.unshift(startIndex); }
             }
-            state.queue = { active: true, shuffle, order, cursor: 0, currentDlId: null, runId: state.queue.runId + 1 };
+            state.queue = { active: true, shuffle, desades, order, cursor: 0, currentDlId: null, runId: state.queue.runId + 1 };
             emitQueue();
             playQueueAt(cursor);
         }
@@ -1747,7 +1758,7 @@
                 return;
             }
             // Live switch between sequential and shuffled order without interrupting the playing song!
-            const nextOrder = buildQueueOrder(pl.tracks.length, shuffle);
+            const nextOrder = ordreCua(pl, shuffle, state.queue.desades);
             let nextCursor = 0;
             if (currIdx >= 0) {
                 if (shuffle) {
@@ -1755,7 +1766,7 @@
                     if (pos > 0) { nextOrder.splice(pos, 1); nextOrder.unshift(currIdx); }
                     nextCursor = 0;
                 } else {
-                    nextCursor = currIdx;
+                    nextCursor = Math.max(0, nextOrder.indexOf(currIdx));
                 }
             }
             state.queue.shuffle = Boolean(shuffle);
@@ -1824,7 +1835,7 @@
             return '<div class="flex items-center gap-1.5 mb-2.5 pb-2 border-b border-white/10 overflow-x-auto px-2 -mx-2 pt-2 -mt-2">' +
                 '<button type="button" data-trk-tab="search" title="' + esc(t.subSearch) + '" aria-label="' + esc(t.subSearch) + '" class="btn-led led-m' + (searchActive ? ' led-or encen' : '') + '">' +
                 ICO_SEARCH_NAV + '</button>' +
-                pill('spotify', esc(t.subPlaylists || 'Llistes') + badge(state.playlists.length), state.subTab === 'spotify') +
+                pill('spotify', esc(t.subPlaylists || 'Llistes') + badge(llistesPendents().length), state.subTab === 'spotify') +
                 '<button type="button" data-trk-tab="transfers" title="' + esc(t.subTransfers) + '" aria-label="' + esc(t.subTransfers) + '" class="btn-led led-text led-m' + (state.subTab === 'transfers' ? ' led-or encen' : dlCount ? ' led-blau carrega' : '') + '">' +
                 ICO_DOWN + (dlCount ? '<span class="text-[10px] font-bold">' + dlCount + '</span>' : '') + '</button>' +
                 pill('library', esc(t.subLibrary) + badge(state.library.length), state.subTab === 'library') +
@@ -2052,6 +2063,18 @@
             return html + '</div>';
         }
 
+        const sonaLlista = pl => Boolean(state.queue.active && state.playlist && state.playlist.id === pl.id);
+        /** En cua però ni sona ni està en pausa: encara es prepara. */
+        const preparaLlista = pl => sonaLlista(pl) && !(state.queue.currentDlId && (state.playingId === state.queue.currentDlId || state.pausedId === state.queue.currentDlId));
+        /** Play i aleatori d'una llista. `on` diu d'on surten: 'pl' (Llistes) o 'lib' (Biblioteca). */
+        function botonsLlista(pl, on, t) {
+            const sona = sonaLlista(pl), barreja = sona && state.queue.shuffle;
+            return (sona
+                ? botoPlay(state.queue.currentDlId, {}, t, { espera: preparaLlista(pl), atura: { 'trk-pl-stop': pl.id } })
+                : boto({ led: 'verd', ico: 'play', titol: t.spPlayOrder, dades: { ['trk-' + on + '-order']: pl.id } })) +
+                boto({ led: 'or', ico: 'barreja', titol: t.spPlayShuffle, dades: { ['trk-' + on + '-shuffle']: pl.id }, premut: barreja, classe: barreja ? 'encen viu' : '' });
+        }
+
         function renderLibrary(t) {
             if (state.library.length === 0) {
                 return '<p class="text-xs text-white/40 py-8 text-center">' + esc(t.noLibrary) + '</p>';
@@ -2090,7 +2113,7 @@
                 if (shown.length === 0) continue;
                 const open = state.libOpen.has(pl.id) || !byName;
                 html += '<div class="rounded-xl bg-white/[0.04] border border-emerald-400/20 overflow-hidden">' +
-                    '<div class="p-3 flex items-center gap-2.5">' +
+                    '<div class="p-3 flex flex-col sm:flex-row sm:items-center gap-2.5">' +
                     '<button type="button" data-trk-lib-toggle="' + esc(pl.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '" class="flex items-center gap-2.5 min-w-0 flex-1 text-left group">' +
                     '<span class="text-white/50 group-hover:text-white text-xs w-4 text-center shrink-0">' + (open ? '▾' : '▸') + '</span>' +
                     (pl.cover ? '<img src="' + esc(pl.cover) + '" alt="" class="w-11 h-11 rounded-lg object-cover shrink-0 bg-black/40">' : '') +
@@ -2098,8 +2121,9 @@
                     '<div class="text-sm font-bold text-white truncate">' + esc(pl.name) + '</div>' +
                     '<div class="text-[11px] text-white/50 truncate">' + esc(t.libOf.replace('{n}', items.length).replace('{total}', pl.tracks.length)) + '</div>' +
                     '</div></button>' +
+                    '<div class="flex items-center justify-end gap-1.5 shrink-0 pl-6 sm:pl-0">' + botonsLlista(pl, 'lib', t) +
                     confirma('llista:' + pl.id, { 'trk-lib-del-list': pl.id }, { titol: t.libDelList, segur: t.sure }) +
-                    '</div>';
+                    '</div></div>';
                 if (armat.es('llista:' + pl.id)) {
                     const shared = items.filter(x => groups.some(g => g.playlist !== pl && g.items.includes(x))).length;
                     html += '<div class="px-3 py-2.5 border-t border-rose-500/40 bg-rose-500/15 text-xs text-rose-100" role="status">' +
@@ -2272,15 +2296,15 @@
             const iconOf = st => st === 'playing' ? '♪' : st === 'searching' ? '🔍' : st === 'downloading' ? '↓' : st === 'ready' ? '✓' : st === 'missing' ? '✗' : '·';
 
             html += '<div class="flex flex-col gap-3">';
-            for (const pl of state.playlists) {
-                const isActivePl = state.playlist && state.playlist.id === pl.id;
-                const isPlayingThis = Boolean(isActivePl && q.active);
-                const isShuffledThis = Boolean(isPlayingThis && q.shuffle);
+            // Les baixades ja són a la Biblioteca: aquí només queden les que falten,
+            // i si s'esborren d'allà, tornen.
+            const pendents = llistesPendents();
+            if (pendents.length === 0) html += '<p class="text-xs text-white/45 py-8 text-center">' + esc(t.spAllInLib) + '</p>';
+            for (const pl of pendents) {
+                const isPlayingThis = sonaLlista(pl);
                 const isBulkThis = Boolean(state.bulkDownloading && state.bulkPlId === pl.id);
-                const readyCount = pl.tracks.filter(x => x.status === 'ready' || (x.status === 'playing' && x.progress >= 1)).length;
-                // En cua però ni sona ni està en pausa: encara es prepara
-                const buffering = isPlayingThis && !(q.currentDlId && (state.playingId === q.currentDlId || state.pausedId === q.currentDlId));
-                const allReady = pl.tracks.length > 0 && readyCount >= pl.tracks.length;
+                const readyCount = pl.tracks.filter(esDesada).length;
+                const buffering = preparaLlista(pl);
 
                 html += '<div class="rounded-xl bg-white/[0.04] border ' + (isPlayingThis ? 'border-[#ffd600]/45 shadow-[0_0_20px_rgba(255,214,0,0.08)]' : 'border-emerald-400/20') + ' overflow-hidden">' +
                     '<div class="p-3 flex flex-col sm:flex-row sm:items-center gap-2.5">' +
@@ -2289,24 +2313,19 @@
                     (pl.cover ? '<img src="' + esc(pl.cover) + '" alt="" class="w-11 h-11 rounded-lg object-cover shrink-0 bg-black/40">' : '') +
                     '<div class="min-w-0 flex-1">' +
                     '<div class="text-sm font-bold text-white truncate">' + esc(pl.name) + '</div>' +
-                    '<div class="text-[11px] text-white/50 truncate">' + pl.tracks.length + ' tracks' +
-                    (readyCount ? ' · <span class="text-emerald-300">' + readyCount + ' ✓</span>' : '') +
+                    '<div class="text-[11px] text-white/50 truncate">' + esc(readyCount ? t.libOf.replace('{n}', readyCount).replace('{total}', pl.tracks.length) : pl.tracks.length + ' tracks') +
                     (isPlayingThis ? ' · <span class="text-[#ffd600] font-semibold">' + esc(t.spQueue) + ' ' + (q.cursor + 1) + '/' + q.order.length + (q.shuffle ? ' 🔀' : '') + '</span>' : '') +
                     '</div></div></button>' +
                     '<div class="flex items-center justify-end gap-1.5 shrink-0 pl-6 sm:pl-0">' +
-                    (isPlayingThis
-                        ? botoPlay(q.currentDlId, {}, t, { espera: buffering, atura: { 'trk-pl-stop': pl.id } })
-                        : boto({ led: 'verd', ico: 'play', titol: t.spPlayOrder, dades: { 'trk-pl-order': pl.id } })) +
-                    boto({ led: 'or', ico: 'barreja', titol: t.spPlayShuffle, dades: { 'trk-pl-shuffle': pl.id }, premut: isShuffledThis, classe: isShuffledThis ? 'encen viu' : '' }) +
-                    (allReady
-                        ? boto({ led: 'verd', ico: 'fet', titol: '100%', classe: 'encen', inactiu: true })
-                        : boto({ led: 'blau', ico: isBulkThis ? 'gira' : 'baixa', titol: isBulkThis ? t.spStop : t.spDownloadAll, dades: { 'trk-pl-all': pl.id }, premut: isBulkThis, classe: isBulkThis ? 'encen carrega' : '' })) +
+                    botonsLlista(pl, 'pl', t) +
+                    boto({ led: 'blau', ico: isBulkThis ? 'gira' : 'baixa', titol: isBulkThis ? t.spStop : t.spDownloadAll, dades: { 'trk-pl-all': pl.id }, premut: isBulkThis, classe: isBulkThis ? 'encen carrega' : '' }) +
                     confirma('treu:' + pl.id, { 'trk-pl-del': pl.id }, { titol: t.del, segur: t.sureList }) +
                     '</div></div>';
 
                 if (pl.expanded) {
                     html += '<div class="px-2.5 pb-2.5 pt-1 border-t border-white/10 flex flex-col gap-1.5">';
                     pl.tracks.forEach((tr, i) => {
+                        if (esDesada(tr)) return;
                         const isCurr = Boolean(isPlayingThis && q.order[q.cursor] === i);
                         const pct = Math.round((tr.progress || 0) * 100);
                         const statusColor = isCurr ? 'text-[#ffd600]' : tr.status === 'ready' ? 'text-emerald-400' : tr.status === 'downloading' ? 'text-sky-300' : tr.status === 'missing' ? 'text-rose-400' : 'text-white/40';
@@ -2486,22 +2505,26 @@
                     if (selectPlaylist(btn.dataset.trkPlOrder)) startPlaylistQueue(false);
                 };
             });
+            container.querySelectorAll('[data-trk-lib-order]').forEach(btn => {
+                btn.onclick = () => {
+                    if (selectPlaylist(btn.dataset.trkLibOrder)) startPlaylistQueue(false, -1, true);
+                };
+            });
             container.querySelectorAll('[data-trk-pl-stop]').forEach(btn => {
                 btn.onclick = ev => {
                     ev.stopPropagation();
                     queueStop();
                 };
             });
+            const barreja = (plId, desades) => {
+                if (state.playlist && state.playlist.id === plId && state.queue.active) queueSetShuffle(!state.queue.shuffle);
+                else if (selectPlaylist(plId)) startPlaylistQueue(true, -1, desades);
+            };
             container.querySelectorAll('[data-trk-pl-shuffle]').forEach(btn => {
-                btn.onclick = () => {
-                    const plId = btn.dataset.trkPlShuffle;
-                    const isSameActive = state.playlist && state.playlist.id === plId && state.queue.active;
-                    if (isSameActive) {
-                        queueSetShuffle(!state.queue.shuffle);
-                    } else if (selectPlaylist(plId)) {
-                        startPlaylistQueue(true);
-                    }
-                };
+                btn.onclick = () => barreja(btn.dataset.trkPlShuffle, false);
+            });
+            container.querySelectorAll('[data-trk-lib-shuffle]').forEach(btn => {
+                btn.onclick = () => barreja(btn.dataset.trkLibShuffle, true);
             });
             container.querySelectorAll('[data-trk-pl-all]').forEach(btn => {
                 btn.onclick = () => {
