@@ -144,11 +144,11 @@
 
     const TRACKS_I18N = {
         ca: {
-            tab: 'Spoty', subPlaylists: 'Llistes', searchPh: 'Cerca cançó o enganxa un link de Spotify…',
+            tab: 'Spoty', searchPh: 'Cerca cançó o enganxa un link de Spotify…',
             spPlayOrder: '▶ En ordre', spPlayShuffle: '🔀 Aleatori',
             spDownloadAll: '⬇ Baixar llista', spDownloadingAll: 'Baixant llista…',
-            spNext: 'Següent', spStop: 'Aturar', spAllInLib: 'Ja les tens totes a la Biblioteca.', spEmpty: 'Enganxa un link de playlist o àlbum públic de Spotify a la cerca.',
-            spLoading: 'Llegint playlist de Spotify…', spQueue: 'Cua',
+            spNext: 'Següent', spStop: 'Aturar',
+            spImport: 'Importar', spQueue: 'Cua',
             searchBtn: 'Cercar', subSearch: 'Cerca', subTransfers: 'Descàrregues',
             subLibrary: 'Biblioteca', subCommunity: 'Comunitat', subSettings: 'Ajustos',
             all: 'Tot', lossless: 'FLAC', freeSlot: 'Slot lliure', peers: 'fonts',
@@ -202,11 +202,11 @@
             fileMissing: 'Aquest arxiu ja no és al disc. Cercant una altra font…',
             trackUnavailable: 'No s\'ha pogut reproduir aquest tema. Prova una altra font.',
             unplayableFmt: 'Format no compatible',
-            retry: 'Tornar-ho a provar',
+            tapRetry: 'Toca per tornar-ho a provar', spMissing: 'No trobada',
             noTransfers: 'Cap transferència activa.', noLibrary: 'Encara no tens tracks baixats.',
             pause: 'Pausa', resume: 'Continuar', sure: 'Toca un altre cop per esborrar', sureList: 'Toca un altre cop per treure la llista',
-            libLoose: 'Cançons soltes', libOf: '{n} de {total} baixades', libDelList: 'Esborrar les cançons de la llista',
-            libAsk: 'Esborrar {n} cançons d\'aquest dispositiu? Toca un altre cop el botó.', libAskOne: 'Esborrar 1 cançó d\'aquest dispositiu? Toca un altre cop el botó.',
+            libLoose: 'Cançons soltes', libOf: '{n} de {total} baixades', libDelList: 'Esborrar la llista i les seves cançons',
+            libAsk: 'Esborrar la llista i {n} cançons d\'aquest dispositiu? Toca un altre cop el botó.', libAskOne: 'Esborrar la llista i 1 cançó d\'aquest dispositiu? Toca un altre cop el botó.',
             libShared: 'També en una altra llista: {n}.', libDelFail: 'No s\'han pogut esborrar: {n}',
             rooms: 'Salas', join: 'Entrar', leave: 'Sortir', send: 'Enviar',
             friends: 'Amics', wishlist: 'Wishlist', addWish: 'Afegir a Wishlist',
@@ -214,11 +214,11 @@
             queued: 'A la cua', downloading: 'Baixant', completed: 'Completat', failed: 'Error', cancelled: 'Cancel·lat',
         },
         es: {
-            tab: 'Spoty', subPlaylists: 'Listas', searchPh: 'Busca canción o pega un link de Spotify…',
+            tab: 'Spoty', searchPh: 'Busca canción o pega un link de Spotify…',
             spPlayOrder: '▶ En orden', spPlayShuffle: '🔀 Aleatorio',
             spDownloadAll: '⬇ Bajar lista', spDownloadingAll: 'Bajando lista…',
-            spNext: 'Siguiente', spStop: 'Parar', spAllInLib: 'Ya las tienes todas en la Biblioteca.', spEmpty: 'Pega un link de playlist o álbum público de Spotify en la búsqueda.',
-            spLoading: 'Leyendo playlist de Spotify…', spQueue: 'Cola',
+            spNext: 'Siguiente', spStop: 'Parar',
+            spImport: 'Importar', spQueue: 'Cola',
             searchBtn: 'Buscar', subSearch: 'Buscar', subTransfers: 'Transferencias',
             subLibrary: 'Biblioteca', subCommunity: 'Comunidad', subSettings: 'Ajustes',
             all: 'Todo', lossless: 'FLAC', freeSlot: 'Slot libre', peers: 'fuentes',
@@ -272,11 +272,11 @@
             fileMissing: 'Este archivo ya no está en disco. Buscando otra fuente…',
             trackUnavailable: 'No se pudo reproducir este tema. Prueba otra fuente.',
             unplayableFmt: 'Formato no compatible',
-            retry: 'Reintentar',
+            tapRetry: 'Toca para reintentar', spMissing: 'No encontrada',
             noTransfers: 'Sin transferencias activas.', noLibrary: 'Aún no tienes tracks descargados.',
             pause: 'Pausa', resume: 'Continuar', sure: 'Toca otra vez para borrar', sureList: 'Toca otra vez para quitar la lista',
-            libLoose: 'Canciones sueltas', libOf: '{n} de {total} descargadas', libDelList: 'Borrar las canciones de la lista',
-            libAsk: '¿Borrar {n} canciones de este dispositivo? Toca otra vez el botón.', libAskOne: '¿Borrar 1 canción de este dispositivo? Toca otra vez el botón.',
+            libLoose: 'Canciones sueltas', libOf: '{n} de {total} descargadas', libDelList: 'Borrar la lista y sus canciones',
+            libAsk: '¿Borrar la lista y {n} canciones de este dispositivo? Toca otra vez el botón.', libAskOne: '¿Borrar la lista y 1 canción de este dispositivo? Toca otra vez el botón.',
             libShared: 'También en otra lista: {n}.', libDelFail: 'No se han podido borrar: {n}',
             rooms: 'Salas', join: 'Entrar', leave: 'Salir', send: 'Enviar',
             friends: 'Amigos', wishlist: 'Wishlist', addWish: 'Añadir a Wishlist',
@@ -284,11 +284,11 @@
             queued: 'En cola', downloading: 'Descargando', completed: 'Completado', failed: 'Error', cancelled: 'Cancelado',
         },
         en: {
-            tab: 'Spoty', subPlaylists: 'Playlists', searchPh: 'Search track or paste a Spotify link…',
+            tab: 'Spoty', searchPh: 'Search track or paste a Spotify link…',
             spPlayOrder: '▶ In order', spPlayShuffle: '🔀 Shuffle',
             spDownloadAll: '⬇ Grab all', spDownloadingAll: 'Grabbing all…',
-            spNext: 'Next', spStop: 'Stop', spAllInLib: 'They are all in your Library.', spEmpty: 'Paste a public Spotify playlist or album link in search.',
-            spLoading: 'Loading Spotify playlist…', spQueue: 'Queue',
+            spNext: 'Next', spStop: 'Stop',
+            spImport: 'Import', spQueue: 'Queue',
             searchBtn: 'Search', subSearch: 'Search', subTransfers: 'Transfers',
             subLibrary: 'Library', subCommunity: 'Community', subSettings: 'Settings',
             all: 'All', lossless: 'FLAC', freeSlot: 'Free slot', peers: 'peers',
@@ -342,11 +342,11 @@
             fileMissing: 'File is no longer on disk. Searching another source…',
             trackUnavailable: 'Could not play this track. Try another peer.',
             unplayableFmt: 'Unsupported format',
-            retry: 'Retry',
+            tapRetry: 'Tap to retry', spMissing: 'Not found',
             noTransfers: 'No active transfers.', noLibrary: 'No downloaded tracks yet.',
             pause: 'Pause', resume: 'Resume', sure: 'Tap again to delete', sureList: 'Tap again to remove the list',
-            libLoose: 'Other songs', libOf: '{n} of {total} downloaded', libDelList: 'Delete the songs in this list',
-            libAsk: 'Delete {n} songs from this device? Tap the button again.', libAskOne: 'Delete 1 song from this device? Tap the button again.',
+            libLoose: 'Other songs', libOf: '{n} of {total} downloaded', libDelList: 'Delete the list and its songs',
+            libAsk: 'Delete the list and {n} songs from this device? Tap the button again.', libAskOne: 'Delete the list and 1 song from this device? Tap the button again.',
             libShared: 'Also in another list: {n}.', libDelFail: 'Could not delete: {n}',
             rooms: 'Rooms', join: 'Join', leave: 'Leave', send: 'Send',
             friends: 'Friends', wishlist: 'Wishlist', addWish: 'Save to Wishlist',
@@ -478,9 +478,67 @@
         return C.Plugins.Tracks || null;
     }
 
+    // ---------- Repintat ----------
+
+    const nomsData = el => el.getAttributeNames().filter(n => n.startsWith('data-')).sort().join();
+    /** El mateix element, amb les mateixes accions: es pot aprofitar. */
+    const aprofitable = (a, b) => a.nodeType === b.nodeType && a.nodeName === b.nodeName
+        && (a.nodeType !== 1 || (a.id === b.id && nomsData(a) === nomsData(b)));
+
+    function igualaNode(vell, nou) {
+        if (vell.nodeType !== 1) {
+            if (vell.nodeValue !== nou.nodeValue) vell.nodeValue = nou.nodeValue;
+            return;
+        }
+        for (const n of vell.getAttributeNames()) if (!nou.hasAttribute(n)) vell.removeAttribute(n);
+        for (const n of nou.getAttributeNames()) {
+            const v = nou.getAttribute(n), abans = vell.getAttribute(n);
+            if (abans === v) continue;
+            // El compte enrere ja corre: canviar-li el retard el faria saltar
+            if (n === 'style' && /^--fet/.test(v) && /^--fet/.test(abans || '')) continue;
+            vell.setAttribute(n, v);
+            if (n === 'value' && 'value' in vell) vell.value = v;
+        }
+        igualaFills(vell, nou);
+    }
+
+    function igualaFills(vell, nou) {
+        const ambClau = new Map();
+        for (const f of vell.children) if (f.dataset && f.dataset.fila) ambClau.set(f.dataset.fila, f);
+        // Primer fora les que ja no hi són: així les altres no s'han de moure
+        const claus = new Set([...nou.children].map(f => f.dataset && f.dataset.fila));
+        for (const [k, f] of ambClau) if (!claus.has(k)) f.remove();
+        let ara = vell.firstChild;
+        for (const n of [...nou.childNodes]) {
+            const clau = n.nodeType === 1 && n.dataset ? n.dataset.fila : '';
+            const seu = clau ? ambClau.get(clau) : (ara && !(ara.nodeType === 1 && ara.dataset && ara.dataset.fila) ? ara : null);
+            if (seu && aprofitable(seu, n)) {
+                if (seu === ara) ara = ara.nextSibling;
+                else vell.insertBefore(seu, ara);
+                igualaNode(seu, n);
+            } else {
+                vell.insertBefore(n, ara);
+                if (seu && seu === ara) { ara = ara.nextSibling; seu.remove(); }
+            }
+        }
+        while (ara) { const seg = ara.nextSibling; ara.remove(); ara = seg; }
+    }
+
+    /**
+     * Posa `html` a `el` canviant només el que és diferent. Refer-ho tot a cada
+     * avís del motor tornava a carregar les portades i reiniciava les llums:
+     * es veia parpellejar.
+     */
+    function posaHtml(el, html) {
+        if (typeof document === 'undefined' || !el.firstChild) { el.innerHTML = html; return; }
+        const motlle = document.createElement('template');
+        motlle.innerHTML = html;
+        igualaFills(el, document.importNode(motlle.content, true));
+    }
+
     // ---------- Browser UI Controller ----------
 
-    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, onQueueChange, getLang, toast }) {
+    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, getLang, toast }) {
         const native = getNativePlugin();
         const LS_KEY = 'radioTracksConn';
         const LS_PL_KEY = 'radioTracksPlaylist';
@@ -631,6 +689,7 @@
         const autoPlayTimers = new Map();  // download id -> stuck-at-0% watchdog timer
         const singleFallbacks = new Map(); // standalone download id -> { title, peers, triedUsers }
         const retriedCompleted = new Set(); // download ids already retried once after completion
+        const nomesSencera = new Set(); // han fallat a mig baixar: només sonaran senceres
         const STREAM_START_BYTES = 131072; // 128 KB default buffer before launching progressive <audio>
 
         function scheduleRender() {
@@ -686,7 +745,7 @@
                             + (dl.reason ? ' · ' + dl.reason : '');
                     } else {
                         el.textContent = dl.state === 'downloading'
-                            ? ('↓ ' + pct + '%' + (dl.speed ? ' · ' + fmtSpeed(dl.speed) : ''))
+                            ? (pct + '%' + (dl.speed ? ' · ' + fmtSpeed(dl.speed) : ''))
                             : ((t[dl.state] || dl.state) + (dl.queuePlace ? ' #' + dl.queuePlace : ''));
                     }
                     touched = true;
@@ -728,7 +787,7 @@
                 autoPlayTimers.delete(dl.id);
                 if (!pendingAutoPlay.has(dl.id)) return;
                 const latest = state.downloads.find(d => d.id === dl.id);
-                if (latest && latest.state === 'downloading' && (latest.downloaded || 0) >= needBytes) {
+                if (latest && latest.state === 'downloading' && !nomesSencera.has(dl.id) && (latest.downloaded || 0) >= needBytes) {
                     pendingAutoPlay.delete(dl.id);
                     playItem(latest);
                     return;
@@ -812,7 +871,7 @@
                 return;
             }
             const needBytes = streamStartThreshold(dl);
-            if (dl.state === 'completed' || (dl.downloaded || 0) >= needBytes) {
+            if (dl.state === 'completed' || (!nomesSencera.has(dl.id) && (dl.downloaded || 0) >= needBytes)) {
                 pendingAutoPlay.delete(dl.id);
                 clearAutoPlayTimer(dl.id);
                 playItem(dl);
@@ -1171,7 +1230,6 @@
                 state.queue.active = false;
                 state.queue.currentDlId = null;
                 state.queue.runId++;
-                emitQueue();
             }
             state.playingId = null;
             state.pausedId = null;
@@ -1209,7 +1267,7 @@
                 return;
             }
             const id = String(station.stationuuid).slice(4);
-            const next = playing ? id : null, paused = playing ? null : id;
+            const next = playing ? id : null, paused = playing || pendingAutoPlay.has(id) ? null : id; // esperant no és en pausa
             if (state.playingId !== next || state.pausedId !== paused) {
                 state.playingId = next;
                 state.pausedId = paused;
@@ -1242,9 +1300,15 @@
             if (!station || !String(station.stationuuid || '').startsWith('trk-')) return false;
             const id = String(station.stationuuid).slice(4);
             const dl = state.downloads.find(d => d.id === id);
-            // If still downloading progressively, wait until completion & retry once automatically!
+            // A mig baixar no sona (el format no ho permet, o s'ha tallat): s'espera que
+            // hi sigui sencera. Tornar-ho a provar a cada avís de progrés feia
+            // engegar-la i fallar tres cops per segon, amb tota la pantalla parpellejant.
             if (dl && (dl.state === 'queued' || dl.state === 'connecting' || dl.state === 'downloading')) {
+                nomesSencera.add(id);
                 pendingAutoPlay.add(id);
+                armAutoPlayWatchdog(dl); // si la baixada s'encalla, una altra font
+                state.playingId = state.pausedId = null;
+                scheduleRender();
                 if (!retriedCompleted.has(id)) {
                     retriedCompleted.add(id);
                     notify('⏳ ' + (dl.title || station.name || 'Track') + '…');
@@ -1263,7 +1327,7 @@
                 api('/api/library/' + id + '?deleteFile=1', { method: 'DELETE' }).catch(() => {});
             }
 
-            // Active playlist in Llistes? Self-heal in-place WITHOUT jumping away to Cerca!
+            // Active playlist? Self-heal in-place WITHOUT jumping away to Cerca!
             if (state.queue.active && state.playlist) {
                 const idx = state.queue.order[state.queue.cursor];
                 const trk = state.playlist.tracks[idx];
@@ -1431,7 +1495,7 @@
         async function importSpotify(url) {
             state.playlistLoading = true;
             state.playlistError = '';
-            state.subTab = 'spotify';
+            state.subTab = 'search';
             render();
             try {
                 const data = await api('/api/spotify/parse', { method: 'POST', body: { url } });
@@ -1456,6 +1520,9 @@
                 state.playlist = newPl;
                 syncPlaylistWithLibrary();
                 savePlaylistLocal();
+                const camp = container && container.querySelector('#trk-sp-url');
+                if (camp) camp.value = '';
+                state.subTab = 'library'; // allà hi ha els botons; el progrés, a Descàrregues
             } catch (e) {
                 state.playlistError = e.message || String(e);
             } finally {
@@ -1474,7 +1541,6 @@
                 if (state.queue.active) {
                     state.queue.active = false;
                     state.queue.runId++;
-                    emitQueue();
                 }
             }
             savePlaylistLocal();
@@ -1483,8 +1549,9 @@
 
         function selectPlaylist(plId) {
             const found = state.playlists.find(p => p.id === plId);
-            if (found && state.playlist !== found) {
+            if (found) {
                 state.playlist = found;
+                found.expanded = true; // que a Descàrregues se'n vegi el progrés
             }
             return found || null;
         }
@@ -1654,7 +1721,6 @@
             const q = state.queue;
             if (cursor < 0 || cursor >= q.order.length) {
                 q.active = false;
-                emitQueue();
                 render();
                 return;
             }
@@ -1667,14 +1733,13 @@
             const idx = q.order[cursor];
             const trk = pl.tracks[idx];
             trk.status = 'playing';
-            emitQueue();
             render();
 
             const dl = await resolvePlaylistTrack(idx, runId);
             if (runId !== state.queue.runId || !state.queue.active) return;
             if (!dl) {
                 if (cursor + 1 < q.order.length) playQueueAt(cursor + 1);
-                else { q.active = false; emitQueue(); render(); }
+                else { q.active = false; render(); }
                 return;
             }
             q.currentDlId = dl.id;
@@ -1686,7 +1751,6 @@
                 pendingAutoPlay.add(dl.id);
                 armAutoPlayWatchdog(dl);
             }
-            emitQueue();
             scheduleRender();
         }
 
@@ -1718,19 +1782,7 @@
                 if (pos > 0) { order.splice(pos, 1); order.unshift(startIndex); }
             }
             state.queue = { active: true, shuffle, desades, order, cursor: 0, currentDlId: null, runId: state.queue.runId + 1 };
-            emitQueue();
             playQueueAt(cursor);
-        }
-
-        function emitQueue() {
-            if (!onQueueChange) return;
-            const q = state.queue;
-            onQueueChange({
-                active: Boolean(q.active && state.playlist && state.playlist.tracks.length),
-                shuffle: Boolean(q.shuffle),
-                cursor: q.cursor,
-                total: q.order.length,
-            });
         }
 
         function queuePrev() {
@@ -1741,6 +1793,13 @@
         function queueNext() {
             if (!state.queue.active) return;
             playQueueAt(state.queue.cursor + 1);
+        }
+
+        /** Passa de cançó si el que hi ha al reproductor és de la cua. Diu si ho ha fet. */
+        function saltaCua(station, delta) {
+            if (!state.queue.active || !station || !String(station.stationuuid || '').startsWith('trk-')) return false;
+            if (delta > 0) queueNext(); else queuePrev();
+            return true;
         }
 
         function queueStop() {
@@ -1772,7 +1831,6 @@
             state.queue.shuffle = Boolean(shuffle);
             state.queue.order = nextOrder;
             state.queue.cursor = nextCursor;
-            emitQueue();
             prefetchAhead(nextCursor, state.queue.runId);
             render();
         }
@@ -1792,7 +1850,6 @@
                 return true;
             }
             state.queue.active = false;
-            emitQueue();
             render();
             return false;
         }
@@ -1835,7 +1892,6 @@
             return '<div class="flex items-center gap-1.5 mb-2.5 pb-2 border-b border-white/10 overflow-x-auto px-2 -mx-2 pt-2 -mt-2">' +
                 '<button type="button" data-trk-tab="search" title="' + esc(t.subSearch) + '" aria-label="' + esc(t.subSearch) + '" class="btn-led led-m' + (searchActive ? ' led-or encen' : '') + '">' +
                 ICO_SEARCH_NAV + '</button>' +
-                pill('spotify', esc(t.subPlaylists || 'Llistes') + badge(llistesPendents().length), state.subTab === 'spotify') +
                 '<button type="button" data-trk-tab="transfers" title="' + esc(t.subTransfers) + '" aria-label="' + esc(t.subTransfers) + '" class="btn-led led-text led-m' + (state.subTab === 'transfers' ? ' led-or encen' : dlCount ? ' led-blau carrega' : '') + '">' +
                 ICO_DOWN + (dlCount ? '<span class="text-[10px] font-bold">' + dlCount + '</span>' : '') + '</button>' +
                 pill('library', esc(t.subLibrary) + badge(state.library.length), state.subTab === 'library') +
@@ -1927,7 +1983,7 @@
                 (state.searchQuery ? '<button type="button" id="trk-q-clear" class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 btn-led led-xs" aria-label="Clear">×</button>' : '') +
                 '</div>' +
                 '<button type="submit" ' + (state.searching ? 'disabled' : '') + ' title="' + esc(t.searchBtn) + '" aria-label="' + esc(t.searchBtn) + '" class="w-11 h-11 btn-led led-or encen">' + (state.searching ? ICO_SPIN : ICO_SEARCH) + '</button>' +
-                '</form>' +
+                '</form>' + renderImport(t) +
                 '<div class="flex items-center gap-1.5 mb-0.5 overflow-x-auto px-2 -mx-2 py-2 -mt-2">' +
                 filterBtn(t.all, isAllFmt, 'data-trk-fmt="all"') +
                 filterBtn(t.lossless, state.filters.format === 'lossless', 'data-trk-fmt="lossless"') +
@@ -1983,7 +2039,7 @@
                     '<span class="px-1.5 py-0.5 rounded font-bold text-[10px] ' + (unplayable ? 'bg-rose-500/20 text-rose-300' : 'bg-[#ffd600]/15 text-[#ffd600]') + '">' + esc(badge) + '</span>' +
                     (libHit ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold text-[10px]">✓ ' + esc(t.inLibrary) + '</span>' : '') +
                     (isPlayingRow ? '<span class="text-[#ffd600] font-semibold">' + esc(t.playingNow) + '</span>' : '') +
-                    (isDownloading ? '<span data-dl-meta="' + esc(dlHit.id) + '" class="text-sky-300 font-semibold">' + (dlHit.state === 'downloading' ? '↓ ' + pct + '%' + (dlHit.speed ? ' · ' + esc(fmtSpeed(dlHit.speed)) : '') : esc(t[dlHit.state] || dlHit.state) + (dlHit.queuePlace ? ' #' + dlHit.queuePlace : '')) + '</span>' : '') +
+                    (isDownloading ? '<span data-dl-meta="' + esc(dlHit.id) + '" class="text-sky-300 font-semibold">' + (dlHit.state === 'downloading' ? pct + '%' + (dlHit.speed ? ' · ' + esc(fmtSpeed(dlHit.speed)) : '') : esc(t[dlHit.state] || dlHit.state) + (dlHit.queuePlace ? ' #' + dlHit.queuePlace : '')) + '</span>' : '') +
                     (unplayable ? '<span class="text-rose-300">' + esc(t.unplayableFmt) + '</span>' : '') +
                     (g.album ? '<span class="truncate max-w-[180px]">' + esc(g.album) + '</span>' : '') +
                     '<span>' + esc(fmtSize(b.size)) + '</span>' +
@@ -2022,32 +2078,27 @@
         }
 
         function renderTransfers(t) {
-            const activeDownloads = state.downloads.filter(d => d.state !== 'completed');
-            if (activeDownloads.length === 0 && state.uploads.length === 0) {
+            const llistes = renderPendents(t);
+            const deLlista = new Set(llistesPendents().flatMap(pl => pl.tracks.map(x => x.dlId)));
+            const activeDownloads = state.downloads.filter(d => d.state !== 'completed' && d.state !== 'cancelled' && !deLlista.has(d.id));
+            if (!llistes && activeDownloads.length === 0 && state.uploads.length === 0) {
                 return '<p class="text-xs text-white/40 py-8 text-center">' + esc(t.noTransfers) + '</p>';
             }
-            let html = '<div class="flex flex-col gap-2">';
+            let html = '<div class="flex flex-col gap-2">' + llistes;
             for (const d of activeDownloads) {
                 const pct = Math.round((d.progress || 0) * 100);
                 const stateLabel = t[d.state] || d.state;
-                const canStream = d.state === 'downloading' || d.state === 'completed';
-                html += '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-3">' +
-                    '<div class="flex items-center justify-between gap-2">' +
-                    '<div class="min-w-0 flex-1">' +
+                // Sense botons: tocant-la sona, o si ha fallat, es torna a provar
+                const toc = d.state === 'downloading' ? 'data-trk-stream' : d.state === 'failed' ? 'data-trk-retry' : '';
+                html += '<div data-fila="' + esc(d.id) + '"' + (toc ? ' ' + toc + '="' + esc(d.id) + '"' : '') + ' class="' + (toc ? 'cursor-pointer ' : '') + 'rounded-xl bg-white/[0.04] border border-white/10 p-3">' +
                     '<div class="text-sm font-semibold text-white truncate">' + esc(d.title || d.filename) + '</div>' +
                     '<div data-dl-meta="' + esc(d.id) + '" data-dl-meta-mode="full" class="text-[11px] text-white/45 mt-0.5">' + esc(d.username) + ' · ' + esc(stateLabel) +
                     (d.queuePlace ? ' #' + d.queuePlace : '') +
                     ' · ' + esc(fmtSize(d.downloaded)) + (d.size ? ' / ' + esc(fmtSize(d.size)) : '') +
                     (d.speed ? ' · ' + esc(fmtSpeed(d.speed)) : '') +
                     (d.reason ? ' · ' + esc(d.reason) : '') +
-                    '</div></div>' +
-                    '<div class="flex items-center gap-1.5 shrink-0">' +
-                    (canStream
-                        ? botoPlay(d.id, { 'trk-stream': d.id }, t)
-                        : '') +
-                    (d.state === 'failed' ? boto({ led: 'ambre', ico: 'torna', titol: t.retry, dades: { 'trk-retry': d.id } }) : '') +
-                    (d.state !== 'completed' && d.state !== 'cancelled' ? boto({ led: 'vermell', ico: 'creu', titol: t.cancel, dades: { 'trk-cancel': d.id } }) : '') +
-                    '</div></div>' +
+                    '</div>' +
+                    (d.state === 'failed' ? '<div class="text-[11px] text-[#ffd600] mt-0.5">' + esc(t.tapRetry) + '</div>' : '') +
                     '<div class="mt-2 h-1.5 rounded-full bg-white/10 overflow-hidden">' +
                     '<div data-dl-bar="' + esc(d.id) + '" class="h-full rounded-full bg-[#ffd600] transition-all duration-200" style="width:' + pct + '%"></div>' +
                     '</div></div>';
@@ -2066,22 +2117,24 @@
         const sonaLlista = pl => Boolean(state.queue.active && state.playlist && state.playlist.id === pl.id);
         /** En cua però ni sona ni està en pausa: encara es prepara. */
         const preparaLlista = pl => sonaLlista(pl) && !(state.queue.currentDlId && (state.playingId === state.queue.currentDlId || state.pausedId === state.queue.currentDlId));
-        /** Play i aleatori d'una llista. `on` diu d'on surten: 'pl' (Llistes) o 'lib' (Biblioteca). */
-        function botonsLlista(pl, on, t) {
+        /** Play i aleatori d'una llista. */
+        function botonsLlista(pl, t) {
             const sona = sonaLlista(pl), barreja = sona && state.queue.shuffle;
             return (sona
                 ? botoPlay(state.queue.currentDlId, {}, t, { espera: preparaLlista(pl), atura: { 'trk-pl-stop': pl.id } })
-                : boto({ led: 'verd', ico: 'play', titol: t.spPlayOrder, dades: { ['trk-' + on + '-order']: pl.id } })) +
-                boto({ led: 'or', ico: 'barreja', titol: t.spPlayShuffle, dades: { ['trk-' + on + '-shuffle']: pl.id }, premut: barreja, classe: barreja ? 'encen viu' : '' });
+                : boto({ led: 'verd', ico: 'play', titol: t.spPlayOrder, dades: { 'trk-lib-order': pl.id } })) +
+                boto({ led: 'or', ico: 'barreja', titol: t.spPlayShuffle, dades: { 'trk-lib-shuffle': pl.id }, premut: barreja, classe: barreja ? 'encen viu' : '' });
         }
 
         function renderLibrary(t) {
-            if (state.library.length === 0) {
+            if (state.library.length === 0 && state.playlists.length === 0) {
                 return '<p class="text-xs text-white/40 py-8 text-center">' + esc(t.noLibrary) + '</p>';
             }
             const needle = state.libFilter.trim().toLowerCase();
             const matches = x => !needle || ((x.title || '') + ' ' + (x.album || '') + ' ' + (x.filename || '')).toLowerCase().includes(needle);
-            const { groups, loose } = groupLibrary(state.library, state.playlists);
+            const { groups: ambCancons, loose } = groupLibrary(state.library, state.playlists);
+            // Les acabades d'importar també hi són, encara que no en tinguin cap de baixada
+            const groups = state.playlists.map(pl => ambCancons.find(g => g.playlist === pl) || { playlist: pl, items: [] });
             let html = '';
             if (state.library.length >= 6) {
                 html += '<div class="relative mb-2">' +
@@ -2091,7 +2144,7 @@
             }
             const row = item => {
                 const isPlayingRow = state.playingId === item.id;
-                return '<div class="rounded-xl border px-3 py-2.5 flex items-center gap-2.5 transition-colors ' +
+                return '<div data-fila="' + esc(item.id) + '" class="rounded-xl border px-3 py-2.5 flex items-center gap-2.5 transition-colors ' +
                     (isPlayingRow ? 'bg-[#ffd600]/10 border-[#ffd600]/50' : 'bg-white/[0.04] border-white/10 hover:border-white/25') + '">' +
                     '<div data-trk-lib-play="' + esc(item.id) + '" class="min-w-0 flex-1 cursor-pointer">' +
                     '<div class="text-sm font-semibold text-white truncate flex items-center gap-1.5">' +
@@ -2110,9 +2163,10 @@
                 // Si el que es busca és el nom de la llista, hi surten totes
                 const byName = pl.name.toLowerCase().includes(needle);
                 const shown = byName ? items : items.filter(matches);
-                if (shown.length === 0) continue;
-                const open = state.libOpen.has(pl.id) || !byName;
-                html += '<div class="rounded-xl bg-white/[0.04] border border-emerald-400/20 overflow-hidden">' +
+                if (shown.length === 0 && !byName) continue;
+                const open = shown.length > 0 && (state.libOpen.has(pl.id) || !byName);
+                const baixantTot = Boolean(state.bulkDownloading && state.bulkPlId === pl.id);
+                html += '<div data-fila="' + esc(pl.id) + '" class="rounded-xl bg-white/[0.04] border border-emerald-400/20 overflow-hidden">' +
                     '<div class="p-3 flex flex-col sm:flex-row sm:items-center gap-2.5">' +
                     '<button type="button" data-trk-lib-toggle="' + esc(pl.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '" class="flex items-center gap-2.5 min-w-0 flex-1 text-left group">' +
                     '<span class="text-white/50 group-hover:text-white text-xs w-4 text-center shrink-0">' + (open ? '▾' : '▸') + '</span>' +
@@ -2121,13 +2175,14 @@
                     '<div class="text-sm font-bold text-white truncate">' + esc(pl.name) + '</div>' +
                     '<div class="text-[11px] text-white/50 truncate">' + esc(t.libOf.replace('{n}', items.length).replace('{total}', pl.tracks.length)) + '</div>' +
                     '</div></button>' +
-                    '<div class="flex items-center justify-end gap-1.5 shrink-0 pl-6 sm:pl-0">' + botonsLlista(pl, 'lib', t) +
-                    confirma('llista:' + pl.id, { 'trk-lib-del-list': pl.id }, { titol: t.libDelList, segur: t.sure }) +
+                    '<div class="flex items-center justify-end gap-1.5 shrink-0 pl-6 sm:pl-0">' + botonsLlista(pl, t) +
+                    (pl.tracks.every(esDesada) ? '' : boto({ led: 'blau', ico: baixantTot ? 'gira' : 'baixa', titol: baixantTot ? t.spStop : t.spDownloadAll, dades: { 'trk-pl-all': pl.id }, premut: baixantTot, classe: baixantTot ? 'encen carrega' : '' })) +
+                    confirma('llista:' + pl.id, { 'trk-lib-del-list': pl.id }, { titol: t.libDelList, segur: items.length ? t.sure : t.sureList }) +
                     '</div></div>';
                 if (armat.es('llista:' + pl.id)) {
                     const shared = items.filter(x => groups.some(g => g.playlist !== pl && g.items.includes(x))).length;
                     html += '<div class="px-3 py-2.5 border-t border-rose-500/40 bg-rose-500/15 text-xs text-rose-100" role="status">' +
-                        esc(items.length === 1 ? t.libAskOne : t.libAsk.replace('{n}', items.length)) +
+                        esc(!items.length ? t.sureList : items.length === 1 ? t.libAskOne : t.libAsk.replace('{n}', items.length)) +
                         (shared ? ' ' + esc(t.libShared.replace('{n}', shared)) : '') + '</div>';
                 }
                 if (open) html += '<div class="px-2.5 pb-2.5 pt-2 border-t border-white/10 flex flex-col gap-1.5">' + shown.map(row).join('') + '</div>';
@@ -2275,52 +2330,39 @@
                 '</div>') + '</form>';
         }
 
-        function renderSpotify(t) {
-            let html = '<form id="trk-sp-form" class="flex gap-2 mb-3">' +
+        /** El quadre per enganxar una llista de Spotify, sota el cercador. */
+        function renderImport(t) {
+            return '<form id="trk-sp-form" class="flex gap-2 mb-2.5">' +
                 '<input id="trk-sp-url" type="text" placeholder="https://open.spotify.com/playlist/..." class="flex-1 min-w-0 bg-white/[0.11] border-2 border-emerald-400/50 rounded-xl px-3.5 py-2 text-sm text-white placeholder-white/60 focus:outline-none focus:border-emerald-400 shadow-sm">' +
                 '<button type="submit" ' + (state.playlistLoading ? 'disabled' : '') + ' class="h-auto btn-led led-text led-verd encen">' +
-                (state.playlistLoading ? ICO_SPIN : 'Importar') + '</button>' +
-                '</form>';
+                (state.playlistLoading ? ICO_SPIN : esc(t.spImport)) + '</button></form>' +
+                (state.playlistError ? '<div class="rounded-xl bg-rose-500/15 border border-rose-500/40 p-3 mb-2.5 text-xs text-rose-200">' + esc(state.playlistError) + '</div>' : '');
+        }
 
-            if (state.playlistLoading) {
-                html += '<p class="text-xs text-emerald-300 py-3 text-center">' + esc(t.spLoading) + '</p>';
-            }
-            if (state.playlistError) {
-                html += '<div class="rounded-xl bg-rose-500/15 border border-rose-500/40 p-3 mb-3 text-xs text-rose-200">' + esc(state.playlistError) + '</div>';
-            }
-            if (state.playlists.length === 0) {
-                return html + (state.playlistLoading ? '' : '<p class="text-xs text-white/45 py-8 text-center">' + esc(t.spEmpty) + '</p>');
-            }
-
-            const q = state.queue;
-            const iconOf = st => st === 'playing' ? '♪' : st === 'searching' ? '🔍' : st === 'downloading' ? '↓' : st === 'ready' ? '✓' : st === 'missing' ? '✗' : '·';
-
-            html += '<div class="flex flex-col gap-3">';
-            // Les baixades ja són a la Biblioteca: aquí només queden les que falten,
-            // i si s'esborren d'allà, tornen.
+        /**
+         * Les llistes importades, a Descàrregues, amb les cançons que falten. Les
+         * baixades ja són a la Biblioteca, i si s'esborren d'allà tornen aquí.
+         */
+        function renderPendents(t) {
             const pendents = llistesPendents();
-            if (pendents.length === 0) html += '<p class="text-xs text-white/45 py-8 text-center">' + esc(t.spAllInLib) + '</p>';
+            if (pendents.length === 0) return '';
+            const q = state.queue;
+
+            let html = '<div data-fila="llistes" class="flex flex-col gap-3">';
             for (const pl of pendents) {
                 const isPlayingThis = sonaLlista(pl);
-                const isBulkThis = Boolean(state.bulkDownloading && state.bulkPlId === pl.id);
                 const readyCount = pl.tracks.filter(esDesada).length;
-                const buffering = preparaLlista(pl);
 
-                html += '<div class="rounded-xl bg-white/[0.04] border ' + (isPlayingThis ? 'border-[#ffd600]/45 shadow-[0_0_20px_rgba(255,214,0,0.08)]' : 'border-emerald-400/20') + ' overflow-hidden">' +
+                html += '<div data-fila="' + esc(pl.id) + '" class="rounded-xl bg-white/[0.04] border ' + (isPlayingThis ? 'border-[#ffd600]/45 shadow-[0_0_20px_rgba(255,214,0,0.08)]' : 'border-emerald-400/20') + ' overflow-hidden">' +
                     '<div class="p-3 flex flex-col sm:flex-row sm:items-center gap-2.5">' +
-                    '<button type="button" data-trk-pl-toggle="' + esc(pl.id) + '" class="flex items-center gap-2.5 min-w-0 flex-1 text-left group">' +
-                    '<span class="text-white/50 group-hover:text-white text-xs w-4 text-center shrink-0 transition-transform">' + (pl.expanded ? '▾' : '▸') + '</span>' +
+                    '<button type="button" data-trk-pl-toggle="' + esc(pl.id) + '" aria-expanded="' + (pl.expanded ? 'true' : 'false') + '" class="flex items-center gap-2.5 min-w-0 flex-1 text-left group">' +
                     (pl.cover ? '<img src="' + esc(pl.cover) + '" alt="" class="w-11 h-11 rounded-lg object-cover shrink-0 bg-black/40">' : '') +
                     '<div class="min-w-0 flex-1">' +
                     '<div class="text-sm font-bold text-white truncate">' + esc(pl.name) + '</div>' +
                     '<div class="text-[11px] text-white/50 truncate">' + esc(readyCount ? t.libOf.replace('{n}', readyCount).replace('{total}', pl.tracks.length) : pl.tracks.length + ' tracks') +
-                    (isPlayingThis ? ' · <span class="text-[#ffd600] font-semibold">' + esc(t.spQueue) + ' ' + (q.cursor + 1) + '/' + q.order.length + (q.shuffle ? ' 🔀' : '') + '</span>' : '') +
+                    (isPlayingThis ? ' · <span class="text-[#ffd600] font-semibold">' + esc(t.spQueue) + ' ' + (q.cursor + 1) + '/' + q.order.length + '</span>' : '') +
                     '</div></div></button>' +
-                    '<div class="flex items-center justify-end gap-1.5 shrink-0 pl-6 sm:pl-0">' +
-                    botonsLlista(pl, 'pl', t) +
-                    boto({ led: 'blau', ico: isBulkThis ? 'gira' : 'baixa', titol: isBulkThis ? t.spStop : t.spDownloadAll, dades: { 'trk-pl-all': pl.id }, premut: isBulkThis, classe: isBulkThis ? 'encen carrega' : '' }) +
-                    confirma('treu:' + pl.id, { 'trk-pl-del': pl.id }, { titol: t.del, segur: t.sureList }) +
-                    '</div></div>';
+                    '</div>';
 
                 if (pl.expanded) {
                     html += '<div class="px-2.5 pb-2.5 pt-1 border-t border-white/10 flex flex-col gap-1.5">';
@@ -2328,26 +2370,20 @@
                         if (esDesada(tr)) return;
                         const isCurr = Boolean(isPlayingThis && q.order[q.cursor] === i);
                         const pct = Math.round((tr.progress || 0) * 100);
-                        const statusColor = isCurr ? 'text-[#ffd600]' : tr.status === 'ready' ? 'text-emerald-400' : tr.status === 'downloading' ? 'text-sky-300' : tr.status === 'missing' ? 'text-rose-400' : 'text-white/40';
                         const showBar = (tr.status === 'downloading' || (isCurr && tr.progress > 0 && tr.progress < 1)) && tr.dlId;
-                        html += '<div class="rounded-lg px-3 py-2 text-xs transition-colors ' +
+                        const nota = tr.dlId && (tr.status === 'downloading' || (isCurr && tr.progress < 1))
+                            ? '<span data-dl-meta="' + esc(tr.dlId) + '" class="text-sky-300">' + pct + '%' + (tr.speed ? ' · ' + esc(fmtSpeed(tr.speed)) : '') + '</span>'
+                            : tr.status === 'searching' || (isCurr && tr._resolving) ? '<span class="text-[#ffd600]">' + esc(t.searching) + '</span>'
+                            : tr.status === 'missing' ? '<span class="text-rose-300">' + esc(t.spMissing) + '</span>' : '';
+                        // Sense botons: tocant la fila, sona
+                        html += '<div data-fila="' + i + '" data-trk-sp-play="' + esc(pl.id) + ':' + i + '" class="cursor-pointer rounded-lg px-3 py-2 text-xs transition-colors ' +
                             (isCurr ? 'bg-[#ffd600]/15 border border-[#ffd600]/45' : 'bg-white/[0.03] border border-white/5 hover:border-white/15') + '">' +
-                            '<div class="flex items-center gap-2.5">' +
-                            '<span class="w-5 text-center shrink-0 font-bold ' + statusColor + '">' + iconOf(isCurr ? 'playing' : tr.status) + '</span>' +
-                            '<div data-trk-sp-play="' + esc(pl.id) + ':' + i + '" class="min-w-0 flex-1 cursor-pointer">' +
                             '<div class="text-white font-medium truncate">' + esc(tr.title) + '</div>' +
                             '<div class="text-[11px] text-white/45 truncate flex flex-wrap items-center gap-x-1.5">' +
                             '<span>' + esc(tr.artist) + '</span>' +
                             (tr.duration ? '<span>· ' + esc(fmtDur(tr.duration)) + '</span>' : '') +
                             (tr.badge ? '<span class="px-1 rounded bg-white/10 text-[10px] font-bold text-white/75">' + esc(tr.badge) + '</span>' : '') +
-                            (tr.dlId && (tr.status === 'downloading' || (isCurr && tr.progress < 1))
-                                ? '<span data-dl-meta="' + esc(tr.dlId) + '" class="text-sky-300">' + ('↓ ' + pct + '%' + (tr.speed ? ' · ' + esc(fmtSpeed(tr.speed)) : '')) + '</span>'
-                                : (isCurr && tr._resolving ? '<span class="text-[#ffd600]">' + esc(t.searching) + '</span>' : '')) +
-                            '</div></div>' +
-                            (isCurr
-                                ? botoPlay(q.currentDlId, {}, t, { espera: buffering, atura: { 'trk-pl-stop': pl.id }, classe: 'led-m' })
-                                : botoPlay(tr.dlId, { 'trk-sp-play': pl.id + ':' + i }, t, { classe: 'led-m' })) +
-                            '</div>' +
+                            nota + '</div>' +
                             (showBar
                                 ? '<div class="mt-1.5 h-1 rounded-full bg-white/10 overflow-hidden"><div data-dl-bar="' + esc(tr.dlId) + '" class="h-full bg-sky-400 transition-all duration-200" style="width:' + Math.max(2, pct) + '%"></div></div>'
                                 : '') +
@@ -2365,16 +2401,13 @@
             const t = lang();
             let body = '';
             if (state.subTab === 'search') body = renderSearch(t);
-            else if (state.subTab === 'spotify') body = renderSpotify(t);
             else if (state.subTab === 'transfers') body = renderTransfers(t);
             else if (state.subTab === 'library') body = renderLibrary(t);
             else if (state.subTab === 'browse') body = renderBrowse(t);
             else if (state.subTab === 'community') body = renderCommunity(t);
             else body = renderSettings(t);
 
-            // Les llums segueixen el seu ritme encara que es repinti tot
-            if (container.style) container.style.setProperty('--fase', '-' + Math.round(performance.now() % 4800) + 'ms');
-            container.innerHTML = '<div class="max-w-5xl mx-auto pb-14">' + renderSubNav(t) + body + '</div>';
+            posaHtml(container, '<div class="max-w-5xl mx-auto pb-14">' + renderSubNav(t) + '<div data-fila="' + state.subTab + '">' + body + '</div></div>');
             bindEvents();
         }
 
@@ -2500,14 +2533,9 @@
                     }
                 };
             });
-            container.querySelectorAll('[data-trk-pl-order]').forEach(btn => {
-                btn.onclick = () => {
-                    if (selectPlaylist(btn.dataset.trkPlOrder)) startPlaylistQueue(false);
-                };
-            });
             container.querySelectorAll('[data-trk-lib-order]').forEach(btn => {
                 btn.onclick = () => {
-                    if (selectPlaylist(btn.dataset.trkLibOrder)) startPlaylistQueue(false, -1, true);
+                    if (selectPlaylist(btn.dataset.trkLibOrder)) startPlaylistQueue(false, -1, nomesDesades());
                 };
             });
             container.querySelectorAll('[data-trk-pl-stop]').forEach(btn => {
@@ -2516,23 +2544,19 @@
                     queueStop();
                 };
             });
-            const barreja = (plId, desades) => {
+            // Sense connexió, o si ja hi són totes, no cal buscar-ne cap
+            const nomesDesades = () => state.playlist.tracks.every(esDesada) || (state.status !== 'connected' && state.playlist.tracks.some(esDesada));
+            const barreja = plId => {
                 if (state.playlist && state.playlist.id === plId && state.queue.active) queueSetShuffle(!state.queue.shuffle);
-                else if (selectPlaylist(plId)) startPlaylistQueue(true, -1, desades);
+                else if (selectPlaylist(plId)) startPlaylistQueue(true, -1, nomesDesades());
             };
-            container.querySelectorAll('[data-trk-pl-shuffle]').forEach(btn => {
-                btn.onclick = () => barreja(btn.dataset.trkPlShuffle, false);
-            });
             container.querySelectorAll('[data-trk-lib-shuffle]').forEach(btn => {
-                btn.onclick = () => barreja(btn.dataset.trkLibShuffle, true);
+                btn.onclick = () => barreja(btn.dataset.trkLibShuffle);
             });
             container.querySelectorAll('[data-trk-pl-all]').forEach(btn => {
                 btn.onclick = () => {
                     if (selectPlaylist(btn.dataset.trkPlAll)) downloadEntirePlaylist();
                 };
-            });
-            container.querySelectorAll('[data-trk-pl-del]').forEach(btn => {
-                btn.onclick = () => { if (armat.toca('treu:' + btn.dataset.trkPlDel)) removePlaylist(btn.dataset.trkPlDel); };
             });
             container.querySelectorAll('[data-trk-sp-play]').forEach(btn => {
                 btn.onclick = () => {
@@ -2678,12 +2702,15 @@
                 };
             });
             container.querySelectorAll('[data-trk-lib-del-list]').forEach(btn => {
-                btn.onclick = () => {
+                btn.onclick = async () => {
                     const plId = btn.dataset.trkLibDelList;
                     if (!armat.toca('llista:' + plId)) return;
                     const g = groupLibrary(state.library, state.playlists).groups.find(x => x.playlist.id === plId);
                     if (state.bulkPlId === plId) { state.bulkDownloading = false; state.bulkPlId = null; }
-                    if (g) return deleteFromLibrary(g.items.map(x => x.id));
+                    if (g) await deleteFromLibrary(g.items.map(x => x.id));
+                    // Si alguna no s'ha pogut esborrar, la llista es queda amb ella
+                    const pl = state.playlists.find(x => x.id === plId);
+                    if (pl && !pl.tracks.some(esDesada)) removePlaylist(plId);
                 };
             });
             container.querySelectorAll('[data-trk-grab-file]').forEach(btn => {
@@ -2861,7 +2888,7 @@
             loadAll();
         }
 
-        return { mount, render, loadAll, onTrackEnded, onTrackError, onPlaybackState, queuePrev, queueNext, queueStop, queueSetShuffle };
+        return { mount, render, loadAll, onTrackEnded, onTrackError, onPlaybackState, queuePrev, queueNext, queueStop, queueSetShuffle, saltaCua };
     }
 
     const Tracks = {

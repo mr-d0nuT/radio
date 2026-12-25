@@ -344,24 +344,6 @@
             .btn-led.viu::after, .btn-led.armat::after { opacity: .6; }
         }
 
-        #tracks-queue-controls {
-            display: inline-flex; align-items: center; gap: 6px;
-            animation: qBarIn .3s cubic-bezier(.34,1.4,.64,1);
-        }
-        #tracks-queue-controls.hidden { display: none !important; }
-        @keyframes qBarIn {
-            from { opacity: 0; transform: translateY(4px) scale(.95); }
-            to   { opacity: 1; transform: none; }
-        }
-        /* Quan hi ha cua activa a escriptori, compactem lleument la separació per encaixar tot net en una sola fila */
-        #player-bar.amb-cua #player-controls > .flex { gap: 0.65rem; }
-        #player-bar.amb-cua #player-info { width: 28%; }
-        #player-bar.amb-cua #player-volume { width: auto; }
-        #player-bar.amb-cua .btn-q { width: 32px; height: 32px; border-radius: 10px; }
-        @media (prefers-reduced-motion: reduce) {
-            #tracks-queue-controls { animation: none !important; }
-        }
-
         /* El símbol no es canvia de cop: el triangle s'encongeix girant i les
            barres entren al seu lloc. És el que fan els reproductors bons. */
         .glif { position: relative; display: block; width: 46%; height: 46%; }
@@ -639,19 +621,11 @@
            (De costat el mòbil fa més de 520px i la barra continua d'una fila.) */
         @media (max-width: 520px) {
             #player-bar { flex-wrap: wrap; row-gap: 0; justify-content: space-around; height: auto; padding-top: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
-            #player-bar.amb-cua #player-info { width: auto; }
             #player-controls, #player-controls > .flex { display: contents; }
             #player-info { order: 0; flex: 1 1 0; }
             #btn-fav-main { order: 1; }
             #btn-play { order: 2; }
             #player-bar::after { content: ''; order: 3; flex-basis: 100%; height: 0; }
-            #tracks-queue-controls {
-                order: 4; flex: 0 0 100%; justify-content: center;
-                margin-top: 8px; padding-top: 7px;
-                border-top: 1px solid rgba(255,255,255,.07);
-                gap: 8px;
-            }
-            #player-bar.amb-cua .btn-q { width: 34px; height: 34px; border-radius: 10px; }
         }
     </style>
 </head>
@@ -915,26 +889,6 @@
                     <button id="btn-play" class="btn-led viu btn-so btn-so-play w-12 h-12">
                         <span class="glif"><svg class="g-play" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"><path d="M9.7 6.6 17.8 12l-8.1 5.4z"/></svg><svg class="g-pausa" viewBox="0 0 24 24" fill="currentColor"><rect x="7.2" y="5" width="3.9" height="14" rx="1.95"/><rect x="12.9" y="5" width="3.9" height="14" rx="1.95"/></svg></span>
                     </button>
-
-                    <!-- Controls de cua de Spotify/Tracks (cristall transparent quadrat) -->
-                    <div id="tracks-queue-controls" class="hidden flex items-center gap-1.5">
-                        <button id="btn-q-prev" class="btn-led btn-q" title="Anterior">
-                            <svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="2.4" height="14" rx="1.2"/><path d="M18.2 5.9v12.2a.9.9 0 0 1-1.4.7L8.6 12.7a.9.9 0 0 1 0-1.4l8.2-6.1a.9.9 0 0 1 1.4.7z"/></svg>
-                        </button>
-                        <button id="btn-q-order" class="btn-led btn-q led-or" title="En ordre">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h11M4 12h11M4 17h7"/><path d="M17 15l3 3-3 3"/><path d="M14 18h6"/></svg>
-                        </button>
-                        <button id="btn-q-shuffle" class="btn-led btn-q led-verd" title="Aleatori">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
-                        </button>
-                        <button id="btn-q-next" class="btn-led btn-q" title="Següent">
-                            <svg viewBox="0 0 24 24" fill="currentColor"><rect x="16.6" y="5" width="2.4" height="14" rx="1.2"/><path d="M5.8 5.9v12.2a.9.9 0 0 0 1.4.7l8.2-6.1a.9.9 0 0 0 0-1.4L7.2 5.2a.9.9 0 0 0-1.4.7z"/></svg>
-                        </button>
-                        <button id="btn-q-stop" class="btn-led btn-q led-vermell" title="Aturar">
-                            <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.2" y="6.2" width="11.6" height="11.6" rx="2.6"/></svg>
-                        </button>
-                        <span id="q-bar-count" class="text-[10px] font-bold tabular-nums text-white/65 px-2 py-1 rounded-lg bg-white/5 border border-white/10 backdrop-blur-md"></span>
-                    </div>
                 </div>
             </div>
 
@@ -3308,22 +3262,6 @@
         const savePods = () => localStorage.setItem('radioPodsCustom', JSON.stringify(customPods));
         let currentPodcast = null;
 
-        function paintQueueDeck(q) {
-            const bar = byId('tracks-queue-controls');
-            const pBar = byId('player-bar');
-            if (!bar) return;
-            const active = Boolean(q && q.active);
-            bar.classList.toggle('hidden', !active);
-            if (pBar) pBar.classList.toggle('amb-cua', active);
-            if (!active) return;
-            const oBtn = byId('btn-q-order');
-            const sBtn = byId('btn-q-shuffle');
-            if (oBtn) { oBtn.classList.toggle('encen', !q.shuffle); oBtn.classList.toggle('viu', !q.shuffle); }
-            if (sBtn) { sBtn.classList.toggle('encen', Boolean(q.shuffle)); sBtn.classList.toggle('viu', Boolean(q.shuffle)); }
-            const cnt = byId('q-bar-count');
-            if (cnt) cnt.textContent = (q.cursor + 1) + '/' + q.total;
-        }
-
         function ensureTracksUI() {
             if (!tracksUI && window.Tracks) {
                 tracksUI = window.Tracks.createUI({
@@ -3335,19 +3273,9 @@
                         togglePlay();
                         return true;
                     },
-                    onQueueChange: q => paintQueueDeck(q),
                     getLang: () => currentLang,
                     toast: msg => toast(msg),
                 });
-                const bindQ = (id, fn) => {
-                    const el = byId(id);
-                    if (el) el.onclick = fn;
-                };
-                bindQ('btn-q-prev', () => tracksUI && tracksUI.queuePrev && tracksUI.queuePrev());
-                bindQ('btn-q-order', () => tracksUI && tracksUI.queueSetShuffle && tracksUI.queueSetShuffle(false));
-                bindQ('btn-q-shuffle', () => tracksUI && tracksUI.queueSetShuffle && tracksUI.queueSetShuffle(true));
-                bindQ('btn-q-next', () => tracksUI && tracksUI.queueNext && tracksUI.queueNext());
-                bindQ('btn-q-stop', () => tracksUI && tracksUI.queueStop && tracksUI.queueStop());
             }
             return tracksUI;
         }
@@ -4430,7 +4358,8 @@
             const favs = favList().length > 0, baix = veuBaixades();
             byId('fav-wrap').classList.toggle('hidden', !favs);
             byId('baix-bar').classList.toggle('hidden', !baix);
-            bar.classList.toggle('hidden', !favs && !baix);
+            // A Spoty no hi va: en donar play hi sortia i ho empenyia tot avall
+            bar.classList.toggle('hidden', mode === 'tracks' || (!favs && !baix));
             if (!baix) toggleBaixPanel(true);
         }
 
@@ -7073,6 +7002,8 @@
         function playlist() { return favorites.length ? favorites : allStations; }
 
         function step(delta) {
+            // Amb una llista de Spoty, el cotxe i els auriculars passen de cançó, no d'emissora
+            if (tracksUI && tracksUI.saltaCua(currentStation, delta)) return;
             const list = playlist().filter(visible);
             if (!list.length) return;
             let i = 0;

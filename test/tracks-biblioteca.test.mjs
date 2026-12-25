@@ -18,20 +18,26 @@ const llista = (id, name, tracks) => ({ id, name, cover: `https://portades.examp
 function pantalla() {
     let botons = new Map();
     const cercador = { focus() {}, setSelectionRange() {} };
+    const quadre = { value: '' }, formulari = {};
     const p = {
+        async importa(url) {
+            quadre.value = url;
+            await formulari.onsubmit({ preventDefault() {} });
+            await espera();
+        },
         cerca: value => cercador.oninput({ target: { value, selectionStart: value.length } }),
         _html: '',
         classList: { contains: () => false },
         get innerHTML() { return p._html; },
         set innerHTML(v) { p._html = v; botons = new Map(); },
         // Només el cercador de la Biblioteca: la resta de camps no fan falta aquí
-        querySelector: sel => (sel === '#trk-lib-filter' && p._html.includes('id="trk-lib-filter"') ? cercador : null),
+        querySelector: sel => (p._html.includes('id="trk-sp-form"') && { '#trk-sp-form': formulari, '#trk-sp-url': quadre }[sel]) || (sel === '#trk-lib-filter' && p._html.includes('id="trk-lib-filter"') ? cercador : null),
         querySelectorAll(sel) {
             const attr = /^\[(data-[a-z-]+)\]$/.exec(sel)?.[1];
             if (!attr) return [];
             const clau = attr.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
             const els = [...p._html.matchAll(new RegExp(` ${attr}="([^"]*)"`, 'g'))]
-                .map(m => ({ dataset: { [clau]: m[1] } }));
+                .map(m => ({ dataset: { [clau]: m[1] }, style: {} }));
             botons.set(attr, els);
             return els;
         },
@@ -168,9 +174,8 @@ test('esborrar la llista ho pregunta abans, i deixa en pau les altres cançons',
     assert.deepEqual(esborrades, ['a', 'b']);
     assert.ok(!p.innerHTML.includes('Estiu al Port'), 'ja no hi és a la Biblioteca');
     assert.ok(p.te('data-trk-lib-del', 'c'));
-    await p.prem('data-trk-tab', 'spotify');
-    assert.ok(p.innerHTML.includes('Estiu al Port'), 'a Llistes continua');
-    assert.ok(!p.innerHTML.includes('✓'), 'i no diu que en tingui cap de baixada');
+    await p.prem('data-trk-tab', 'transfers');
+    assert.ok(!p.innerHTML.includes('Estiu al Port'), 'ni a Descàrregues: la llista també s\'ha esborrat');
 });
 
 test('abans d\'esborrar una llista avisa de les cançons que també són en una altra', async () => {
@@ -253,44 +258,70 @@ test('si mentrestant ha sonat una emissora, play torna a engegar la cançó', as
     assert.deepEqual(engegades, ['trk-c', 'trk-c']);
 });
 
-test('treure una llista de Llistes també demana dos tocs', async () => {
-    const { p } = await obre({ cancons: CANCONS, llistes: LLISTES });
-    await p.prem('data-trk-tab', 'spotify');
-    await p.prem('data-trk-pl-del', 'pl1');
-    assert.ok(p.innerHTML.includes('Estiu al Port'));
+test('una llista sense cap cançó baixada també surt a la Biblioteca, amb els seus botons', async () => {
+    const { p } = await obre({ cancons: [], llistes: LLISTES });
+    for (const x of ['data-trk-lib-order', 'data-trk-lib-shuffle', 'data-trk-pl-all', 'data-trk-lib-del-list']) assert.ok(p.te(x, 'pl1'), x);
+    assert.ok(p.innerHTML.includes(t.libOf.replace('{n}', 0).replace('{total}', 3)));
+    await p.prem('data-trk-lib-del-list', 'pl1');
+    assert.ok(p.innerHTML.includes('Estiu al Port'), 'el primer toc només pregunta');
     rellotge += 1000;
-    await p.prem('data-trk-pl-del', 'pl1');
+    await p.prem('data-trk-lib-del-list', 'pl1');
     assert.ok(!p.innerHTML.includes('Estiu al Port'));
-    assert.deepEqual(esborrades, [], 'les cançons baixades es queden');
 });
 
-const obreLlistes = async o => { const r = await obre(o); await r.p.prem('data-trk-tab', 'spotify'); return r; };
+test('a Descàrregues no hi ha cap icona: només el progrés, i tocant la fila sona', async () => {
+    const { p, motor } = await obreBaixades({ cancons: CANCONS.slice(0, 1), llistes: LLISTES });
+    for (const [id, state] of [['s1', 'downloading'], ['s2', 'failed'], ['s3', 'queued'], ['s4', 'cancelled']])
+        motor.avisa('download', { id, title: 'Solta ' + id, filename: id + '.mp3', username: 'veina', size: 8e6, state, downloaded: 1e6, progress: .1 });
+    await new Promise(r => setTimeout(r, 120));
+    const dins = p.innerHTML.slice(p.innerHTML.indexOf('data-fila="transfers"'));
+    assert.ok(dins.includes('Solta s1') && dins.includes('Solta s2') && dins.includes('Solta s3') && !dins.includes('Solta s4'));
+    assert.ok(!/<svg|btn-led|[▾▸♪✓✗↓🔍🔀]/u.test(dins));
+    assert.ok(p.te('data-trk-retry', 's2') && dins.includes(Tracks.esc(t.tapRetry)));
+    await p.prem('data-trk-stream', 's1');
+    assert.deepEqual(engegades, ['trk-s1']);
+});
 
-test('a Llistes només hi ha les que falten: les baixades ja són a la Biblioteca', async () => {
-    const { p, motor } = await obreLlistes({ cancons: CANCONS.slice(0, 1), llistes: LLISTES });
+test('«següent» al cotxe passa de cançó dins la llista, i fora de Spoty no hi fa res', async () => {
+    const { p, ui } = await obre({ cancons: CANCONS, llistes: LLISTES });
+    assert.equal(ui.saltaCua(EN('a'), 1), false, 'sense llista en marxa');
+    await p.prem('data-trk-lib-order', 'pl1');
+    assert.equal(ui.saltaCua({ stationuuid: 'emissora' }, 1), false);
+    assert.equal(ui.saltaCua(EN('a'), 1), true);
+    await espera();
+    assert.equal(ui.saltaCua(EN('b'), -1), true);
+    await espera();
+    assert.deepEqual(engegades, ['trk-a', 'trk-b', 'trk-a']);
+});
+
+const obreBaixades = async o => { const r = await obre(o); await r.p.prem('data-trk-tab', 'transfers'); return r; };
+
+test('a Descàrregues, de cada llista només hi ha les que falten: les baixades ja són a la Biblioteca', async () => {
+    const { p, motor } = await obreBaixades({ cancons: CANCONS.slice(0, 1), llistes: LLISTES });
     assert.ok(!p.te('data-trk-sp-play', 'pl1:0'), 'Mar Endins ja és a la Biblioteca');
     assert.ok(p.te('data-trk-sp-play', 'pl1:1') && p.te('data-trk-sp-play', 'pl1:2'), 'les altres conserven el seu lloc a la llista');
     assert.ok(p.innerHTML.includes(t.libOf.replace('{n}', 1).replace('{total}', 3)));
     motor.avisa('library', CANCONS);
     await espera();
-    assert.ok(!p.te('data-trk-sp-play', 'pl1:1'), 'en acabar de baixar-se, marxa de Llistes');
+    assert.ok(!p.te('data-trk-sp-play', 'pl1:1'), 'en acabar de baixar-se, marxa de Descàrregues');
     assert.ok(p.te('data-trk-sp-play', 'pl1:2'));
 });
 
-test('quan hi és tota, la llista marxa de Llistes i es reprodueix des de la Biblioteca', async () => {
+test('quan hi és tota, la llista marxa de Descàrregues i es reprodueix des de la Biblioteca', async () => {
     const totes = [...CANCONS, can('d', 'Banda Blava - Sense Baixar')];
-    const { p, motor } = await obreLlistes({ cancons: totes, llistes: LLISTES });
+    const { p, motor } = await obreBaixades({ cancons: totes, llistes: LLISTES });
     assert.ok(!p.innerHTML.includes('Estiu al Port'));
-    assert.ok(p.innerHTML.includes(Tracks.esc(t.spAllInLib)));
+    assert.ok(p.innerHTML.includes(Tracks.esc(t.noTransfers)));
     await p.prem('data-trk-tab', 'library');
     assert.ok(p.te('data-trk-lib-order', 'pl1') && p.te('data-trk-lib-shuffle', 'pl1'));
     motor.avisa('library', CANCONS); // se n'esborra una: torna a faltar
-    await p.prem('data-trk-tab', 'spotify');
+    await p.prem('data-trk-tab', 'transfers');
     assert.ok(p.te('data-trk-sp-play', 'pl1:2'));
 });
 
-test('des de la Biblioteca sonen en ordre només les baixades, sense buscar-ne cap més', async () => {
+test('sense connexió, des de la Biblioteca sonen en ordre les baixades, sense buscar-ne cap més', async () => {
     const { p, ui, motor } = await obre({ cancons: CANCONS, llistes: LLISTES });
+    motor.avisa('status', { status: 'disconnected' });
     let cerques = 0;
     motor.search = async () => { cerques++; throw new Error('no'); };
     await p.prem('data-trk-lib-order', 'pl1');
@@ -300,4 +331,49 @@ test('des de la Biblioteca sonen en ordre només les baixades, sense buscar-ne c
     assert.deepEqual(engegades, ['trk-a', 'trk-b']);
     assert.equal(ui.onTrackEnded(EN('b')), false, 'Sense Baixar no hi és: s\'acaba');
     assert.equal(cerques, 0);
+});
+
+test('amb connexió, el play de la Biblioteca també busca les que falten', async () => {
+    const { p, motor } = await obre({ cancons: CANCONS, llistes: LLISTES });
+    let cerques = 0;
+    motor.search = async () => { cerques++; throw new Error('no'); };
+    await p.prem('data-trk-lib-order', 'pl1');
+    assert.deepEqual(engegades, ['trk-a']);
+    assert.ok(cerques > 0);
+});
+
+test('ja no hi ha pestanya Llistes: s\'importa sota el cercador i les cançons surten a Descàrregues', async () => {
+    const { p, motor } = await obre({ cancons: [] });
+    assert.ok(!p.te('data-trk-tab', 'spotify'));
+    await p.prem('data-trk-tab', 'search');
+    const html = p.innerHTML;
+    assert.ok(html.indexOf('id="trk-search-form"') < html.indexOf('id="trk-sp-form"'), 'sota el quadre de cerca');
+    motor.spotifyParse = async () => ({ name: 'Estiu al Port', tracks: LLISTES[0].tracks });
+    await p.importa('https://open.spotify.com/playlist/37i9dQZF1DX0000000000x');
+    assert.ok(p.innerHTML.includes('Estiu al Port') && p.innerHTML.includes(' data-trk-lib-order="'), 'a la Biblioteca, amb els botons');
+    await p.prem('data-trk-tab', 'transfers');
+    assert.ok(p.te('data-trk-sp-play', p.innerHTML.match(/data-trk-sp-play="([^"]+:0)"/)?.[1]), 'és a Descàrregues, amb les cançons');
+    assert.ok(!p.innerHTML.includes('id="trk-sp-form"'));
+});
+
+test('si la importació falla, l\'error surt al mateix lloc', async () => {
+    const { p, motor } = await obre({ cancons: [] });
+    await p.prem('data-trk-tab', 'search');
+    motor.spotifyParse = async () => { throw new Error('llista privada'); };
+    await p.importa('https://open.spotify.com/playlist/37i9dQZF1DX0000000000x');
+    assert.ok(p.innerHTML.includes('llista privada') && p.innerHTML.includes('id="trk-sp-form"'));
+});
+
+test('una cançó que falla a mig baixar no es torna a engegar fins que és sencera (abans, parpelleig)', async () => {
+    const { p, ui, motor } = await obre({ cancons: [] });
+    const dl = (state, downloaded) => ({ id: 'z', title: 'Banda Blava - Boira', filename: 'Boira.mp3', username: 'veina', size: 8e6, state, downloaded, progress: downloaded / 8e6 });
+    motor.avisa('download', dl('downloading', 1e6));
+    await p.prem('data-trk-tab', 'transfers');
+    await p.prem('data-trk-stream', 'z');
+    assert.equal(engegades.length, 1);
+    assert.equal(ui.onTrackError(EN('z')), true);
+    for (let i = 2; i < 8; i++) motor.avisa('download', dl('downloading', i * 1e6));
+    assert.equal(engegades.length, 1, 'cap intent mentre baixa');
+    motor.avisa('download', dl('completed', 8e6));
+    assert.equal(engegades.length, 2, 'i un quan ja hi és tota');
 });

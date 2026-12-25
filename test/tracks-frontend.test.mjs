@@ -47,7 +47,6 @@ test('tracks.js formatting helpers and i18n work cleanly', () => {
     assert.equal(Tracks.tr('es').subSearch, 'Buscar');
     assert.equal(Tracks.tr('ca').subSearch, 'Cerca');
     assert.equal(Tracks.tr('ca').tab, 'Spoty');
-    assert.equal(Tracks.tr('ca').subPlaylists, 'Llistes');
     assert.equal(Tracks.tr('xx').subSearch, 'Search');
 });
 
@@ -68,8 +67,7 @@ test('Tracks tab is wired into index.html and sw.js', () => {
     assert.ok(html.includes('<script src="tracks.js"></script>'));
     assert.ok(html.includes('id="mode-tracks"'));
     assert.ok(html.includes('id="tracks-panel"'));
-    assert.ok(html.includes('id="tracks-queue-controls"'));
-    assert.match(html, /id="btn-q-stop" class="btn-led /);
+    assert.ok(!html.includes('btn-q-'), 'a la barra, només play i cor');
     assert.ok(sw.includes("'./tracks.js'"));
 });
 
