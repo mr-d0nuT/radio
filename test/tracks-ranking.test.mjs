@@ -79,4 +79,15 @@ test('browser-unplayable formats (wma/aiff) and tiny stubs rank below playable t
     assert.equal(ranked[0].best.playable, true);
     const aiff = ranked[0].peers.find(p => p.username === 'aiff_peer');
     assert.equal(aiff.playable, false);
+
+    // 128k data-saver filter (maxBitrate: 192) keeps lightweight lossy and excludes FLAC & 320k
+    const mixed = [
+        { username: 'u_flac', filename: 'x\\Song.flac', bitrate: 950, slotFree: true, size: 35e6 },
+        { username: 'u_320', filename: 'x\\Song.mp3', bitrate: 320, slotFree: true, size: 9e6 },
+        { username: 'u_128', filename: 'x\\Song.mp3', bitrate: 128, slotFree: true, size: 3.5e6 },
+    ];
+    const dataSaver = groupAndRankResults(mixed, { maxBitrate: 192 });
+    assert.equal(dataSaver.length, 1);
+    assert.equal(dataSaver[0].peerCount, 1);
+    assert.equal(dataSaver[0].best.username, 'u_128');
 });

@@ -91,6 +91,7 @@ public class TracksPlugin extends Plugin {
             public void onLibraryChanged() {
                 saveLibrary();
                 emit("library", libraryArray());
+                emit("status", statusJson());
             }
 
             @Override
@@ -345,8 +346,10 @@ public class TracksPlugin extends Plugin {
 
     @PluginMethod
     public void disconnect(PluginCall call) {
-        engine.disconnect();
-        call.resolve(statusJson());
+        engine.runAsync(() -> {
+            engine.disconnect();
+            call.resolve(statusJson());
+        });
     }
 
     @PluginMethod
@@ -370,34 +373,37 @@ public class TracksPlugin extends Plugin {
         int token = call.getInt("token", 0);
         String format = call.getString("format", "all");
         int minBitrate = call.getInt("minBitrate", 0);
+        int maxBitrate = call.getInt("maxBitrate", 0);
         boolean freeSlotOnly = call.getBoolean("freeSlotOnly", false);
-        int limit = call.getInt("limit", 100);
-        SoulseekEngine.SearchSession s = engine.searches.get(token);
-        if (s == null) { call.reject("Search not found"); return; }
-        List<SoulseekRanking.Group> groups = engine.getSearchGroups(token, format, minBitrate, freeSlotOnly, limit);
-        JSArray arr = new JSArray();
-        for (SoulseekRanking.Group g : groups) {
-            JSObject go = new JSObject();
-            go.put("key", g.key);
-            go.put("title", g.title);
-            go.put("album", g.album);
-            go.put("duration", g.duration);
-            go.put("peerCount", g.peers.size());
-            go.put("freeSlotCount", g.freeSlotCount);
-            go.put("hasLossless", g.hasLossless);
-            go.put("best", candidateJson(g.best));
-            JSArray peers = new JSArray();
-            for (int i = 0; i < Math.min(g.peers.size(), 15); i++) peers.put(candidateJson(g.peers.get(i)));
-            go.put("peers", peers);
-            arr.put(go);
-        }
-        JSObject res = new JSObject();
-        res.put("token", token);
-        res.put("query", s.query);
-        res.put("totalRaw", s.results.size());
-        res.put("groupCount", groups.size());
-        res.put("groups", arr);
-        call.resolve(res);
+        int limit = call.getInt("limit", 80);
+        engine.runAsync(() -> {
+            SoulseekEngine.SearchSession s = engine.searches.get(token);
+            if (s == null) { call.reject("Search not found"); return; }
+            List<SoulseekRanking.Group> groups = engine.getSearchGroups(token, format, minBitrate, maxBitrate, freeSlotOnly, limit);
+            JSArray arr = new JSArray();
+            for (SoulseekRanking.Group g : groups) {
+                JSObject go = new JSObject();
+                go.put("key", g.key);
+                go.put("title", g.title);
+                go.put("album", g.album);
+                go.put("duration", g.duration);
+                go.put("peerCount", g.peers.size());
+                go.put("freeSlotCount", g.freeSlotCount);
+                go.put("hasLossless", g.hasLossless);
+                go.put("best", candidateJson(g.best));
+                JSArray peers = new JSArray();
+                for (int i = 0; i < Math.min(g.peers.size(), 10); i++) peers.put(candidateJson(g.peers.get(i)));
+                go.put("peers", peers);
+                arr.put(go);
+            }
+            JSObject res = new JSObject();
+            res.put("token", token);
+            res.put("query", s.query);
+            res.put("totalRaw", s.results.size());
+            res.put("groupCount", groups.size());
+            res.put("groups", arr);
+            call.resolve(res);
+        });
     }
 
     private static JSObject candidateJson(SoulseekRanking.Candidate c) {
@@ -480,35 +486,43 @@ public class TracksPlugin extends Plugin {
         long size = call.getLong("size", 0L);
         int bitrate = call.getInt("bitrate", 0);
         int duration = call.getInt("duration", 0);
-        List<SoulseekRanking.Candidate> fallbacks = new ArrayList<>();
         JSArray fbArr = call.getArray("fallbacks");
-        if (fbArr != null) {
-            for (int i = 0; i < fbArr.length(); i++) {
-                JSONObject fb = fbArr.optJSONObject(i);
-                if (fb == null) continue;
-                fallbacks.add(new SoulseekRanking.Candidate(
-                        fb.optString("username"), fb.optString("filename"), fb.optLong("size"),
-                        fb.optInt("bitrate"), fb.optInt("duration"), fb.optBoolean("vbr"),
-                        fb.optInt("bitDepth"), fb.optBoolean("slotFree"),
-                        fb.optLong("avgSpeed"), fb.optInt("queueLen")
-                ));
+        engine.runAsync(() -> {
+            List<SoulseekRanking.Candidate> fallbacks = new ArrayList<>();
+            if (fbArr != null) {
+                for (int i = 0; i < fbArr.length(); i++) {
+                    JSONObject fb = fbArr.optJSONObject(i);
+                    if (fb == null) continue;
+                    fallbacks.add(new SoulseekRanking.Candidate(
+                            fb.optString("username"), fb.optString("filename"), fb.optLong("size"),
+                            fb.optInt("bitrate"), fb.optInt("duration"), fb.optBoolean("vbr"),
+                            fb.optInt("bitDepth"), fb.optBoolean("slotFree"),
+                            fb.optLong("avgSpeed"), fb.optInt("queueLen")
+                    ));
+                }
             }
-        }
-        SoulseekEngine.DownloadEntry d = engine.enqueueDownload(username, filename, size, bitrate, duration, fallbacks);
-        call.resolve(downloadJson(d));
+            SoulseekEngine.DownloadEntry d = engine.enqueueDownload(username, filename, size, bitrate, duration, fallbacks);
+            call.resolve(downloadJson(d));
+        });
     }
 
     @PluginMethod
     public void cancelDownload(PluginCall call) {
-        engine.cancelDownload(call.getString("id", ""));
-        call.resolve();
+        String id = call.getString("id", "");
+        engine.runAsync(() -> {
+            engine.cancelDownload(id);
+            call.resolve();
+        });
     }
 
     @PluginMethod
     public void retryDownload(PluginCall call) {
-        SoulseekEngine.DownloadEntry d = engine.retryDownload(call.getString("id", ""));
-        if (d == null) call.reject("Download not found");
-        else call.resolve(downloadJson(d));
+        String id = call.getString("id", "");
+        engine.runAsync(() -> {
+            SoulseekEngine.DownloadEntry d = engine.retryDownload(id);
+            if (d == null) call.reject("Download not found");
+            else call.resolve(downloadJson(d));
+        });
     }
 
     @PluginMethod

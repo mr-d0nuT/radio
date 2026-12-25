@@ -875,6 +875,10 @@ export class TracksEngine extends EventEmitter {
             createdAt: Date.now(),
             results: [],
         };
+        if (this.searches.size > 40) {
+            const oldest = this.searches.keys().next().value;
+            if (oldest !== undefined) this.searches.delete(oldest);
+        }
         this.searches.set(token, search);
         this._sendServer(wishlist ? encodeWishlistSearch(token, clean) : encodeFileSearch(token, clean));
         this.emitState('search_started', { token, query: clean, wishlist });
@@ -899,16 +903,32 @@ export class TracksEngine extends EventEmitter {
             queueLen: msg.queueLen || 0,
         }));
         search.results.push(...mapped);
-        // Cap memory per search
-        if (search.results.length > 2500) {
-            search.results.length = 2500;
+        // Cap memory per search and coalesce WS notifications so large swarms never freeze the UI
+        if (search.results.length > 900) {
+            search.results.length = 900;
         }
-        this.emitState('search_results', {
-            token: search.token,
-            query: search.query,
-            added: mapped.length,
-            totalRaw: search.results.length,
-        });
+        const now = Date.now();
+        if (!search._lastEmitAt || now - search._lastEmitAt >= 350) {
+            search._lastEmitAt = now;
+            this.emitState('search_results', {
+                token: search.token,
+                query: search.query,
+                added: mapped.length,
+                totalRaw: search.results.length,
+            });
+        } else if (!search._emitTimer) {
+            search._emitTimer = setTimeout(() => {
+                search._emitTimer = null;
+                search._lastEmitAt = Date.now();
+                this.emitState('search_results', {
+                    token: search.token,
+                    query: search.query,
+                    added: 1,
+                    totalRaw: search.results.length,
+                });
+            }, 350);
+            if (search._emitTimer.unref) search._emitTimer.unref();
+        }
     }
 
     getSearchResults(token, filters = {}) {
@@ -919,6 +939,7 @@ export class TracksEngine extends EventEmitter {
             audioOnly: filters.audioOnly !== false,
             format: filters.format || 'all',
             minBitrate: Number(filters.minBitrate) || 0,
+            maxBitrate: Number(filters.maxBitrate) || 0,
             freeSlotOnly: Boolean(filters.freeSlotOnly),
         });
         return {
@@ -1208,7 +1229,10 @@ export class TracksEngine extends EventEmitter {
                 });
                 this.emitState('library', this.store.getLibrary());
                 // Immediately advertise newly downloaded tracks to Soulseek so our share count rises in real time
-                try { this.rescanShares(); } catch {}
+                try {
+                    this.rescanShares();
+                    this.emitState('status', this.getStatus());
+                } catch {}
             });
         };
 
@@ -1216,10 +1240,13 @@ export class TracksEngine extends EventEmitter {
 
         const recordChunk = (chunk) => {
             if (finalized || dl.state === 'cancelled') return;
+            const prevBytes = dl.downloaded;
             dl.downloaded += chunk.length;
             stream.write(chunk);
             const now = Date.now();
-            if (now - dl._lastTs >= 200 || dl.downloaded <= 262144) {
+            const crossedStart = (prevBytes < 131072 && dl.downloaded >= 131072)
+                || (prevBytes < 262144 && dl.downloaded >= 262144);
+            if (crossedStart || now - dl._lastTs >= 320) {
                 const dt = Math.max(1, now - dl._lastTs);
                 dl.speed = Math.round(((dl.downloaded - dl._lastBytes) / dt) * 1000);
                 dl._lastBytes = dl.downloaded;

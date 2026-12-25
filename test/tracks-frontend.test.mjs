@@ -46,6 +46,8 @@ test('tracks.js formatting helpers and i18n work cleanly', () => {
     assert.equal(Tracks.formatBadge({ ext: 'mp3', bitrate: 320 }), '320k');
     assert.equal(Tracks.tr('es').subSearch, 'Buscar');
     assert.equal(Tracks.tr('ca').subSearch, 'Cerca');
+    assert.equal(Tracks.tr('ca').tab, 'Spoty');
+    assert.equal(Tracks.tr('ca').subPlaylists, 'Llistes');
     assert.equal(Tracks.tr('xx').subSearch, 'Search');
 });
 

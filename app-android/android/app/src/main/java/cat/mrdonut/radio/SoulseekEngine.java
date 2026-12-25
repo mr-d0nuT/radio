@@ -67,6 +67,8 @@ final class SoulseekEngine {
         final boolean wishlist;
         final long createdAt = System.currentTimeMillis();
         final List<SoulseekRanking.Candidate> results = Collections.synchronizedList(new ArrayList<>());
+        volatile long lastEmitAt = 0L;
+        volatile boolean emitPending = false;
 
         SearchSession(int token, String query, boolean wishlist) {
             this.token = token;
@@ -234,7 +236,26 @@ final class SoulseekEngine {
         private final BooleanSupplier isActive;
         private long pos = 0;
         private FileInputStream fis;
-        private boolean closed = false;
+        private volatile boolean closed = false;
+
+        private static volatile GrowingFileInputStream activeLive;
+
+        static GrowingFileInputStream openSingleLive(DownloadEntry dl) {
+            GrowingFileInputStream prev = activeLive;
+            if (prev != null) prev.abort();
+            GrowingFileInputStream next = new GrowingFileInputStream(dl);
+            activeLive = next;
+            return next;
+        }
+
+        static void abortActiveLive() {
+            GrowingFileInputStream prev = activeLive;
+            if (prev != null) prev.abort();
+        }
+
+        void abort() {
+            closed = true;
+        }
 
         GrowingFileInputStream(File file, BooleanSupplier isActive) {
             this.file = file;
@@ -265,7 +286,7 @@ final class SoulseekEngine {
                     return 1;
                 }
                 if (!isActive.getAsBoolean()) return -1;
-                if (System.currentTimeMillis() - idleStart > 20_000) return -1;
+                if (System.currentTimeMillis() - idleStart > 8_000) return -1;
                 try {
                     Thread.sleep(100);
                 } catch (InterruptedException e) {
@@ -314,8 +335,13 @@ final class SoulseekEngine {
     final File downloadDir;
     private final EventListener listener;
     private final ExecutorService pool = Executors.newCachedThreadPool();
+    private final ExecutorService serverWriter = Executors.newSingleThreadExecutor();
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
     private final AtomicInteger tokenGen = new AtomicInteger(10000);
+
+    void runAsync(Runnable task) {
+        pool.execute(task);
+    }
 
     volatile String status = "disconnected"; // disconnected | connecting | connected | error
     volatile String lastError = "";
@@ -365,14 +391,17 @@ final class SoulseekEngine {
     }
 
     private void sendServer(byte[] frame) {
-        OutputStream out = serverOut;
-        if (out == null) return;
-        synchronized (out) {
-            try {
-                out.write(frame);
-                out.flush();
-            } catch (IOException ignored) {}
-        }
+        if (frame == null || serverOut == null) return;
+        serverWriter.execute(() -> {
+            OutputStream out = serverOut;
+            if (out == null) return;
+            synchronized (out) {
+                try {
+                    out.write(frame);
+                    out.flush();
+                } catch (IOException ignored) {}
+            }
+        });
     }
 
     private void sendPeer(Socket sock, byte[] frame) {
@@ -487,7 +516,9 @@ final class SoulseekEngine {
             try { peerListener.close(); } catch (IOException ignored) {}
             peerListener = null;
         }
+        GrowingFileInputStream.abortActiveLive();
         scheduler.shutdownNow();
+        serverWriter.shutdownNow();
         pool.shutdownNow();
     }
 
@@ -812,6 +843,7 @@ final class SoulseekEngine {
             try { prev.close(); } catch (IOException ignored) {}
         }
         try {
+            sock.setSoTimeout(90_000);
             SoulseekProtocol.FrameDecoder dec = new SoulseekProtocol.FrameDecoder();
             if (leading != null && leading.length > 0) {
                 for (byte[] f : dec.push(leading, leading.length)) handlePeerFrame(username, sock, f);
@@ -950,6 +982,14 @@ final class SoulseekEngine {
         if (!isConnected()) throw new IllegalStateException("Not connected to Soulseek");
         int token = nextToken();
         SearchSession s = new SearchSession(token, clean, wishlist);
+        if (searches.size() > 40) {
+            int oldestTok = -1;
+            long oldestTs = Long.MAX_VALUE;
+            for (SearchSession old : searches.values()) {
+                if (old.createdAt < oldestTs) { oldestTs = old.createdAt; oldestTok = old.token; }
+            }
+            if (oldestTok >= 0) searches.remove(oldestTok);
+        }
         searches.put(token, s);
         sendServer(wishlist
                 ? SoulseekProtocol.encodeWishlistSearch(token, clean)
@@ -963,7 +1003,7 @@ final class SoulseekEngine {
         int added = 0;
         synchronized (s.results) {
             for (SoulseekProtocol.FileEntry f : resp.files) {
-                if (s.results.size() >= 2500) break;
+                if (s.results.size() >= 900) break;
                 s.results.add(new SoulseekRanking.Candidate(
                         resp.username, f.filename, f.size, f.bitrate, f.duration,
                         f.vbr, f.bitDepth, resp.slotFree, resp.avgSpeed, resp.queueLen
@@ -971,17 +1011,36 @@ final class SoulseekEngine {
                 added++;
             }
         }
-        if (added > 0) listener.onSearchResults(resp.token, s.query, added, s.results.size());
+        if (added <= 0) return;
+        long now = System.currentTimeMillis();
+        if (now - s.lastEmitAt >= 450) {
+            s.lastEmitAt = now;
+            s.emitPending = false;
+            listener.onSearchResults(resp.token, s.query, added, s.results.size());
+        } else if (!s.emitPending) {
+            s.emitPending = true;
+            scheduler.schedule(() -> {
+                if (s.emitPending) {
+                    s.emitPending = false;
+                    s.lastEmitAt = System.currentTimeMillis();
+                    listener.onSearchResults(s.token, s.query, 1, s.results.size());
+                }
+            }, 450, TimeUnit.MILLISECONDS);
+        }
     }
 
     List<SoulseekRanking.Group> getSearchGroups(int token, String format, int minBitrate, boolean freeSlotOnly, int limit) {
+        return getSearchGroups(token, format, minBitrate, 0, freeSlotOnly, limit);
+    }
+
+    List<SoulseekRanking.Group> getSearchGroups(int token, String format, int minBitrate, int maxBitrate, boolean freeSlotOnly, int limit) {
         SearchSession s = searches.get(token);
         if (s == null) return Collections.emptyList();
         List<SoulseekRanking.Candidate> snap;
         synchronized (s.results) {
             snap = new ArrayList<>(s.results);
         }
-        return SoulseekRanking.groupAndRank(snap, s.query, format, minBitrate, freeSlotOnly, limit);
+        return SoulseekRanking.groupAndRank(snap, s.query, format, minBitrate, maxBitrate, freeSlotOnly, limit);
     }
 
     // ---------- Browse & Info ----------
@@ -1139,6 +1198,7 @@ final class SoulseekEngine {
         }
         dl.activeSocket = sock;
         try {
+            sock.setSoTimeout(22_000);
             OutputStream out = sock.getOutputStream();
             if (!skipTicket) out.write(SoulseekProtocol.encodeTransferTicket(token));
             long resume = dl.localFile.exists() ? dl.localFile.length() : 0;
@@ -1161,9 +1221,12 @@ final class SoulseekEngine {
                 while ((n = in.read(buf)) != -1) {
                     if ("cancelled".equals(dl.state)) return;
                     fos.write(buf, 0, n);
+                    long prevBytes = dl.downloaded;
                     dl.downloaded += n;
                     long now = System.currentTimeMillis();
-                    if (now - lastTs >= 200 || dl.downloaded <= 262144) {
+                    boolean crossedStart = (prevBytes < 131072 && dl.downloaded >= 131072)
+                            || (prevBytes < 262144 && dl.downloaded >= 262144);
+                    if (crossedStart || now - lastTs >= 320) {
                         long dt = Math.max(1, now - lastTs);
                         dl.speed = Math.round(((dl.downloaded - lastBytes) / (double) dt) * 1000.0);
                         lastBytes = dl.downloaded;

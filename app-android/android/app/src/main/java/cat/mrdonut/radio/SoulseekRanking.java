@@ -34,6 +34,7 @@ final class SoulseekRanking {
         final String title;
         final String folder;
         final String album;
+        final String normKey;
         final String ext;
         final boolean lossless;
         final boolean playable;
@@ -55,6 +56,8 @@ final class SoulseekRanking {
             this.folder = parts[0];
             this.title = SoulseekProtocol.stripExt(parts[1]);
             this.album = extractAlbumName(parts[0]);
+            String nk = normalizeTrackKey(filename);
+            this.normKey = nk.isEmpty() ? (username + ":" + filename) : nk;
             this.ext = SoulseekProtocol.fileExt(filename);
             this.lossless = LOSSLESS_EXTS.contains(this.ext);
             this.playable = PLAYABLE_EXTS.contains(this.ext);
@@ -155,6 +158,11 @@ final class SoulseekRanking {
 
     static List<Group> groupAndRank(List<Candidate> raw, String query, String format,
                                     int minBitrate, boolean freeSlotOnly, int limit) {
+        return groupAndRank(raw, query, format, minBitrate, 0, freeSlotOnly, limit);
+    }
+
+    static List<Group> groupAndRank(List<Candidate> raw, String query, String format,
+                                    int minBitrate, int maxBitrate, boolean freeSlotOnly, int limit) {
         Map<String, Group> map = new LinkedHashMap<>();
         String fmt = format == null ? "all" : format.toLowerCase(Locale.US);
 
@@ -165,11 +173,15 @@ final class SoulseekRanking {
                 if (!"lossless".equals(fmt) && !fmt.equals(c.ext)) continue;
             }
             if (minBitrate > 0 && !c.lossless && c.bitrate < minBitrate) continue;
+            if (maxBitrate > 0) {
+                if (c.lossless) continue;
+                if (c.bitrate > maxBitrate) continue;
+                if (c.bitrate == 0 && c.size > 6_500_000L) continue;
+            }
             if (freeSlotOnly && !c.slotFree) continue;
 
             c.score = score(c, query);
-            String key = normalizeTrackKey(c.filename);
-            if (key.isEmpty()) key = c.username + ":" + c.filename;
+            String key = c.normKey;
             Group g = map.get(key);
             if (g == null) {
                 g = new Group(key);

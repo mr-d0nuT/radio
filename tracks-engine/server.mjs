@@ -287,6 +287,7 @@ export function createTracksServer({ engine, store, staticDir = null }) {
                         audioOnly: url.searchParams.get('audioOnly') !== '0',
                         format: url.searchParams.get('format') || 'all',
                         minBitrate: url.searchParams.get('minBitrate') || 0,
+                        maxBitrate: url.searchParams.get('maxBitrate') || 0,
                         freeSlotOnly: url.searchParams.get('freeSlotOnly') === '1',
                         limit: url.searchParams.get('limit') || 120,
                     });

@@ -124,7 +124,7 @@
 
     const TRACKS_I18N = {
         ca: {
-            tab: 'Tracks', searchPh: 'Cerca cançó o enganxa un link de Spotify…',
+            tab: 'Spoty', subPlaylists: 'Llistes', searchPh: 'Cerca cançó o enganxa un link de Spotify…',
             spPlayOrder: '▶ En ordre', spPlayShuffle: '🔀 Aleatori',
             spDownloadAll: '⬇ Baixar llista', spDownloadingAll: 'Baixant llista…',
             spNext: 'Següent', spStop: 'Aturar', spEmpty: 'Enganxa un link de playlist o àlbum públic de Spotify a la cerca.',
@@ -185,7 +185,7 @@
             queued: 'A la cua', downloading: 'Baixant', completed: 'Completat', failed: 'Error', cancelled: 'Cancel·lat',
         },
         es: {
-            tab: 'Tracks', searchPh: 'Busca canción o pega un link de Spotify…',
+            tab: 'Spoty', subPlaylists: 'Listas', searchPh: 'Busca canción o pega un link de Spotify…',
             spPlayOrder: '▶ En orden', spPlayShuffle: '🔀 Aleatorio',
             spDownloadAll: '⬇ Bajar lista', spDownloadingAll: 'Bajando lista…',
             spNext: 'Siguiente', spStop: 'Parar', spEmpty: 'Pega un link de playlist o álbum público de Spotify en la búsqueda.',
@@ -246,7 +246,7 @@
             queued: 'En cola', downloading: 'Descargando', completed: 'Completado', failed: 'Error', cancelled: 'Cancelado',
         },
         en: {
-            tab: 'Tracks', searchPh: 'Search track or paste a Spotify link…',
+            tab: 'Spoty', subPlaylists: 'Playlists', searchPh: 'Search track or paste a Spotify link…',
             spPlayOrder: '▶ In order', spPlayShuffle: '🔀 Shuffle',
             spDownloadAll: '⬇ Grab all', spDownloadingAll: 'Grabbing all…',
             spNext: 'Next', spStop: 'Stop', spEmpty: 'Paste a public Spotify playlist or album link in search.',
@@ -377,14 +377,22 @@
      */
     function pickFreshCandidate(groups, excludedUsers = new Set()) {
         if (!Array.isArray(groups)) return null;
+        const pool = [];
         for (const g of groups) {
             const peers = Array.isArray(g.peers) && g.peers.length > 0 ? g.peers : (g.best ? [g.best] : []);
-            const untried = peers.filter(p => p && p.username && !excludedUsers.has(p.username));
-            if (untried.length > 0) {
-                return { best: untried[0], peers: untried };
+            for (const p of peers) {
+                if (!p || !p.username || excludedUsers.has(p.username)) continue;
+                if (p.playable === false) continue;
+                pool.push(p);
             }
         }
-        return null;
+        if (pool.length === 0) return null;
+        pool.sort((a, b) => {
+            const sa = (a.slotFree ? 1000 : 0) + (Number(a.score) || 0);
+            const sb = (b.slotFree ? 1000 : 0) + (Number(b.score) || 0);
+            return sb - sa;
+        });
+        return { best: pool[0], peers: pool.slice(0, 15) };
     }
 
     function tr(lang) {
@@ -401,7 +409,7 @@
 
     // ---------- Browser UI Controller ----------
 
-    function createUI({ onPlayTrack, onQueueChange, getLang, toast }) {
+    function createUI({ onPlayTrack, onStopTrack, onQueueChange, getLang, toast }) {
         const native = getNativePlugin();
         const LS_KEY = 'radioTracksConn';
         const LS_PL_KEY = 'radioTracksPlaylist';
@@ -442,7 +450,7 @@
             config: null,
             searchToken: null,
             searchQuery: '',
-            filters: { format: 'all', freeSlotOnly: false, minBitrate: 0 },
+            filters: { format: 'all', freeSlotOnly: false, minBitrate: 0, maxBitrate: 0 },
             searchGroups: [],
             totalRaw: 0,
             searching: false,
@@ -463,6 +471,7 @@
             playlistLoading: false,
             playlistError: '',
             bulkDownloading: false,
+            bulkPlId: null,
             queue: { active: false, shuffle: false, order: [], cursor: -1, currentDlId: null, runId: 0 },
             error: '',
         };
@@ -519,11 +528,76 @@
         let autoLoginTried = false;
         let pollSearchTimer = null;
         let searchPollTimers = [];
+        let renderRaf = null;
+        let lastSlskSearchAt = 0;
+        let slskSearchChain = Promise.resolve();
         const pendingAutoPlay = new Set(); // download ids waiting for first playable chunk
         const autoPlayTimers = new Map();  // download id -> stuck-at-0% watchdog timer
         const singleFallbacks = new Map(); // standalone download id -> { title, peers, triedUsers }
         const retriedCompleted = new Set(); // download ids already retried once after completion
         const STREAM_START_BYTES = 131072; // 128 KB default buffer before launching progressive <audio>
+
+        function scheduleRender() {
+            if (renderRaf) return;
+            renderRaf = setTimeout(() => {
+                renderRaf = null;
+                render();
+            }, 90);
+        }
+
+        // Spaces automated playlist/prefetch searches by 2.4s so server.slsknet.org never rate-limits or drops Track #1!
+        function pacedSearch(query) {
+            const job = slskSearchChain.then(async () => {
+                const wait = Math.max(0, 2400 - (Date.now() - lastSlskSearchAt));
+                if (wait > 0) await new Promise(r => setTimeout(r, wait));
+                lastSlskSearchAt = Date.now();
+                return api('/api/search', { method: 'POST', body: { query } });
+            });
+            slskSearchChain = job.catch(() => {});
+            return job;
+        }
+
+        function isPlaylistManagedDownload(dlId) {
+            if (!dlId) return false;
+            if (state.queue.active && state.queue.currentDlId === dlId) return true;
+            for (const pl of state.playlists) {
+                if (pl && Array.isArray(pl.tracks) && pl.tracks.some(t => t.dlId === dlId)) return true;
+            }
+            return false;
+        }
+
+        // Surgical in-place progress update: ZERO innerHTML rebuilds, ZERO cover-image reload, ZERO screen flicker!
+        function patchDownloadInDOM(dl) {
+            if (!container || !dl || !dl.id) return false;
+            const pct = Math.round((dl.progress || 0) * 100);
+            const t = lang();
+            let touched = false;
+            container.querySelectorAll('[data-dl-bar]').forEach(el => {
+                if (el.dataset.dlBar === dl.id) {
+                    el.style.width = Math.max(2, pct) + '%';
+                    touched = true;
+                }
+            });
+            container.querySelectorAll('[data-dl-meta]').forEach(el => {
+                if (el.dataset.dlMeta === dl.id) {
+                    const mode = el.dataset.dlMetaMode || 'short';
+                    if (mode === 'full') {
+                        const stateLabel = t[dl.state] || dl.state;
+                        el.textContent = dl.username + ' · ' + stateLabel
+                            + (dl.queuePlace ? ' #' + dl.queuePlace : '')
+                            + ' · ' + fmtSize(dl.downloaded) + (dl.size ? ' / ' + fmtSize(dl.size) : '')
+                            + (dl.speed ? ' · ' + fmtSpeed(dl.speed) : '')
+                            + (dl.reason ? ' · ' + dl.reason : '');
+                    } else {
+                        el.textContent = dl.state === 'downloading'
+                            ? ('↓ ' + pct + '%' + (dl.speed ? ' · ' + fmtSpeed(dl.speed) : ''))
+                            : ((t[dl.state] || dl.state) + (dl.queuePlace ? ' #' + dl.queuePlace : ''));
+                    }
+                    touched = true;
+                }
+            });
+            return touched;
+        }
 
         function clearSearchPolls() {
             for (const tm of searchPollTimers) clearTimeout(tm);
@@ -617,10 +691,16 @@
         const saveConn = () => localStorage.setItem(LS_KEY, JSON.stringify(conn));
 
         function upsertDownload(dl) {
-            if (!dl || !dl.id) return;
+            if (!dl || !dl.id) return false;
             const idx = state.downloads.findIndex(d => d.id === dl.id);
-            if (idx >= 0) state.downloads[idx] = dl;
-            else state.downloads.unshift(dl);
+            if (idx >= 0) {
+                const prev = state.downloads[idx];
+                const changed = prev.state !== dl.state || prev.username !== dl.username || Boolean(prev.reason) !== Boolean(dl.reason);
+                state.downloads[idx] = dl;
+                return changed;
+            }
+            state.downloads.unshift(dl);
+            return true;
         }
 
         function maybeAutoPlay(dl) {
@@ -629,7 +709,10 @@
                 pendingAutoPlay.delete(dl.id);
                 clearAutoPlayTimer(dl.id);
                 if (dl.state === 'failed' && tryNextSinglePeer(dl.id, lang().switchingSource)) return;
-                notify('Error: ' + (dl.reason || dl.state));
+                if (dl.state !== 'cancelled' && !isPlaylistManagedDownload(dl.id)) {
+                    notify('⚠ ' + (dl.reason || lang().trackUnavailable));
+                }
+                scheduleRender();
                 return;
             }
             const needBytes = streamStartThreshold(dl);
@@ -637,6 +720,10 @@
                 pendingAutoPlay.delete(dl.id);
                 clearAutoPlayTimer(dl.id);
                 playItem(dl);
+                if (state.queue.active && state.queue.currentDlId === dl.id) {
+                    prefetchAhead(state.queue.cursor, state.queue.runId);
+                }
+                scheduleRender();
             }
         }
 
@@ -658,6 +745,7 @@
                 token: Number(m[1]),
                 format: q.get('format') || 'all',
                 minBitrate: Number(q.get('minBitrate') || 0),
+                maxBitrate: Number(q.get('maxBitrate') || 0),
                 freeSlotOnly: q.get('freeSlotOnly') === '1',
                 limit: Number(q.get('limit') || 100),
             });
@@ -752,62 +840,70 @@
                     scheduleSearchRefresh();
                 }
             } else if (event === 'download') {
-                upsertDownload(data);
-                // Sync playlist row progress live
-                if (state.playlist && Array.isArray(state.playlist.tracks)) {
-                    for (const trk of state.playlist.tracks) {
-                        if (trk.dlId === data.id) {
-                            trk.progress = data.progress || 0;
-                            trk.speed = data.speed || 0;
-                            if (data.state === 'completed') {
-                                trk.progress = 1;
-                                trk.speed = 0;
-                                if (trk.status !== 'playing') trk.status = 'ready';
-                                // Trigger 2-track lookahead when prefetched track finishes!
-                                if (state.queue.active) prefetchAhead(state.queue.cursor, state.queue.runId);
-                            } else if (data.state === 'failed' || data.state === 'cancelled') {
-                                trk.speed = 0;
-                                if (!trk.failedUsers) trk.failedUsers = new Set();
-                                if (data.username) trk.failedUsers.add(data.username);
-                                // Auto re-search a brand-new peer before ever giving up!
-                                if (data.state === 'failed' && (trk.reSearches || 0) < 2) {
-                                    trk.dlId = null;
-                                    trk.reSearches = (trk.reSearches || 0) + 1;
-                                    const wasCurrent = state.queue.active && state.queue.currentDlId === data.id;
-                                    const idx = state.playlist.tracks.indexOf(trk);
-                                    const runId = state.queue.runId;
-                                    notify('🔄 ' + trk.title + ' (buscando otra fuente…)');
-                                    resolvePlaylistTrack(idx, runId, true).then(newDl => {
-                                        if (runId !== state.queue.runId) return;
-                                        if (newDl && wasCurrent) {
-                                            state.queue.currentDlId = newDl.id;
-                                            trk.status = 'playing';
-                                            if (!newDl.state || newDl.state === 'completed' || (newDl.downloaded || 0) >= STREAM_START_BYTES) playItem(newDl);
-                                            else pendingAutoPlay.add(newDl.id);
-                                            render();
-                                        } else if (!newDl && wasCurrent) {
-                                            playQueueAt(state.queue.cursor + 1);
+                const stateChanged = upsertDownload(data);
+                let plStateChanged = false;
+                for (const pl of state.playlists) {
+                    if (!pl || !Array.isArray(pl.tracks)) continue;
+                    for (const trk of pl.tracks) {
+                        if (trk.dlId !== data.id) continue;
+                        trk.progress = data.progress || 0;
+                        trk.speed = data.speed || 0;
+                        const prevSt = trk.status;
+                        if (data.state === 'completed') {
+                            trk.progress = 1;
+                            trk.speed = 0;
+                            if (trk.status !== 'playing') trk.status = 'ready';
+                            if (state.queue.active && state.playlist === pl) prefetchAhead(state.queue.cursor, state.queue.runId);
+                        } else if (data.state === 'failed' || data.state === 'cancelled') {
+                            trk.speed = 0;
+                            if (!trk.failedUsers) trk.failedUsers = new Set();
+                            if (data.username) trk.failedUsers.add(data.username);
+                            if (data.state === 'failed' && !trk._resolving && (trk.reSearches || 0) < 2 && state.playlist === pl) {
+                                trk.dlId = null;
+                                trk.reSearches = (trk.reSearches || 0) + 1;
+                                const wasCurrent = state.queue.active && state.queue.currentDlId === data.id;
+                                const idx = pl.tracks.indexOf(trk);
+                                const runId = state.queue.runId;
+                                resolvePlaylistTrack(idx, runId, true).then(newDl => {
+                                    if (runId !== state.queue.runId) return;
+                                    if (newDl && wasCurrent) {
+                                        state.queue.currentDlId = newDl.id;
+                                        trk.status = 'playing';
+                                        if (!newDl.state || newDl.state === 'completed' || (newDl.downloaded || 0) >= streamStartThreshold(newDl)) {
+                                            playItem(newDl);
+                                            prefetchAhead(state.queue.cursor, runId);
+                                        } else {
+                                            pendingAutoPlay.add(newDl.id);
+                                            armAutoPlayWatchdog(newDl);
                                         }
-                                    }).catch(() => {
-                                        if (wasCurrent) playQueueAt(state.queue.cursor + 1);
-                                    });
-                                } else {
-                                    trk.status = 'missing';
-                                    if (state.queue.active && state.queue.currentDlId === data.id) {
+                                        scheduleRender();
+                                    } else if (!newDl && wasCurrent) {
                                         playQueueAt(state.queue.cursor + 1);
-                                    } else if (state.queue.active) {
-                                        prefetchAhead(state.queue.cursor, state.queue.runId);
                                     }
+                                }).catch(() => {
+                                    if (wasCurrent) playQueueAt(state.queue.cursor + 1);
+                                });
+                            } else if (data.state === 'failed' && !trk._resolving) {
+                                trk.status = 'missing';
+                                if (state.queue.active && state.playlist === pl && state.queue.currentDlId === data.id) {
+                                    playQueueAt(state.queue.cursor + 1);
+                                } else if (state.queue.active && state.playlist === pl) {
+                                    prefetchAhead(state.queue.cursor, state.queue.runId);
                                 }
-                            } else if (trk.status !== 'playing') {
-                                trk.status = 'downloading';
                             }
+                        } else if (trk.status !== 'playing') {
+                            trk.status = 'downloading';
                         }
+                        if (trk.status !== prevSt) plStateChanged = true;
                     }
                 }
                 maybeAutoPlay(data);
-                // Avoid wiping inputs while user is typing inside Ajustos
-                if (state.subTab !== 'settings') render();
+                if (state.subTab === 'settings') return;
+                if (stateChanged || plStateChanged) {
+                    scheduleRender();
+                } else {
+                    patchDownloadInDOM(data);
+                }
             } else if (event === 'upload') {
                 const idx = state.uploads.findIndex(u => u.id === data.id);
                 if (idx >= 0) state.uploads[idx] = data;
@@ -902,6 +998,7 @@
                 format: state.filters.format,
                 freeSlotOnly: state.filters.freeSlotOnly ? '1' : '0',
                 minBitrate: String(state.filters.minBitrate || 0),
+                maxBitrate: String(state.filters.maxBitrate || 0),
                 limit: '100',
             });
             try {
@@ -928,6 +1025,43 @@
                 render();
             } catch (e) {
                 notify(e.message);
+            }
+        }
+
+        function stopActiveTrack(cancelId = null) {
+            if (cancelId) {
+                pendingAutoPlay.delete(cancelId);
+                clearAutoPlayTimer(cancelId);
+            } else {
+                for (const id of pendingAutoPlay) clearAutoPlayTimer(id);
+                pendingAutoPlay.clear();
+            }
+            if (state.queue.active) {
+                if (state.playlist) {
+                    for (const tr of state.playlist.tracks) {
+                        if (tr.status === 'playing') tr.status = tr.progress >= 1 ? 'ready' : (tr.dlId ? 'downloading' : 'pending');
+                    }
+                }
+                state.queue.active = false;
+                state.queue.currentDlId = null;
+                state.queue.runId++;
+                emitQueue();
+            }
+            state.playingId = null;
+            if (onStopTrack) onStopTrack();
+            render();
+        }
+
+        function onPlaybackState(station, playing) {
+            if (!station || !String(station.stationuuid || '').startsWith('trk-')) {
+                if (state.playingId) { state.playingId = null; scheduleRender(); }
+                return;
+            }
+            const id = String(station.stationuuid).slice(4);
+            const next = playing ? id : null;
+            if (state.playingId !== next) {
+                state.playingId = next;
+                scheduleRender();
             }
         }
 
@@ -1159,15 +1293,14 @@
         }
 
         const prefetchInFlight = new Set();
-        const PREFETCH_CONCURRENCY = 3;
+        const PREFETCH_CONCURRENCY = 2;
 
         function prefetchAhead(cursor, runId) {
             const pl = state.playlist;
             const q = state.queue;
             if (!pl || !q.active || runId !== q.runId) return;
-            // Keep up to 3 upcoming tracks downloading simultaneously so transitions are always gapless!
             let activeAhead = 0;
-            for (let offset = 1; offset <= 5; offset++) {
+            for (let offset = 1; offset <= 4; offset++) {
                 const c = cursor + offset;
                 if (c >= q.order.length) break;
                 const idx = q.order[c];
@@ -1177,7 +1310,7 @@
                     activeAhead++;
                 }
             }
-            for (let offset = 1; offset <= 5 && activeAhead < PREFETCH_CONCURRENCY; offset++) {
+            for (let offset = 1; offset <= 4 && activeAhead < PREFETCH_CONCURRENCY; offset++) {
                 const c = cursor + offset;
                 if (c >= q.order.length) break;
                 const idx = q.order[c];
@@ -1199,7 +1332,14 @@
 
         async function downloadEntirePlaylist() {
             const pl = state.playlist;
-            if (!pl || !pl.tracks.length || state.bulkDownloading) return;
+            if (!pl || !pl.tracks.length) return;
+            if (state.bulkDownloading && state.bulkPlId === pl.id) {
+                state.bulkDownloading = false;
+                state.bulkPlId = null;
+                render();
+                return;
+            }
+            if (state.bulkDownloading) return;
             if (state.status !== 'connected') {
                 state.subTab = 'settings';
                 render();
@@ -1207,6 +1347,7 @@
                 return;
             }
             state.bulkDownloading = true;
+            state.bulkPlId = pl.id;
             const runId = state.queue.runId;
             render();
             notify(lang().spDownloadingAll);
@@ -1216,7 +1357,7 @@
             });
             let nextPtr = 0;
             const worker = async () => {
-                while (state.bulkDownloading && nextPtr < indices.length) {
+                while (state.bulkDownloading && state.bulkPlId === pl.id && nextPtr < indices.length) {
                     const idx = indices[nextPtr++];
                     const trk = pl.tracks[idx];
                     if (!trk || trk.status === 'ready' || trk.status === 'playing') continue;
@@ -1224,9 +1365,12 @@
                 }
             };
             try {
-                await Promise.all([worker(), worker(), worker()]);
+                await Promise.all([worker(), worker()]);
             } finally {
-                state.bulkDownloading = false;
+                if (state.bulkPlId === pl.id) {
+                    state.bulkDownloading = false;
+                    state.bulkPlId = null;
+                }
                 render();
             }
         }
@@ -1235,65 +1379,75 @@
             const pl = state.playlist;
             if (!pl || !pl.tracks[idx]) return null;
             const trk = pl.tracks[idx];
+            if (trk._resolving && !freshSearch) return trk._resolving;
             if (!trk.failedUsers) trk.failedUsers = new Set();
 
-            // Check already downloaded library first for instant 0.01s playback (unless forcing fresh source)
-            if (!freshSearch) {
-                const libHit = trk.dlId
-                    ? (state.downloads.find(d => d.id === trk.dlId && d.state !== 'failed') || state.library.find(l => l.id === trk.dlId))
-                    : findLibraryMatch(state.library, trk);
-                if (libHit) {
-                    trk.dlId = libHit.id;
-                    trk.trackUuid = 'trk-' + libHit.id;
-                    trk.progress = libHit.state === 'completed' || !libHit.state ? 1 : (libHit.progress || 0);
-                    trk.badge = trk.badge || formatBadge({ ext: String(libHit.filename || '').split('.').pop(), bitrate: libHit.bitrate });
-                    if (trk.status !== 'playing') trk.status = libHit.state === 'downloading' ? 'downloading' : 'ready';
-                    render();
-                    return libHit;
+            const task = (async () => {
+                if (!freshSearch) {
+                    const libHit = trk.dlId
+                        ? (state.downloads.find(d => d.id === trk.dlId && d.state !== 'failed' && d.state !== 'cancelled') || state.library.find(l => l.id === trk.dlId))
+                        : findLibraryMatch(state.library, trk);
+                    if (libHit) {
+                        trk.dlId = libHit.id;
+                        trk.trackUuid = 'trk-' + libHit.id;
+                        trk.progress = libHit.state === 'completed' || !libHit.state ? 1 : (libHit.progress || 0);
+                        trk.badge = trk.badge || formatBadge({ ext: String(libHit.filename || '').split('.').pop(), bitrate: libHit.bitrate });
+                        if (trk.status !== 'playing') trk.status = libHit.state === 'downloading' ? 'downloading' : 'ready';
+                        scheduleRender();
+                        return libHit;
+                    }
                 }
-            }
-            trk.status = 'searching';
-            render();
-            try {
-                const { token } = await api('/api/search', { method: 'POST', body: { query: trk.query } });
-                let picked = null;
-                const maxAttempts = freshSearch ? 8 : 6;
-                for (let attempt = 0; attempt < maxAttempts; attempt++) {
-                    await new Promise(r => setTimeout(r, 1100));
-                    if (runId !== state.queue.runId && !state.bulkDownloading) return null;
-                    const res = await api('/api/search/' + token + '?limit=12');
-                    picked = pickFreshCandidate(res.groups, trk.failedUsers);
-                    // Wait at least 2 polls so fast free-slot peers arrive, then stop as soon as we have a free-slot peer
-                    if (picked && picked.best && picked.best.slotFree && attempt >= 1) break;
-                }
-                if (!picked || !picked.best) {
+                if (trk.status !== 'playing') trk.status = 'searching';
+                scheduleRender();
+                try {
+                    const { token } = await pacedSearch(trk.query);
+                    let picked = null;
+                    const maxAttempts = freshSearch ? 7 : 6;
+                    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+                        await new Promise(r => setTimeout(r, 1100));
+                        if (runId !== state.queue.runId && !state.bulkDownloading) return null;
+                        const res = await api('/api/search/' + token + '?limit=20');
+                        picked = pickFreshCandidate(res.groups, trk.failedUsers);
+                        if (picked && picked.best && picked.best.slotFree && attempt >= 1) break;
+                    }
+                    if (!picked || !picked.best) {
+                        trk.status = 'missing';
+                        scheduleRender();
+                        return null;
+                    }
+                    const dl = await api('/api/downloads', {
+                        method: 'POST',
+                        body: {
+                            username: picked.best.username,
+                            filename: picked.best.filename,
+                            size: picked.best.size,
+                            bitrate: picked.best.bitrate,
+                            duration: picked.best.duration || trk.duration || 0,
+                            fallbacks: picked.peers,
+                        },
+                    });
+                    upsertDownload(dl);
+                    trk.dlId = dl.id;
+                    trk.trackUuid = 'trk-' + dl.id;
+                    trk.badge = formatBadge(picked.best);
+                    trk.progress = dl.progress || 0;
+                    if (trk.status !== 'playing') {
+                        trk.status = dl.state === 'completed' ? 'ready' : 'downloading';
+                    }
+                    scheduleRender();
+                    return dl;
+                } catch {
                     trk.status = 'missing';
-                    render();
+                    scheduleRender();
                     return null;
                 }
-                const dl = await api('/api/downloads', {
-                    method: 'POST',
-                    body: {
-                        username: picked.best.username,
-                        filename: picked.best.filename,
-                        size: picked.best.size,
-                        bitrate: picked.best.bitrate,
-                        duration: picked.best.duration || trk.duration || 0,
-                        fallbacks: picked.peers,
-                    },
-                });
-                upsertDownload(dl);
-                trk.dlId = dl.id;
-                trk.trackUuid = 'trk-' + dl.id;
-                trk.badge = formatBadge(picked.best);
-                trk.progress = dl.progress || 0;
-                trk.status = dl.state === 'completed' ? 'ready' : 'downloading';
-                render();
-                return dl;
-            } catch {
-                trk.status = 'missing';
-                render();
-                return null;
+            })();
+
+            trk._resolving = task;
+            try {
+                return await task;
+            } finally {
+                if (trk._resolving === task) trk._resolving = null;
             }
         }
 
@@ -1307,37 +1461,36 @@
                 render();
                 return;
             }
-            // Mark previous playing track back to ready/downloading
-            if (q.cursor >= 0 && q.cursor < q.order.length) {
-                const prev = pl.tracks[q.order[q.cursor]];
-                if (prev && prev.status === 'playing') prev.status = prev.progress >= 1 ? 'ready' : 'downloading';
+            for (const t of pl.tracks) {
+                if (t.status === 'playing') t.status = t.progress >= 1 ? 'ready' : (t.dlId ? 'downloading' : 'pending');
             }
             const runId = q.runId;
             q.active = true;
             q.cursor = cursor;
             const idx = q.order[cursor];
             const trk = pl.tracks[idx];
-            if (!trk.dlId) notify('🔍 ' + trk.query);
+            trk.status = 'playing';
+            emitQueue();
+            render();
+
             const dl = await resolvePlaylistTrack(idx, runId);
-            if (runId !== state.queue.runId) return;
+            if (runId !== state.queue.runId || !state.queue.active) return;
             if (!dl) {
                 if (cursor + 1 < q.order.length) playQueueAt(cursor + 1);
-                else { q.active = false; render(); }
+                else { q.active = false; emitQueue(); render(); }
                 return;
             }
             q.currentDlId = dl.id;
             trk.status = 'playing';
-            if (!dl.state || dl.state === 'completed' || (dl.downloaded || 0) >= STREAM_START_BYTES) {
+            if (!dl.state || dl.state === 'completed' || (dl.downloaded || 0) >= streamStartThreshold(dl)) {
                 playItem(dl);
+                prefetchAhead(cursor, runId);
             } else {
                 pendingAutoPlay.add(dl.id);
                 armAutoPlayWatchdog(dl);
-                notify('⏳ ' + trk.title + '…');
             }
             emitQueue();
-            render();
-            // Immediately start prefetching the next 1–2 tracks in the background (0s delay!)
-            prefetchAhead(cursor, runId);
+            scheduleRender();
         }
 
         function startPlaylistQueue(shuffle, startIndex = -1) {
@@ -1383,10 +1536,7 @@
         }
 
         function queueStop() {
-            state.queue.active = false;
-            state.queue.runId++;
-            emitQueue();
-            render();
+            stopActiveTrack();
         }
 
         function queueSetShuffle(shuffle) {
@@ -1436,6 +1586,11 @@
         }
 
         const ICO_PLAY = '<svg viewBox="0 0 24 24" class="w-4 h-4 fill-current translate-x-[1px]" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
+        const ICO_STOP = '<svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+        const ICO_SPIN = '<svg viewBox="0 0 24 24" class="w-4 h-4 animate-spin stroke-current" fill="none" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg>';
+        const ICO_CHECK = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
+        const ICO_SHUFFLE = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>';
+        const ICO_SEARCH_NAV = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.6 15.6L20 20"/></svg>';
         const ICO_CLOSE = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
         const ICO_DOWN = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>';
         const ICO_RETRY = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5"/></svg>';
@@ -1450,25 +1605,28 @@
             const statusTitle = (state.status === 'connected' ? t.connected : state.status === 'connecting' ? t.connecting : t.offline)
                 + (state.engineInfo && state.engineInfo.username && state.status === 'connected' ? ' · ' + state.engineInfo.username : '');
             const pill = (id, label, active) =>
-                '<button type="button" data-trk-tab="' + id + '" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-all ' +
+                '<button type="button" data-trk-tab="' + id + '" class="h-8 px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1 transition-all ' +
                 (active ? 'bg-[#ffd600] text-black shadow-sm' : 'bg-white/[0.06] text-white/75 hover:text-white hover:bg-white/12') + '">' +
                 label + '</button>';
             const badge = n => n > 0 ? ' <span class="opacity-70 text-[10px] font-bold">' + n + '</span>' : '';
+            const searchActive = state.subTab === 'search' || state.subTab === 'browse';
             return '<div class="flex items-center gap-1.5 mb-2.5 pb-2 border-b border-white/10 overflow-x-auto">' +
-                pill('search', esc(t.subSearch), state.subTab === 'search' || state.subTab === 'browse') +
-                pill('spotify', 'Spotify' + badge(state.playlists.length), state.subTab === 'spotify') +
-                '<button type="button" data-trk-tab="transfers" title="' + esc(t.subTransfers) + '" aria-label="' + esc(t.subTransfers) + '" class="h-8 px-2 rounded-lg flex items-center gap-1 text-xs font-semibold shrink-0 transition-all ' +
+                '<button type="button" data-trk-tab="search" title="' + esc(t.subSearch) + '" aria-label="' + esc(t.subSearch) + '" class="w-9 h-8 rounded-lg flex items-center justify-center shrink-0 transition-all ' +
+                (searchActive ? 'bg-[#ffd600] text-black shadow-sm' : 'bg-white/[0.06] text-white/80 hover:text-white hover:bg-white/12') + '">' +
+                ICO_SEARCH_NAV + '</button>' +
+                pill('spotify', esc(t.subPlaylists || 'Llistes') + badge(state.playlists.length), state.subTab === 'spotify') +
+                '<button type="button" data-trk-tab="transfers" title="' + esc(t.subTransfers) + '" aria-label="' + esc(t.subTransfers) + '" class="h-8 px-2.5 rounded-lg flex items-center gap-1 text-xs font-semibold shrink-0 transition-all ' +
                 (state.subTab === 'transfers' ? 'bg-[#ffd600] text-black shadow-sm' : 'bg-white/[0.06] text-white/75 hover:text-white hover:bg-white/12') + '">' +
                 ICO_DOWN + (dlCount ? '<span class="text-[10px] font-bold">' + dlCount + '</span>' : '') + '</button>' +
                 pill('library', esc(t.subLibrary) + badge(state.library.length), state.subTab === 'library') +
-                '<button type="button" data-trk-tab="settings" title="' + esc(t.subSettings + ' · ' + statusTitle) + '" aria-label="' + esc(t.subSettings) + '" class="ml-auto h-8 px-2 rounded-lg flex items-center gap-1.5 shrink-0 transition-all ' +
+                '<button type="button" data-trk-tab="settings" title="' + esc(t.subSettings + ' · ' + statusTitle) + '" aria-label="' + esc(t.subSettings) + '" class="ml-auto h-8 px-2.5 rounded-lg flex items-center gap-1.5 shrink-0 transition-all ' +
                 (state.subTab === 'settings' || state.subTab === 'community' ? 'bg-[#ffd600] text-black shadow-sm' : 'bg-white/[0.06] text-white/80 hover:text-white hover:bg-white/12') + '">' +
                 '<span class="w-2 h-2 rounded-full ' + dot + '"></span>' + ICO_GEAR + '</button></div>';
         }
 
         function renderShareBanner(t) {
             if (state.status !== 'connected' || !state.engineInfo) return '';
-            const count = Number(state.engineInfo.sharedFiles) || 0;
+            const count = Math.max(Number(state.engineInfo.sharedFiles) || 0, native ? state.library.length : 0);
             if (count > 0) return '';
             return '<div class="mb-2 flex items-center justify-between gap-2 rounded-lg bg-amber-500/15 border border-amber-500/35 px-2.5 py-1.5 text-[11px] text-amber-100">' +
                 '<span class="truncate">⚠ ' + esc(t.sharingZero) + '</span>' +
@@ -1534,22 +1692,25 @@
             }
 
             const filterBtn = (label, active, attr) =>
-                '<button ' + attr + ' class="px-2.5 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap shrink-0 transition-colors ' +
-                (active ? 'bg-[#ffd600]/20 border-[#ffd600]/60 text-[#ffd600]' : 'bg-white/5 border-white/10 text-white/60 hover:text-white') + '">' +
+                '<button type="button" ' + attr + ' aria-pressed="' + (active ? 'true' : 'false') + '" class="px-2.5 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap shrink-0 transition-all ' +
+                (active ? 'bg-[#ffd600] border-[#ffd600] text-black shadow-sm' : 'bg-white/[0.06] border-white/15 text-white/75 hover:text-white hover:bg-white/12') + '">' +
                 esc(label) + '</button>';
 
+            const isAllFmt = state.filters.format === 'all' && !state.filters.minBitrate && !state.filters.maxBitrate;
             let html = renderShareBanner(t) +
-                '<form id="trk-search-form" class="flex gap-1.5 mb-2">' +
-                '<div class="relative flex-1 min-w-0">' +
-                '<input id="trk-q" type="text" value="' + esc(state.searchQuery) + '" placeholder="' + esc(t.searchPh) + '" class="w-full bg-black/30 border border-white/15 rounded-xl pl-3.5 pr-8 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:border-[#ffd600]/60">' +
-                (state.searchQuery ? '<button type="button" id="trk-q-clear" class="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white/10 hover:bg-white/20 text-white/70 flex items-center justify-center text-xs" aria-label="Clear">×</button>' : '') +
+                '<form id="trk-search-form" class="flex items-center gap-2 mb-2.5">' +
+                '<div class="relative flex-1 min-w-0 flex items-center rounded-2xl bg-white/[0.13] border-2 border-[#ffd600]/60 shadow-[0_6px_24px_rgba(0,0,0,0.35),0_0_18px_rgba(255,214,0,0.16)] focus-within:border-[#ffd600] focus-within:bg-white/[0.17] focus-within:shadow-[0_0_26px_rgba(255,214,0,0.32)] transition-all">' +
+                '<span class="pl-3.5 text-[#ffd600] shrink-0">' + ICO_SEARCH_NAV + '</span>' +
+                '<input id="trk-q" type="text" value="' + esc(state.searchQuery) + '" placeholder="' + esc(t.searchPh) + '" class="w-full bg-transparent pl-2.5 pr-8 py-2.5 text-[15px] font-medium text-white placeholder-white/70 focus:outline-none">' +
+                (state.searchQuery ? '<button type="button" id="trk-q-clear" class="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center text-xs" aria-label="Clear">×</button>' : '') +
                 '</div>' +
-                '<button type="submit" title="' + esc(t.searchBtn) + '" aria-label="' + esc(t.searchBtn) + '" class="w-10 h-10 rounded-xl bg-[#ffd600] text-black flex items-center justify-center font-bold hover:brightness-110 active:scale-95 transition shrink-0 shadow-sm">' + ICO_SEARCH + '</button>' +
+                '<button type="submit" ' + (state.searching ? 'disabled' : '') + ' title="' + esc(t.searchBtn) + '" aria-label="' + esc(t.searchBtn) + '" class="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#ffd600] to-amber-400 text-black flex items-center justify-center font-bold hover:brightness-110 active:scale-95 disabled:opacity-65 transition shrink-0 shadow-[0_4px_16px_rgba(255,214,0,0.35)]">' + (state.searching ? ICO_SPIN : ICO_SEARCH) + '</button>' +
                 '</form>' +
                 '<div class="flex items-center gap-1.5 mb-2.5 overflow-x-auto">' +
-                filterBtn(t.all, state.filters.format === 'all' && !state.filters.minBitrate, 'data-trk-fmt="all"') +
+                filterBtn(t.all, isAllFmt, 'data-trk-fmt="all"') +
                 filterBtn(t.lossless, state.filters.format === 'lossless', 'data-trk-fmt="lossless"') +
                 filterBtn('320k', state.filters.minBitrate >= 320, 'data-trk-fmt="320"') +
+                filterBtn('128k', state.filters.maxBitrate > 0, 'data-trk-fmt="128"') +
                 filterBtn(t.freeSlot, state.filters.freeSlotOnly, 'data-trk-slot="1"') +
                 (state.searchQuery ? '<button type="button" data-trk-wish-add="' + esc(state.searchQuery) + '" title="' + esc(t.addWish) + '" aria-label="' + esc(t.addWish) + '" class="ml-auto w-7 h-7 rounded-full bg-white/5 border border-white/10 text-white/60 hover:text-[#ffd600] flex items-center justify-center shrink-0">' + ICO_HEART + '</button>' : '') +
                 '</div>';
@@ -1561,25 +1722,17 @@
             }
 
             if (state.searchGroups.length === 0) {
-                const hasFilter = state.filters.format !== 'all' || state.filters.minBitrate > 0 || state.filters.freeSlotOnly;
+                const hasFilter = !isAllFmt || state.filters.freeSlotOnly;
                 if (state.totalRaw > 0 && hasFilter) {
                     return html + '<div class="py-8 text-center space-y-2.5">' +
                         '<p class="text-xs text-white/60">' + esc(t.noFilterMatches) + '</p>' +
                         '<button type="button" data-trk-clear-filter="1" class="px-3.5 py-1.5 rounded-full bg-[#ffd600] text-black text-xs font-bold hover:brightness-110">' + esc(t.showAll) + '</button>' +
                         '</div>';
                 }
-                if (state.searching) {
-                    return html + '<div class="py-10 text-center text-xs text-white/50">' + esc(t.searching) + '</div>';
+                if (state.searching || !state.searchToken) {
+                    return html;
                 }
-                const starters = ['Daft Punk', 'Rosalía', 'Kavinsky Nightcall', 'Depeche Mode'];
-                return html +
-                    '<div class="py-6 text-center space-y-3">' +
-                    '<p class="text-xs text-white/50">' + esc(t.noResults) + '</p>' +
-                    '<div class="text-[11px] text-white/40">' + esc(t.starterHint) + '</div>' +
-                    '<div class="flex flex-wrap justify-center gap-1.5">' +
-                    starters.map(s => '<button type="button" data-trk-quick="' + esc(s) + '" class="px-3 py-1.5 rounded-full bg-white/5 hover:bg-[#ffd600] hover:text-black border border-white/10 text-xs text-white/80 font-medium transition-colors">' + esc(s) + '</button>').join('') +
-                    '<button type="button" data-trk-tab="spotify" class="px-3 py-1.5 rounded-full bg-emerald-400/15 hover:bg-emerald-400 hover:text-black border border-emerald-400/40 text-xs text-emerald-200 font-semibold transition-colors">🟢 Spotify</button>' +
-                    '</div></div>';
+                return html + '<p class="py-8 text-center text-xs text-white/45">' + esc(t.noFilterMatches) + '</p>';
             }
 
             html += '<div class="flex flex-col gap-2">';
@@ -1594,8 +1747,11 @@
                 const pct = dlHit ? Math.round((dlHit.progress || 0) * 100) : 0;
                 const unplayable = b.playable === false;
 
+                const isWaitingPlay = Boolean(dlHit && pendingAutoPlay.has(dlHit.id));
+                const isActivePlay = isPlayingRow || isWaitingPlay;
+
                 html += '<div class="rounded-xl p-3 transition-colors border ' +
-                    (isPlayingRow ? 'bg-[#ffd600]/10 border-[#ffd600]/50' : 'bg-white/[0.04] border-white/10 hover:border-white/25') + '">' +
+                    (isActivePlay ? 'bg-[#ffd600]/10 border-[#ffd600]/50' : 'bg-white/[0.04] border-white/10 hover:border-white/25') + '">' +
                     '<div class="flex items-center gap-3">' +
                     '<div data-trk-play-grab="' + esc(g.key) + '" class="min-w-0 flex-1 cursor-pointer">' +
                     '<div class="text-sm font-semibold text-white truncate flex items-center gap-1.5">' +
@@ -1605,7 +1761,7 @@
                     '<span class="px-1.5 py-0.5 rounded font-bold text-[10px] ' + (unplayable ? 'bg-rose-500/20 text-rose-300' : 'bg-[#ffd600]/15 text-[#ffd600]') + '">' + esc(badge) + '</span>' +
                     (libHit ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold text-[10px]">✓ ' + esc(t.inLibrary) + '</span>' : '') +
                     (isPlayingRow ? '<span class="text-[#ffd600] font-semibold">' + esc(t.playingNow) + '</span>' : '') +
-                    (isDownloading ? '<span class="text-sky-300 font-semibold">' + (dlHit.state === 'downloading' ? '↓ ' + pct + '%' + (dlHit.speed ? ' · ' + esc(fmtSpeed(dlHit.speed)) : '') : esc(t[dlHit.state] || dlHit.state) + (dlHit.queuePlace ? ' #' + dlHit.queuePlace : '')) + '</span>' : '') +
+                    (isDownloading ? '<span data-dl-meta="' + esc(dlHit.id) + '" class="text-sky-300 font-semibold">' + (dlHit.state === 'downloading' ? '↓ ' + pct + '%' + (dlHit.speed ? ' · ' + esc(fmtSpeed(dlHit.speed)) : '') : esc(t[dlHit.state] || dlHit.state) + (dlHit.queuePlace ? ' #' + dlHit.queuePlace : '')) + '</span>' : '') +
                     (unplayable ? '<span class="text-rose-300">' + esc(t.unplayableFmt) + '</span>' : '') +
                     (g.album ? '<span class="truncate max-w-[180px]">' + esc(g.album) + '</span>' : '') +
                     '<span>' + esc(fmtSize(b.size)) + '</span>' +
@@ -1615,10 +1771,16 @@
                     (g.peerCount > 1 ? '<button type="button" data-trk-expand="' + esc(g.key) + '" class="underline text-white/60 hover:text-white">+' + (g.peerCount - 1) + ' ' + esc(t.peers) + '</button>' : '') +
                     '</div></div>' +
                     '<div class="flex items-center gap-1.5 shrink-0">' +
-                    (!libHit ? '<button type="button" data-trk-grab="' + esc(g.key) + '" title="' + esc(t.grab) + '" aria-label="' + esc(t.grab) + '" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 active:scale-95 text-white flex items-center justify-center transition">' + ICO_DOWN + '</button>' : '') +
-                    '<button type="button" data-trk-play-grab="' + esc(g.key) + '" title="' + esc(t.play) + '" aria-label="' + esc(t.play) + '" class="w-9 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + ICO_PLAY + '</button>' +
+                    (libHit
+                        ? '<span class="w-9 h-9 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 flex items-center justify-center" title="' + esc(t.inLibrary) + '">' + ICO_CHECK + '</span>'
+                        : isDownloading
+                            ? '<button type="button" disabled class="w-9 h-9 rounded-lg bg-sky-500/25 border border-sky-400/50 text-sky-200 flex items-center justify-center cursor-not-allowed">' + ICO_SPIN + '</button>'
+                            : '<button type="button" data-trk-grab="' + esc(g.key) + '" title="' + esc(t.grab) + '" aria-label="' + esc(t.grab) + '" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 active:scale-95 text-white flex items-center justify-center transition">' + ICO_DOWN + '</button>') +
+                    (isActivePlay
+                        ? '<button type="button" data-trk-stop="' + esc((dlHit && dlHit.id) || '') + '" title="' + esc(t.spStop) + '" aria-label="' + esc(t.spStop) + '" class="w-9 h-9 rounded-lg bg-amber-500 hover:bg-amber-400 ring-2 ring-amber-300/60 active:scale-95 text-black flex items-center justify-center shadow-inner transition">' + (isWaitingPlay ? ICO_SPIN : ICO_STOP) + '</button>'
+                        : '<button type="button" data-trk-play-grab="' + esc(g.key) + '" title="' + esc(t.play) + '" aria-label="' + esc(t.play) + '" class="w-9 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + ICO_PLAY + '</button>') +
                     '</div></div>' +
-                    (isDownloading ? '<div class="mt-2 h-1 rounded-full bg-white/10 overflow-hidden"><div class="h-full rounded-full bg-sky-400 transition-all duration-300" style="width:' + Math.max(2, pct) + '%"></div></div>' : '');
+                    (isDownloading ? '<div class="mt-2 h-1 rounded-full bg-white/10 overflow-hidden"><div data-dl-bar="' + esc(dlHit.id) + '" class="h-full rounded-full bg-sky-400 transition-all duration-200" style="width:' + Math.max(2, pct) + '%"></div></div>' : '');
 
                 if (expanded) {
                     html += '<div class="mt-2 pt-2 border-t border-white/10 flex flex-col gap-1">';
@@ -1649,23 +1811,28 @@
                 const pct = Math.round((d.progress || 0) * 100);
                 const stateLabel = t[d.state] || d.state;
                 const canStream = d.state === 'downloading' || d.state === 'completed';
+                const isPlayingDl = state.playingId === d.id;
                 html += '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-3">' +
                     '<div class="flex items-center justify-between gap-2">' +
                     '<div class="min-w-0 flex-1">' +
                     '<div class="text-sm font-semibold text-white truncate">' + esc(d.title || d.filename) + '</div>' +
-                    '<div class="text-[11px] text-white/45 mt-0.5">' + esc(d.username) + ' · ' + esc(stateLabel) +
+                    '<div data-dl-meta="' + esc(d.id) + '" data-dl-meta-mode="full" class="text-[11px] text-white/45 mt-0.5">' + esc(d.username) + ' · ' + esc(stateLabel) +
                     (d.queuePlace ? ' #' + d.queuePlace : '') +
                     ' · ' + esc(fmtSize(d.downloaded)) + (d.size ? ' / ' + esc(fmtSize(d.size)) : '') +
                     (d.speed ? ' · ' + esc(fmtSpeed(d.speed)) : '') +
-                    (d.reason ? ' · <span class="text-amber-300">' + esc(d.reason) + '</span>' : '') +
+                    (d.reason ? ' · ' + esc(d.reason) : '') +
                     '</div></div>' +
                     '<div class="flex items-center gap-1.5 shrink-0">' +
-                    (canStream ? '<button type="button" data-trk-stream="' + esc(d.id) + '" title="' + esc(t.play) + '" aria-label="' + esc(t.play) + '" class="w-9 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + ICO_PLAY + '</button>' : '') +
+                    (canStream
+                        ? (isPlayingDl
+                            ? '<button type="button" data-trk-stop="' + esc(d.id) + '" title="' + esc(t.spStop) + '" aria-label="' + esc(t.spStop) + '" class="w-9 h-9 rounded-lg bg-amber-500 hover:bg-amber-400 ring-2 ring-amber-300/60 active:scale-95 text-black flex items-center justify-center shadow-inner transition">' + ICO_STOP + '</button>'
+                            : '<button type="button" data-trk-stream="' + esc(d.id) + '" title="' + esc(t.play) + '" aria-label="' + esc(t.play) + '" class="w-9 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + ICO_PLAY + '</button>')
+                        : '') +
                     (d.state === 'failed' ? '<button type="button" data-trk-retry="' + esc(d.id) + '" title="Reintentar" aria-label="Reintentar" class="w-9 h-9 rounded-lg bg-amber-500 hover:bg-amber-400 active:scale-95 text-black flex items-center justify-center shadow-sm transition">' + ICO_RETRY + '</button>' : '') +
                     (d.state !== 'completed' && d.state !== 'cancelled' ? '<button type="button" data-trk-cancel="' + esc(d.id) + '" title="' + esc(t.cancel) + '" aria-label="' + esc(t.cancel) + '" class="w-9 h-9 rounded-lg bg-rose-600 hover:bg-rose-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + ICO_CLOSE + '</button>' : '') +
                     '</div></div>' +
                     '<div class="mt-2 h-1.5 rounded-full bg-white/10 overflow-hidden">' +
-                    '<div class="h-full rounded-full bg-[#ffd600] transition-all duration-300" style="width:' + pct + '%"></div>' +
+                    '<div data-dl-bar="' + esc(d.id) + '" class="h-full rounded-full bg-[#ffd600] transition-all duration-200" style="width:' + pct + '%"></div>' +
                     '</div></div>';
             }
             if (state.uploads.length > 0) {
@@ -1705,7 +1872,9 @@
                     '<div class="text-[11px] text-white/50 truncate mt-0.5">' + esc(item.album || item.username || '') + ' · ' + esc(fmtSize(item.size)) + (item.bitrate ? ' · ' + item.bitrate + 'k' : '') + '</div>' +
                     '</div>' +
                     '<div class="flex items-center gap-1.5 shrink-0">' +
-                    '<button type="button" data-trk-lib-play="' + esc(item.id) + '" title="' + esc(t.play) + '" aria-label="' + esc(t.play) + '" class="w-9 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + ICO_PLAY + '</button>' +
+                    (isPlayingRow
+                        ? '<button type="button" data-trk-stop="" title="' + esc(t.spStop) + '" aria-label="' + esc(t.spStop) + '" class="w-9 h-9 rounded-lg bg-amber-500 hover:bg-amber-400 ring-2 ring-amber-300/60 active:scale-95 text-black flex items-center justify-center shadow-inner transition">' + ICO_STOP + '</button>'
+                        : '<button type="button" data-trk-lib-play="' + esc(item.id) + '" title="' + esc(t.play) + '" aria-label="' + esc(t.play) + '" class="w-9 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + ICO_PLAY + '</button>') +
                     '<button type="button" data-trk-lib-del="' + esc(item.id) + '" title="' + esc(t.del) + '" aria-label="' + esc(t.del) + '" class="w-9 h-9 rounded-lg bg-rose-600 hover:bg-rose-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + ICO_CLOSE + '</button>' +
                     '</div></div>';
             }).join('') + '</div>';
@@ -1843,8 +2012,9 @@
 
         function renderSpotify(t) {
             let html = '<form id="trk-sp-form" class="flex gap-2 mb-3">' +
-                '<input id="trk-sp-url" type="text" placeholder="https://open.spotify.com/playlist/..." class="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:border-emerald-400/60">' +
-                '<button type="submit" class="px-3.5 py-2 rounded-lg bg-emerald-400 text-black text-sm font-bold hover:brightness-110 shrink-0">Importar</button>' +
+                '<input id="trk-sp-url" type="text" placeholder="https://open.spotify.com/playlist/..." class="flex-1 min-w-0 bg-white/[0.11] border-2 border-emerald-400/50 rounded-xl px-3.5 py-2 text-sm text-white placeholder-white/60 focus:outline-none focus:border-emerald-400 shadow-sm">' +
+                '<button type="submit" ' + (state.playlistLoading ? 'disabled' : '') + ' class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 disabled:cursor-not-allowed text-black text-sm font-bold transition shrink-0 flex items-center gap-1.5">' +
+                (state.playlistLoading ? ICO_SPIN : 'Importar') + '</button>' +
                 '</form>';
 
             if (state.playlistLoading) {
@@ -1858,15 +2028,18 @@
             }
 
             const q = state.queue;
-            const iconOf = st => st === 'playing' ? '▶' : st === 'searching' ? '🔍' : st === 'downloading' ? '↓' : st === 'ready' ? '✓' : st === 'missing' ? '✗' : '·';
+            const iconOf = st => st === 'playing' ? '♪' : st === 'searching' ? '🔍' : st === 'downloading' ? '↓' : st === 'ready' ? '✓' : st === 'missing' ? '✗' : '·';
 
             html += '<div class="flex flex-col gap-3">';
             for (const pl of state.playlists) {
                 const isActivePl = state.playlist && state.playlist.id === pl.id;
-                const isPlayingThis = isActivePl && q.active;
-                const readyCount = pl.tracks.filter(x => x.status === 'ready' || x.status === 'playing').length;
+                const isPlayingThis = Boolean(isActivePl && q.active);
+                const isShuffledThis = Boolean(isPlayingThis && q.shuffle);
+                const isBulkThis = Boolean(state.bulkDownloading && state.bulkPlId === pl.id);
+                const readyCount = pl.tracks.filter(x => x.status === 'ready' || (x.status === 'playing' && x.progress >= 1)).length;
+                const allReady = pl.tracks.length > 0 && readyCount >= pl.tracks.length;
 
-                html += '<div class="rounded-xl bg-white/[0.04] border ' + (isPlayingThis ? 'border-[#ffd600]/40' : 'border-emerald-400/20') + ' overflow-hidden">' +
+                html += '<div class="rounded-xl bg-white/[0.04] border ' + (isPlayingThis ? 'border-[#ffd600]/45 shadow-[0_0_20px_rgba(255,214,0,0.08)]' : 'border-emerald-400/20') + ' overflow-hidden">' +
                     '<div class="p-3 flex flex-col sm:flex-row sm:items-center gap-2.5">' +
                     '<button type="button" data-trk-pl-toggle="' + esc(pl.id) + '" class="flex items-center gap-2.5 min-w-0 flex-1 text-left group">' +
                     '<span class="text-white/50 group-hover:text-white text-xs w-4 text-center shrink-0 transition-transform">' + (pl.expanded ? '▾' : '▸') + '</span>' +
@@ -1875,37 +2048,49 @@
                     '<div class="text-sm font-bold text-white truncate">' + esc(pl.name) + '</div>' +
                     '<div class="text-[11px] text-white/50 truncate">' + pl.tracks.length + ' tracks' +
                     (readyCount ? ' · <span class="text-emerald-300">' + readyCount + ' ✓</span>' : '') +
-                    (isPlayingThis ? ' · <span class="text-[#ffd600]">' + esc(t.spQueue) + ' ' + (q.cursor + 1) + '/' + q.order.length + (q.shuffle ? ' 🔀' : '') + '</span>' : '') +
+                    (isPlayingThis ? ' · <span class="text-[#ffd600] font-semibold">' + esc(t.spQueue) + ' ' + (q.cursor + 1) + '/' + q.order.length + (q.shuffle ? ' 🔀' : '') + '</span>' : '') +
                     '</div></div></button>' +
                     '<div class="flex items-center justify-end gap-1.5 shrink-0 pl-6 sm:pl-0">' +
-                    '<button type="button" data-trk-pl-order="' + esc(pl.id) + '" class="px-2.5 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold hover:brightness-110" title="' + esc(t.spPlayOrder) + '">▶</button>' +
-                    '<button type="button" data-trk-pl-shuffle="' + esc(pl.id) + '" class="px-2.5 py-1.5 rounded-lg bg-emerald-400 text-black text-xs font-bold hover:brightness-110" title="' + esc(t.spPlayShuffle) + '">🔀</button>' +
-                    '<button type="button" data-trk-pl-all="' + esc(pl.id) + '" class="px-2.5 py-1.5 rounded-lg bg-sky-400/90 text-black text-xs font-bold hover:brightness-110" title="' + esc(t.spDownloadAll) + '">⬇</button>' +
-                    '<button type="button" data-trk-pl-del="' + esc(pl.id) + '" class="w-8 h-8 flex items-center justify-center rounded-lg bg-rose-600/90 hover:bg-rose-500 text-white active:scale-95 transition shrink-0" title="' + esc(t.del) + '" aria-label="' + esc(t.del) + '">' + ICO_CLOSE + '</button>' +
+                    (isPlayingThis
+                        ? '<button type="button" data-trk-pl-stop="' + esc(pl.id) + '" class="w-9 h-9 rounded-lg bg-amber-500 hover:bg-amber-400 ring-2 ring-amber-300/60 text-black flex items-center justify-center shadow-inner active:scale-95 transition" title="' + esc(t.spStop) + '" aria-label="' + esc(t.spStop) + '">' + ICO_STOP + '</button>'
+                        : '<button type="button" data-trk-pl-order="' + esc(pl.id) + '" class="w-9 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow-sm active:scale-95 transition" title="' + esc(t.spPlayOrder) + '" aria-label="' + esc(t.spPlayOrder) + '">' + ICO_PLAY + '</button>') +
+                    '<button type="button" data-trk-pl-shuffle="' + esc(pl.id) + '" aria-pressed="' + (isShuffledThis ? 'true' : 'false') + '" class="w-9 h-9 rounded-lg flex items-center justify-center active:scale-95 transition ' +
+                    (isShuffledThis ? 'bg-[#ffd600] text-black ring-2 ring-[#ffd600]/60 shadow-inner' : 'bg-white/10 hover:bg-white/20 text-white/85') + '" title="' + esc(t.spPlayShuffle) + '" aria-label="' + esc(t.spPlayShuffle) + '">' + ICO_SHUFFLE + '</button>' +
+                    (allReady
+                        ? '<button type="button" disabled class="w-9 h-9 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 flex items-center justify-center cursor-default" title="100%">' + ICO_CHECK + '</button>'
+                        : '<button type="button" data-trk-pl-all="' + esc(pl.id) + '" aria-pressed="' + (isBulkThis ? 'true' : 'false') + '" class="w-9 h-9 rounded-lg flex items-center justify-center active:scale-95 transition ' +
+                            (isBulkThis ? 'bg-sky-400 text-black ring-2 ring-sky-200/70 shadow-inner' : 'bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/40 text-sky-200') + '" title="' + esc(isBulkThis ? t.spStop : t.spDownloadAll) + '">' + (isBulkThis ? ICO_SPIN : ICO_DOWN) + '</button>') +
+                    '<button type="button" data-trk-pl-del="' + esc(pl.id) + '" class="w-9 h-9 flex items-center justify-center rounded-lg bg-rose-600/90 hover:bg-rose-500 text-white active:scale-95 transition shrink-0" title="' + esc(t.del) + '" aria-label="' + esc(t.del) + '">' + ICO_CLOSE + '</button>' +
                     '</div></div>';
 
                 if (pl.expanded) {
                     html += '<div class="px-2.5 pb-2.5 pt-1 border-t border-white/10 flex flex-col gap-1.5">';
                     pl.tracks.forEach((tr, i) => {
-                        const isCurr = isPlayingThis && q.order[q.cursor] === i;
+                        const isCurr = Boolean(isPlayingThis && q.order[q.cursor] === i);
+                        const isBufferingCurr = Boolean(isCurr && (!tr.dlId || pendingAutoPlay.has(tr.dlId) || tr._resolving));
                         const pct = Math.round((tr.progress || 0) * 100);
                         const statusColor = isCurr ? 'text-[#ffd600]' : tr.status === 'ready' ? 'text-emerald-400' : tr.status === 'downloading' ? 'text-sky-300' : tr.status === 'missing' ? 'text-rose-400' : 'text-white/40';
-                        html += '<div class="rounded-lg px-3 py-2 text-xs ' +
-                            (isCurr ? 'bg-[#ffd600]/15 border border-[#ffd600]/40' : 'bg-white/[0.03] border border-white/5 hover:border-white/15') + '">' +
+                        const showBar = (tr.status === 'downloading' || (isCurr && tr.progress > 0 && tr.progress < 1)) && tr.dlId;
+                        html += '<div class="rounded-lg px-3 py-2 text-xs transition-colors ' +
+                            (isCurr ? 'bg-[#ffd600]/15 border border-[#ffd600]/45' : 'bg-white/[0.03] border border-white/5 hover:border-white/15') + '">' +
                             '<div class="flex items-center gap-2.5">' +
-                            '<span class="w-5 text-center shrink-0 ' + statusColor + '">' + iconOf(tr.status) + '</span>' +
-                            '<div class="min-w-0 flex-1">' +
+                            '<span class="w-5 text-center shrink-0 font-bold ' + statusColor + '">' + iconOf(isCurr ? 'playing' : tr.status) + '</span>' +
+                            '<div data-trk-sp-play="' + esc(pl.id) + ':' + i + '" class="min-w-0 flex-1 cursor-pointer">' +
                             '<div class="text-white font-medium truncate">' + esc(tr.title) + '</div>' +
                             '<div class="text-[11px] text-white/45 truncate flex flex-wrap items-center gap-x-1.5">' +
                             '<span>' + esc(tr.artist) + '</span>' +
                             (tr.duration ? '<span>· ' + esc(fmtDur(tr.duration)) + '</span>' : '') +
                             (tr.badge ? '<span class="px-1 rounded bg-white/10 text-[10px] font-bold text-white/75">' + esc(tr.badge) + '</span>' : '') +
-                            (tr.status === 'downloading' ? '<span class="text-sky-300">· ' + pct + '%' + (tr.speed ? ' · ' + esc(fmtSpeed(tr.speed)) : '') + '</span>' : '') +
+                            (tr.dlId && (tr.status === 'downloading' || (isCurr && tr.progress < 1))
+                                ? '<span data-dl-meta="' + esc(tr.dlId) + '" class="text-sky-300">' + ('↓ ' + pct + '%' + (tr.speed ? ' · ' + esc(fmtSpeed(tr.speed)) : '')) + '</span>'
+                                : (isCurr && tr._resolving ? '<span class="text-[#ffd600]">' + esc(t.searching) + '</span>' : '')) +
                             '</div></div>' +
-                            '<button type="button" data-trk-sp-play="' + esc(pl.id) + ':' + i + '" title="' + esc(t.play) + '" aria-label="' + esc(t.play) + '" class="w-8 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shrink-0 transition">' + ICO_PLAY + '</button>' +
+                            (isCurr
+                                ? '<button type="button" data-trk-pl-stop="' + esc(pl.id) + '" title="' + esc(t.spStop) + '" aria-label="' + esc(t.spStop) + '" class="w-8 h-8 rounded-lg bg-amber-500 hover:bg-amber-400 ring-2 ring-amber-300/60 active:scale-95 text-black flex items-center justify-center shrink-0 shadow-inner transition">' + (isBufferingCurr ? ICO_SPIN : ICO_STOP) + '</button>'
+                                : '<button type="button" data-trk-sp-play="' + esc(pl.id) + ':' + i + '" title="' + esc(t.play) + '" aria-label="' + esc(t.play) + '" class="w-8 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shrink-0 transition">' + ICO_PLAY + '</button>') +
                             '</div>' +
-                            (tr.status === 'downloading' && pct > 0 && pct < 100
-                                ? '<div class="mt-1.5 h-1 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-sky-400 transition-all duration-300" style="width:' + pct + '%"></div></div>'
+                            (showBar
+                                ? '<div class="mt-1.5 h-1 rounded-full bg-white/10 overflow-hidden"><div data-dl-bar="' + esc(tr.dlId) + '" class="h-full bg-sky-400 transition-all duration-200" style="width:' + Math.max(2, pct) + '%"></div></div>'
                                 : '') +
                             '</div>';
                     });
@@ -1946,7 +2131,7 @@
             });
             container.querySelectorAll('[data-trk-clear-filter]').forEach(btn => {
                 btn.onclick = () => {
-                    state.filters = { format: 'all', freeSlotOnly: false, minBitrate: 0 };
+                    state.filters = { format: 'all', freeSlotOnly: false, minBitrate: 0, maxBitrate: 0 };
                     loadSearchResults();
                     render();
                 };
@@ -2012,6 +2197,7 @@
             const qClear = container.querySelector('#trk-q-clear');
             if (qClear) qClear.onclick = () => {
                 state.searchQuery = '';
+                state.searchToken = null;
                 state.searchGroups = [];
                 state.totalRaw = 0;
                 state.searching = false;
@@ -2057,9 +2243,21 @@
                     if (selectPlaylist(btn.dataset.trkPlOrder)) startPlaylistQueue(false);
                 };
             });
+            container.querySelectorAll('[data-trk-pl-stop]').forEach(btn => {
+                btn.onclick = ev => {
+                    ev.stopPropagation();
+                    queueStop();
+                };
+            });
             container.querySelectorAll('[data-trk-pl-shuffle]').forEach(btn => {
                 btn.onclick = () => {
-                    if (selectPlaylist(btn.dataset.trkPlShuffle)) startPlaylistQueue(true);
+                    const plId = btn.dataset.trkPlShuffle;
+                    const isSameActive = state.playlist && state.playlist.id === plId && state.queue.active;
+                    if (isSameActive) {
+                        queueSetShuffle(!state.queue.shuffle);
+                    } else if (selectPlaylist(plId)) {
+                        startPlaylistQueue(true);
+                    }
                 };
             });
             container.querySelectorAll('[data-trk-pl-all]').forEach(btn => {
@@ -2073,15 +2271,37 @@
             container.querySelectorAll('[data-trk-sp-play]').forEach(btn => {
                 btn.onclick = () => {
                     const [plId, idxStr] = btn.dataset.trkSpPlay.split(':');
-                    if (selectPlaylist(plId)) startPlaylistQueue(false, Number(idxStr));
+                    const idx = Number(idxStr);
+                    if (state.playlist && state.playlist.id === plId && state.queue.active && state.queue.order[state.queue.cursor] === idx) {
+                        queueStop();
+                        return;
+                    }
+                    if (selectPlaylist(plId)) startPlaylistQueue(Boolean(state.queue.shuffle), idx);
+                };
+            });
+            container.querySelectorAll('[data-trk-stop]').forEach(btn => {
+                btn.onclick = ev => {
+                    ev.stopPropagation();
+                    stopActiveTrack(btn.dataset.trkStop || null);
                 };
             });
 
             container.querySelectorAll('[data-trk-fmt]').forEach(btn => {
                 btn.onclick = () => {
                     const f = btn.dataset.trkFmt;
-                    if (f === '320') { state.filters.format = 'all'; state.filters.minBitrate = state.filters.minBitrate >= 320 ? 0 : 320; }
-                    else { state.filters.format = f; state.filters.minBitrate = 0; }
+                    if (f === '320') {
+                        state.filters.format = 'all';
+                        state.filters.maxBitrate = 0;
+                        state.filters.minBitrate = state.filters.minBitrate >= 320 ? 0 : 320;
+                    } else if (f === '128') {
+                        state.filters.format = 'all';
+                        state.filters.minBitrate = 0;
+                        state.filters.maxBitrate = state.filters.maxBitrate > 0 ? 0 : 192;
+                    } else {
+                        state.filters.format = (f === 'lossless' && state.filters.format === 'lossless') ? 'all' : f;
+                        state.filters.minBitrate = 0;
+                        state.filters.maxBitrate = 0;
+                    }
                     loadSearchResults();
                     render();
                 };
@@ -2343,7 +2563,7 @@
             loadAll();
         }
 
-        return { mount, render, loadAll, onTrackEnded, onTrackError, queuePrev, queueNext, queueStop, queueSetShuffle };
+        return { mount, render, loadAll, onTrackEnded, onTrackError, onPlaybackState, queuePrev, queueNext, queueStop, queueSetShuffle };
     }
 
     const Tracks = {

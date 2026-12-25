@@ -116,7 +116,7 @@ export function scoreResult(item, query = '') {
  * Groups identical/similar tracks across peers, sorts alternatives by score,
  * and returns ranked track groups ready for a clean UI & instant peer fallback.
  */
-export function groupAndRankResults(results, { query = '', audioOnly = true, format = 'all', minBitrate = 0, freeSlotOnly = false } = {}) {
+export function groupAndRankResults(results, { query = '', audioOnly = true, format = 'all', minBitrate = 0, maxBitrate = 0, freeSlotOnly = false } = {}) {
     const groups = new Map();
 
     for (const raw of results) {
@@ -128,6 +128,12 @@ export function groupAndRankResults(results, { query = '', audioOnly = true, for
             if (format !== 'lossless' && ext !== format.toLowerCase()) continue;
         }
         if (minBitrate > 0 && !LOSSLESS_EXTS.has(ext) && (Number(raw.bitrate) || 0) < minBitrate) continue;
+        if (maxBitrate > 0) {
+            if (LOSSLESS_EXTS.has(ext)) continue;
+            const br = Number(raw.bitrate) || 0;
+            if (br > maxBitrate) continue;
+            if (br === 0 && (Number(raw.size) || 0) > 6_500_000) continue;
+        }
         if (freeSlotOnly && !raw.slotFree) continue;
 
         const score = scoreResult(raw, query);

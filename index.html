@@ -749,7 +749,7 @@
                                 <circle cx="12" cy="12" r="10.5" fill="#1DB954"/>
                                 <path d="M17.1 10.6c-3-1.8-8-1.95-10.9-1.08-.46.14-.95-.12-1.09-.58-.14-.46.12-.95.58-1.09 3.33-1.01 8.87-.82 12.37 1.26.42.25.55.79.31 1.2-.25.41-.79.54-1.27.29zm-.1 2.75c-.22.35-.68.46-1.03.24-2.51-1.54-6.33-1.99-9.3-1.09-.39.12-.8-.1-.92-.49-.12-.39.1-.8.49-.92 3.39-1.03 7.61-.53 10.52 1.26.35.22.46.67.24 1.01zm-.98 2.66c-.18.29-.55.38-.84.2-2.2-1.34-4.96-1.65-8.21-.91-.33.08-.65-.13-.73-.45-.08-.33.13-.65.45-.73 3.57-.82 6.63-.47 9.13 1.06.29.18.38.55.2.83z" fill="#121212"/>
                             </svg>
-                            <span id="mode-tracks-text">Tracks</span>
+                            <span id="mode-tracks-text">Spoty</span>
                         </button>
                     </div>
                 </div>
@@ -3357,6 +3357,7 @@
             if (!tracksUI && window.Tracks) {
                 tracksUI = window.Tracks.createUI({
                     onPlayTrack: trk => playStation(trk, true),
+                    onStopTrack: () => aturaTot(),
                     onQueueChange: q => paintQueueDeck(q),
                     getLang: () => currentLang,
                     toast: msg => toast(msg),
@@ -7302,6 +7303,7 @@
             aplicaVelocitat();
             marcaOffline(currentStation, false);
             if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+            if (tracksUI && tracksUI.onPlaybackState) tracksUI.onPlaybackState(currentStation, true);
             if (veientEmissores() && allStations.length > 0) renderStations(allStations);
             refreshEpisodes();
         });
@@ -7316,6 +7318,7 @@
             setLiveIndicators(false);
             setStatus('idle');
             if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+            if (!el.ended && tracksUI && tracksUI.onPlaybackState) tracksUI.onPlaybackState(currentStation, false);
             if (veientEmissores() && allStations.length > 0) renderStations(allStations);
             refreshEpisodes();
         });
