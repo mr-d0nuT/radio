@@ -144,11 +144,13 @@
 
     const TRACKS_I18N = {
         ca: {
-            tab: 'Spoty', searchPh: 'Cerca cançó o enganxa un link de Spotify…',
+            tab: 'Spoty', searchPh: 'Cançó, artista o enllaç de Spotify', cercaTitol: 'Què vols escoltar?', cercaCanco: 'Cançó i artista', cercaEnllac: 'Enllaç d\'una cançó', cercaLlista: 'Enllaç d\'una llista o àlbum',
+            enllacLlegint: 'Llegint l\'enllaç…', enllacNo: 'Aquest enllaç no és d\'una cançó, un àlbum ni una llista de Spotify.', enllacCancoNo: 'No s\'ha pogut llegir la cançó de l\'enllaç. Escriu-ne el nom i l\'artista.',
+            enllacAfegeix: 'Afegir a la Biblioteca', enllacN: '{n} cançons', enllacMes: 'i {n} més', enllacCanco: 'Cançó de Spotify',
             spPlayOrder: '▶ En ordre', spPlayShuffle: '🔀 Aleatori',
             spDownloadAll: '⬇ Baixar llista', spDownloadingAll: 'Baixant llista…',
             spNext: 'Següent', spStop: 'Aturar',
-            spImport: 'Importar', spQueue: 'Cua',
+            spQueue: 'Cua',
             searchBtn: 'Cercar', subSearch: 'Cerca', subTransfers: 'Descàrregues',
             subFavs: 'Preferides', noFavs: 'Encara no tens res amb el cor. Fes sonar una cançó i toca el cor de baix, o el d\'una cançó o llista de la Biblioteca.', favCancons: 'Cançons preferides', favTreu: 'Treure de preferides', favPosa: 'Afegir a preferides', favObre: 'Veure-la a la Biblioteca',
             subLibrary: 'Biblioteca', subCommunity: 'Comunitat', subSettings: 'Ajustos',
@@ -216,11 +218,13 @@
             queued: 'A la cua', downloading: 'Baixant', completed: 'Completat', failed: 'Error', cancelled: 'Cancel·lat',
         },
         es: {
-            tab: 'Spoty', searchPh: 'Busca canción o pega un link de Spotify…',
+            tab: 'Spoty', searchPh: 'Canción, artista o enlace de Spotify', cercaTitol: '¿Qué quieres escuchar?', cercaCanco: 'Canción y artista', cercaEnllac: 'Enlace de una canción', cercaLlista: 'Enlace de una lista o álbum',
+            enllacLlegint: 'Leyendo el enlace…', enllacNo: 'Este enlace no es de una canción, un álbum ni una lista de Spotify.', enllacCancoNo: 'No se ha podido leer la canción del enlace. Escribe su nombre y el artista.',
+            enllacAfegeix: 'Añadir a la Biblioteca', enllacN: '{n} canciones', enllacMes: 'y {n} más', enllacCanco: 'Canción de Spotify',
             spPlayOrder: '▶ En orden', spPlayShuffle: '🔀 Aleatorio',
             spDownloadAll: '⬇ Bajar lista', spDownloadingAll: 'Bajando lista…',
             spNext: 'Siguiente', spStop: 'Parar',
-            spImport: 'Importar', spQueue: 'Cola',
+            spQueue: 'Cola',
             searchBtn: 'Buscar', subSearch: 'Buscar', subTransfers: 'Transferencias',
             subFavs: 'Favoritas', noFavs: 'Aún no tienes nada con el corazón. Pon una canción y toca el corazón de abajo, o el de una canción o lista de la Biblioteca.', favCancons: 'Canciones favoritas', favTreu: 'Quitar de favoritas', favPosa: 'Añadir a favoritas', favObre: 'Ver en la Biblioteca',
             subLibrary: 'Biblioteca', subCommunity: 'Comunidad', subSettings: 'Ajustes',
@@ -288,11 +292,13 @@
             queued: 'En cola', downloading: 'Descargando', completed: 'Completado', failed: 'Error', cancelled: 'Cancelado',
         },
         en: {
-            tab: 'Spoty', searchPh: 'Search track or paste a Spotify link…',
+            tab: 'Spoty', searchPh: 'Song, artist or Spotify link', cercaTitol: 'What do you want to hear?', cercaCanco: 'Song and artist', cercaEnllac: 'Link to a song', cercaLlista: 'Link to a playlist or album',
+            enllacLlegint: 'Reading the link…', enllacNo: 'That link is not a Spotify song, album or playlist.', enllacCancoNo: 'Could not read the song from that link. Type its name and artist.',
+            enllacAfegeix: 'Add to Library', enllacN: '{n} songs', enllacMes: 'and {n} more', enllacCanco: 'Spotify song',
             spPlayOrder: '▶ In order', spPlayShuffle: '🔀 Shuffle',
             spDownloadAll: '⬇ Grab all', spDownloadingAll: 'Grabbing all…',
             spNext: 'Next', spStop: 'Stop',
-            spImport: 'Import', spQueue: 'Queue',
+            spQueue: 'Queue',
             searchBtn: 'Search', subSearch: 'Search', subTransfers: 'Transfers',
             subFavs: 'Favourites', noFavs: 'Nothing here yet. Play a song and tap the heart below, or the one on a song or list in your Library.', favCancons: 'Favourite songs', favTreu: 'Remove from favourites', favPosa: 'Add to favourites', favObre: 'See it in Library',
             subLibrary: 'Library', subCommunity: 'Community', subSettings: 'Settings',
@@ -361,10 +367,11 @@
         },
     };
 
-    function isSpotifyInput(raw) {
-        const s = String(raw || '').trim();
-        return /^spotify:(playlist|album):[A-Za-z0-9]{15,32}$/i.test(s)
-            || /^https?:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}(?:-[a-z]{2})?\/)?(?:embed\/)?(playlist|album)\/[A-Za-z0-9]{15,32}/i.test(s);
+    // L'enllaç, encara que vingui amb text al voltant, com el comparteix l'app de Spotify
+    const ENLLAC_SPOTIFY = /(?:https?:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}(?:-[a-z]{2})?\/)?(?:embed\/)?|spotify:)(playlist|album|track)[/:]([A-Za-z0-9]{22})/i;
+    function llegeixEnllac(raw) {
+        const m = ENLLAC_SPOTIFY.exec(String(raw || ''));
+        return m ? { tipus: m[1].toLowerCase(), url: 'https://open.spotify.com/' + m[1].toLowerCase() + '/' + m[2] } : null;
     }
 
     /** Fisher-Yates shuffle returning a new index order array [0..n-1]. */
@@ -503,7 +510,7 @@
             // El compte enrere ja corre: canviar-li el retard el faria saltar
             if (n === 'style' && /^--fet/.test(v) && /^--fet/.test(abans || '')) continue;
             vell.setAttribute(n, v);
-            if (n === 'value' && 'value' in vell) vell.value = v;
+            if (n === 'value' && 'value' in vell && vell.value !== v) vell.value = v;
         }
         igualaFills(vell, nou);
     }
@@ -605,8 +612,7 @@
             browse: null, // { username, dirs, info }
             playlist: null,
             playlists: [],
-            playlistLoading: false,
-            playlistError: '',
+            enllac: null, // el de Spotify que hi ha al quadre: { tipus, url, carrega, dades, error }
             bulkDownloading: false,
             bulkPlId: null,
             queue: { active: false, shuffle: false, order: [], cursor: -1, currentDlId: null, runId: 0 },
@@ -839,6 +845,7 @@
                 const wait = Math.max(0, 2400 - (Date.now() - lastSlskSearchAt));
                 if (wait > 0) await new Promise(r => setTimeout(r, wait));
                 lastSlskSearchAt = Date.now();
+                comptaCerca();
                 return api('/api/search', { method: 'POST', body: { query } });
             });
             slskSearchChain = job.catch(() => {});
@@ -1343,7 +1350,9 @@
             render();
         }
 
+        let grupsDe = null; // la cerca d'on surten els resultats que es veuen
         async function loadSearchResults() {
+            const token = state.searchToken;
             if (!state.searchToken) return;
             const p = new URLSearchParams({
                 format: state.filters.format,
@@ -1354,7 +1363,10 @@
             });
             try {
                 const data = await api('/api/search/' + state.searchToken + '?' + p.toString());
-                state.searchGroups = data.groups || [];
+                if (token !== state.searchToken) return;
+                // Fins que la cerca nova no troba res, es queden els d'abans: la pantalla no fa pampallugues
+                const nous = data.groups || [];
+                if (nous.length || !state.searching || grupsDe === state.searchToken) { state.searchGroups = nous; grupsDe = state.searchToken; }
                 state.totalRaw = data.totalRaw || 0;
                 render();
             } catch {}
@@ -1557,37 +1569,106 @@
             return false;
         }
 
-        async function runSearch(rawQuery) {
+        // ---------- El quadre de Spoty: una cançó, un enllaç de cançó o un de llista ----------
+        // Soulseek bloqueja una estona qui fa massa cerques seguides. Escrivint, se'n fa una
+        // quan hi ha una pausa, i mai més de TOPALL cada FINESTRA; amb Retorn, sempre.
+        const PAUSA = 650, TOPALL = 28, FINESTRA = 220_000;
+        const MOSTRA = 4;                     // cançons d'una llista que s'ensenyen abans d'afegir-la
+        let fetes = [], cercaTimer = null, cercaNum = 0, cercada = '';
+        const comptaCerca = () => { fetes = [...fetes.filter(q => Date.now() - q < FINESTRA), Date.now()]; };
+        const quantFalta = () => {
+            const vives = fetes.filter(q => Date.now() - q < FINESTRA);
+            return vives.length < TOPALL ? 0 : vives[vives.length - TOPALL] + FINESTRA - Date.now();
+        };
+        const cercant = () => Boolean(state.searching || cercaTimer || (state.enllac && state.enllac.carrega));
+        const aturaPausa = () => { clearTimeout(cercaTimer); cercaTimer = null; };
+
+        function netejaCerca() {
+            aturaPausa();
+            clearSearchPolls();
+            cercaNum++;
+            cercada = '';
+            Object.assign(state, { searchQuery: '', searchToken: null, searchGroups: [], totalRaw: 0, searching: false, enllac: null });
+        }
+
+        /** Cada lletra que s'escriu, o el que s'enganxa. `ja`: s'ha premut Retorn. */
+        function escriu(valor, ja = false) {
+            aturaPausa();
+            const q = valor.trim(), enllac = llegeixEnllac(valor);
+            if (!q) { netejaCerca(); return render(); }
+            state.searchQuery = valor;
+            if (enllac) return obreEnllac(enllac, ja);
+            if (/^(https?:|spotify:|www\.)/i.test(q)) {
+                netejaCerca();
+                Object.assign(state, { searchQuery: valor, enllac: { error: 'enllacNo' } });
+                return render();
+            }
+            state.enllac = null;
+            if (ja) return runSearch(q);
+            if (q.length > 2 && q !== cercada) cercaTimer = setTimeout(() => { cercaTimer = null; runSearch(q); }, Math.max(PAUSA, quantFalta()));
+            render();
+        }
+
+        async function obreEnllac({ tipus, url }, ja = false) {
+            const hiEra = state.enllac;
+            if (hiEra && hiEra.url === url && !(ja && hiEra.error)) {
+                if (ja && hiEra.dades && tipus !== 'track') return afegeixLlista(hiEra.dades);
+                return render();
+            }
+            const text = state.searchQuery;
+            netejaCerca();
+            const e = { tipus, url, carrega: true, dades: null, error: '' };
+            Object.assign(state, { searchQuery: text, enllac: e });
+            render();
+            try {
+                if (tipus === 'track') {
+                    // Els motors només llegeixen llistes; el nom d'una cançó, Spotify el dona a tothom
+                    const r = await fetch('https://open.spotify.com/oembed?url=' + encodeURIComponent(url));
+                    const d = r.ok ? await r.json() : null;
+                    if (!d || !d.title) throw new Error();
+                    e.dades = { name: String(d.title), cover: /^https:/.test(d.thumbnail_url || '') ? d.thumbnail_url : '' };
+                } else e.dades = await api('/api/spotify/parse', { method: 'POST', body: { url } });
+            } catch (err) {
+                e.error = tipus === 'track' ? 'enllacCancoNo' : (err.message || String(err));
+            }
+            e.carrega = false;
+            if (state.enllac !== e) return;   // mentrestant s'ha escrit una altra cosa
+            if (tipus === 'track' && e.dades) return runSearch(e.dades.name, true);
+            render();
+        }
+
+        /** `deEnllac`: el quadre conserva l'enllaç i no el nom que se n'ha llegit. */
+        async function runSearch(rawQuery, deEnllac = false) {
             const q = String(rawQuery || '').trim();
             if (!q) return;
-            if (isSpotifyInput(q)) {
-                await importSpotify(q);
-                return;
-            }
+            aturaPausa();
             clearSearchPolls();
-            state.searchQuery = q;
-            state.searchGroups = [];
-            state.totalRaw = 0;
+            if (!deEnllac) {
+                state.enllac = null;
+                if (state.searchQuery.trim() !== q) state.searchQuery = q;   // si és el que s'escriu, ni un espai
+            }
+            const meva = ++cercaNum;
+            cercada = q;
             state.searching = true;
             state.subTab = 'search';
+            render();
+            comptaCerca();
             try {
                 const res = await api('/api/search', { method: 'POST', body: { query: q } });
-                state.searchToken = res.token;
-                const myToken = res.token;
-                render();
-                const schedule = [800, 2000, 3800, 6500];
+                if (meva !== cercaNum) return;
+                const myToken = state.searchToken = res.token;
+                const schedule = [500, 1200, 2200, 3800, 6500];
                 schedule.forEach((ms, i) => {
                     const tm = setTimeout(async () => {
                         if (state.searchToken !== myToken) return;
+                        if (i === schedule.length - 1) state.searching = false;
                         await loadSearchResults();
-                        if (i === schedule.length - 1 && state.searchToken === myToken) {
-                            state.searching = false;
-                            render();
-                        }
+                        render();
                     }, ms);
                     searchPollTimers.push(tm);
                 });
             } catch (e) {
+                if (meva !== cercaNum) return;
                 state.searching = false;
                 notify(e.message);
                 render();
@@ -1676,42 +1757,22 @@
 
         // ---------- Spotify Playlist Queue Engine ----------
 
-        async function importSpotify(url) {
-            state.playlistLoading = true;
-            state.playlistError = '';
-            state.subTab = 'search';
-            render();
-            try {
-                const data = await api('/api/spotify/parse', { method: 'POST', body: { url } });
-                const newPl = {
-                    id: 'pl-' + Date.now(),
-                    name: data.name || 'Spotify Playlist',
-                    cover: data.cover || '',
-                    type: data.type || 'playlist',
-                    expanded: true,
-                    tracks: (data.tracks || []).map(tr => ({
-                        ...tr,
-                        status: 'pending',
-                        dlId: null,
-                        trackUuid: null,
-                        progress: 0,
-                        speed: 0,
-                        badge: '',
-                    })),
-                };
-                for (const p of state.playlists) p.expanded = false;
-                state.playlists.unshift(newPl);
-                state.playlist = newPl;
-                syncPlaylistWithLibrary();
-                savePlaylistLocal();
-                const camp = container && container.querySelector('#trk-sp-url');
-                if (camp) camp.value = '';
-                state.subTab = 'library'; // allà hi ha els botons; el progrés, a Descàrregues
-            } catch (e) {
-                state.playlistError = e.message || String(e);
-            } finally {
-                state.playlistLoading = false;
-            }
+        function afegeixLlista(data) {
+            const newPl = {
+                id: 'pl-' + Date.now(),
+                name: data.name || 'Spotify Playlist',
+                cover: data.cover || '',
+                type: data.type || 'playlist',
+                expanded: true,
+                tracks: (data.tracks || []).map(tr => ({ ...tr, status: 'pending', dlId: null, trackUuid: null, progress: 0, speed: 0, badge: '' })),
+            };
+            for (const p of state.playlists) p.expanded = false;
+            state.playlists.unshift(newPl);
+            state.playlist = newPl;
+            syncPlaylistWithLibrary();
+            savePlaylistLocal();
+            netejaCerca();
+            state.subTab = 'library'; // allà hi ha els botons; el progrés, a Descàrregues
             render();
         }
 
@@ -2070,7 +2131,12 @@
             }
         }
 
-        const demanades = new Set(); // llistes on ja s'ha premut: el botó hi sobra, si no es cancel·la
+        const demanades = new Set(); // llistes on s'ha premut descarregar
+        /** El botó només hi sobra mentre baixa: en acabar, si en falta alguna, torna. */
+        const baixantLlista = pl => {
+            if (!llistaEnMarxa(pl)) demanades.delete(pl.id);
+            return demanades.has(pl.id);
+        };
 
         async function downloadEntirePlaylist() {
             const pl = state.playlist;
@@ -2368,6 +2434,8 @@
         const ICO_SEARCH = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
         // Un prestatge de discos, amb la nota
         const ICO_LIB = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16M8.5 4v16"/><path d="M14.5 17.5V6l6-1.6v11.2"/><circle cx="12.7" cy="17.6" r="1.9"/><circle cx="18.7" cy="15.8" r="1.9"/></svg>';
+        const ICO_NOTA = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2.2v12"/><circle cx="6.6" cy="18" r="2.4"/><circle cx="16.6" cy="15.8" r="2.4"/></svg>';
+        const ICO_CADENA = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3.3-3.3a4 4 0 0 0-5.7-5.7L12 6.3M14 10a4 4 0 0 0-5.7 0L5 13.3A4 4 0 0 0 10.7 19L12 17.7"/></svg>';
         const ICO_HEART = '<svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/></svg>';
 
         function renderSubNav(t) {
@@ -2480,29 +2548,34 @@
                 esc(label) + '</button>';
 
             const isAllFmt = state.filters.format === 'all' && !state.filters.minBitrate && !state.filters.maxBitrate;
+            const buit = !state.searchQuery && !state.searchGroups.length;
             let html = renderShareBanner(t) +
-                '<form id="trk-search-form" class="flex items-center gap-2 mb-2.5">' +
-                '<div class="relative flex-1 min-w-0 flex items-center rounded-2xl bg-white/[0.13] border-2 border-[#ffd600]/60 shadow-[0_6px_24px_rgba(0,0,0,0.35),0_0_18px_rgba(255,214,0,0.16)] focus-within:border-[#ffd600] focus-within:bg-white/[0.17] focus-within:shadow-[0_0_26px_rgba(255,214,0,0.32)] transition-all">' +
-                '<span class="pl-3.5 text-[#ffd600] shrink-0">' + ICO_SEARCH_NAV + '</span>' +
-                '<input id="trk-q" type="text" value="' + esc(state.searchQuery) + '" placeholder="' + esc(t.searchPh) + '" class="w-full bg-transparent pl-2.5 pr-8 py-2.5 text-[15px] font-medium text-white placeholder-white/70 focus:outline-none">' +
-                (state.searchQuery ? '<button type="button" id="trk-q-clear" class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 btn-led led-xs" aria-label="Clear">×</button>' : '') +
-                '</div>' +
-                '<button type="submit" ' + (state.searching ? 'disabled' : '') + ' title="' + esc(t.searchBtn) + '" aria-label="' + esc(t.searchBtn) + '" class="w-11 h-11 btn-led led-or encen">' + (state.searching ? ICO_SPIN : ICO_SEARCH) + '</button>' +
-                '</form>' + renderImport(t) +
+                (buit ? '<h2 data-fila="cerca-titol" class="prisma-text text-center text-2xl font-black tracking-tight mt-5 mb-5">' + esc(t.cercaTitol) + '</h2>' : '') +
+                '<form id="trk-search-form" data-fila="cerca" class="prisma' + (cercant() ? ' cercant' : '') + '">' +
+                '<span class="prisma-aura"></span><span class="prisma-aura dos"></span><span class="prisma-llum"></span>' +
+                '<div class="prisma-cos">' +
+                '<span class="pl-4 text-white shrink-0">' + (cercant() ? ICO_SPIN : ICO_SEARCH) + '</span>' +
+                '<input id="trk-q" type="search" value="' + esc(state.searchQuery) + '" placeholder="' + esc(t.searchPh) + '" aria-label="' + esc(t.searchPh) + '" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" class="flex-1 min-w-0 bg-transparent ml-3 mr-3 py-3.5 text-base font-semibold text-white placeholder-white/60 focus:outline-none">' +
+                (state.searchQuery ? '<button type="button" id="trk-q-clear" class="mr-3 btn-led led-m" aria-label="×">×</button>' : '') +
+                '</div></form>' + renderEnllac(t);
+            if (buit) {
+                const pista = (ico, text, to) => '<label for="trk-q" class="pista" style="--h:' + to + '">' + ico + '<span>' + esc(text) + '</span></label>';
+                return html + '<div data-fila="cerca-pistes">' + ones('') + '<div class="flex flex-col gap-2 max-w-xs mx-auto">' +
+                    pista(ICO_NOTA, t.cercaCanco, 48) + pista(ICO_CADENA, t.cercaEnllac, 190) + pista(ICO_LIB, t.cercaLlista, 285) + '</div></div>';
+            }
+            if (state.enllac && state.enllac.tipus !== 'track') return html;
+            if (state.enllac && (state.enllac.error || state.enllac.carrega)) return html;
+            if (cercant() && !state.searchGroups.length) return html + '<div data-fila="cerca-ones" role="status" class="text-center text-xs font-semibold text-white/80">' + ones('corre') + esc(t.searching) + '</div>';
+            html +=
                 '<div class="flex items-center gap-1.5 mb-0.5 overflow-x-auto px-2 -mx-2 py-2 -mt-2">' +
                 filterBtn(t.all, isAllFmt, 'data-trk-fmt="all"') +
                 filterBtn(t.lossless, state.filters.format === 'lossless', 'data-trk-fmt="lossless"') +
                 filterBtn('320k', state.filters.minBitrate >= 320, 'data-trk-fmt="320"') +
                 filterBtn('128k', state.filters.maxBitrate > 0, 'data-trk-fmt="128"') +
                 filterBtn(t.freeSlot, state.filters.freeSlotOnly, 'data-trk-slot="1"') +
-                (state.searchQuery ? '<button type="button" data-trk-wish-add="' + esc(state.searchQuery) + '" title="' + esc(t.addWish) + '" aria-label="' + esc(t.addWish) + '" class="ml-auto btn-led led-m led-rosa">' + ICO_HEART + '</button>' : '') +
+                (!state.enllac ? '<button type="button" data-trk-wish-add="' + esc(state.searchQuery) + '" title="' + esc(t.addWish) + '" aria-label="' + esc(t.addWish) + '" class="ml-auto btn-led led-m led-rosa">' + ICO_HEART + '</button>' : '') +
                 '</div>';
 
-            if (state.searching) {
-                html += '<div class="flex items-center gap-2 text-[11px] text-[#ffd600]/90 mb-2 px-1">' +
-                    '<span class="w-2 h-2 rounded-full bg-[#ffd600] animate-ping shrink-0"></span>' +
-                    '<span>' + esc(t.searching) + (state.searchGroups.length ? ' · ' + state.searchGroups.length : '') + '</span></div>';
-            }
 
             if (state.searchGroups.length === 0) {
                 const hasFilter = !isAllFmt || state.filters.freeSlotOnly;
@@ -2519,6 +2592,7 @@
             }
 
             html += '<div class="flex flex-col gap-2">';
+            let n = 0;
             for (const g of state.searchGroups) {
                 const b = g.best;
                 const badge = formatBadge(b);
@@ -2535,7 +2609,7 @@
 
                 // El títol, sencer i a tot l'ample; els botons, al costat de les dades
                 const toca = 'data-trk-play-grab="' + esc(g.key) + '"';
-                html += '<div class="rounded-lg px-2.5 py-1.5 leading-tight transition-colors border ' +
+                html += '<div data-fila="' + esc(g.key) + '" style="--h:' + (n++ * 23) % 360 + '" class="fila-cerca rounded-lg pl-3.5 pr-2.5 py-1.5 leading-tight transition-colors border ' +
                     (isActivePlay ? 'bg-[#ffd600]/10 border-[#ffd600]/50' : 'bg-white/[0.04] border-white/10 hover:border-white/25') + '">' +
                     '<div ' + toca + ' class="cursor-pointer text-[13px] font-semibold text-white break-words">' +
                     (isPlayingRow ? '<span class="text-[#ffd600] text-xs">♪</span> ' : '') + esc(g.title) + '</div>' +
@@ -2668,7 +2742,7 @@
                 '<div class="text-[11px] text-white/50 truncate">' + esc(t.libOf.replace('{n}', items.length).replace('{total}', pl.tracks.length)) + '</div>' +
                 '</div></button>' +
                 '<div class="flex items-center justify-center gap-4">' + botonsLlista(pl, t) +
-                (pl.tracks.every(esDesada) || demanades.has(pl.id) ? '' : boto({ led: 'blau', ico: 'baixa', titol: t.spDownloadAll, dades: { 'trk-pl-all': pl.id } })) +
+                (pl.tracks.every(esDesada) || baixantLlista(pl) ? '' : boto({ led: 'blau', ico: 'baixa', titol: t.spDownloadAll, dades: { 'trk-pl-all': pl.id } })) +
                 cor({ 'trk-pl-fav': pl.id }, Boolean(pl.fav), t, '') +
                 confirma('llista:' + pl.id, { 'trk-lib-del-list': pl.id }, { titol: t.libDelList, segur: items.length ? t.sure : t.sureList }) +
                 '</div></div>';
@@ -2878,13 +2952,25 @@
                 '</div>') + '</form>';
         }
 
-        /** El quadre per enganxar una llista de Spotify, sota el cercador. */
-        function renderImport(t) {
-            return '<form id="trk-sp-form" class="flex gap-2 mb-2.5">' +
-                '<input id="trk-sp-url" type="text" placeholder="https://open.spotify.com/playlist/..." class="flex-1 min-w-0 bg-white/[0.11] border-2 border-emerald-400/50 rounded-xl px-3.5 py-2 text-sm text-white placeholder-white/60 focus:outline-none focus:border-emerald-400 shadow-sm">' +
-                '<button type="submit" ' + (state.playlistLoading ? 'disabled' : '') + ' class="h-auto btn-led led-text led-verd encen">' +
-                (state.playlistLoading ? ICO_SPIN : esc(t.spImport)) + '</button></form>' +
-                (state.playlistError ? '<div class="rounded-xl bg-rose-500/15 border border-rose-500/40 p-3 mb-2.5 text-xs text-rose-200">' + esc(state.playlistError) + '</div>' : '');
+        const ONES = Array.from({ length: 32 }, (_, i) => '<i style="--i:' + i + '"></i>').join('');
+        const ones = classe => '<div class="ones ' + classe + '" aria-hidden="true">' + ONES + '</div>';
+
+        /** El que hi ha darrere d'un enllaç de Spotify: es toca i s'afegeix, o se'n busca la cançó. */
+        function renderEnllac(t) {
+            const e = state.enllac;
+            if (!e) return '';
+            if (e.error) return '<div data-fila="enllac" class="rounded-xl bg-rose-500/15 border border-rose-500/40 p-3 mb-3 text-xs text-rose-100" role="alert">' + esc(t[e.error] || e.error) + '</div>';
+            if (e.carrega) return '<div data-fila="enllac" class="text-center text-xs font-semibold text-white/80 mb-3" role="status">' + ones('corre') + esc(t.enllacLlegint) + '</div>';
+            const d = e.dades, cancons = d.tracks || [], llista = e.tipus !== 'track';
+            const cap = '<div class="flex items-center gap-3">' +
+                (d.cover ? '<img src="' + esc(d.cover) + '" alt="" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-black/40 shadow-lg">' : '') +
+                '<div class="min-w-0"><div class="text-base font-extrabold leading-tight text-white break-words">' + esc(d.name) + '</div>' +
+                '<div class="text-xs text-white/70 mt-0.5">' + esc(llista ? t.enllacN.replace('{n}', cancons.length) : t.enllacCanco) + '</div></div></div>';
+            if (!llista) return '<div data-fila="enllac" class="targeta-enllac mb-3">' + cap + '</div>';
+            return '<div data-fila="enllac" data-trk-enllac-afegeix="1" class="targeta-enllac mb-3 cursor-pointer">' + cap +
+                '<ol class="mt-2.5 text-xs text-white/80 leading-relaxed">' + cancons.slice(0, MOSTRA).map(x => '<li class="truncate">' + esc(x.title) + (x.artist ? ' <span class="text-white/50">· ' + esc(x.artist) + '</span>' : '') + '</li>').join('') +
+                (cancons.length > MOSTRA ? '<li class="text-white/50">' + esc(t.enllacMes.replace('{n}', cancons.length - MOSTRA)) + '</li>' : '') + '</ol>' +
+                '<button type="button" class="mt-3 w-full h-11 btn-led led-text led-verd encen">' + esc(t.enllacAfegeix) + '</button></div>';
         }
 
         /**
@@ -3050,13 +3136,10 @@
 
             const qClear = container.querySelector('#trk-q-clear');
             if (qClear) qClear.onclick = () => {
-                state.searchQuery = '';
-                state.searchToken = null;
-                state.searchGroups = [];
-                state.totalRaw = 0;
-                state.searching = false;
-                clearSearchPolls();
+                netejaCerca();
                 render();
+                const camp = container.querySelector('#trk-q');
+                if (camp && camp.focus) camp.focus();
             };
             const libFilter = container.querySelector('#trk-lib-filter');
             if (libFilter) libFilter.oninput = ev => {
@@ -3068,20 +3151,17 @@
             };
             const libClear = container.querySelector('#trk-lib-clear');
             if (libClear) libClear.onclick = () => { state.libFilter = ''; render(); };
+            const camp = container.querySelector('#trk-q');
+            if (camp) camp.oninput = ev => escriu(ev.target.value);
             const sf = container.querySelector('#trk-search-form');
-            if (sf) sf.onsubmit = async ev => {
+            if (sf) sf.onsubmit = ev => {
                 ev.preventDefault();
-                const q = container.querySelector('#trk-q').value.trim();
-                if (!q) return;
-                await runSearch(q);
+                if (camp.blur) camp.blur();   // amaga el teclat: es veuen els resultats
+                return escriu(camp.value, true);
             };
-
-            const spf = container.querySelector('#trk-sp-form');
-            if (spf) spf.onsubmit = async ev => {
-                ev.preventDefault();
-                const u = container.querySelector('#trk-sp-url').value.trim();
-                if (u) await importSpotify(u);
-            };
+            container.querySelectorAll('[data-trk-enllac-afegeix]').forEach(el => {
+                el.onclick = () => { if (state.enllac && state.enllac.dades) afegeixLlista(state.enllac.dades); };
+            });
             container.querySelectorAll('[data-trk-pl-toggle]').forEach(btn => {
                 btn.onclick = () => {
                     const pl = state.playlists.find(p => p.id === btn.dataset.trkPlToggle);
@@ -3511,7 +3591,7 @@
         validateAuthForm,
         friendlyAuthError,
         suggestUsername,
-        isSpotifyInput,
+        llegeixEnllac,
         buildQueueOrder,
         streamStartThreshold,
         findLibraryMatchForFile,

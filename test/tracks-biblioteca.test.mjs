@@ -20,10 +20,12 @@ function pantalla() {
     const cercador = { focus() {}, setSelectionRange() {} };
     const quadre = { value: '' }, formulari = {};
     const p = {
+        /** Escriu (o enganxa) al quadre únic de Spoty. */
+        async escriu(value) { quadre.value = value; quadre.oninput({ target: quadre }); await espera(); },
+        async retorn() { await formulari.onsubmit({ preventDefault() {} }); await espera(); },
         async importa(url) {
-            quadre.value = url;
-            await formulari.onsubmit({ preventDefault() {} });
-            await espera();
+            await p.escriu(url);
+            if (p._html.includes('data-trk-enllac-afegeix')) await p.prem('data-trk-enllac-afegeix', '1');
         },
         cerca: value => cercador.oninput({ target: { value, selectionStart: value.length } }),
         _html: '',
@@ -31,7 +33,7 @@ function pantalla() {
         get innerHTML() { return p._html; },
         set innerHTML(v) { p._html = v; botons = new Map(); },
         // Només el cercador de la Biblioteca: la resta de camps no fan falta aquí
-        querySelector: sel => (p._html.includes('id="trk-sp-form"') && { '#trk-sp-form': formulari, '#trk-sp-url': quadre }[sel]) || (sel === '#trk-lib-filter' && p._html.includes('id="trk-lib-filter"') ? cercador : null),
+        querySelector: sel => (p._html.includes('id="trk-search-form"') && { '#trk-search-form': formulari, '#trk-q': quadre }[sel]) || (sel === '#trk-lib-filter' && p._html.includes('id="trk-lib-filter"') ? cercador : null),
         querySelectorAll(sel) {
             const attr = /^\[(data-[a-z-]+)\]$/.exec(sel)?.[1];
             if (!attr) return [];
@@ -347,18 +349,16 @@ test('amb connexió, el play de la Biblioteca també busca les que falten', asyn
     assert.ok(cerques > 0);
 });
 
-test('ja no hi ha pestanya Llistes: s\'importa sota el cercador i les cançons surten a Descàrregues', async () => {
+test('ja no hi ha pestanya Llistes: s\'importa al mateix cercador i les cançons surten a Descàrregues', async () => {
     const { p, motor } = await obre({ cancons: [] });
     assert.ok(!p.te('data-trk-tab', 'spotify'));
     await p.prem('data-trk-tab', 'search');
-    const html = p.innerHTML;
-    assert.ok(html.indexOf('id="trk-search-form"') < html.indexOf('id="trk-sp-form"'), 'sota el quadre de cerca');
+    assert.equal([...p.innerHTML.matchAll(/<input /g)].length, 1, 'un sol quadre');
     motor.spotifyParse = async () => ({ name: 'Estiu al Port', tracks: LLISTES[0].tracks });
     await p.importa('https://open.spotify.com/playlist/37i9dQZF1DX0000000000x');
     assert.ok(p.innerHTML.includes('Estiu al Port') && p.innerHTML.includes(' data-trk-lib-order="'), 'a la Biblioteca, amb els botons');
     await p.prem('data-trk-tab', 'transfers');
     assert.ok(p.te('data-trk-sp-play', p.innerHTML.match(/data-trk-sp-play="([^"]+:0)"/)?.[1]), 'és a Descàrregues, amb les cançons');
-    assert.ok(!p.innerHTML.includes('id="trk-sp-form"'));
 });
 
 test('si la importació falla, l\'error surt al mateix lloc', async () => {
@@ -366,7 +366,7 @@ test('si la importació falla, l\'error surt al mateix lloc', async () => {
     await p.prem('data-trk-tab', 'search');
     motor.spotifyParse = async () => { throw new Error('llista privada'); };
     await p.importa('https://open.spotify.com/playlist/37i9dQZF1DX0000000000x');
-    assert.ok(p.innerHTML.includes('llista privada') && p.innerHTML.includes('id="trk-sp-form"'));
+    assert.ok(p.innerHTML.includes('llista privada') && p.innerHTML.includes('id="trk-q"'));
 });
 
 test('una cançó que falla a mig baixar no es torna a engegar fins que és sencera (abans, parpelleig)', async () => {
@@ -670,6 +670,17 @@ test('el botó de descarregar desapareix en prémer-lo, només en aquella llista
     assert.ok(p.te('data-trk-pl-all', 'pl1'));
 });
 
+test('si en acabar encara en falta alguna, el botó de descarregar torna a sortir', async () => {
+    const { p, motor } = await obre({ cancons: CANCONS, llistes: LLISTES });
+    let falla;
+    motor.search = () => new Promise((_, no) => { falla = no; });
+    p.prem('data-trk-pl-all', 'pl1');
+    await espera();
+    assert.ok(!p.te('data-trk-pl-all', 'pl1'), 'mentre la busca, no hi és');
+    for (let i = 0; i < 60 && !p.te('data-trk-pl-all', 'pl1'); i++) { if (falla) falla(new Error('no hi és')); await new Promise(r => setTimeout(r, 100)); }
+    assert.ok(p.te('data-trk-pl-all', 'pl1'), '2 de 3: es pot tornar a provar');
+});
+
 // ---------- Preferides de Spoty: cançons i llistes ----------
 const PREF = { stationuuid: 'trk-b', name: 'Banda Blava - Nit Clara' };
 const files = p => [...p._html.matchAll(/<div data-trk-lib-play="([^"]*)"/g)].map(m => m[1]);
@@ -746,4 +757,88 @@ test('a la Biblioteca, cada cançó té el cor entre el play i la paperera', asy
     assert.match(p._html, /data-trk-fav="b" aria-pressed="true"/);
     await p.prem('data-trk-tab', 'favs');
     assert.deepEqual(files(p), ['b']);
+});
+
+// ---------- Un sol quadre: cançó, enllaç de cançó o enllaç de llista ----------
+const LLISTA_SP = 'https://open.spotify.com/intl-es/playlist/37i9dQZF1DX0000000000x?si=abc';
+const CANCO_SP = 'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT?si=x';
+const pausa = ms => new Promise(r => setTimeout(r, ms));
+const trobat = (key, title) => ({ key, title, peerCount: 1, peers: [], best: { username: 'veina', filename: title + '.mp3', size: 5e6, bitrate: 320, slotFree: true } });
+const obreCerca = async () => {
+    const x = await obre({ cancons: CANCONS });
+    x.cerques = [];
+    x.motor.search = async ({ query }) => { x.cerques.push(query); return { token: x.cerques.length }; };
+    x.motor.searchResults = async () => ({ groups: [trobat('g1', 'Trobada')], totalRaw: 1 });
+    await x.p.prem('data-trk-tab', 'search');
+    return x;
+};
+
+test('escrivint, busca sola quan es fa una pausa: una cerca, no una per lletra', async () => {
+    const { p, cerques } = await obreCerca();
+    for (const v of ['ba', 'banda', 'banda ', 'banda blava ']) await p.escriu(v);
+    assert.deepEqual(cerques, []);
+    assert.ok(p._html.includes('value="banda blava "'), 'el que s\'escriu no es toca');
+    await pausa(1300);
+    assert.deepEqual(cerques, ['banda blava']);
+    assert.ok(p._html.includes('Trobada') && p._html.includes('value="banda blava "'));
+    await p.escriu('');
+    assert.ok(!p._html.includes('Trobada'));
+});
+
+test('amb Retorn busca de seguida, i no es repeteix en acabar la pausa', async () => {
+    const { p, cerques } = await obreCerca();
+    await p.escriu('nit clara');
+    await p.retorn();
+    assert.deepEqual(cerques, ['nit clara']);
+    await pausa(750);
+    assert.equal(cerques.length, 1);
+});
+
+test('escriure sense parar no fa que Soulseek ens bloquegi: hi ha un topall de cerques', async () => {
+    const { p, cerques } = await obreCerca();
+    for (let i = 0; i < 28; i++) { await p.escriu('tema ' + i); await p.retorn(); }
+    await p.escriu('una altra cosa');
+    await pausa(750);
+    assert.equal(cerques.length, 28, 's\'espera');
+    await p.retorn();
+    assert.equal(cerques.at(-1), 'una altra cosa', 'però si es demana, es fa');
+});
+
+test('un enllaç de llista ensenya què hi ha, i només s\'afegeix si es tria', async () => {
+    const { p, motor, cerques } = await obreCerca();
+    let url = '';
+    motor.spotifyParse = async x => { url = x.url; return { name: 'Estiu al Port', cover: '', tracks: LLISTES[0].tracks }; };
+    await p.escriu('Mira: ' + LLISTA_SP);
+    assert.equal(url, 'https://open.spotify.com/playlist/37i9dQZF1DX0000000000x');
+    assert.ok(p._html.includes('Estiu al Port') && p._html.includes('Mar Endins') && !desat.get('radioTracksPlaylist')?.includes('Estiu'));
+    await p.prem('data-trk-enllac-afegeix', '1');
+    assert.ok(desat.get('radioTracksPlaylist').includes('Estiu al Port') && p._html.includes(' data-trk-lib-order="'));
+    await p.prem('data-trk-tab', 'search');
+    assert.ok(p._html.includes('id="trk-q" type="search" value=""'), 'el quadre queda net');
+    assert.deepEqual(cerques, []);
+});
+
+test('un enllaç de cançó en llegeix el nom i la busca', async () => {
+    const { p, cerques } = await obreCerca();
+    const abans = globalThis.fetch;
+    let demanat = '';
+    globalThis.fetch = async u => { demanat = String(u); return { ok: true, json: async () => ({ title: 'Nit <Clara>', thumbnail_url: 'https://i.example/x' }) }; };
+    try {
+        await p.escriu(CANCO_SP);
+        assert.equal(demanat, 'https://open.spotify.com/oembed?url=' + encodeURIComponent('https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT'));
+        assert.deepEqual(cerques, ['Nit <Clara>']);
+        await pausa(600);
+        assert.ok(p._html.includes('Trobada') && p._html.includes('Nit &lt;Clara&gt;') && !p._html.includes('<Clara>'));
+        globalThis.fetch = async () => { throw new TypeError('sense xarxa'); };
+        await p.escriu(CANCO_SP.replace('4cOd', '5cOd'));
+        assert.ok(p._html.includes(Tracks.esc(t.enllacCancoNo)));
+    } finally { globalThis.fetch = abans; }
+});
+
+test('un enllaç d\'una altra cosa no es busca: es diu', async () => {
+    const { p, cerques } = await obreCerca();
+    await p.escriu('https://open.spotify.com/artist/0gxyHStUsqpMadRV0Di1Qt');
+    await pausa(750);
+    assert.deepEqual(cerques, []);
+    assert.ok(p._html.includes(Tracks.esc(t.enllacNo)));
 });

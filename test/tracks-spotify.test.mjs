@@ -54,8 +54,8 @@ test('parseSpotifyEmbedHtml extracts name, cover, and clean track queries', () =
 });
 
 test('tracks.js Spotify detection and queue order helpers work cleanly', () => {
-    assert.equal(Tracks.isSpotifyInput('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'), true);
-    assert.equal(Tracks.isSpotifyInput('milk ink'), false);
+    assert.deepEqual(Tracks.llegeixEnllac('spotify:album:37i9dQZF1DXcBWIGoYBM5M'), { tipus: 'album', url: 'https://open.spotify.com/album/37i9dQZF1DXcBWIGoYBM5M' });
+    assert.equal(Tracks.llegeixEnllac('milk ink'), null);
     assert.deepEqual(Tracks.buildQueueOrder(4, false), [0, 1, 2, 3]);
     const shuffled = Tracks.buildQueueOrder(5, true, () => 0.1);
     assert.equal(shuffled.length, 5);
