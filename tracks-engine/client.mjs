@@ -1066,6 +1066,7 @@ export class TracksEngine extends EventEmitter {
     }
 
     _closeDownloadHandles(dl) {
+        if (dl._queueTimer) { clearTimeout(dl._queueTimer); dl._queueTimer = null; }
         if (dl._sock) { try { dl._sock.destroy(); } catch {} dl._sock = null; }
         if (dl._stream) { try { dl._stream.end(); } catch {} dl._stream = null; }
     }
@@ -1073,6 +1074,17 @@ export class TracksEngine extends EventEmitter {
     async _kickDownload(dl) {
         if (dl.state === 'cancelled' || dl.state === 'completed') return;
         this._setDownloadState(dl, 'connecting', { reason: '' });
+        const startToken = dl.transferToken;
+        // Watchdog: if a peer never starts sending bytes within 14s (stuck queued/connecting at 0%), auto-fallback!
+        if (dl._queueTimer) clearTimeout(dl._queueTimer);
+        dl._queueTimer = setTimeout(() => {
+            if (dl.state === 'cancelled' || dl.state === 'completed' || dl.state === 'failed') return;
+            if (dl.transferToken !== startToken && dl.downloaded > 0) return;
+            if ((dl.state === 'connecting' || dl.state === 'queued') && dl.downloaded === 0) {
+                this._handleDownloadFailure(dl, 'Peer stalled at 0% (timeout)');
+            }
+        }, 14_000);
+        if (dl._queueTimer.unref) dl._queueTimer.unref();
         try {
             const sock = await this.ensurePeerConnection(dl.username);
             if (dl.state === 'cancelled') return;

@@ -462,7 +462,63 @@
         let autoLoginTried = false;
         let pollSearchTimer = null;
         const pendingAutoPlay = new Set(); // download ids waiting for first playable chunk
+        const autoPlayTimers = new Map();  // download id -> stuck-at-0% watchdog timer
         const STREAM_START_BYTES = 131072; // 128 KB buffer before launching progressive <audio>
+
+        function clearAutoPlayTimer(id) {
+            const tm = autoPlayTimers.get(id);
+            if (tm) { clearTimeout(tm); autoPlayTimers.delete(id); }
+        }
+
+        function armAutoPlayWatchdog(dl) {
+            clearAutoPlayTimer(dl.id);
+            // If the current track is still stuck at 0% / <128KB after 8s, auto-switch to another peer or retry!
+            const tm = setTimeout(() => {
+                autoPlayTimers.delete(dl.id);
+                if (!pendingAutoPlay.has(dl.id)) return;
+                const latest = state.downloads.find(d => d.id === dl.id);
+                if (latest && (latest.downloaded || 0) >= STREAM_START_BYTES) {
+                    pendingAutoPlay.delete(dl.id);
+                    playItem(latest);
+                    return;
+                }
+                pendingAutoPlay.delete(dl.id);
+                // Force retry/fallback onto a fresh peer if we're in a playlist queue
+                if (state.queue.active && state.queue.currentDlId === dl.id && state.playlist) {
+                    const idx = state.queue.order[state.queue.cursor];
+                    const trk = state.playlist.tracks[idx];
+                    if (trk) {
+                        if (!trk.failedUsers) trk.failedUsers = new Set();
+                        if (latest && latest.username) trk.failedUsers.add(latest.username);
+                        else if (dl.username) trk.failedUsers.add(dl.username);
+                        api('/api/downloads/' + dl.id, { method: 'DELETE' }).catch(() => {});
+                        if ((trk.reSearches || 0) < 2) {
+                            trk.dlId = null;
+                            trk.reSearches = (trk.reSearches || 0) + 1;
+                            const runId = state.queue.runId;
+                            notify('⚡ ' + trk.title + ' (probando fuente más rápida…)');
+                            resolvePlaylistTrack(idx, runId, true).then(newDl => {
+                                if (runId !== state.queue.runId) return;
+                                if (newDl) {
+                                    state.queue.currentDlId = newDl.id;
+                                    trk.status = 'playing';
+                                    if (!newDl.state || newDl.state === 'completed' || (newDl.downloaded || 0) >= STREAM_START_BYTES) playItem(newDl);
+                                    else { pendingAutoPlay.add(newDl.id); armAutoPlayWatchdog(newDl); }
+                                    render();
+                                } else {
+                                    playQueueAt(state.queue.cursor + 1);
+                                }
+                            }).catch(() => playQueueAt(state.queue.cursor + 1));
+                            return;
+                        }
+                    }
+                    playQueueAt(state.queue.cursor + 1);
+                } else {
+                    notify('⚠ ' + (dl.title || 'Track') + ' (0% — prueba otra fuente)');
+                }
+            }, 8500);
+            autoPlayTimers.set(dl.id, tm);
+        }
 
         const lang = () => tr((getLang && getLang()) || 'ca');
         const notify = msg => { if (toast) toast(msg); };
@@ -479,11 +535,13 @@
             if (!dl || !pendingAutoPlay.has(dl.id)) return;
             if (dl.state === 'failed' || dl.state === 'cancelled') {
                 pendingAutoPlay.delete(dl.id);
+                clearAutoPlayTimer(dl.id);
                 notify('Error: ' + (dl.reason || dl.state));
                 return;
             }
             if (dl.state === 'completed' || (dl.downloaded || 0) >= STREAM_START_BYTES) {
                 pendingAutoPlay.delete(dl.id);
+                clearAutoPlayTimer(dl.id);
                 playItem(dl);
             }
         }
@@ -1026,6 +1084,7 @@
                     if (runId !== state.queue.runId && !state.bulkDownloading) return null;
                     const res = await api('/api/search/' + token + '?limit=12');
                     picked = pickFreshCandidate(res.groups, trk.failedUsers);
+                    // Wait at least 2 polls so fast free-slot peers arrive, then stop as soon as we have a free-slot peer
                     if (picked && picked.best && picked.best.slotFree && attempt >= 1) break;
                 }
                 if (!picked || !picked.best) {
@@ -1093,6 +1152,7 @@
                 playItem(dl);
             } else {
                 pendingAutoPlay.add(dl.id);
+                armAutoPlayWatchdog(dl);
                 notify('⏳ ' + trk.title + '…');
             }
             emitQueue();

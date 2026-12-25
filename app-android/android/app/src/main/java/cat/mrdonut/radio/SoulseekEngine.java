@@ -28,6 +28,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
@@ -92,6 +93,7 @@ final class SoulseekEngine {
         volatile int queuePlace;
         volatile String reason = "";
         volatile int transferToken;
+        volatile ScheduledFuture<?> queueWatchdog;
         final Set<String> triedKeys = ConcurrentHashMap.newKeySet();
         final List<SoulseekRanking.Candidate> fallbacks = new ArrayList<>();
         final long createdAt = System.currentTimeMillis();
@@ -1025,6 +1027,7 @@ final class SoulseekEngine {
         dl.updatedAt = System.currentTimeMillis();
         Socket s = dl.activeSocket;
         if (s != null) { try { s.close(); } catch (IOException ignored) {} }
+        if (dl.queueWatchdog != null) { dl.queueWatchdog.cancel(false); dl.queueWatchdog = null; }
         listener.onDownloadUpdated(dl);
     }
 
@@ -1042,6 +1045,16 @@ final class SoulseekEngine {
     private void kickDownload(DownloadEntry dl) {
         if ("cancelled".equals(dl.state) || "completed".equals(dl.state)) return;
         setDownloadState(dl, "connecting", "", 0);
+        // Watchdog: if a peer stays stuck at 0% (connecting/queued) for 14s, automatically fall back to another peer!
+        if (dl.queueWatchdog != null) dl.queueWatchdog.cancel(false);
+        final String startUser = dl.username;
+        final String startFile = dl.filename;
+        dl.queueWatchdog = scheduler.schedule(() -> {
+            if (!startUser.equals(dl.username) || !startFile.equals(dl.filename)) return;
+            if (("connecting".equals(dl.state) || "queued".equals(dl.state)) && dl.downloaded == 0) {
+                handleDownloadFailure(dl, "Peer stalled at 0% (timeout)");
+            }
+        }, 14, TimeUnit.SECONDS);
         ensurePeerSocket(dl.username).whenComplete((sock, err) -> {
             if (err != null) {
                 handleDownloadFailure(dl, err.getMessage());
