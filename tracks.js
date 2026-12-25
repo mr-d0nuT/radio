@@ -299,8 +299,9 @@
         }
 
         const state = {
-            subTab: 'search', // search | transfers | library | community | settings | browse
+            subTab: 'search', // search | spotify | transfers | library | community | settings | browse
             authMode: 'login', // login | signup
+            showAdvanced: false,
             status: 'disconnected',
             engineInfo: null,
             config: null,
@@ -916,11 +917,12 @@
         }
 
         function renderTransfers(t) {
-            if (state.downloads.length === 0 && state.uploads.length === 0) {
+            const activeDownloads = state.downloads.filter(d => d.state !== 'completed');
+            if (activeDownloads.length === 0 && state.uploads.length === 0) {
                 return '<p class="text-xs text-white/40 py-8 text-center">' + esc(t.noTransfers) + '</p>';
             }
             let html = '<div class="flex flex-col gap-2">';
-            for (const d of state.downloads) {
+            for (const d of activeDownloads) {
                 const pct = Math.round((d.progress || 0) * 100);
                 const stateLabel = t[d.state] || d.state;
                 const canStream = d.state === 'downloading' || d.state === 'completed';
@@ -1070,22 +1072,26 @@
                     : '') +
                 (cfg.downloadDir ? '<span class="text-[10px] text-white/40 ml-auto truncate max-w-[200px]" title="' + esc(cfg.downloadDir) + '">📁 ' + esc(cfg.downloadDir) + '</span>' : '') +
                 '</div></div>' +
-                (native ? '' : '<details class="rounded-xl bg-white/[0.03] border border-white/10 p-3 text-xs text-white/70"' + (!engineReachable && !boot ? ' open' : '') + '>' +
-                '<summary class="cursor-pointer font-semibold text-white/60 hover:text-white select-none">' + esc(t.advanced) + '</summary>' +
-                '<div class="mt-3 space-y-2.5">' +
-                '<label class="block text-[11px] text-white/50">' + esc(t.downloadDir) +
-                '<input id="trk-cfg-dldir" type="text" value="' + esc(cfg.downloadDir || '') + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"></label>' +
-                '<label class="block text-[11px] text-white/50">' + esc(t.sharedDirs) +
-                '<textarea id="trk-cfg-shares" rows="2" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-xs text-white">' + esc((cfg.sharedDirs || []).join('\n')) + '</textarea></label>' +
-                '<label class="flex items-center gap-2 text-xs text-white/75">' +
-                '<input id="trk-cfg-fallback" type="checkbox"' + (cfg.autoFallback !== false ? ' checked' : '') + '> ' + esc(t.autoFallback) + '</label>' +
-                '<button type="button" id="trk-btn-rescan" class="px-3 py-1.5 rounded-lg bg-white/10 text-white text-xs hover:bg-white/20">' + esc(t.rescan) + '</button>' +
-                '<div class="pt-2 border-t border-white/10 space-y-2">' +
-                '<label class="block text-[11px] text-white/50">' + esc(t.engineUrl) +
-                '<input id="trk-cfg-url" type="text" value="' + esc(conn.url) + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"></label>' +
-                '<label class="block text-[11px] text-white/50">' + esc(t.apiToken) +
-                '<input id="trk-cfg-token" type="password" value="' + esc(conn.token) + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"></label>' +
-                '</div></div></details>') + '</form>';
+                (native ? '' : '<div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 text-xs text-white/70">' +
+                '<button type="button" id="trk-adv-toggle" class="w-full flex items-center justify-between font-semibold text-white/70 hover:text-white select-none">' +
+                '<span>' + esc(t.advanced) + '</span><span>' + (state.showAdvanced || (!engineReachable && !boot) ? '▾' : '▸') + '</span></button>' +
+                (state.showAdvanced || (!engineReachable && !boot)
+                    ? '<div class="mt-3 space-y-2.5">' +
+                    '<label class="block text-[11px] text-white/50">' + esc(t.downloadDir) +
+                    '<input id="trk-cfg-dldir" type="text" value="' + esc(cfg.downloadDir || '') + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"></label>' +
+                    '<label class="block text-[11px] text-white/50">' + esc(t.sharedDirs) +
+                    '<textarea id="trk-cfg-shares" rows="2" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-xs text-white">' + esc((cfg.sharedDirs || []).join('\n')) + '</textarea></label>' +
+                    '<label class="flex items-center gap-2 text-xs text-white/75">' +
+                    '<input id="trk-cfg-fallback" type="checkbox"' + (cfg.autoFallback !== false ? ' checked' : '') + '> ' + esc(t.autoFallback) + '</label>' +
+                    '<button type="button" id="trk-btn-rescan" class="px-3 py-1.5 rounded-lg bg-white/10 text-white text-xs hover:bg-white/20">' + esc(t.rescan) + '</button>' +
+                    '<div class="pt-2 border-t border-white/10 space-y-2">' +
+                    '<label class="block text-[11px] text-white/50">' + esc(t.engineUrl) +
+                    '<input id="trk-cfg-url" type="text" value="' + esc(conn.url) + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"></label>' +
+                    '<label class="block text-[11px] text-white/50">' + esc(t.apiToken) +
+                    '<input id="trk-cfg-token" type="password" value="' + esc(conn.token) + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"></label>' +
+                    '</div></div>'
+                    : '') +
+                '</div>') + '</form>';
         }
 
         function renderSpotify(t) {
@@ -1148,7 +1154,7 @@
             else if (state.subTab === 'community') body = renderCommunity(t);
             else body = renderSettings(t);
 
-            container.innerHTML = '<div class="max-w-5xl mx-auto pb-8">' + renderSubNav(t) + body + '</div>';
+            container.innerHTML = '<div class="max-w-5xl mx-auto pb-14">' + renderSubNav(t) + body + '</div>';
             bindEvents();
         }
 
@@ -1347,6 +1353,12 @@
                     loadCommunity();
                 };
             });
+
+            const advToggle = container.querySelector('#trk-adv-toggle');
+            if (advToggle) advToggle.onclick = () => {
+                state.showAdvanced = !state.showAdvanced;
+                render();
+            };
 
             container.querySelectorAll('[data-trk-auth]').forEach(btn => {
                 btn.onclick = () => {
