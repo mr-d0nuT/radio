@@ -22,9 +22,21 @@ function setCors(res, req) {
     const origin = req.headers.origin || '*';
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Private-Network', 'true');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
     res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Accept-Ranges, Content-Length');
+}
+
+function isLoopbackRemote(req) {
+    const addr = String(req.socket?.remoteAddress || '');
+    return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+}
+
+function isTrustedLoopbackOrigin(origin) {
+    if (!origin) return false;
+    return origin === 'https://mr-d0nut.github.io'
+        || /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin);
 }
 
 function sendJson(res, status, data) {
@@ -208,7 +220,11 @@ export function createTracksServer({ engine, store, staticDir = null }) {
     const isAuthorized = (req, url) => {
         const expected = store.data.apiToken;
         if (!expected) return true;
-        return timingSafeEqualStr(extractToken(req, url), expected);
+        const provided = extractToken(req, url);
+        if (provided && timingSafeEqualStr(provided, expected)) return true;
+        // Seamless zero-token pairing on the local machine from the official Radio app origin
+        if (isLoopbackRemote(req) && isTrustedLoopbackOrigin(req.headers.origin)) return true;
+        return false;
     };
 
     const server = http.createServer(async (req, res) => {
@@ -223,6 +239,14 @@ export function createTracksServer({ engine, store, staticDir = null }) {
         // Public health probe
         if (pathname === '/health' && req.method === 'GET') {
             return sendJson(res, 200, { ok: true, service: 'tracks-engine', status: engine.status });
+        }
+
+        // Automatic loopback pairing for the official web app (no manual token copy-paste!)
+        if (pathname === '/api/bootstrap' && req.method === 'GET') {
+            if (isLoopbackRemote(req) && isTrustedLoopbackOrigin(req.headers.origin)) {
+                return sendJson(res, 200, { ok: true, token: store.data.apiToken });
+            }
+            return sendJson(res, 403, { error: 'Forbidden origin' });
         }
 
         // API routes require token auth

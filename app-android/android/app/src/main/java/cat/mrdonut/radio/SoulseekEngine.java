@@ -338,6 +338,7 @@ final class SoulseekEngine {
     private final ExecutorService serverWriter = Executors.newSingleThreadExecutor();
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
     private final AtomicInteger tokenGen = new AtomicInteger(10000);
+    private final AtomicInteger connectGen = new AtomicInteger(0);
 
     void runAsync(Runnable task) {
         pool.execute(task);
@@ -452,6 +453,7 @@ final class SoulseekEngine {
             return f;
         }
         disconnect();
+        final int myGen = connectGen.incrementAndGet();
         CompletableFuture<Void> future = new CompletableFuture<>();
         loginFuture = future;
         status = "connecting";
@@ -463,6 +465,10 @@ final class SoulseekEngine {
                 ensureListener();
                 Socket sock = new Socket();
                 sock.connect(new InetSocketAddress(config.serverHost, config.serverPort), 15_000);
+                if (myGen != connectGen.get()) {
+                    try { sock.close(); } catch (IOException ignored) {}
+                    return;
+                }
                 serverSocket = sock;
                 serverOut = sock.getOutputStream();
                 sendServer(SoulseekProtocol.encodeLogin(user, pass));

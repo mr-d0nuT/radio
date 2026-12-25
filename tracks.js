@@ -111,8 +111,15 @@
         return 'donut_' + w + num;
     }
 
+    function isEngineUnreachableError(msg) {
+        return /(load failed|failed to fetch|networkerror|econnrefused)/i.test(String(msg || ''));
+    }
+
     function friendlyAuthError(msg, isSignup, t) {
         const s = String(msg || '');
+        if (isEngineUnreachableError(s)) {
+            return t.errEngineOffline || s;
+        }
         if (/INVALIDPASS/i.test(s)) {
             return isSignup ? t.errUserTaken : t.errBadPass;
         }
@@ -151,6 +158,9 @@
             errPassMismatch: 'Les dues contrasenyes no coincideixen.',
             errUserTaken: 'Aquest usuari ja existeix (o la contrasenya no coincideix). Prova un altre nom.',
             errBadPass: 'Usuari o contrasenya incorrectes.',
+            errEngineOffline: 'Els navegadors web no poden obrir connexions P2P directes: a Android obre l\'app radio.apk; al Mac obre http://127.0.0.1:8765.',
+            openLocalBtn: 'Obrir al Mac (127.0.0.1:8765)',
+            downloadApkBtn: 'Baixar radio.apk (Android)',
             heroTitle: 'La teva música, sense anuncis ni límits',
             heroPerk1: 'Cerca qualsevol tema (FLAC / MP3)',
             heroPerk2: 'Enganxa playlists de Spotify',
@@ -212,6 +222,9 @@
             errPassMismatch: 'Las dos contraseñas no coinciden.',
             errUserTaken: 'Ese usuario ya existe (o la contraseña no coincide). Prueba otro nombre.',
             errBadPass: 'Usuario o contraseña incorrectos.',
+            errEngineOffline: 'Los navegadores web no pueden abrir conexiones P2P directas: en Android usa la app radio.apk; en Mac abre http://127.0.0.1:8765.',
+            openLocalBtn: 'Abrir en Mac (127.0.0.1:8765)',
+            downloadApkBtn: 'Descargar radio.apk (Android)',
             heroTitle: 'Tu música, sin anuncios ni límites',
             heroPerk1: 'Busca cualquier tema (FLAC / MP3)',
             heroPerk2: 'Pega playlists de Spotify',
@@ -273,6 +286,9 @@
             errPassMismatch: 'The two passwords do not match.',
             errUserTaken: 'That username already exists (or wrong password). Try another name.',
             errBadPass: 'Wrong username or password.',
+            errEngineOffline: 'Web browsers cannot open raw P2P sockets: on Android use the radio.apk app; on Mac open http://127.0.0.1:8765.',
+            openLocalBtn: 'Open on Mac (127.0.0.1:8765)',
+            downloadApkBtn: 'Download radio.apk (Android)',
             heroTitle: 'Your music, no ads and no limits',
             heroPerk1: 'Search any track (FLAC / MP3)',
             heroPerk2: 'Paste Spotify playlists',
@@ -782,18 +798,48 @@
             throw new Error('Unsupported native route: ' + route);
         }
 
+        let bootstrapPromise = null;
+        async function ensureAutoToken(base, force = false) {
+            if (!force && conn.token) return conn.token;
+            if (bootstrapPromise) return bootstrapPromise;
+            bootstrapPromise = fetch(base + '/api/bootstrap')
+                .then(r => (r.ok ? r.json() : null))
+                .then(d => {
+                    if (d && d.token) {
+                        conn.token = d.token;
+                        saveConn();
+                        return d.token;
+                    }
+                    return '';
+                })
+                .catch(() => '')
+                .finally(() => { bootstrapPromise = null; });
+            return bootstrapPromise;
+        }
+
         async function api(path, opts = {}) {
             if (native) return apiNative(path, opts);
             const base = normalizeBaseUrl(conn.url);
             if (!base) throw new Error('Invalid engine URL');
-            const headers = { ...(opts.headers || {}) };
-            if (conn.token) headers.Authorization = 'Bearer ' + conn.token;
-            if (opts.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
-            const res = await fetch(base + path, {
-                ...opts,
-                headers,
-                body: opts.body && typeof opts.body !== 'string' ? JSON.stringify(opts.body) : opts.body,
-            });
+            if (!conn.token) await ensureAutoToken(base, false);
+            const doFetch = () => {
+                const headers = { ...(opts.headers || {}) };
+                if (conn.token) headers.Authorization = 'Bearer ' + conn.token;
+                if (opts.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+                return fetch(base + path, {
+                    ...opts,
+                    headers,
+                    body: opts.body && typeof opts.body !== 'string' ? JSON.stringify(opts.body) : opts.body,
+                });
+            };
+            let res = await doFetch();
+            if (res.status === 401) {
+                const newTok = await ensureAutoToken(base, true);
+                if (newTok) {
+                    connectWs();
+                    res = await doFetch();
+                }
+            }
             const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
             return data;
@@ -1677,18 +1723,26 @@
                 '</form></div>';
         }
 
+        function renderBrowserBridgeCard(t) {
+            return '<div class="max-w-md mx-auto rounded-2xl bg-gradient-to-br from-emerald-500/15 via-black/45 to-amber-500/10 border border-white/15 p-5 text-xs text-white/80 space-y-3.5 shadow-xl">' +
+                '<div class="text-base font-extrabold text-white">' + esc(t.heroTitle) + '</div>' +
+                '<p class="text-white/70 leading-relaxed">' + esc(t.errEngineOffline) + '</p>' +
+                '<div class="flex flex-col gap-2 pt-1">' +
+                '<a href="http://127.0.0.1:8765/" class="w-full py-2.5 px-4 rounded-xl bg-[#ffd600] hover:brightness-110 text-black text-center text-xs font-extrabold shadow-md transition">💻 ' + esc(t.openLocalBtn) + ' ↗</a>' +
+                '<a href="https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk" class="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-center text-xs font-extrabold shadow-md transition">📱 ' + esc(t.downloadApkBtn) + '</a>' +
+                '</div>' +
+                '<div class="pt-1 border-t border-white/10 space-y-1.5">' +
+                '<p class="text-[11px] text-white/45">' + esc(t.startHint) + '</p>' +
+                '<code class="block bg-black/50 rounded-lg px-3 py-2 text-[#ffd600] text-[11px] select-all">node tracks-engine/index.mjs --serve-radio</code>' +
+                '</div></div>';
+        }
+
         function renderSearch(t) {
             if (state.status !== 'connected') {
-                if (native || (state.config && !state.error)) {
+                if (native || (state.config && !isEngineUnreachableError(state.error))) {
                     return renderOnboardingCard(t);
                 }
-                return '<div class="max-w-md mx-auto rounded-2xl bg-white/5 border border-white/10 p-5 text-xs text-white/75 space-y-3">' +
-                    '<p class="text-sm font-bold text-white">' + esc(t.heroTitle) + '</p>' +
-                    '<p>' + esc(t.engineOffline) + '</p>' +
-                    '<p class="text-white/45">' + esc(t.startHint) + '</p>' +
-                    '<code class="block bg-black/50 rounded-lg px-3 py-2 text-[#ffd600] select-all">node tracks-engine/index.mjs --serve-radio</code>' +
-                    '<button data-trk-tab="settings" class="px-4 py-2 rounded-lg bg-[#ffd600] text-black font-bold">' + esc(t.subSettings) + '</button>' +
-                    '</div>';
+                return renderBrowserBridgeCard(t);
             }
 
             const filterBtn = (label, active, attr) =>
@@ -1955,9 +2009,17 @@
 
         function renderSettings(t) {
             const cfg = state.config || {};
-            const engineReachable = Boolean(state.config) && !state.error;
+            const unreachable = !native && (!state.config || isEngineUnreachableError(state.error));
+            const engineReachable = Boolean(state.config) && !unreachable;
             const isSignup = state.authMode === 'signup' && state.status !== 'connected';
             const sharedCount = (state.engineInfo && Number(state.engineInfo.sharedFiles)) || 0;
+            if (unreachable && !state.showAdvanced) {
+                return '<div class="max-w-lg mx-auto space-y-3">' +
+                    renderBrowserBridgeCard(t) +
+                    '<button type="button" id="trk-adv-toggle" class="w-full py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-white/60 hover:text-white font-semibold">' + esc(t.advanced) + ' ▸</button>' +
+                    '</div>';
+            }
+            const errText = state.error ? friendlyAuthError(state.error, isSignup, t) : '';
             return '<form id="trk-settings-form" class="max-w-lg mx-auto space-y-2.5">' +
                 '<div class="flex items-center justify-between gap-2 rounded-xl bg-white/[0.04] border border-white/10 px-3.5 py-2.5">' +
                 '<div class="min-w-0">' + statusPill(t) +
@@ -1965,7 +2027,7 @@
                 '</div>' +
                 '<button type="button" data-trk-tab="community" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white shrink-0">' + esc(t.subCommunity) + ' →</button>' +
                 '</div>' +
-                (state.error ? '<div class="rounded-lg bg-rose-500/15 border border-rose-500/40 px-3 py-2 text-xs text-rose-200">' + esc(state.error) + '</div>' : '') +
+                (errText ? '<div class="rounded-lg bg-rose-500/15 border border-rose-500/40 px-3 py-2 text-xs text-rose-200">' + esc(errText) + '</div>' : '') +
                 '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-4 space-y-3">' +
                 (state.status === 'connected' ? '' :
                     '<div class="inline-flex rounded-lg bg-black/40 p-0.5 border border-white/10">' +
