@@ -58,6 +58,8 @@ test('tracks.js validates login and create-account forms (password x2)', () => {
     assert.equal(Tracks.validateAuthForm({ username: 'u', password: '', hasSavedPassword: false, isSignup: false }), 'MISSING_PASS');
     assert.equal(Tracks.friendlyAuthError('INVALIDPASS', true, t), t.errUserTaken);
     assert.equal(Tracks.friendlyAuthError('INVALIDPASS', false, t), t.errBadPass);
+    const sug = Tracks.suggestUsername(() => 0.42);
+    assert.match(sug, /^donut_[a-z]+\d{3,4}$/);
 });
 
 test('Tracks tab is wired into index.html and sw.js', () => {

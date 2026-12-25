@@ -103,6 +103,14 @@
         return null;
     }
 
+    /** Generates a clean, friendly, collision-resistant starter username. */
+    function suggestUsername(rng = Math.random) {
+        const words = ['vinyl', 'groove', 'synth', 'pulse', 'wave', 'echo', 'bass', 'sound', 'beat', 'melody'];
+        const w = words[Math.floor(rng() * words.length) % words.length];
+        const num = Math.floor(100 + rng() * 8999);
+        return 'donut_' + w + num;
+    }
+
     function friendlyAuthError(msg, isSignup, t) {
         const s = String(msg || '');
         if (/INVALIDPASS/i.test(s)) {
@@ -143,6 +151,18 @@
             errPassMismatch: 'Les dues contrasenyes no coincideixen.',
             errUserTaken: 'Aquest usuari ja existeix (o la contrasenya no coincideix). Prova un altre nom.',
             errBadPass: 'Usuari o contrasenya incorrectes.',
+            heroTitle: 'La teva música, sense anuncis ni límits',
+            heroPerk1: 'Cerca qualsevol tema (FLAC / MP3)',
+            heroPerk2: 'Enganxa playlists de Spotify',
+            heroPerk3: 'Sona a l\'instant mentre baixa',
+            heroFreeBadge: 'Gratis · Sense email · Sense confirmació',
+            suggestBtn: 'Suggerir',
+            haveAccount: 'Ja tinc compte',
+            newAccount: 'Crear compte',
+            signupCta: 'Crear compte i començar',
+            loginCta: 'Entrar',
+            welcomeToast: 'Tot llest! Cerca un tema o enganxa un link de Spotify.',
+            starterHint: 'Prova ara mateix:',
             sharingOk: 'Compartint {n} tracks',
             sharingZero: '0 tracks compartits · alguns usuaris bloquegen qui no comparteix res',
             shareMusicBtn: 'Compartir ~/Music',
@@ -183,6 +203,18 @@
             errPassMismatch: 'Las dos contraseñas no coinciden.',
             errUserTaken: 'Ese usuario ya existe (o la contraseña no coincide). Prueba otro nombre.',
             errBadPass: 'Usuario o contraseña incorrectos.',
+            heroTitle: 'Tu música, sin anuncios ni límites',
+            heroPerk1: 'Busca cualquier tema (FLAC / MP3)',
+            heroPerk2: 'Pega playlists de Spotify',
+            heroPerk3: 'Suena al instante mientras descarga',
+            heroFreeBadge: 'Gratis · Sin email · Sin confirmación',
+            suggestBtn: 'Sugerir',
+            haveAccount: 'Ya tengo cuenta',
+            newAccount: 'Crear cuenta',
+            signupCta: 'Crear cuenta y empezar',
+            loginCta: 'Entrar',
+            welcomeToast: '¡Todo listo! Busca un tema o pega un link de Spotify.',
+            starterHint: 'Prueba ahora mismo:',
             sharingOk: 'Compartiendo {n} tracks',
             sharingZero: '0 tracks compartidos · algunos usuarios bloquean a quien no comparte nada',
             shareMusicBtn: 'Compartir ~/Music',
@@ -223,6 +255,18 @@
             errPassMismatch: 'The two passwords do not match.',
             errUserTaken: 'That username already exists (or wrong password). Try another name.',
             errBadPass: 'Wrong username or password.',
+            heroTitle: 'Your music, no ads and no limits',
+            heroPerk1: 'Search any track (FLAC / MP3)',
+            heroPerk2: 'Paste Spotify playlists',
+            heroPerk3: 'Plays instantly while downloading',
+            heroFreeBadge: 'Free · No email · No verification',
+            suggestBtn: 'Suggest',
+            haveAccount: 'I have an account',
+            newAccount: 'Create account',
+            signupCta: 'Create account & start',
+            loginCta: 'Sign in',
+            welcomeToast: 'All set! Search a track or paste a Spotify link.',
+            starterHint: 'Try right now:',
             sharingOk: 'Sharing {n} tracks',
             sharingZero: '0 shared tracks · some peers block users who share nothing',
             shareMusicBtn: 'Share ~/Music',
@@ -335,7 +379,9 @@
 
         const state = {
             subTab: 'search', // search | spotify | transfers | library | community | settings | browse
-            authMode: 'login', // login | signup
+            authMode: 'signup', // default to 10-second signup for new users; auto-switches to login if saved user exists
+            showPass: false,
+            submittingAuth: false,
             showAdvanced: false,
             status: 'disconnected',
             engineInfo: null,
@@ -654,6 +700,7 @@
                 state.engineInfo = st;
                 state.status = st.status || 'disconnected';
                 state.config = cfg;
+                if (cfg && cfg.username && cfg.hasPassword) state.authMode = 'login';
                 state.downloads = dls.downloads || [];
                 state.uploads = ups.uploads || [];
                 state.library = lib.items || [];
@@ -1062,7 +1109,63 @@
                 '</div>';
         }
 
+        function renderOnboardingCard(t) {
+            const cfg = state.config || {};
+            const isSignup = state.authMode === 'signup';
+            const inputType = state.showPass ? 'text' : 'password';
+            return '<div class="max-w-md mx-auto rounded-2xl bg-gradient-to-br from-emerald-500/15 via-black/40 to-sky-500/15 border border-white/15 p-5 shadow-[0_12px_40px_rgba(0,0,0,0.45)] space-y-4">' +
+                '<div class="text-center space-y-1.5">' +
+                '<div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-sky-400 shadow-lg mb-1">' +
+                '<svg class="w-7 h-7 text-black" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 15v-4m4 6V6m5 11v-7m5 5v-3"/></svg>' +
+                '</div>' +
+                '<h2 class="text-lg font-extrabold text-white tracking-tight">' + esc(t.heroTitle) + '</h2>' +
+                '<div class="flex flex-wrap justify-center gap-1.5 pt-1">' +
+                '<span class="px-2 py-0.5 rounded-full bg-white/10 text-[10px] text-white/85">🎧 ' + esc(t.heroPerk1) + '</span>' +
+                '<span class="px-2 py-0.5 rounded-full bg-emerald-400/15 text-[10px] text-emerald-200">🟢 ' + esc(t.heroPerk2) + '</span>' +
+                '<span class="px-2 py-0.5 rounded-full bg-sky-400/15 text-[10px] text-sky-200">⚡ ' + esc(t.heroPerk3) + '</span>' +
+                '</div></div>' +
+                (state.error ? '<div class="rounded-lg bg-rose-500/15 border border-rose-500/40 px-3 py-2 text-xs text-rose-200 text-center">' + esc(state.error) + '</div>' : '') +
+                '<form id="trk-onboard-form" class="space-y-3">' +
+                '<div class="grid grid-cols-2 rounded-xl bg-black/40 p-1 border border-white/10">' +
+                '<button type="button" data-trk-auth="signup" class="py-1.5 rounded-lg text-xs font-bold transition-colors ' + (isSignup ? 'bg-[#ffd600] text-black' : 'text-white/60 hover:text-white') + '">' + esc(t.newAccount) + '</button>' +
+                '<button type="button" data-trk-auth="login" class="py-1.5 rounded-lg text-xs font-bold transition-colors ' + (!isSignup ? 'bg-[#ffd600] text-black' : 'text-white/60 hover:text-white') + '">' + esc(t.haveAccount) + '</button>' +
+                '</div>' +
+                '<div class="space-y-1">' +
+                '<label class="block text-[11px] font-semibold text-white/70">' + esc(t.slskUser) + '</label>' +
+                '<div class="flex gap-1.5">' +
+                '<input id="trk-ob-user" type="text" autocomplete="username" value="' + esc(cfg.username || '') + '" placeholder="donut_vinyl42" class="flex-1 bg-black/45 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-white/30 focus:outline-none focus:border-[#ffd600]">' +
+                (isSignup ? '<button type="button" id="trk-ob-suggest" class="px-3 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white shrink-0">🎲 ' + esc(t.suggestBtn) + '</button>' : '') +
+                '</div></div>' +
+                '<div class="space-y-1">' +
+                '<label class="block text-[11px] font-semibold text-white/70">' + esc(t.slskPass) + '</label>' +
+                '<div class="relative">' +
+                '<input id="trk-ob-pass" type="' + inputType + '" autocomplete="' + (isSignup ? 'new-password' : 'current-password') + '" placeholder="' + (!isSignup && cfg.hasPassword ? '••••••••' : '••••••') + '" class="w-full bg-black/45 border border-white/15 rounded-xl pl-3.5 pr-10 py-2.5 text-sm text-white placeholder-white/30 focus:outline-none focus:border-[#ffd600]">' +
+                '<button type="button" id="trk-ob-eye" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/50 hover:text-white text-sm" aria-label="Mostrar">' + (state.showPass ? '🙈' : '👁') + '</button>' +
+                '</div></div>' +
+                (isSignup ? '<div class="space-y-1">' +
+                '<label class="block text-[11px] font-semibold text-white/70">' + esc(t.slskPass2) + '</label>' +
+                '<input id="trk-ob-pass2" type="' + inputType + '" autocomplete="new-password" placeholder="••••••" class="w-full bg-black/45 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-white/30 focus:outline-none focus:border-[#ffd600]">' +
+                '</div>' : '') +
+                '<button type="submit" ' + (state.submittingAuth ? 'disabled' : '') + ' class="w-full py-3 rounded-xl bg-gradient-to-r from-[#ffd600] to-amber-400 text-black text-sm font-extrabold shadow-lg hover:brightness-110 active:scale-[0.99] transition disabled:opacity-60">' +
+                esc(state.submittingAuth ? t.connecting : (isSignup ? t.signupCta : t.loginCta)) + '</button>' +
+                '<div class="text-center text-[11px] text-emerald-200/80">' + esc(isSignup ? t.heroFreeBadge : t.loginHint) + '</div>' +
+                '</form></div>';
+        }
+
         function renderSearch(t) {
+            if (state.status !== 'connected') {
+                if (native || (state.config && !state.error)) {
+                    return renderOnboardingCard(t);
+                }
+                return '<div class="max-w-md mx-auto rounded-2xl bg-white/5 border border-white/10 p-5 text-xs text-white/75 space-y-3">' +
+                    '<p class="text-sm font-bold text-white">' + esc(t.heroTitle) + '</p>' +
+                    '<p>' + esc(t.engineOffline) + '</p>' +
+                    '<p class="text-white/45">' + esc(t.startHint) + '</p>' +
+                    '<code class="block bg-black/50 rounded-lg px-3 py-2 text-[#ffd600] select-all">node tracks-engine/index.mjs --serve-radio</code>' +
+                    '<button data-trk-tab="settings" class="px-4 py-2 rounded-lg bg-[#ffd600] text-black font-bold">' + esc(t.subSettings) + '</button>' +
+                    '</div>';
+            }
+
             const filterBtn = (label, active, attr) =>
                 '<button ' + attr + ' class="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ' +
                 (active ? 'bg-[#ffd600]/20 border-[#ffd600]/60 text-[#ffd600]' : 'bg-white/5 border-white/10 text-white/50 hover:text-white') + '">' +
@@ -1082,18 +1185,16 @@
                 (state.totalRaw ? '<span class="text-[11px] text-white/35 ml-2">' + state.searchGroups.length + ' / ' + state.totalRaw + ' raw</span>' : '') +
                 '</div>';
 
-            if (state.status !== 'connected') {
-                html += '<div class="rounded-xl bg-white/5 border border-white/10 p-4 text-xs text-white/70 space-y-2">' +
-                    '<p>' + esc(native ? t.loginHint : t.engineOffline) + '</p>' +
-                    (native ? '' : '<p class="text-white/45">' + esc(t.startHint) + '</p>' +
-                    '<code class="block bg-black/50 rounded-lg px-3 py-2 text-[#ffd600] select-all">node tracks-engine/index.mjs --serve-radio</code>') +
-                    '<button data-trk-tab="settings" class="mt-2 px-3 py-1.5 rounded-lg bg-[#ffd600] text-black font-bold">' + esc(native ? t.connect : t.subSettings) + '</button>' +
-                    '</div>';
-                return html;
-            }
-
             if (state.searchGroups.length === 0) {
-                return html + '<p class="text-xs text-white/40 py-8 text-center">' + esc(t.noResults) + '</p>';
+                const starters = ['Daft Punk', 'Rosalía', 'Kavinsky Nightcall', 'Depeche Mode'];
+                return html +
+                    '<div class="py-6 text-center space-y-3">' +
+                    '<p class="text-xs text-white/50">' + esc(t.noResults) + '</p>' +
+                    '<div class="text-[11px] text-white/40">' + esc(t.starterHint) + '</div>' +
+                    '<div class="flex flex-wrap justify-center gap-1.5">' +
+                    starters.map(s => '<button type="button" data-trk-quick="' + esc(s) + '" class="px-3 py-1.5 rounded-full bg-white/5 hover:bg-[#ffd600] hover:text-black border border-white/10 text-xs text-white/80 font-medium transition-colors">' + esc(s) + '</button>').join('') +
+                    '<button type="button" data-trk-tab="spotify" class="px-3 py-1.5 rounded-full bg-emerald-400/15 hover:bg-emerald-400 hover:text-black border border-emerald-400/40 text-xs text-emerald-200 font-semibold transition-colors">🟢 Spotify</button>' +
+                    '</div></div>';
             }
 
             html += '<div class="flex flex-col gap-2">';
@@ -1403,6 +1504,78 @@
                     render();
                 };
             });
+
+            container.querySelectorAll('[data-trk-quick]').forEach(btn => {
+                btn.onclick = async () => {
+                    const q = btn.dataset.trkQuick;
+                    state.searchQuery = q;
+                    state.searchGroups = [];
+                    state.totalRaw = 0;
+                    try {
+                        const res = await api('/api/search', { method: 'POST', body: { query: q } });
+                        state.searchToken = res.token;
+                        render();
+                        setTimeout(loadSearchResults, 1200);
+                    } catch (e) { notify(e.message); }
+                };
+            });
+
+            const obSuggest = container.querySelector('#trk-ob-suggest');
+            if (obSuggest) obSuggest.onclick = () => {
+                const inp = container.querySelector('#trk-ob-user');
+                if (inp) inp.value = suggestUsername();
+            };
+            const obEye = container.querySelector('#trk-ob-eye');
+            if (obEye) obEye.onclick = () => {
+                state.showPass = !state.showPass;
+                const u = container.querySelector('#trk-ob-user')?.value || '';
+                const p = container.querySelector('#trk-ob-pass')?.value || '';
+                const p2 = container.querySelector('#trk-ob-pass2')?.value || '';
+                render();
+                if (container.querySelector('#trk-ob-user')) container.querySelector('#trk-ob-user').value = u;
+                if (container.querySelector('#trk-ob-pass')) container.querySelector('#trk-ob-pass').value = p;
+                if (container.querySelector('#trk-ob-pass2')) container.querySelector('#trk-ob-pass2').value = p2;
+            };
+            const obForm = container.querySelector('#trk-onboard-form');
+            if (obForm) obForm.onsubmit = async ev => {
+                ev.preventDefault();
+                const t = lang();
+                const isSignup = state.authMode === 'signup';
+                const username = container.querySelector('#trk-ob-user').value.trim();
+                const password = container.querySelector('#trk-ob-pass').value;
+                const p2El = container.querySelector('#trk-ob-pass2');
+                const confirmPassword = p2El ? p2El.value : '';
+                const vErr = validateAuthForm({
+                    username,
+                    password,
+                    confirmPassword,
+                    hasSavedPassword: Boolean(state.config && state.config.hasPassword),
+                    isSignup,
+                });
+                if (vErr) {
+                    state.error = friendlyAuthError(vErr, isSignup, t);
+                    render();
+                    return;
+                }
+                state.submittingAuth = true;
+                state.error = '';
+                render();
+                const patch = { username };
+                if (password) patch.password = password;
+                try {
+                    state.config = await api('/api/config', { method: 'PUT', body: patch });
+                    await api('/api/connect', { method: 'POST' });
+                    state.authMode = 'login';
+                    state.subTab = 'search';
+                    notify('🎉 ' + t.welcomeToast);
+                    await loadAll();
+                } catch (e) {
+                    state.error = friendlyAuthError(e.message, isSignup, t);
+                } finally {
+                    state.submittingAuth = false;
+                    render();
+                }
+            };
 
             const sf = container.querySelector('#trk-search-form');
             if (sf) sf.onsubmit = async ev => {
@@ -1714,6 +1887,7 @@
         extractPairingParams,
         validateAuthForm,
         friendlyAuthError,
+        suggestUsername,
         isSpotifyInput,
         buildQueueOrder,
         findLibraryMatch,
