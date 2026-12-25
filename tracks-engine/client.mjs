@@ -1264,7 +1264,7 @@ export class TracksEngine extends EventEmitter {
 
         sock.on('end', () => {
             if (finalized || dl.state === 'cancelled') return;
-            if (dl.size === 0 || dl.downloaded >= dl.size) {
+            if (dl.downloaded > 0 && (dl.size === 0 || dl.downloaded >= dl.size)) {
                 finishSuccess();
             } else {
                 finalized = true;

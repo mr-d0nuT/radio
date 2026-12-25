@@ -70,7 +70,19 @@ export class StateStore {
         try {
             if (fs.existsSync(this.libraryPath)) {
                 const parsed = JSON.parse(fs.readFileSync(this.libraryPath, 'utf8'));
-                if (Array.isArray(parsed)) return parsed;
+                if (Array.isArray(parsed)) {
+                    const valid = parsed.filter(x => {
+                        if (!x || !x.localPath) return false;
+                        try {
+                            const st = fs.statSync(x.localPath);
+                            return st.isFile() && st.size > 0;
+                        } catch { return false; }
+                    });
+                    if (valid.length !== parsed.length) {
+                        try { this._writeJson(this.libraryPath, valid); } catch {}
+                    }
+                    return valid;
+                }
             }
         } catch {}
         return [];
@@ -139,6 +151,17 @@ export class StateStore {
     }
 
     getLibrary() {
+        const before = this.library.length;
+        this.library = this.library.filter(x => {
+            if (!x || !x.localPath) return false;
+            try {
+                const st = fs.statSync(x.localPath);
+                return st.isFile() && st.size > 0;
+            } catch { return false; }
+        });
+        if (this.library.length !== before) {
+            try { this._writeJson(this.libraryPath, this.library); } catch {}
+        }
         return this.library;
     }
 }

@@ -1146,12 +1146,56 @@
             }
             // Standalone search result failed playback? Try the next peer automatically!
             if (tryNextSinglePeer(id, lang().switchingSource)) return true;
-            // Library track whose file is missing from disk? Tell the user clearly & re-search!
-            const libItem = state.library.find(x => x.id === id);
+
+            // Purge broken/missing library entry so it NEVER poisons future playlist or search plays!
+            const libIdx = state.library.findIndex(x => x.id === id);
+            const libItem = libIdx >= 0 ? state.library[libIdx] : null;
+            if (libItem) {
+                state.library.splice(libIdx, 1);
+                state.downloads = state.downloads.filter(d => d.id !== id);
+                api('/api/library/' + id + '?deleteFile=1', { method: 'DELETE' }).catch(() => {});
+            }
+
+            // Active playlist in Llistes? Self-heal in-place WITHOUT jumping away to Cerca!
+            if (state.queue.active && state.playlist) {
+                const idx = state.queue.order[state.queue.cursor];
+                const trk = state.playlist.tracks[idx];
+                if (trk && (trk.dlId === id || !trk.dlId)) {
+                    if (!trk.failedUsers) trk.failedUsers = new Set();
+                    if (libItem && libItem.username) trk.failedUsers.add(libItem.username);
+                    if (dl && dl.username) trk.failedUsers.add(dl.username);
+                    trk.dlId = null;
+                    trk.progress = 0;
+                    trk.status = 'playing';
+                    const runId = state.queue.runId;
+                    notify('⚡ ' + trk.title + ' (' + lang().switchingSource + ')');
+                    scheduleRender();
+                    resolvePlaylistTrack(idx, runId, true).then(newDl => {
+                        if (runId !== state.queue.runId || !state.queue.active) return;
+                        if (newDl) {
+                            state.queue.currentDlId = newDl.id;
+                            trk.status = 'playing';
+                            if (!newDl.state || newDl.state === 'completed' || (newDl.downloaded || 0) >= streamStartThreshold(newDl)) {
+                                playItem(newDl);
+                                prefetchAhead(state.queue.cursor, runId);
+                            } else {
+                                pendingAutoPlay.add(newDl.id);
+                                armAutoPlayWatchdog(newDl);
+                            }
+                            scheduleRender();
+                        } else {
+                            playQueueAt(state.queue.cursor + 1);
+                        }
+                    }).catch(() => playQueueAt(state.queue.cursor + 1));
+                    return true;
+                }
+            }
+
             if (libItem && libItem.title) {
+                const cleanTitle = String(libItem.title).replace(/^\d{1,2}[-._\s]+\d{0,2}[-._\s]*/, '').trim() || libItem.title;
                 notify('⚠ ' + lang().fileMissing);
                 state.subTab = 'search';
-                runSearch(libItem.title);
+                runSearch(cleanTitle);
                 return false;
             }
             notify('⚠ ' + lang().trackUnavailable);

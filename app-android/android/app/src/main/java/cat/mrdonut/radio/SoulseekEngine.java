@@ -1248,7 +1248,7 @@ final class SoulseekEngine {
             }
 
             if ("cancelled".equals(dl.state)) return;
-            if (dl.size == 0 || dl.downloaded >= dl.size) {
+            if (dl.downloaded > 0 && (dl.size == 0 || dl.downloaded >= dl.size)) {
                 dl.size = Math.max(dl.size, dl.downloaded);
                 dl.speed = 0;
                 addLibraryItem(new LibraryItem(

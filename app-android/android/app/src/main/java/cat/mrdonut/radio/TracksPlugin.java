@@ -194,15 +194,23 @@ public class TracksPlugin extends Plugin {
             int n = fis.read(data);
             if (n <= 0) return;
             JSONArray arr = new JSONArray(new String(data, 0, n, StandardCharsets.UTF_8));
+            boolean pruned = false;
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject o = arr.getJSONObject(i);
+                String lp = o.optString("localPath", "");
+                File f = lp.isEmpty() ? null : new File(lp);
+                if (f == null || !f.isFile() || f.length() <= 0) {
+                    pruned = true;
+                    continue;
+                }
                 engine.library.add(new SoulseekEngine.LibraryItem(
                         o.optString("id"), o.optString("title"), o.optString("album"),
-                        o.optString("username"), o.optString("filename"), o.optString("localPath"),
+                        o.optString("username"), o.optString("filename"), lp,
                         o.optString("mime", "audio/mpeg"), o.optLong("size"),
                         o.optInt("bitrate"), o.optInt("duration"), o.optLong("addedAt")
                 ));
             }
+            if (pruned) saveLibrary();
         } catch (Exception ignored) {}
     }
 
@@ -291,8 +299,17 @@ public class TracksPlugin extends Plugin {
 
     private JSArray libraryArray() {
         JSArray arr = new JSArray();
+        boolean pruned = false;
         synchronized (engine.library) {
-            for (SoulseekEngine.LibraryItem x : engine.library) {
+            java.util.Iterator<SoulseekEngine.LibraryItem> it = engine.library.iterator();
+            while (it.hasNext()) {
+                SoulseekEngine.LibraryItem x = it.next();
+                File f = x.localPath == null ? null : new File(x.localPath);
+                if (f == null || !f.isFile() || f.length() <= 0) {
+                    it.remove();
+                    pruned = true;
+                    continue;
+                }
                 JSObject o = new JSObject();
                 o.put("id", x.id);
                 o.put("title", x.title);
@@ -308,6 +325,7 @@ public class TracksPlugin extends Plugin {
                 arr.put(o);
             }
         }
+        if (pruned) saveLibrary();
         return arr;
     }
 
