@@ -499,6 +499,13 @@ public class TracksPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void retryDownload(PluginCall call) {
+        SoulseekEngine.DownloadEntry d = engine.retryDownload(call.getString("id", ""));
+        if (d == null) call.reject("Download not found");
+        else call.resolve(downloadJson(d));
+    }
+
+    @PluginMethod
     public void library(PluginCall call) {
         JSObject o = new JSObject();
         o.put("items", libraryArray());

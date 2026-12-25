@@ -376,6 +376,27 @@ test('progressive streaming tails growing downloads without early EOF and dedupl
         engine.shareDeniedPeers.set('strict2', Date.now());
         engine._handleDownloadFailure(dl3, 'Please share files');
         assert.equal(dl3.username, 'friendly');
+
+        // Fallback to a different peer MUST delete the old peer's partial file (never send stale resume offset!)
+        const d4 = engine.enqueueDownload({
+            username: 'peer_flac',
+            filename: 'Music\\Song.flac',
+            size: 50000,
+            fallbacks: [
+                { username: 'peer_flac', filename: 'Music\\Song.flac', size: 50000 },
+                { username: 'peer_mp3', filename: 'Music\\Song.mp3', size: 9000, bitrate: 320, slotFree: true },
+            ],
+        });
+        const dl4 = engine.downloads.get(d4.id);
+        const oldPartialPath = dl4.localPath;
+        fs.writeFileSync(oldPartialPath, Buffer.alloc(4096, 7));
+        dl4.downloaded = 4096;
+        dl4.samePeerRetries = 2; // exhausted same-peer retries -> must fall back cleanly
+        engine._handleDownloadFailure(dl4, 'Upload failed');
+        assert.equal(dl4.username, 'peer_mp3');
+        assert.equal(dl4.downloaded, 0);
+        assert.equal(dl4.mime, 'audio/mpeg');
+        assert.equal(fs.existsSync(oldPartialPath), false);
     } finally {
         engine.shutdown();
         await close();

@@ -438,6 +438,8 @@
             if (m) return native.userInfo({ username: decodeURIComponent(m[1]) });
             if (route === '/api/downloads' && method === 'GET') return native.downloads();
             if (route === '/api/downloads' && method === 'POST') return native.enqueueDownload(body);
+            m = /^\/api\/downloads\/([^/]+)\/retry$/.exec(route);
+            if (m && method === 'POST') return native.retryDownload({ id: m[1] });
             m = /^\/api\/downloads\/([^/]+)$/.exec(route);
             if (m && method === 'DELETE') return native.cancelDownload({ id: m[1] });
             if (route === '/api/uploads') return { uploads: [] };
@@ -1059,6 +1061,7 @@
                     '</div></div>' +
                     '<div class="flex items-center gap-1.5 shrink-0">' +
                     (canStream ? '<button data-trk-stream="' + esc(d.id) + '" class="px-2.5 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold">▶</button>' : '') +
+                    (d.state === 'failed' ? '<button data-trk-retry="' + esc(d.id) + '" class="px-2.5 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold">↻</button>' : '') +
                     (d.state !== 'completed' && d.state !== 'cancelled' ? '<button data-trk-cancel="' + esc(d.id) + '" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-rose-500/30 text-white/70 text-xs">' + esc(t.cancel) + '</button>' : '') +
                     '</div></div>' +
                     '<div class="mt-2 h-1.5 rounded-full bg-white/10 overflow-hidden">' +
@@ -1399,6 +1402,11 @@
                 btn.onclick = () => {
                     const d = state.downloads.find(x => x.id === btn.dataset.trkStream);
                     if (d) playItem(d);
+                };
+            });
+            container.querySelectorAll('[data-trk-retry]').forEach(btn => {
+                btn.onclick = async () => {
+                    await api('/api/downloads/' + btn.dataset.trkRetry + '/retry', { method: 'POST' }).catch(e => notify(e.message));
                 };
             });
             container.querySelectorAll('[data-trk-cancel]').forEach(btn => {

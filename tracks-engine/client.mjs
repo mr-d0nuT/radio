@@ -999,6 +999,7 @@ export class TracksEngine extends EventEmitter {
             queuePlace: 0,
             reason: '',
             transferToken: null,
+            samePeerRetries: 0,
             triedKeys: new Set([`${username}\0${filename}`]),
             fallbacks: Array.isArray(fallbacks) ? fallbacks : [],
             createdAt: Date.now(),
@@ -1049,10 +1050,24 @@ export class TracksEngine extends EventEmitter {
         if (!dl) return null;
         dl.state = 'cancelled';
         dl.updatedAt = Date.now();
-        if (dl._sock) { try { dl._sock.destroy(); } catch {} dl._sock = null; }
-        if (dl._stream) { try { dl._stream.end(); } catch {} dl._stream = null; }
+        this._closeDownloadHandles(dl);
         this.emitState('download', this.publicDownload(dl));
         return this.publicDownload(dl);
+    }
+
+    retryDownload(id) {
+        const dl = this.downloads.get(id);
+        if (!dl || dl.state === 'completed') return null;
+        this._closeDownloadHandles(dl);
+        dl.samePeerRetries = 0;
+        dl.reason = '';
+        this._kickDownload(dl);
+        return this.publicDownload(dl);
+    }
+
+    _closeDownloadHandles(dl) {
+        if (dl._sock) { try { dl._sock.destroy(); } catch {} dl._sock = null; }
+        if (dl._stream) { try { dl._stream.end(); } catch {} dl._stream = null; }
     }
 
     async _kickDownload(dl) {
@@ -1143,9 +1158,19 @@ export class TracksEngine extends EventEmitter {
         dl._lastTs = Date.now();
         let finalized = false;
 
+        // Stall watchdog: if a peer stops sending bytes for 25s, retry cleanly (resume) or fallback
+        sock.setTimeout(25_000);
+        sock.once('timeout', () => {
+            if (finalized || dl.state === 'cancelled') return;
+            finalized = true;
+            this._closeDownloadHandles(dl);
+            this._handleDownloadFailure(dl, 'Transfer stalled (timeout)');
+        });
+
         const finishSuccess = () => {
             if (finalized || dl.state === 'cancelled') return;
             finalized = true;
+            sock.setTimeout(0);
             if (dl._sock) { try { dl._sock.destroy(); } catch {} dl._sock = null; }
             stream.end(() => {
                 dl._stream = null;
@@ -1223,9 +1248,27 @@ export class TracksEngine extends EventEmitter {
 
     _handleDownloadFailure(dl, reason) {
         if (!dl || dl.state === 'cancelled' || dl.state === 'completed') return;
-        if (this._isShareBlockReason(reason)) {
+        // Always close any lingering transfer socket/file stream before retrying or switching peer
+        this._closeDownloadHandles(dl);
+        const rStr = String(reason || '');
+        const shareBlocked = this._isShareBlockReason(rStr);
+        if (shareBlocked) {
             this.shareDeniedPeers.set(dl.username, Date.now());
         }
+
+        // Transient mid-transfer drop: retry the SAME peer with resume offset up to 2 times before switching
+        const isTransient = !shareBlocked && /(premature|socket|timeout|stalled|reset|upload failed)/i.test(rStr);
+        if (isTransient && dl.downloaded > 0 && (dl.samePeerRetries || 0) < 2) {
+            dl.samePeerRetries = (dl.samePeerRetries || 0) + 1;
+            dl.reason = `Reintentando (${dl.samePeerRetries}/2) desde ${Math.round(dl.downloaded / 1e6)} MB…`;
+            dl.updatedAt = Date.now();
+            this.emitState('download', this.publicDownload(dl));
+            setTimeout(() => {
+                if (dl.state !== 'cancelled' && dl.state !== 'completed') this._kickDownload(dl);
+            }, 1200).unref();
+            return;
+        }
+
         if (this.store.data.autoFallback && dl.fallbacks.length > 0) {
             // Skip any peer that recently denied us for sharing/leech rules
             const now = Date.now();
@@ -1238,12 +1281,18 @@ export class TracksEngine extends EventEmitter {
             const next = nextFallbackPeer(dl.fallbacks, dl.triedKeys);
             if (next) {
                 dl.triedKeys.add(`${next.username}\0${next.filename}`);
+                // CRITICAL: remove old peer's partial file so we NEVER send a stale resume offset to a different peer!
+                try { if (dl.localPath && fs.existsSync(dl.localPath)) fs.unlinkSync(dl.localPath); } catch {}
+                const { name } = splitVirtualPath(next.filename);
+                dl.localPath = ensureUniquePath(this.store.data.downloadDir, name);
+                dl.mime = mimeForFile(name);
                 dl.username = next.username;
                 dl.filename = next.filename;
                 dl.size = next.size || dl.size;
                 dl.bitrate = next.bitrate || dl.bitrate;
                 dl.downloaded = 0;
-                const tag = this._isShareBlockReason(reason) ? 'peer exige compartir' : reason;
+                dl.samePeerRetries = 0;
+                const tag = shareBlocked ? 'peer exige compartir' : rStr;
                 dl.reason = `Fallback → ${next.username} (${tag})`;
                 dl.updatedAt = Date.now();
                 this.emitState('download', this.publicDownload(dl));
@@ -1251,7 +1300,7 @@ export class TracksEngine extends EventEmitter {
                 return;
             }
         }
-        this._setDownloadState(dl, 'failed', { reason, speed: 0 });
+        this._setDownloadState(dl, 'failed', { reason: rStr, speed: 0 });
     }
 
     _setDownloadState(dl, state, extra = {}) {

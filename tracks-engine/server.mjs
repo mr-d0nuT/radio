@@ -300,6 +300,11 @@ export function createTracksServer({ engine, store, staticDir = null }) {
                     const resDl = engine.cancelDownload(dlCancelMatch[1]);
                     return resDl ? sendJson(res, 200, resDl) : sendJson(res, 404, { error: 'Download not found' });
                 }
+                const dlRetryMatch = /^\/api\/downloads\/([^/]+)\/retry$/.exec(pathname);
+                if (dlRetryMatch && req.method === 'POST') {
+                    const resDl = engine.retryDownload(dlRetryMatch[1]);
+                    return resDl ? sendJson(res, 200, resDl) : sendJson(res, 404, { error: 'Download not found' });
+                }
                 if (pathname === '/api/uploads' && req.method === 'GET') {
                     return sendJson(res, 200, { uploads: engine.listUploads() });
                 }

@@ -78,15 +78,16 @@ final class SoulseekEngine {
         final String id;
         volatile String username;
         volatile String filename;
-        final String title;
-        final String album;
-        final File localFile;
-        final String mime;
+        volatile String title;
+        volatile String album;
+        volatile File localFile;
+        volatile String mime;
         volatile long size;
         volatile long downloaded;
         volatile long speed;
         volatile int bitrate;
         volatile int duration;
+        volatile int samePeerRetries;
         volatile String state = "queued"; // queued | connecting | downloading | completed | failed | cancelled
         volatile int queuePlace;
         volatile String reason = "";
@@ -1027,6 +1028,17 @@ final class SoulseekEngine {
         listener.onDownloadUpdated(dl);
     }
 
+    DownloadEntry retryDownload(String id) {
+        DownloadEntry dl = downloads.get(id);
+        if (dl == null || "completed".equals(dl.state)) return null;
+        Socket s = dl.activeSocket;
+        if (s != null) { try { s.close(); } catch (IOException ignored) {} dl.activeSocket = null; }
+        dl.samePeerRetries = 0;
+        dl.reason = "";
+        kickDownload(dl);
+        return dl;
+    }
+
     private void kickDownload(DownloadEntry dl) {
         if ("cancelled".equals(dl.state) || "completed".equals(dl.state)) return;
         setDownloadState(dl, "connecting", "", 0);
@@ -1161,7 +1173,24 @@ final class SoulseekEngine {
 
     private void handleDownloadFailure(DownloadEntry dl, String reason) {
         if ("cancelled".equals(dl.state) || "completed".equals(dl.state)) return;
-        if (isShareBlockReason(reason)) shareDeniedPeers.put(dl.username, System.currentTimeMillis());
+        Socket oldSock = dl.activeSocket;
+        if (oldSock != null) { try { oldSock.close(); } catch (IOException ignored) {} dl.activeSocket = null; }
+        String rStr = reason == null ? "Failed" : reason;
+        boolean shareBlocked = isShareBlockReason(rStr);
+        if (shareBlocked) shareDeniedPeers.put(dl.username, System.currentTimeMillis());
+
+        String rl = rStr.toLowerCase(Locale.US);
+        boolean isTransient = !shareBlocked && (rl.contains("premature") || rl.contains("socket")
+                || rl.contains("timeout") || rl.contains("reset") || rl.contains("upload failed"));
+        if (isTransient && dl.downloaded > 0 && dl.samePeerRetries < 2) {
+            dl.samePeerRetries++;
+            setDownloadState(dl, "queued", "Reintentando (" + dl.samePeerRetries + "/2)…", 0);
+            scheduler.schedule(() -> {
+                if (!"cancelled".equals(dl.state) && !"completed".equals(dl.state)) kickDownload(dl);
+            }, 1200, TimeUnit.MILLISECONDS);
+            return;
+        }
+
         if (config.autoFallback && !dl.fallbacks.isEmpty()) {
             long now = System.currentTimeMillis();
             for (SoulseekRanking.Candidate f : dl.fallbacks) {
@@ -1173,19 +1202,25 @@ final class SoulseekEngine {
             SoulseekRanking.Candidate next = SoulseekRanking.nextFallback(dl.fallbacks, dl.triedKeys);
             if (next != null) {
                 dl.triedKeys.add(next.username + "\0" + next.filename);
+                // Remove old peer's partial file so we NEVER send a stale resume offset to a different peer!
+                if (dl.localFile != null && dl.localFile.exists()) dl.localFile.delete();
+                String newName = SoulseekProtocol.splitVirtualPath(next.filename)[1];
+                dl.localFile = uniqueFile(downloadDir, newName);
+                dl.mime = SoulseekProtocol.mimeForFile(newName);
                 dl.username = next.username;
                 dl.filename = next.filename;
                 if (next.size > 0) dl.size = next.size;
                 if (next.bitrate > 0) dl.bitrate = next.bitrate;
                 dl.downloaded = 0;
-                String tag = isShareBlockReason(reason) ? "peer exige compartir" : reason;
+                dl.samePeerRetries = 0;
+                String tag = shareBlocked ? "peer exige compartir" : rStr;
                 setDownloadState(dl, "queued", "Fallback → " + next.username + " (" + tag + ")", 0);
                 kickDownload(dl);
                 return;
             }
         }
         dl.speed = 0;
-        setDownloadState(dl, "failed", reason == null ? "Failed" : reason, 0);
+        setDownloadState(dl, "failed", rStr, 0);
     }
 
     private void handleIncomingSearch(String requester, int token, String query) {
