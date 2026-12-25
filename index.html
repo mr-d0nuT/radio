@@ -14,7 +14,7 @@
     <title>Emissores de ràdio</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/hls.js@1.7.4"></script>
     <script src="salut.js"></script>
@@ -1457,8 +1457,8 @@
             } catch (err) {}
         }
 
-        // El botó només existeix on serveix d'alguna cosa.
-        if (potPantalla()) {
+        // El botó només existeix on serveix d'alguna cosa: a l'app ja ocupa tota la pantalla.
+        if (potPantalla() && !esAppNativa()) {
             const b = byId('btn-pantalla');
             if (b) b.classList.remove('hidden-app');
         }
@@ -7401,10 +7401,19 @@
             }
             conciliaBaixades();
             // Sense connexió les emissores no sonen: el que hi ha és el baixat.
-            if (navigator.onLine === false && baixador && baixades.length) {
+            // A Spoty s'hi queda: la Biblioteca hi és igualment.
+            if (navigator.onLine === false && mode === 'tracks') toast(t().senseConnexio, 6000);
+            else if (navigator.onLine === false && baixador && baixades.length) {
                 if (mode !== 'podcasts') setMode('podcasts');
                 toggleBaixPanel(false);
                 toast(t().senseConnexio, 6000);
+            } else if (navigator.onLine === false && esAppNativa() && ensureTracksUI()) {
+                const era = mode;
+                tracksUI.hiHaDesades().then(n => {
+                    if (!n || mode !== era) return;
+                    setMode('tracks');
+                    toast(t().senseConnexio, 6000);
+                });
             }
         })();
 

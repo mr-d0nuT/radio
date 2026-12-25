@@ -265,7 +265,8 @@ test('si mentrestant ha sonat una emissora, play torna a engegar la cançó', as
 
 test('una llista sense cap cançó baixada també surt a la Biblioteca, amb els seus botons', async () => {
     const { p } = await obre({ cancons: [], llistes: LLISTES });
-    for (const x of ['data-trk-lib-order', 'data-trk-lib-shuffle', 'data-trk-pl-all', 'data-trk-lib-del-list']) assert.ok(p.te(x, 'pl1'), x);
+    for (const x of ['data-trk-lib-order', 'data-trk-lib-shuffle', 'data-trk-lib-del-list']) assert.ok(p.te(x, 'pl1'), x);
+    assert.ok(!p.innerHTML.includes('data-trk-pl-all'), 'a la Biblioteca no hi ha botó de descarregar');
     assert.ok(p.innerHTML.includes(t.libOf.replace('{n}', 0).replace('{total}', 3)));
     await p.prem('data-trk-lib-del-list', 'pl1');
     assert.ok(p.innerHTML.includes('Estiu al Port'), 'el primer toc només pregunta');
@@ -556,4 +557,42 @@ test('una cançó repetida a la llista es mou sencera; i moure el que no hi és 
     assert.deepEqual(titols(p), ['b', 'a']);
     ui.mouCanco('pl1', 'zzz', 'a'); ui.mouCanco('cap', 'a', 'b'); ui.mouCanco('pl1', 'a', 'a');
     assert.deepEqual(titols(p), ['b', 'a']);
+});
+
+// ---------- El play d'una llista sona en l'ordre que es veu a sota ----------
+const AMB_FORATS = () => [llista('pl1', 'Estiu al Port', ['Falta Una', 'Mar Endins', 'Falta Dues', 'Nit Clara', 'Boira'].map(title => ({ title, artist: 'Banda Blava', query: title })))];
+const compta = motor => { const c = []; motor.search = async ({ query }) => { c.push(query); throw new Error('no hi és'); }; return c; };
+
+test('el play comença per la primera que es veu, encara que en falti una abans', async () => {
+    const { p, ui, motor } = await obre({ cancons: TRES, llistes: AMB_FORATS() });
+    const cerques = compta(motor);
+    await p.prem('data-trk-lib-toggle', 'pl1');
+    ui.mouCanco('pl1', 'd', 'a');
+    assert.deepEqual(titols(p), ['d', 'a', 'b']);
+    await p.prem('data-trk-lib-order', 'pl1');
+    assert.deepEqual(engegades, ['trk-d']);
+    for (const id of ['d', 'a']) { ui.onTrackEnded(EN(id)); await espera(); }
+    assert.deepEqual(engegades, ['trk-d', 'trk-a', 'trk-b']);
+    assert.ok(!cerques.length || cerques[0].startsWith('Falta'), 'les que falten, després');
+});
+
+test('sonant, moure una cançó segueix l\'ordre que es veu', async () => {
+    const { p, ui, motor } = await obre({ cancons: TRES, llistes: AMB_FORATS() });
+    compta(motor);
+    await p.prem('data-trk-lib-toggle', 'pl1');
+    await p.prem('data-trk-lib-order', 'pl1');
+    ui.mouCanco('pl1', 'd', 'b');              // es veu: a, d, b
+    assert.deepEqual(titols(p), ['a', 'd', 'b']);
+    for (const id of ['a', 'd']) { ui.onTrackEnded(EN(id)); await espera(); }
+    assert.deepEqual(engegades, ['trk-a', 'trk-d', 'trk-b']);
+});
+
+test('el play no va a buscar res abans d\'engegar la primera', async () => {
+    const { p, motor } = await obre({ cancons: TRES, llistes: AMB_FORATS() });
+    const cerques = compta(motor);
+    p.prem('data-trk-lib-order', 'pl1');
+    await Promise.resolve();
+    assert.deepEqual(cerques, []);
+    await espera();
+    assert.deepEqual(engegades, ['trk-a']);
 });

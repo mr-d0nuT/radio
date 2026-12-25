@@ -184,3 +184,27 @@ test('la velocitat i els silencis només són dels podcasts, i el botó només s
   assert.match(troba('setMode'), /pintaVelocitat\(\)/, 'en canviar d\'apartat es repinta');
   assert.match(troba('tickSilencis'), /esPodcast\(\)/);
 });
+
+test('la pantalla completa: a l\'app no surt el botó (ja l\'ocupa tota); al navegador, sí', () => {
+  const i = html.indexOf("// El botó només existeix on serveix d'alguna cosa");
+  const bloc = html.slice(i, html.indexOf('/** Tanca la finestra de fora', i));
+  const surt = natiu => { let vist = false; new Function('potPantalla', 'esAppNativa', 'byId', bloc)(() => true, () => natiu, () => ({ classList: { remove: () => { vist = true; } } })); return vist; };
+  assert.equal(surt(true), false);
+  assert.equal(surt(false), true);
+});
+
+test('sense connexió, a Spoty s\'hi queda; i si només hi ha cançons, hi porta', async () => {
+  const i = html.indexOf('// Sense connexió les emissores no sonen');
+  const bloc = html.slice(i, html.indexOf('})();', i));
+  const prova = async (mode, baixades, cancons, natiu = true) => {
+    const anades = [];
+    new Function('navigator', 'mode', 'toast', 't', 'baixador', 'baixades', 'setMode', 'toggleBaixPanel', 'esAppNativa', 'ensureTracksUI', 'tracksUI', bloc)(
+      { onLine: false }, mode, () => {}, () => ({}), {}, baixades, m => anades.push(m), () => {}, () => natiu, () => true, { hiHaDesades: async () => cancons });
+    await new Promise(r => setImmediate(r));
+    return anades;
+  };
+  assert.deepEqual(await prova('tracks', [1], true), []);
+  assert.deepEqual(await prova('radio', [1], true), ['podcasts']);
+  assert.deepEqual(await prova('radio', [], true), ['tracks']);
+  assert.deepEqual(await prova('radio', [], false), []);
+});

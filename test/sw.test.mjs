@@ -47,6 +47,7 @@ function carrega({ enLinia = true, respostes = {}, redirigides = [] } = {}) {
     const url = typeof req === 'string' ? req : req.url;
     peticions.push(url);
     memoria.push({ url, cache: opcions.cache || (typeof req === 'string' ? undefined : req.cache), redirect: opcions.redirect });
+    if (enLinia === 'penjada') return new Promise(() => {});
     if (!enLinia) throw new TypeError('Failed to fetch');
     if (respostes[url] instanceof Error) throw respostes[url];
     const r = new Response(respostes[url] || 'de la xarxa: ' + url, { status: 200 });
@@ -61,7 +62,7 @@ function carrega({ enLinia = true, respostes = {}, redirigides = [] } = {}) {
     clients: { claim: async () => {} }
   };
   class Request { constructor(url, o = {}) { Object.assign(this, o); this.url = new URL(url).href; } }
-  vm.runInNewContext(codi, { self, caches, fetch, Request, Response, URL, Promise, console });
+  vm.runInNewContext(codi, { self, caches, fetch, Request, Response, URL, Promise, console, setTimeout: (f, ms) => setTimeout(f, ms / 100) });
   return { oients, caches, peticions, memoria, set enLinia(v) { enLinia = v; } };
 }
 
@@ -210,4 +211,15 @@ test('Tailwind y hls.js, del CDN, como siempre: no son nuestros', async () => {
   const sw = carrega();
   await peticio(sw, 'https://cdn.tailwindcss.com/').resposta;
   assert.notEqual(sw.memoria[0].cache, 'no-cache');
+});
+
+test('con cobertura que no llega a responder, se abre con lo guardado en vez de esperar', async () => {
+  const sw = carrega({ respostes: { [ABAST]: 'pàgina', [ABAST + 'tracks.js']: 'tracks' } });
+  await peticio(sw, ABAST, { mode: 'navigate' }).resposta;
+  await peticio(sw, ABAST + 'tracks.js').resposta;
+  await new Promise(res => setTimeout(res, 0));
+  sw.enLinia = 'penjada';
+  const limit = p => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('encara espera')), 500))]);
+  assert.equal(await (await limit(peticio(sw, ABAST, { mode: 'navigate' }).resposta)).text(), 'pàgina');
+  assert.equal(await (await limit(peticio(sw, ABAST + 'tracks.js').resposta)).text(), 'tracks');
 });

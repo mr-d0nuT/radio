@@ -18,7 +18,7 @@ beforeEach(() => {
 afterEach(() => { mock.timers.reset(); delete globalThis.document; });
 
 /** `respon(n)`: què passa a l'intent n (1, 2...): 'ok', 'penjat' o el text de l'error. */
-async function obre({ config = DESAT, status = 'disconnected', lastError = '', respon = () => 'ok' } = {}) {
+async function obre({ config = DESAT, status = 'disconnected', lastError = '', respon = () => 'ok', cancons = [], espatlla = [] } = {}) {
     const escolten = {};
     globalThis.document = { visibilityState: 'visible', addEventListener: (n, f) => { escolten[n] = f; } };
     const m = {
@@ -34,10 +34,11 @@ async function obre({ config = DESAT, status = 'disconnected', lastError = '', r
             throw new Error(r);
         },
         disconnect: async () => { m.posa('disconnected'); return { ...m.st }; },
-        downloads: async () => ({ downloads: [] }), library: async () => ({ items: [] }),
+        downloads: async () => ({ downloads: [] }), library: async () => ({ items: cancons.map(x => ({ ...x })) }),
         wishlist: async () => ({ wishlist: [] }), friends: async () => ({ friends: [] }),
         addListener: (_, f) => { m.avisa = (event, data) => f({ event, data }); },
     };
+    for (const k of espatlla) m[k] = async () => { throw new Error('espatllat'); };
     globalThis.window = { addEventListener() {}, Capacitor: { isNativePlatform: () => true, Plugins: { Tracks: m } } };
     const camps = { '#trk-btn-connect': {} };
     m.html = '';
@@ -139,4 +140,44 @@ test('si s\'hi entra des d\'un altre aparell, no s\'hi baralla; en tornar a l\'a
     m.escolten.visibilitychange();
     await buida();
     assert.equal(m.intents, 2);
+});
+
+// ---------- Sense cobertura o sense compte: la música desada, sempre a mà ----------
+const CANCO = { id: 'a', title: 'Banda Blava - Mar Endins', filename: 'a.mp3', size: 8e6, bitrate: 320, username: 'veina' };
+const senseXarxa = t => { const abans = Object.getOwnPropertyDescriptor(globalThis, 'navigator'); Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true }); t.after(() => Object.defineProperty(globalThis, 'navigator', abans)); };
+
+test('sense cobertura s\'obre directament a la Biblioteca, amb les cançons', async t => {
+    senseXarxa(t);
+    const m = await obre({ cancons: [CANCO], respon: () => 'No route to host' });
+    assert.ok(m.html.includes('Mar Endins'));
+    assert.ok(!m.html.includes(FORMULARI));
+});
+
+test('sense compte també s\'obre a la Biblioteca si hi ha cançons; si no n\'hi ha, a entrar-hi', async () => {
+    const amb = await obre({ config: { username: '', hasPassword: false }, cancons: [CANCO] });
+    assert.ok(amb.html.includes('Mar Endins'));
+    const sense = await obre({ config: { username: '', hasPassword: false } });
+    assert.ok(sense.html.includes(FORMULARI));
+});
+
+test('amb cobertura dolenta, si no aconsegueix entrar porta a la Biblioteca; si ha triat pestanya, no el mou', async () => {
+    const m = await obre({ cancons: [CANCO], respon: () => 'timeout' });
+    await passen(2); await passen(5);
+    assert.ok(m.html.includes('Mar Endins'));
+    const n = await obre({ cancons: [CANCO], respon: () => 'timeout' });
+    n.tabs.find(x => x.dataset.trkTab === 'search').onclick();
+    await passen(2); await passen(5);
+    assert.ok(!n.html.includes('Mar Endins'));
+});
+
+test('amb connexió i compte s\'obre a la lupa, com sempre', async () => {
+    const m = await obre({ cancons: [CANCO] });
+    assert.ok(m.html.includes('id="trk-search-form"'));
+});
+
+test('si falla qualsevol altra dada, les cançons desades hi són igualment', async () => {
+    const m = await obre({ cancons: [CANCO], espatlla: ['friends', 'wishlist'] });
+    m.tabs.find(x => x.dataset.trkTab === 'library').onclick();
+    assert.ok(m.html.includes('Mar Endins'));
+    assert.equal(await m.ui.hiHaDesades(), true);
 });
