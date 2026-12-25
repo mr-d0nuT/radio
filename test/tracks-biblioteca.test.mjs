@@ -63,6 +63,7 @@ function pantalla() {
 let desat, tretes, esborrades, aturades, represes, engegades, rellotge = 1e6;
 Date.now = () => rellotge;
 beforeEach(() => {
+    deezer = async () => ({ data: [] });
     represes = [];
     engegades = [];
     desat = new Map();
@@ -75,6 +76,7 @@ beforeEach(() => {
     globalThis.location = { href: 'https://radio.example/', origin: 'https://radio.example', search: '' };
 });
 
+let deezer = async () => ({ data: [] });
 async function obre({ cancons, llistes, falla = new Set() }) {
     const motor = {
         items: [...cancons],
@@ -100,6 +102,7 @@ async function obre({ cancons, llistes, falla = new Set() }) {
     if (llistes) desat.set('radioTracksPlaylist', JSON.stringify(llistes));
     const p = pantalla();
     const ui = Tracks.createUI({ onPlayTrack(x) { engegades.push(x.stationuuid); }, onStopTrack() { aturades++; },
+        demanaDeezer: cami => deezer(cami),
         onResumeTrack(id) { represes.push(id); return true; }, getLang: () => 'ca', toast() {} });
     ui.mount(p);
     await espera();
@@ -841,4 +844,63 @@ test('un enllaç d\'una altra cosa no es busca: es diu', async () => {
     await pausa(750);
     assert.deepEqual(cerques, []);
     assert.ok(p._html.includes(Tracks.esc(t.enllacNo)));
+});
+
+// ---------- Llistes per nom (Deezer) i etiquetes ----------
+const dz = (id, title, nb_tracks, extra = {}) => ({ id, title, nb_tracks, picture_medium: 'https://i.example/' + id, user: { name: 'Marta' }, ...extra });
+const ambDeezer = async (llistes, cancons = [{ title: 'Mar Endins', artist: { name: 'Banda Blava' }, duration: 200 }, { title: '' }]) => {
+    const camins = [];
+    deezer = async cami => { camins.push(cami); return { data: cami.startsWith('search') ? llistes : cancons }; };
+    return camins;
+};
+
+test('els noms de llista també es busquen, i surten les que s\'assemblen, sense repetir', async () => {
+    const camins = await ambDeezer([dz(1, 'Cent per cent pop', 60), dz(2, 'Mix Nits d\'Estiu', 80), dz(3, 'NITS D\'ESTIU', 40), dz(4, 'nits d\'estiu', 40), dz(5, 'Nits d\'estiu', 1), dz('6"><b>', 'Nits d\'estiu', 30)]);
+    const { p } = await obreCerca();
+    await p.escriu('nits d\'estiu');
+    await p.retorn();
+    assert.equal(camins[0], 'search/playlist?limit=50&q=' + encodeURIComponent('nits d\'estiu'));
+    assert.deepEqual([...p._html.matchAll(/data-trk-llista="([^"]*)"/g)].map(m => m[1]), ['3', '2']);
+    assert.ok(p._html.includes('>' + t.etLlista + ' Deezer<'));
+    await pausa(600);
+    assert.ok(p._html.indexOf('data-trk-llista="3"') < p._html.indexOf('Trobada'), 'i a sota, les cançons');
+});
+
+test('una llista de Deezer s\'obre per veure què té i s\'afegeix a la Biblioteca', async () => {
+    const camins = await ambDeezer([dz(3, 'Nits <b>', 40)]);
+    const { p } = await obreCerca();
+    await p.escriu('nits');
+    await p.retorn();
+    assert.ok(!p._html.includes('Nits <b>'));
+    await p.prem('data-trk-llista', '3');
+    assert.equal(camins[1], 'playlist/3/tracks?limit=400');
+    assert.ok(p._html.includes('Mar Endins') && !desat.get('radioTracksPlaylist')?.includes('Nits'));
+    await p.prem('data-trk-llista-afegeix', '3');
+    const pl = JSON.parse(desat.get('radioTracksPlaylist'))[0];
+    assert.deepEqual([pl.name, pl.tracks.map(x => [x.title, x.artist, x.query, x.duration])], ['Nits <b>', [['Mar Endins', 'Banda Blava', 'Banda Blava Mar Endins', 200]]]);
+    assert.ok(p.te('data-trk-lib-order', pl.id));
+});
+
+test('si Deezer falla o arriba tard, les cançons surten igual', async () => {
+    deezer = async () => { throw new Error('caigut'); };
+    const { p } = await obreCerca();
+    await p.escriu('nits');
+    await p.retorn();
+    await pausa(600);
+    assert.ok(p._html.includes('Trobada') && !p._html.includes('data-trk-llista='));
+    let tard;
+    deezer = () => new Promise(ok => { tard = ok; });
+    await p.escriu('nits');
+    await p.retorn();
+    await p.escriu('');
+    tard({ data: [dz(3, 'Nits', 40)] });
+    await espera();
+    assert.ok(!p._html.includes('data-trk-llista='));
+});
+
+test('cada resultat diu de quin tipus és', () => {
+    assert.equal(Tracks.etiquetaSo({ ext: 'flac', lossless: true }), 'FLAC');
+    assert.equal(Tracks.etiquetaSo({ ext: 'mp3', bitrate: 320 }), 'MP3 · 320 kbps');
+    assert.equal(Tracks.etiquetaSo({ filename: 'a\\b.m4a', bitrate: 256, vbr: true }), 'M4A · ~256 kbps');
+    assert.equal(Tracks.etiquetaSo({ filename: 'sense' }), 'AUDIO');
 });

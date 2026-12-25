@@ -274,11 +274,15 @@
         .pista svg { color: hsl(var(--h) 100% 76%); flex-shrink: 0; }
         .targeta-enllac { padding: 12px; border-radius: 18px; border: 2px solid transparent; animation: surt .35s ease-out;
             background: linear-gradient(rgba(20, 15, 44, .94), rgba(20, 15, 44, .94)) padding-box, linear-gradient(110deg, #ff2d55, #ff9500, #ffe600, #2dff8c, #1ec8ff, #7a5cff, #ff2dd5) border-box; }
+        .llista-trobada { padding: 8px 10px; border-radius: 14px; animation: surt .3s ease-out;
+            background: linear-gradient(100deg, hsl(275 100% 62% / .3), hsl(325 100% 60% / .1)); border: 1px solid hsl(275 100% 74% / .45); }
+        .etiqueta { display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: 9.5px; font-weight: 800; letter-spacing: .02em; line-height: 1.5; white-space: nowrap;
+            color: hsl(var(--h) 100% 80%); background: hsl(var(--h) 100% 55% / .2); border: 1px solid hsl(var(--h) 100% 65% / .45); }
         .fila-cerca { position: relative; overflow: hidden; animation: surt .3s ease-out; }
         .fila-cerca::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: hsl(var(--h) 100% 62%); }
         @keyframes surt { from { opacity: 0; transform: translateY(8px); } }
         @media (prefers-reduced-motion: reduce) {
-            .prisma, .prisma-aura, .prisma-llum::before, .prisma-cos::after, .ones i, .targeta-enllac, .fila-cerca { animation: none; }
+            .prisma, .prisma-aura, .prisma-llum::before, .prisma-cos::after, .ones i, .targeta-enllac, .llista-trobada, .fila-cerca { animation: none; }
             .prisma-aura { opacity: .45; }
             .ones i { transform: scaleY(.5); }
         }
