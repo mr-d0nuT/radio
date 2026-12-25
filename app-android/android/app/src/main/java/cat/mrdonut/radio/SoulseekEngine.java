@@ -354,6 +354,8 @@ final class SoulseekEngine {
     private volatile OutputStream serverOut;
     private volatile ServerSocket peerListener;
     private CompletableFuture<Void> loginFuture;
+    private ScheduledFuture<?> ping;
+    volatile int loginTimeoutMs = 15_000;
 
     private static final int MAX_UPLOAD_SLOTS = 2;
     private final AtomicInteger activeUploads = new AtomicInteger(0);
@@ -467,8 +469,10 @@ final class SoulseekEngine {
                 sock.connect(new InetSocketAddress(config.serverHost, config.serverPort), 15_000);
                 if (myGen != connectGen.get()) {
                     try { sock.close(); } catch (IOException ignored) {}
+                    future.completeExceptionally(new IOException("Superseded"));
                     return;
                 }
+                sock.setSoTimeout(loginTimeoutMs);   // només fins que contesti si es pot entrar
                 serverSocket = sock;
                 serverOut = sock.getOutputStream();
                 sendServer(SoulseekProtocol.encodeLogin(user, pass));
@@ -478,9 +482,16 @@ final class SoulseekEngine {
                 byte[] buf = new byte[16384];
                 int n;
                 while ((n = in.read(buf)) != -1) {
+                    if (myGen != connectGen.get()) break;
+                    boolean abans = future.isDone();
                     for (byte[] frame : dec.push(buf, n)) {
                         handleServerFrame(frame, future);
                     }
+                    if (!abans && future.isDone()) sock.setSoTimeout(0);
+                }
+                if (myGen != connectGen.get()) {
+                    future.completeExceptionally(new IOException("Superseded"));
+                    return;
                 }
                 if (!future.isDone()) {
                     status = "error";
@@ -494,8 +505,17 @@ final class SoulseekEngine {
                     listener.onStatusChanged();
                 }
             } catch (Exception e) {
+                // Una connexió que ja s'ha deixat (disconnect o una de nova) no hi té res a dir
+                if (myGen != connectGen.get()) {
+                    future.completeExceptionally(e);
+                    return;
+                }
+                Socket mort = serverSocket;
+                serverSocket = null;
+                serverOut = null;
+                if (mort != null) { try { mort.close(); } catch (IOException ignored) {} }
                 status = "error";
-                lastError = e.getMessage() == null ? e.toString() : e.getMessage();
+                if (!"RELOGGED".equals(lastError)) lastError = e.getMessage() == null ? e.toString() : e.getMessage();
                 if (!future.isDone()) future.completeExceptionally(e);
                 listener.onStatusChanged();
             }
@@ -504,6 +524,7 @@ final class SoulseekEngine {
     }
 
     void disconnect() {
+        connectGen.incrementAndGet();
         Socket s = serverSocket;
         serverSocket = null;
         serverOut = null;
@@ -538,7 +559,8 @@ final class SoulseekEngine {
         for (String f : config.friends) watchFriend(f);
         for (String r : config.rooms) joinRoom(r);
 
-        scheduler.scheduleAtFixedRate(() -> {
+        if (ping != null) ping.cancel(false);
+        ping = scheduler.scheduleAtFixedRate(() -> {
             if (isConnected()) sendServer(SoulseekProtocol.encodePing());
         }, 60, 60, TimeUnit.SECONDS);
         listener.onStatusChanged();

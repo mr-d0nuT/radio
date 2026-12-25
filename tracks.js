@@ -154,7 +154,7 @@
             all: 'Tot', lossless: 'FLAC', freeSlot: 'Slot lliure', peers: 'fonts',
             play: 'Reproduir', grab: 'Baixar', grabAlbum: 'Baixar àlbum', browse: 'Explorar',
             cancel: 'Cancel·lar', del: 'Esborrar', treu: 'Eliminar', segurCurt: 'Segur?', connect: 'Connectar', disconnect: 'Desconnectar',
-            save: 'Desar', connected: 'Connectat', connecting: 'Connectant…', offline: 'Desconnectat',
+            save: 'Desar', connected: 'Connectat', connecting: 'Connectant…', offline: 'Desconnectat', entrant: 'Entrant com a {u}…', entrantLent: 'No hi ha manera de connectar encara. Ho torno a provar sol.', altreCompte: 'Fer servir un altre compte',
             engineOffline: 'Connecta el teu motor Tracks (Soulseek P2P) per cercar, baixar i reproduir música amb equalitzador i altaveus de casa.',
             engineUrl: 'URL del motor', apiToken: 'API Token', slskUser: 'Usuari Soulseek',
             slskPass: 'Contrasenya Soulseek', downloadDir: 'Carpeta de descàrregues',
@@ -225,7 +225,7 @@
             all: 'Todo', lossless: 'FLAC', freeSlot: 'Slot libre', peers: 'fuentes',
             play: 'Reproducir', grab: 'Bajar', grabAlbum: 'Bajar álbum', browse: 'Explorar',
             cancel: 'Cancelar', del: 'Borrar', treu: 'Eliminar', segurCurt: '¿Seguro?', connect: 'Conectar', disconnect: 'Desconectar',
-            save: 'Guardar', connected: 'Conectado', connecting: 'Conectando…', offline: 'Desconectado',
+            save: 'Guardar', connected: 'Conectado', connecting: 'Conectando…', offline: 'Desconectado', entrant: 'Entrando como {u}…', entrantLent: 'Aún no se puede conectar. Lo sigo intentando solo.', altreCompte: 'Usar otra cuenta',
             engineOffline: 'Conecta tu motor Tracks (Soulseek P2P) para buscar, descargar y reproducir música con ecualizador y altavoces de casa.',
             engineUrl: 'URL del motor', apiToken: 'API Token', slskUser: 'Usuario Soulseek',
             slskPass: 'Contraseña Soulseek', downloadDir: 'Carpeta de descargas',
@@ -296,7 +296,7 @@
             all: 'All', lossless: 'FLAC', freeSlot: 'Free slot', peers: 'peers',
             play: 'Play', grab: 'Grab', grabAlbum: 'Grab album', browse: 'Browse',
             cancel: 'Cancel', del: 'Delete', treu: 'Remove', segurCurt: 'Sure?', connect: 'Connect', disconnect: 'Disconnect',
-            save: 'Save', connected: 'Connected', connecting: 'Connecting…', offline: 'Offline',
+            save: 'Save', connected: 'Connected', connecting: 'Connecting…', offline: 'Offline', entrant: 'Signing in as {u}…', entrantLent: 'Cannot connect yet. Still trying on its own.', altreCompte: 'Use another account',
             engineOffline: 'Connect your Tracks Engine (Soulseek P2P) to search, download and stream music with the equalizer and house speakers.',
             engineUrl: 'Engine URL', apiToken: 'API Token', slskUser: 'Soulseek username',
             slskPass: 'Soulseek password', downloadDir: 'Download folder',
@@ -683,6 +683,82 @@
         let wsRetry = null;
         let nativeListenerAdded = false;
         let autoLoginTried = false;
+
+        // ---------- Entrar sol (app d'Android) ----------
+        // El motor prova d'entrar un cop en arrencar. Si llavors no hi ha xarxa, o si
+        // Android talla la connexió amb l'app al fons, ningú no hi tornava i calia prémer
+        // "Entrar". Amb les dades desades, s'hi torna sol fins que entra.
+        const ESPERES = [2, 5, 10, 20, 30];   // segons entre intents
+        const PENJADA = 40;                   // segons sense resposta: es torna a començar
+        let entraTimer = null, entraIntents = 0, comprovant = false;
+        let noEntris = '';                    // 'clau' (dades dolentes), 'usuari' (ho ha triat), 'altre' (un altre aparell)
+
+        const potEntrarSol = () => Boolean(native && state.config && state.config.username && state.config.hasPassword
+            && !noEntris && !state.submittingAuth);
+
+        function programaEntrada(segons, penjada = false) {
+            clearTimeout(entraTimer);
+            entraTimer = setTimeout(() => entraSol(penjada), segons * 1000);
+        }
+
+        /** Què toca fer segons com ha quedat la connexió. */
+        function miraEntrada(st) {
+            if (!native || !st) return;
+            const err = String(st.lastError || '');
+            if (st.status === 'connected') {
+                clearTimeout(entraTimer);
+                entraIntents = 0;
+                noEntris = '';
+                return;
+            }
+            if (st.status === 'error' && /INVALID|BANNED/i.test(err)) {
+                noEntris = 'clau';
+                state.authMode = state.submittingAuth ? state.authMode : 'login';
+                state.error = friendlyAuthError(err, state.authMode === 'signup', lang());
+            } else if (st.status === 'error' && err === 'RELOGGED') noEntris = 'altre';
+            if (!potEntrarSol()) { clearTimeout(entraTimer); return; }
+            if (st.status === 'connecting') programaEntrada(PENJADA, true);
+            else programaEntrada(ESPERES[Math.min(entraIntents, ESPERES.length - 1)]);
+        }
+
+        /** `hiEs`: la persona acaba d'obrir l'app; encara que un altre aparell l'hagués fet fora, hi torna. */
+        async function entraSol(penjada = false, hiEs = false) {
+            clearTimeout(entraTimer);
+            if (!native || comprovant) return;
+            comprovant = true;
+            let st;
+            try { st = await api('/api/status'); } catch { st = { status: 'error' }; } finally { comprovant = false; }
+            const canvia = st.status !== state.status;
+            state.engineInfo = st;
+            state.status = st.status || 'disconnected';
+            miraEntrada(st);
+            if (hiEs && noEntris === 'altre') noEntris = '';
+            if (st.status === 'connected' || (st.status === 'connecting' && !penjada) || !potEntrarSol()) {
+                if (canvia) render();
+                return;
+            }
+            entraIntents++;
+            state.status = 'connecting';
+            state.error = '';
+            programaEntrada(PENJADA, true);
+            render();
+            // Com acaba ho diuen els avisos d'estat; això és per si algun es perd
+            api('/api/connect', { method: 'POST' }).catch(e => ({ status: 'error', lastError: e.message })).then(r => {
+                if (!r || !r.status || state.status !== 'connecting') return;
+                state.engineInfo = r;
+                state.status = r.status;
+                miraEntrada(r);
+                render();
+            });
+        }
+
+        /** En tornar a l'app, o quan torna la xarxa: ara mateix, sense esperar el torn. */
+        function despertaEntrada() {
+            if (noEntris === 'altre') noEntris = '';
+            entraIntents = 0;
+            if (potEntrarSol()) entraSol(false, true);
+        }
+
         let pollSearchTimer = null;
         let searchPollTimers = [];
         let renderRaf = null;
@@ -996,6 +1072,10 @@
                     native.addListener('tracksEvent', payload => {
                         if (payload && payload.event) handleWsEvent(payload.event, payload.data);
                     });
+                    if (typeof document !== 'undefined' && document.addEventListener) {
+                        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') despertaEntrada(); });
+                    }
+                    if (window.addEventListener) window.addEventListener('online', despertaEntrada);
                 }
                 return;
             }
@@ -1023,6 +1103,7 @@
             if (event === 'status') {
                 state.engineInfo = data;
                 state.status = data.status || 'disconnected';
+                miraEntrada(data);
                 render();
             } else if (event === 'search_results') {
                 if (data && data.token === state.searchToken) {
@@ -1157,7 +1238,7 @@
                 state.config = cfg;
                 if (cfg && cfg.username && cfg.hasPassword) {
                     state.authMode = 'login';
-                    if (!autoLoginTried && state.status === 'disconnected') {
+                    if (!native && !autoLoginTried && state.status === 'disconnected') {
                         autoLoginTried = true;
                         state.status = 'connecting';
                         api('/api/connect', { method: 'POST' })
@@ -1181,6 +1262,7 @@
                 state.wishlist = wish.wishlist || [];
                 state.friends = friends.friends || [];
                 connectWs();
+                if (native) entraSol(false, true);
             } catch (e) {
                 state.status = 'disconnected';
                 state.error = e.message || String(e);
@@ -1716,6 +1798,7 @@
             }
             if (state.bulkDownloading) return;
             if (state.status !== 'connected') {
+                if (potEntrarSol()) { notify(lang().connecting); despertaEntrada(); return; }
                 state.subTab = 'settings';
                 render();
                 notify(lang().loginHint);
@@ -1882,6 +1965,7 @@
             const pl = state.playlist;
             if (!pl || !pl.tracks.length) return;
             if (!desades && state.status !== 'connected') {
+                if (potEntrarSol()) { notify(lang().connecting); despertaEntrada(); return; }
                 state.subTab = 'settings';
                 render();
                 notify(lang().loginHint);
@@ -2079,8 +2163,20 @@
                 '</div></div>';
         }
 
+        /** Amb les dades desades no es demana res: s'està entrant. */
+        function renderEntrant(t) {
+            const u = state.config && state.config.username;
+            return '<div class="max-w-md mx-auto rounded-2xl bg-black/35 border border-white/15 p-6 text-center space-y-3" role="status">' +
+                '<div class="inline-block w-3 h-3 rounded-full bg-amber-400 animate-pulse"></div>' +
+                '<div class="text-base font-extrabold text-white">' + esc(t.connecting) + '</div>' +
+                (u ? '<p class="text-xs text-white/70">' + esc(entraIntents > 2 ? t.entrantLent : t.entrant.replace('{u}', () => u)) + '</p>' +
+                    '<button type="button" data-trk-tab="settings" class="btn-led led-text led-m">' + esc(t.altreCompte) + '</button>' : '') +
+                '</div>';
+        }
+
         function renderSearch(t) {
             if (state.status !== 'connected') {
+                if (potEntrarSol() || (native && !state.config && !state.error)) return renderEntrant(t);
                 if (native || (state.config && !isEngineUnreachableError(state.error))) {
                     return renderOnboardingCard(t);
                 }
@@ -2598,6 +2694,7 @@
                     return;
                 }
                 state.submittingAuth = true;
+                noEntris = '';
                 state.error = '';
                 render();
                 const patch = { username };
@@ -3005,6 +3102,7 @@
                     state.error = '';
                     state.config = await api('/api/config', { method: 'PUT', body: patch });
                     if (state.status !== 'connected') {
+                        noEntris = '';
                         await api('/api/connect', { method: 'POST' });
                         state.authMode = 'login';
                         state.subTab = 'search';
@@ -3019,6 +3117,7 @@
             const btnConn = container.querySelector('#trk-btn-connect');
             if (btnConn) btnConn.onclick = async () => {
                 try {
+                    noEntris = state.status === 'connected' ? 'usuari' : '';
                     if (state.status === 'connected') await api('/api/disconnect', { method: 'POST' });
                     else await api('/api/connect', { method: 'POST' });
                     loadAll();

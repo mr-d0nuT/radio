@@ -295,4 +295,91 @@ public class SoulseekEngineTest {
             out.flush();
         }
     }
+
+    // ---------- Entrar sol: connexions que es tallen o es repeteixen ----------
+
+    /** Un servidor que rep connexions i, si `respon`, les deixa entrar. */
+    private static ServerSocket servidor(boolean respon, List<Socket> rebuts) throws Exception {
+        ServerSocket srv = new ServerSocket(0, 10, java.net.InetAddress.getByName("127.0.0.1"));
+        Thread fil = new Thread(() -> {
+            while (!srv.isClosed()) {
+                try {
+                    Socket s = srv.accept();
+                    s.getInputStream().read(new byte[4096]);
+                    if (respon) {
+                        s.getOutputStream().write(new SoulseekProtocol.ByteWriter().bool(true).str("hola")
+                                .u32(SoulseekProtocol.ipToU32("127.0.0.1")).frame32(SoulseekProtocol.S_LOGIN));
+                        s.getOutputStream().flush();
+                    }
+                    rebuts.add(s);
+                } catch (Exception e) { return; }
+            }
+        });
+        fil.setDaemon(true);
+        fil.start();
+        return srv;
+    }
+
+    private static SoulseekEngine motor(ServerSocket srv, List<String> estats) throws Exception {
+        SoulseekEngine[] m = new SoulseekEngine[1];
+        SoulseekEngine.EventListener oient = (SoulseekEngine.EventListener) java.lang.reflect.Proxy.newProxyInstance(
+                SoulseekEngineTest.class.getClassLoader(), new Class<?>[] { SoulseekEngine.EventListener.class },
+                (p, metode, a) -> {
+                    if (metode.getName().equals("onStatusChanged") && m[0] != null) estats.add(m[0].status);
+                    return null;
+                });
+        m[0] = new SoulseekEngine(Files.createTempDirectory("slsk").toFile(), oient);
+        m[0].config.serverHost = "127.0.0.1";
+        m[0].config.serverPort = srv.getLocalPort();
+        m[0].config.username = "veina";
+        m[0].config.password = "secret";
+        return m[0];
+    }
+
+    @Test
+    public void tornarAConnectarNoHeretaLErrorDeLaConnexioVella() throws Exception {
+        List<String> estats = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try (ServerSocket srv = servidor(true, new java.util.concurrent.CopyOnWriteArrayList<>())) {
+            SoulseekEngine m = motor(srv, estats);
+            for (int i = 0; i < 5; i++) m.connect().get(5, TimeUnit.SECONDS);
+            Thread.sleep(300);
+            assertEquals("connected", m.status);
+            assertTrue(estats.toString(), !estats.contains("error"));
+            m.disconnect();
+            Thread.sleep(300);
+            assertEquals("desconnectar no és cap error", "disconnected", m.status);
+            m.shutdown();
+        }
+    }
+
+    @Test
+    public void unServidorQueNoContestaAcabaEnError() throws Exception {
+        try (ServerSocket srv = servidor(false, new java.util.concurrent.CopyOnWriteArrayList<>())) {
+            SoulseekEngine m = motor(srv, new java.util.concurrent.CopyOnWriteArrayList<>());
+            m.loginTimeoutMs = 300;
+            try {
+                m.connect().get(5, TimeUnit.SECONDS);
+                org.junit.Assert.fail("no hauria d'entrar");
+            } catch (java.util.concurrent.ExecutionException esperada) {
+                assertEquals("error", m.status);
+            }
+            m.shutdown();
+        }
+    }
+
+    @Test
+    public void unCopADinsNoCaducaEncaraQueNoArribiRes() throws Exception {
+        List<Socket> rebuts = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try (ServerSocket srv = servidor(true, rebuts)) {
+            SoulseekEngine m = motor(srv, new java.util.concurrent.CopyOnWriteArrayList<>());
+            m.loginTimeoutMs = 300;
+            m.connect().get(5, TimeUnit.SECONDS);
+            Thread.sleep(900);
+            assertEquals("connected", m.status);
+            rebuts.get(0).close();
+            Thread.sleep(300);
+            assertTrue("el tall es veu: " + m.status, !"connected".equals(m.status));
+            m.shutdown();
+        }
+    }
 }
