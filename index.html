@@ -5363,10 +5363,11 @@
             // l'equalitzador ja llegeix els mateixos bytes a part.
             useAudioMode(candMode === 0 && !propi && !hlsPropi);
 
+            const isTrk = Boolean(currentStation && String(currentStation.stationuuid || '').startsWith('trk-'));
             if (candAutoplay) candTimer = setTimeout(() => {
                 console.warn('Sense resposta a temps:', url, '(mode CORS:', candMode === 0, ')');
                 nextCandidate();
-            }, 9000);
+            }, isTrk ? 20000 : 9000);
 
             if (propi) {
                 sonaPropi(url);
@@ -5590,6 +5591,23 @@
 
         async function failChain() {
             clearCandTimer();
+            const isTrk = Boolean(currentStation && String(currentStation.stationuuid || '').startsWith('trk-'));
+            // Tracks (Soulseek P2P): never search Radio Browser; let tracksUI retry/fallback cleanly.
+            if (isTrk) {
+                if (tracksUI && tracksUI.onTrackError && tracksUI.onTrackError(currentStation)) {
+                    setStatus('loading');
+                    return;
+                }
+                chainFailed = true;
+                isPlaying = false;
+                setPlayIcons(false);
+                setLiveIndicators(false);
+                setStatus('error');
+                const sub = byId('player-subtitle'), gsub = byId('gadget-subtitle');
+                if (sub) sub.textContent = 'Track no disponible';
+                if (gsub) gsub.textContent = 'Track no disponible';
+                return;
+            }
             // Abans de rendir-nos, mirem si la mateixa emissora té una altra
             // entrada a la base de dades amb una URL que sí que funcioni.
             if (!triedAlternatives && currentStation) {

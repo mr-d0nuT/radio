@@ -65,37 +65,55 @@ function extractToken(req, url) {
 
 function streamGrowingFile(req, res, info) {
     // Progressive live stream while Soulseek download is still writing to disk.
-    // Tails newly appended bytes until download completes/stops so playback starts
-    // immediately and never hits an early EOF mid-track.
-    res.setHeader('Content-Type', info.mime || 'audio/mpeg');
+    // Waits patiently if file is not created yet (connecting/queued/fallback),
+    // follows path changes on peer fallback, and tails newly appended bytes
+    // until download completes/stops so playback never hits a premature EOF.
+    const mime = (info.getMime ? info.getMime() : info.mime) || 'audio/mpeg';
+    res.setHeader('Content-Type', mime);
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Accept-Ranges', 'none');
     res.writeHead(200);
 
+    let currentPath = info.getPath ? info.getPath() : info.path;
     let pos = 0;
     let closed = false;
     let reading = false;
+    let idleSince = Date.now();
     let timer = null;
 
-    const finish = () => {
-        if (closed) return;
+    const cleanup = () => {
         closed = true;
         if (timer) { clearInterval(timer); timer = null; }
+    };
+    const finish = () => {
+        if (closed) return;
+        cleanup();
         res.end();
     };
 
-    req.on('close', () => {
-        closed = true;
-        if (timer) { clearInterval(timer); timer = null; }
-    });
+    req.on('close', cleanup);
+    res.on('close', cleanup);
 
     const pump = () => {
         if (closed || reading) return;
+        const latestPath = info.getPath ? info.getPath() : info.path;
+        if (latestPath !== currentPath) {
+            currentPath = latestPath;
+            pos = 0;
+            idleSince = Date.now();
+        }
         let size = 0;
-        try { size = fs.statSync(info.path).size; } catch { return finish(); }
-        if (size > pos) {
+        let exists = false;
+        try {
+            if (currentPath && fs.existsSync(currentPath)) {
+                size = fs.statSync(currentPath).size;
+                exists = true;
+            }
+        } catch {}
+        if (exists && size > pos) {
+            idleSince = Date.now();
             reading = true;
-            const rs = fs.createReadStream(info.path, { start: pos, end: size - 1 });
+            const rs = fs.createReadStream(currentPath, { start: pos, end: size - 1 });
             pos = size;
             rs.on('data', chunk => {
                 if (!closed) res.write(chunk);
@@ -106,9 +124,8 @@ function streamGrowingFile(req, res, info) {
                 if (closed) return;
                 const st = info.getState ? info.getState() : 'completed';
                 if (st === 'completed' || st === 'failed' || st === 'cancelled') {
-                    // One last check for trailing bytes written before state flip
                     let latest = pos;
-                    try { latest = fs.statSync(info.path).size; } catch {}
+                    try { latest = fs.statSync(currentPath).size; } catch {}
                     if (latest > pos) pump();
                     else finish();
                 }
@@ -116,7 +133,12 @@ function streamGrowingFile(req, res, info) {
             return;
         }
         const st = info.getState ? info.getState() : 'completed';
-        if (st === 'completed' || st === 'failed' || st === 'cancelled') finish();
+        if (st === 'completed' || st === 'failed' || st === 'cancelled') {
+            return finish();
+        }
+        if (Date.now() - idleSince > 20_000) {
+            return finish();
+        }
     };
 
     pump();

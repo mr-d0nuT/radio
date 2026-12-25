@@ -169,6 +169,15 @@
             autoShareNote: 'Cada track que baixes es comparteix automàticament amb la xarxa.',
             rescan: 'Reescanejar', autoFallback: 'Canviar de font automàticament si falla',
             noResults: 'Encara no hi ha resultats. Escriu una cerca a dalt.',
+            searching: 'Cercant a Soulseek…',
+            noFilterMatches: 'Cap resultat amb aquest filtre.',
+            showAll: 'Mostrar tot',
+            inLibrary: 'Biblioteca',
+            playingNow: 'Sonant',
+            switchingSource: 'Provant una altra font…',
+            fileMissing: 'Aquest arxiu ja no és al disc. Cercant una altra font…',
+            trackUnavailable: 'No s\'ha pogut reproduir aquest tema. Prova una altra font.',
+            unplayableFmt: 'Format no compatible',
             noTransfers: 'Cap transferència activa.', noLibrary: 'Encara no tens tracks baixats.',
             rooms: 'Salas', join: 'Entrar', leave: 'Sortir', send: 'Enviar',
             friends: 'Amics', wishlist: 'Wishlist', addWish: 'Afegir a Wishlist',
@@ -221,6 +230,15 @@
             autoShareNote: 'Cada track que bajas se comparte automáticamente con la red.',
             rescan: 'Reescanear', autoFallback: 'Cambiar de peer automáticamente si falla',
             noResults: 'Aún no hay resultados. Escribe una búsqueda arriba.',
+            searching: 'Buscando en Soulseek…',
+            noFilterMatches: 'Ningún resultado con este filtro.',
+            showAll: 'Mostrar todo',
+            inLibrary: 'Biblioteca',
+            playingNow: 'Sonando',
+            switchingSource: 'Probando otra fuente…',
+            fileMissing: 'Este archivo ya no está en disco. Buscando otra fuente…',
+            trackUnavailable: 'No se pudo reproducir este tema. Prueba otra fuente.',
+            unplayableFmt: 'Formato no compatible',
             noTransfers: 'Sin transferencias activas.', noLibrary: 'Aún no tienes tracks descargados.',
             rooms: 'Salas', join: 'Entrar', leave: 'Salir', send: 'Enviar',
             friends: 'Amigos', wishlist: 'Wishlist', addWish: 'Añadir a Wishlist',
@@ -273,6 +291,15 @@
             autoShareNote: 'Every track you download is automatically shared back with the network.',
             rescan: 'Rescan', autoFallback: 'Auto-switch peer on failure',
             noResults: 'No results yet. Run a search above.',
+            searching: 'Searching Soulseek…',
+            noFilterMatches: 'No results match this filter.',
+            showAll: 'Show all',
+            inLibrary: 'Library',
+            playingNow: 'Playing',
+            switchingSource: 'Trying another peer…',
+            fileMissing: 'File is no longer on disk. Searching another source…',
+            trackUnavailable: 'Could not play this track. Try another peer.',
+            unplayableFmt: 'Unsupported format',
             noTransfers: 'No active transfers.', noLibrary: 'No downloaded tracks yet.',
             rooms: 'Rooms', join: 'Join', leave: 'Leave', send: 'Send',
             friends: 'Friends', wishlist: 'Wishlist', addWish: 'Save to Wishlist',
@@ -300,6 +327,33 @@
             arr[j] = tmp;
         }
         return arr;
+    }
+
+    function streamStartThreshold(item) {
+        const ext = String((item && (item.ext || item.filename)) || '').toLowerCase();
+        if (/\.(flac|wav|m4a|aiff|aif|alac)$/.test(ext) || /^(flac|wav|m4a|aiff|aif|alac)$/.test(ext)) {
+            return 262144; // 256 KB buffer for containers/FLAC headers & embedded cover art
+        }
+        return 131072; // 128 KB for MP3/OGG/AAC
+    }
+
+    function findLibraryMatchForFile(library, cand) {
+        if (!Array.isArray(library) || !cand) return null;
+        const fn = String(cand.filename || '').trim();
+        const user = String(cand.username || '').trim();
+        const base = s => String(s || '').split(/[\\/]/).pop().toLowerCase().trim();
+        const wantBase = base(fn);
+        // 1. Exact peer + file
+        for (const item of library) {
+            if (user && fn && item.username === user && item.filename === fn) return item;
+        }
+        // 2. Exact filename basename
+        if (wantBase) {
+            for (const item of library) {
+                if (item.filename && base(item.filename) === wantBase) return item;
+            }
+        }
+        return null;
     }
 
     function findLibraryMatch(library, trk) {
@@ -391,10 +445,12 @@
             filters: { format: 'all', freeSlotOnly: false, minBitrate: 0 },
             searchGroups: [],
             totalRaw: 0,
+            searching: false,
             expandedGroups: new Set(),
             downloads: [],
             uploads: [],
             library: [],
+            playingId: null,
             rooms: { joined: [], available: [] },
             activeRoom: '',
             pmThreads: [],
@@ -461,29 +517,62 @@
         let nativeListenerAdded = false;
         let autoLoginTried = false;
         let pollSearchTimer = null;
+        let searchPollTimers = [];
         const pendingAutoPlay = new Set(); // download ids waiting for first playable chunk
         const autoPlayTimers = new Map();  // download id -> stuck-at-0% watchdog timer
-        const STREAM_START_BYTES = 131072; // 128 KB buffer before launching progressive <audio>
+        const singleFallbacks = new Map(); // standalone download id -> { title, peers, triedUsers }
+        const retriedCompleted = new Set(); // download ids already retried once after completion
+        const STREAM_START_BYTES = 131072; // 128 KB default buffer before launching progressive <audio>
+
+        function clearSearchPolls() {
+            for (const tm of searchPollTimers) clearTimeout(tm);
+            searchPollTimers = [];
+        }
 
         function clearAutoPlayTimer(id) {
             const tm = autoPlayTimers.get(id);
             if (tm) { clearTimeout(tm); autoPlayTimers.delete(id); }
         }
 
+        function tryNextSinglePeer(dlId, reasonMsg) {
+            const meta = singleFallbacks.get(dlId);
+            if (!meta || !Array.isArray(meta.peers)) return false;
+            const next = meta.peers.find(p => p && p.username && p.playable !== false && !meta.triedUsers.has(p.username));
+            if (!next) return false;
+            meta.triedUsers.add(next.username);
+            singleFallbacks.delete(dlId);
+            api('/api/downloads/' + dlId, { method: 'DELETE' }).catch(() => {});
+            notify('⚡ ' + (reasonMsg || lang().switchingSource) + ' · ' + (meta.title || 'Track'));
+            grabTrack(next, meta.peers.filter(p => p && p.username && !meta.triedUsers.has(p.username)), true, meta.triedUsers);
+            return true;
+        }
+
         function armAutoPlayWatchdog(dl) {
             clearAutoPlayTimer(dl.id);
-            // If the current track is still stuck at 0% / <128KB after 8s, auto-switch to another peer or retry!
+            const needBytes = streamStartThreshold(dl);
+            // If the current track is still stuck below playable threshold after 8.5s (playlist) or 10s (single), auto-switch!
+            const isQueueTrack = Boolean(state.queue.active && state.queue.currentDlId === dl.id && state.playlist);
+            const delay = isQueueTrack ? 8500 : 10000;
             const tm = setTimeout(() => {
                 autoPlayTimers.delete(dl.id);
                 if (!pendingAutoPlay.has(dl.id)) return;
                 const latest = state.downloads.find(d => d.id === dl.id);
-                if (latest && (latest.downloaded || 0) >= STREAM_START_BYTES) {
+                if (latest && latest.state === 'downloading' && (latest.downloaded || 0) >= needBytes) {
                     pendingAutoPlay.delete(dl.id);
                     playItem(latest);
                     return;
                 }
+                if (latest && latest.state === 'completed') {
+                    pendingAutoPlay.delete(dl.id);
+                    playItem(latest);
+                    return;
+                }
+                // Still actively receiving bytes? Wait one short grace cycle before giving up.
+                if (latest && latest.state === 'downloading' && (latest.downloaded || 0) > 0 && (latest.speed || 0) > 0) {
+                    armAutoPlayWatchdog(latest);
+                    return;
+                }
                 pendingAutoPlay.delete(dl.id);
-                // Force retry/fallback onto a fresh peer if we're in a playlist queue
                 if (state.queue.active && state.queue.currentDlId === dl.id && state.playlist) {
                     const idx = state.queue.order[state.queue.cursor];
                     const trk = state.playlist.tracks[idx];
@@ -496,13 +585,13 @@
                             trk.dlId = null;
                             trk.reSearches = (trk.reSearches || 0) + 1;
                             const runId = state.queue.runId;
-                            notify('⚡ ' + trk.title + ' (probando fuente más rápida…)');
+                            notify('⚡ ' + trk.title + ' (' + lang().switchingSource + ')');
                             resolvePlaylistTrack(idx, runId, true).then(newDl => {
                                 if (runId !== state.queue.runId) return;
                                 if (newDl) {
                                     state.queue.currentDlId = newDl.id;
                                     trk.status = 'playing';
-                                    if (!newDl.state || newDl.state === 'completed' || (newDl.downloaded || 0) >= STREAM_START_BYTES) playItem(newDl);
+                                    if (!newDl.state || newDl.state === 'completed' || (newDl.downloaded || 0) >= streamStartThreshold(newDl)) playItem(newDl);
                                     else { pendingAutoPlay.add(newDl.id); armAutoPlayWatchdog(newDl); }
                                     render();
                                 } else {
@@ -514,9 +603,11 @@
                     }
                     playQueueAt(state.queue.cursor + 1);
                 } else {
-                    notify('⚠ ' + (dl.title || 'Track') + ' (0% — prueba otra fuente)');
+                    if (!tryNextSinglePeer(dl.id, lang().switchingSource)) {
+                        notify('⚠ ' + (dl.title || 'Track') + ' — ' + lang().trackUnavailable);
+                    }
                 }
-            }, 8500);
+            }, delay);
             autoPlayTimers.set(dl.id, tm);
         }
 
@@ -536,10 +627,12 @@
             if (dl.state === 'failed' || dl.state === 'cancelled') {
                 pendingAutoPlay.delete(dl.id);
                 clearAutoPlayTimer(dl.id);
+                if (dl.state === 'failed' && tryNextSinglePeer(dl.id, lang().switchingSource)) return;
                 notify('Error: ' + (dl.reason || dl.state));
                 return;
             }
-            if (dl.state === 'completed' || (dl.downloaded || 0) >= STREAM_START_BYTES) {
+            const needBytes = streamStartThreshold(dl);
+            if (dl.state === 'completed' || (dl.downloaded || 0) >= needBytes) {
                 pendingAutoPlay.delete(dl.id);
                 clearAutoPlayTimer(dl.id);
                 playItem(dl);
@@ -842,6 +935,7 @@
                 ? new URL('__tracks__/' + item.id, location.href).href
                 : streamUrlWithToken(conn.url, item.streamUrl || ('/api/stream/' + item.id), conn.token);
             if (!url) return;
+            state.playingId = item.id;
             const rawAlbum = String(item.album || '').trim();
             const subtitleBase = rawAlbum.length > 1 ? rawAlbum : (item.username || 'Soulseek');
             if (onPlayTrack) {
@@ -856,7 +950,82 @@
             }
         }
 
-        async function grabTrack(best, fallbacks = [], autoPlay = false) {
+        function onTrackError(station) {
+            if (!station || !String(station.stationuuid || '').startsWith('trk-')) return false;
+            const id = String(station.stationuuid).slice(4);
+            const dl = state.downloads.find(d => d.id === id);
+            // If still downloading progressively, wait until completion & retry once automatically!
+            if (dl && (dl.state === 'queued' || dl.state === 'connecting' || dl.state === 'downloading')) {
+                pendingAutoPlay.add(id);
+                if (!retriedCompleted.has(id)) {
+                    retriedCompleted.add(id);
+                    notify('⏳ ' + (dl.title || station.name || 'Track') + '…');
+                }
+                return true;
+            }
+            // Standalone search result failed playback? Try the next peer automatically!
+            if (tryNextSinglePeer(id, lang().switchingSource)) return true;
+            // Library track whose file is missing from disk? Tell the user clearly & re-search!
+            const libItem = state.library.find(x => x.id === id);
+            if (libItem && libItem.title) {
+                notify('⚠ ' + lang().fileMissing);
+                state.subTab = 'search';
+                runSearch(libItem.title);
+                return false;
+            }
+            notify('⚠ ' + lang().trackUnavailable);
+            return false;
+        }
+
+        async function runSearch(rawQuery) {
+            const q = String(rawQuery || '').trim();
+            if (!q) return;
+            if (isSpotifyInput(q)) {
+                await importSpotify(q);
+                return;
+            }
+            clearSearchPolls();
+            state.searchQuery = q;
+            state.searchGroups = [];
+            state.totalRaw = 0;
+            state.searching = true;
+            state.subTab = 'search';
+            try {
+                const res = await api('/api/search', { method: 'POST', body: { query: q } });
+                state.searchToken = res.token;
+                const myToken = res.token;
+                render();
+                const schedule = [800, 2000, 3800, 6500];
+                schedule.forEach((ms, i) => {
+                    const tm = setTimeout(async () => {
+                        if (state.searchToken !== myToken) return;
+                        await loadSearchResults();
+                        if (i === schedule.length - 1 && state.searchToken === myToken) {
+                            state.searching = false;
+                            render();
+                        }
+                    }, ms);
+                    searchPollTimers.push(tm);
+                });
+            } catch (e) {
+                state.searching = false;
+                notify(e.message);
+                render();
+            }
+        }
+
+        async function grabTrack(best, fallbacks = [], autoPlay = false, priorTried = null) {
+            if (!best) return;
+            // Instant 0.01s playback if this exact track is already in the local library!
+            if (autoPlay) {
+                const libHit = findLibraryMatchForFile(state.library, best);
+                if (libHit) {
+                    notify('♪ ' + (libHit.title || best.title || 'Track'));
+                    playItem(libHit);
+                    render();
+                    return;
+                }
+            }
             try {
                 const dl = await api('/api/downloads', {
                     method: 'POST',
@@ -871,10 +1040,19 @@
                 });
                 upsertDownload(dl);
                 if (autoPlay) {
-                    if (dl.state === 'completed' || (dl.downloaded || 0) >= STREAM_START_BYTES) {
+                    const tried = priorTried ? new Set(priorTried) : new Set();
+                    tried.add(best.username);
+                    singleFallbacks.set(dl.id, {
+                        title: dl.title || best.title || 'Track',
+                        peers: Array.isArray(fallbacks) ? fallbacks.slice() : [],
+                        triedUsers: tried,
+                    });
+                    retriedCompleted.delete(dl.id);
+                    if (dl.state === 'completed' || (dl.downloaded || 0) >= streamStartThreshold(dl)) {
                         playItem(dl);
                     } else {
                         pendingAutoPlay.add(dl.id);
+                        armAutoPlayWatchdog(dl);
                         notify('⏳ ' + (dl.title || 'track') + '…');
                     }
                 } else {
@@ -1366,7 +1544,23 @@
                 (state.totalRaw ? '<span class="text-[11px] text-white/35 ml-2">' + state.searchGroups.length + ' / ' + state.totalRaw + ' raw</span>' : '') +
                 '</div>';
 
+            if (state.searching) {
+                html += '<div class="flex items-center gap-2 text-[11px] text-[#ffd600]/90 mb-2.5 px-1">' +
+                    '<span class="w-2 h-2 rounded-full bg-[#ffd600] animate-ping shrink-0"></span>' +
+                    '<span>' + esc(t.searching) + (state.totalRaw ? ' · ' + state.searchGroups.length + ' tracks (' + state.totalRaw + ')' : '') + '</span></div>';
+            }
+
             if (state.searchGroups.length === 0) {
+                const hasFilter = state.filters.format !== 'all' || state.filters.minBitrate > 0 || state.filters.freeSlotOnly;
+                if (state.totalRaw > 0 && hasFilter) {
+                    return html + '<div class="py-8 text-center space-y-2.5">' +
+                        '<p class="text-xs text-white/60">' + esc(t.noFilterMatches) + '</p>' +
+                        '<button type="button" data-trk-clear-filter="1" class="px-3.5 py-1.5 rounded-full bg-[#ffd600] text-black text-xs font-bold hover:brightness-110">' + esc(t.showAll) + '</button>' +
+                        '</div>';
+                }
+                if (state.searching) {
+                    return html + '<div class="py-10 text-center text-xs text-white/50">' + esc(t.searching) + '</div>';
+                }
                 const starters = ['Daft Punk', 'Rosalía', 'Kavinsky Nightcall', 'Depeche Mode'];
                 return html +
                     '<div class="py-6 text-center space-y-3">' +
@@ -1383,34 +1577,50 @@
                 const b = g.best;
                 const badge = formatBadge(b);
                 const expanded = state.expandedGroups.has(g.key);
-                html += '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-3 hover:border-white/20 transition-colors">' +
+                const libHit = findLibraryMatchForFile(state.library, b);
+                const dlHit = state.downloads.find(d => d.filename === b.filename || (g.peers && g.peers.some(p => p.username === d.username && p.filename === d.filename)));
+                const isPlayingRow = Boolean((libHit && state.playingId === libHit.id) || (dlHit && state.playingId === dlHit.id));
+                const isDownloading = Boolean(dlHit && (dlHit.state === 'queued' || dlHit.state === 'connecting' || dlHit.state === 'downloading'));
+                const pct = dlHit ? Math.round((dlHit.progress || 0) * 100) : 0;
+                const unplayable = b.playable === false;
+
+                html += '<div class="rounded-xl p-3 transition-colors border ' +
+                    (isPlayingRow ? 'bg-[#ffd600]/10 border-[#ffd600]/50' : 'bg-white/[0.04] border-white/10 hover:border-white/25') + '">' +
                     '<div class="flex items-center gap-3">' +
-                    '<div class="min-w-0 flex-1">' +
-                    '<div class="text-sm font-semibold text-white truncate">' + esc(g.title) + '</div>' +
+                    '<div data-trk-play-grab="' + esc(g.key) + '" class="min-w-0 flex-1 cursor-pointer">' +
+                    '<div class="text-sm font-semibold text-white truncate flex items-center gap-1.5">' +
+                    (isPlayingRow ? '<span class="text-[#ffd600] text-xs">♪</span>' : '') +
+                    '<span class="truncate">' + esc(g.title) + '</span></div>' +
                     '<div class="text-[11px] text-white/45 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">' +
-                    '<span class="px-1.5 py-0.5 rounded bg-[#ffd600]/15 text-[#ffd600] font-bold text-[10px]">' + esc(badge) + '</span>' +
+                    '<span class="px-1.5 py-0.5 rounded font-bold text-[10px] ' + (unplayable ? 'bg-rose-500/20 text-rose-300' : 'bg-[#ffd600]/15 text-[#ffd600]') + '">' + esc(badge) + '</span>' +
+                    (libHit ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold text-[10px]">✓ ' + esc(t.inLibrary) + '</span>' : '') +
+                    (isPlayingRow ? '<span class="text-[#ffd600] font-semibold">' + esc(t.playingNow) + '</span>' : '') +
+                    (isDownloading ? '<span class="text-sky-300 font-semibold">' + (dlHit.state === 'downloading' ? '↓ ' + pct + '%' + (dlHit.speed ? ' · ' + esc(fmtSpeed(dlHit.speed)) : '') : esc(t[dlHit.state] || dlHit.state) + (dlHit.queuePlace ? ' #' + dlHit.queuePlace : '')) + '</span>' : '') +
+                    (unplayable ? '<span class="text-rose-300">' + esc(t.unplayableFmt) + '</span>' : '') +
                     (g.album ? '<span class="truncate max-w-[180px]">' + esc(g.album) + '</span>' : '') +
                     '<span>' + esc(fmtSize(b.size)) + '</span>' +
                     (g.duration ? '<span>' + esc(fmtDur(g.duration)) + '</span>' : '') +
                     '<span class="' + (b.slotFree ? 'text-emerald-400' : 'text-white/35') + '">' + (b.slotFree ? '● ' : '○ ') + esc(b.username) + '</span>' +
                     (b.avgSpeed ? '<span>' + esc(fmtSpeed(b.avgSpeed)) + '</span>' : '') +
-                    (g.peerCount > 1 ? '<button data-trk-expand="' + esc(g.key) + '" class="underline text-white/60 hover:text-white">+' + (g.peerCount - 1) + ' ' + esc(t.peers) + '</button>' : '') +
+                    (g.peerCount > 1 ? '<button type="button" data-trk-expand="' + esc(g.key) + '" class="underline text-white/60 hover:text-white">+' + (g.peerCount - 1) + ' ' + esc(t.peers) + '</button>' : '') +
                     '</div></div>' +
                     '<div class="flex items-center gap-1.5 shrink-0">' +
                     '<button data-trk-browse="' + esc(b.username) + '" class="px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-white text-[11px]" title="' + esc(t.browse) + '">📁</button>' +
-                    '<button data-trk-grab="' + esc(g.key) + '" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold">' + esc(t.grab) + '</button>' +
+                    (!libHit ? '<button data-trk-grab="' + esc(g.key) + '" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold">' + esc(t.grab) + '</button>' : '') +
                     '<button data-trk-play-grab="' + esc(g.key) + '" class="px-2.5 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold hover:brightness-110">▶</button>' +
-                    '</div></div>';
+                    '</div></div>' +
+                    (isDownloading ? '<div class="mt-2 h-1 rounded-full bg-white/10 overflow-hidden"><div class="h-full rounded-full bg-sky-400 transition-all duration-300" style="width:' + Math.max(2, pct) + '%"></div></div>' : '');
 
                 if (expanded) {
                     html += '<div class="mt-2 pt-2 border-t border-white/10 flex flex-col gap-1">';
                     for (const p of g.peers.slice(0, 12)) {
                         html += '<div class="flex items-center justify-between text-[11px] text-white/60 py-1 px-2 rounded bg-black/25">' +
                             '<div class="truncate flex-1"><span class="' + (p.slotFree ? 'text-emerald-400' : 'text-white/40') + '">' + esc(p.username) + '</span> · ' +
-                            esc(formatBadge(p)) + ' · ' + esc(fmtSize(p.size)) + (p.queueLen ? ' · q:' + p.queueLen : '') + '</div>' +
-                            '<div class="flex gap-1.5 shrink-0 ml-2">' +
+                            esc(formatBadge(p)) + (p.playable === false ? ' ⚠' : '') + ' · ' + esc(fmtSize(p.size)) + (p.queueLen ? ' · q:' + p.queueLen : '') + '</div>' +
+                            '<div class="flex items-center gap-2 shrink-0 ml-2">' +
                             '<button data-trk-browse="' + esc(p.username) + '" class="text-white/50 hover:text-white">' + esc(t.browse) + '</button>' +
-                            '<button data-trk-grab-peer="' + esc(g.key) + '|' + esc(p.username) + '" class="text-[#ffd600] hover:underline font-semibold">' + esc(t.grab) + '</button>' +
+                            '<button data-trk-grab-peer="' + esc(g.key) + '|' + esc(p.username) + '" class="text-white/80 hover:text-white font-semibold">' + esc(t.grab) + '</button>' +
+                            '<button data-trk-play-peer="' + esc(g.key) + '|' + esc(p.username) + '" class="px-2 py-0.5 rounded bg-[#ffd600] text-black font-bold">▶</button>' +
                             '</div></div>';
                     }
                     html += '</div>';
@@ -1700,17 +1910,13 @@
             });
 
             container.querySelectorAll('[data-trk-quick]').forEach(btn => {
-                btn.onclick = async () => {
-                    const q = btn.dataset.trkQuick;
-                    state.searchQuery = q;
-                    state.searchGroups = [];
-                    state.totalRaw = 0;
-                    try {
-                        const res = await api('/api/search', { method: 'POST', body: { query: q } });
-                        state.searchToken = res.token;
-                        render();
-                        setTimeout(loadSearchResults, 1200);
-                    } catch (e) { notify(e.message); }
+                btn.onclick = () => runSearch(btn.dataset.trkQuick);
+            });
+            container.querySelectorAll('[data-trk-clear-filter]').forEach(btn => {
+                btn.onclick = () => {
+                    state.filters = { format: 'all', freeSlotOnly: false, minBitrate: 0 };
+                    loadSearchResults();
+                    render();
                 };
             });
 
@@ -1776,19 +1982,7 @@
                 ev.preventDefault();
                 const q = container.querySelector('#trk-q').value.trim();
                 if (!q) return;
-                if (isSpotifyInput(q)) {
-                    await importSpotify(q);
-                    return;
-                }
-                state.searchQuery = q;
-                state.searchGroups = [];
-                state.totalRaw = 0;
-                try {
-                    const res = await api('/api/search', { method: 'POST', body: { query: q } });
-                    state.searchToken = res.token;
-                    render();
-                    setTimeout(loadSearchResults, 1200);
-                } catch (e) { notify(e.message); }
+                await runSearch(q);
             };
 
             const spf = container.querySelector('#trk-sp-form');
@@ -1851,7 +2045,8 @@
             });
 
             container.querySelectorAll('[data-trk-expand]').forEach(btn => {
-                btn.onclick = () => {
+                btn.onclick = ev => {
+                    ev.stopPropagation();
                     const k = btn.dataset.trkExpand;
                     if (state.expandedGroups.has(k)) state.expandedGroups.delete(k);
                     else state.expandedGroups.add(k);
@@ -1860,23 +2055,35 @@
             });
 
             container.querySelectorAll('[data-trk-grab]').forEach(btn => {
-                btn.onclick = () => {
+                btn.onclick = ev => {
+                    ev.stopPropagation();
                     const g = state.searchGroups.find(x => x.key === btn.dataset.trkGrab);
                     if (g) grabTrack(g.best, g.peers, false);
                 };
             });
             container.querySelectorAll('[data-trk-play-grab]').forEach(btn => {
-                btn.onclick = () => {
+                btn.onclick = ev => {
+                    if (ev.target && ev.target.closest && ev.target.closest('[data-trk-expand]')) return;
                     const g = state.searchGroups.find(x => x.key === btn.dataset.trkPlayGrab);
                     if (g) grabTrack(g.best, g.peers, true);
                 };
             });
             container.querySelectorAll('[data-trk-grab-peer]').forEach(btn => {
-                btn.onclick = () => {
+                btn.onclick = ev => {
+                    ev.stopPropagation();
                     const [key, user] = btn.dataset.trkGrabPeer.split('|');
                     const g = state.searchGroups.find(x => x.key === key);
                     const p = g && g.peers.find(x => x.username === user);
                     if (p) grabTrack(p, g.peers, false);
+                };
+            });
+            container.querySelectorAll('[data-trk-play-peer]').forEach(btn => {
+                btn.onclick = ev => {
+                    ev.stopPropagation();
+                    const [key, user] = btn.dataset.trkPlayPeer.split('|');
+                    const g = state.searchGroups.find(x => x.key === key);
+                    const p = g && g.peers.find(x => x.username === user);
+                    if (p) grabTrack(p, g.peers, true);
                 };
             });
             container.querySelectorAll('[data-trk-browse]').forEach(btn => {
@@ -2085,7 +2292,7 @@
             loadAll();
         }
 
-        return { mount, render, loadAll, onTrackEnded, queuePrev, queueNext, queueStop, queueSetShuffle };
+        return { mount, render, loadAll, onTrackEnded, onTrackError, queuePrev, queueNext, queueStop, queueSetShuffle };
     }
 
     const Tracks = {
@@ -2099,6 +2306,8 @@
         suggestUsername,
         isSpotifyInput,
         buildQueueOrder,
+        streamStartThreshold,
+        findLibraryMatchForFile,
         findLibraryMatch,
         pickFreshCandidate,
         fmtSize,

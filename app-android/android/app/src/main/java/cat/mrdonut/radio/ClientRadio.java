@@ -111,15 +111,16 @@ final class ClientRadio extends BridgeWebViewClient {
 
         SoulseekEngine.DownloadEntry dl = TracksPlugin.findDownload(id);
         SoulseekEngine.LibraryItem lib = dl == null ? TracksPlugin.findLibraryItem(id) : null;
-        File f = dl != null ? dl.localFile : (lib != null ? new File(lib.localPath) : null);
         String mime = dl != null ? dl.mime : (lib != null ? lib.mime : "audio/mpeg");
-        if (f == null || !f.isFile()) return buida(404, "Not Found", h);
 
         if (dl != null && dl.isActive()) {
             h.put("Accept-Ranges", "none");
-            InputStream live = new SoulseekEngine.GrowingFileInputStream(f, dl::isActive);
+            InputStream live = new SoulseekEngine.GrowingFileInputStream(dl);
             return new WebResourceResponse(mime, null, 200, "OK", h, live);
         }
+
+        File f = dl != null ? dl.localFile : (lib != null ? new File(lib.localPath) : null);
+        if (f == null || !f.isFile()) return buida(404, "Not Found", h);
 
         h.put("Accept-Ranges", "bytes");
         try {

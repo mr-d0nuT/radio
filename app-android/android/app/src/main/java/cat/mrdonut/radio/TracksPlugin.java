@@ -408,6 +408,7 @@ public class TracksPlugin extends Plugin {
         o.put("album", c.album);
         o.put("ext", c.ext);
         o.put("lossless", c.lossless);
+        o.put("playable", c.playable);
         o.put("size", c.size);
         o.put("bitrate", c.bitrate);
         o.put("duration", c.duration);

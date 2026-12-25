@@ -6,6 +6,7 @@ import { splitVirtualPath, fileExt } from './protocol.mjs';
 
 export const AUDIO_EXTS = new Set(['flac', 'wav', 'aiff', 'aif', 'alac', 'mp3', 'm4a', 'aac', 'ogg', 'opus', 'wma']);
 export const LOSSLESS_EXTS = new Set(['flac', 'wav', 'aiff', 'aif', 'alac']);
+export const BROWSER_PLAYABLE_EXTS = new Set(['flac', 'wav', 'mp3', 'm4a', 'aac', 'ogg', 'opus']);
 
 export const MIME_BY_EXT = Object.freeze({
     mp3: 'audio/mpeg',
@@ -56,22 +57,30 @@ export function scoreResult(item, query = '') {
     const ext = fileExt(item.filename || '');
     const bitrate = Number(item.bitrate) || 0;
 
-    // Codec & quality
+    // Codec & quality (browser/WebView playable formats always win over WMA/AIFF/ALAC)
+    const playable = BROWSER_PLAYABLE_EXTS.has(ext);
     if (LOSSLESS_EXTS.has(ext)) {
-        score += ext === 'flac' ? 50 : 44;
-        if ((item.bitDepth || 0) >= 24) score += 4;
+        score += ext === 'flac' ? 50 : (playable ? 44 : 18);
+        if ((item.bitDepth || 0) >= 24 && playable) score += 4;
     } else if (bitrate >= 320) {
-        score += 38;
+        score += playable ? 38 : 10;
     } else if (bitrate >= 256 || (item.vbr && bitrate >= 220)) {
-        score += 31;
+        score += playable ? 31 : 8;
     } else if (bitrate >= 192) {
-        score += 22;
+        score += playable ? 22 : 6;
     } else if (bitrate >= 128) {
-        score += 12;
+        score += playable ? 12 : 2;
     } else if (isAudioFile(item.filename)) {
-        score += 16; // unknown bitrate
+        score += playable ? 16 : 2; // unknown bitrate
     } else {
         score -= 40; // non-audio
+    }
+    if (isAudioFile(item.filename) && !playable) {
+        score -= 25;
+    }
+    const sz = Number(item.size) || 0;
+    if (sz > 0 && sz < 100_000) {
+        score -= 30; // likely corrupt, preview clip, or broken stub file
     }
 
     // Slot availability & queue length (classic Soulseek UX killer)
@@ -126,6 +135,7 @@ export function groupAndRankResults(results, { query = '', audioOnly = true, for
             ...raw,
             ext,
             lossless: LOSSLESS_EXTS.has(ext),
+            playable: BROWSER_PLAYABLE_EXTS.has(ext),
             title: splitVirtualPath(raw.filename).name.replace(/\.[a-z0-9]{2,5}$/i, ''),
             folder: splitVirtualPath(raw.filename).dir,
             album: extractAlbumName(raw.filename),

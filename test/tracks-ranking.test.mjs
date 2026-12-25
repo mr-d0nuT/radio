@@ -65,3 +65,18 @@ test('nextFallbackPeer picks best untried peer', () => {
     tried.add('p3\0a.mp3');
     assert.equal(nextFallbackPeer(candidates, tried), null);
 });
+
+test('browser-unplayable formats (wma/aiff) and tiny stubs rank below playable tracks', () => {
+    const raw = [
+        { username: 'aiff_peer', filename: 'x\\Track.aiff', bitrate: 1411, slotFree: true, queueLen: 0, avgSpeed: 900000, size: 30e6 },
+        { username: 'wma_peer', filename: 'x\\Track.wma', bitrate: 320, slotFree: true, queueLen: 0, avgSpeed: 900000, size: 8e6 },
+        { username: 'stub_peer', filename: 'x\\Track.flac', bitrate: 900, slotFree: true, queueLen: 0, avgSpeed: 900000, size: 12000 },
+        { username: 'mp3_ok', filename: 'x\\Track.mp3', bitrate: 320, slotFree: true, queueLen: 0, avgSpeed: 500000, size: 9e6 },
+    ];
+    const ranked = groupAndRankResults(raw, { query: 'track' });
+    assert.equal(ranked.length, 1);
+    assert.equal(ranked[0].best.username, 'mp3_ok');
+    assert.equal(ranked[0].best.playable, true);
+    const aiff = ranked[0].peers.find(p => p.username === 'aiff_peer');
+    assert.equal(aiff.playable, false);
+});

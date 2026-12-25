@@ -972,11 +972,14 @@ export class TracksEngine extends EventEmitter {
     // ---------- Downloads (with Auto-Fallback & Progressive Streaming) ----------
 
     enqueueDownload({ username, filename, size = 0, bitrate = 0, duration = 0, fallbacks = [] }) {
-        // Reuse existing active or completed download for the exact same peer+file
+        // Reuse existing active or completed download for the exact same peer+file (only if file still exists)
         for (const existing of this.downloads.values()) {
-            if (existing.username === username && existing.filename === filename &&
-                (existing.state === 'queued' || existing.state === 'connecting' || existing.state === 'downloading' || existing.state === 'completed')) {
-                return this.publicDownload(existing);
+            if (existing.username === username && existing.filename === filename) {
+                const active = existing.state === 'queued' || existing.state === 'connecting' || existing.state === 'downloading';
+                const validCompleted = existing.state === 'completed' && existing.localPath && fs.existsSync(existing.localPath);
+                if (active || validCompleted) {
+                    return this.publicDownload(existing);
+                }
             }
         }
         const { name, dir } = splitVirtualPath(filename);
@@ -1331,20 +1334,26 @@ export class TracksEngine extends EventEmitter {
 
     getStreamInfo(id) {
         const dl = this.downloads.get(id);
-        if (dl && fs.existsSync(dl.localPath)) {
+        if (dl) {
             const inProgress = dl.state === 'downloading' || dl.state === 'connecting' || dl.state === 'queued';
-            return {
-                path: dl.localPath,
-                mime: dl.mime,
-                expectedSize: dl.size,
-                inProgress,
-                getState: () => dl.state,
-            };
+            if (inProgress || (dl.localPath && fs.existsSync(dl.localPath))) {
+                return {
+                    path: dl.localPath,
+                    getPath: () => dl.localPath,
+                    getMime: () => dl.mime,
+                    mime: dl.mime,
+                    expectedSize: dl.size,
+                    inProgress,
+                    getState: () => dl.state,
+                };
+            }
         }
         const lib = this.store.getLibraryItem(id);
         if (lib && lib.localPath && fs.existsSync(lib.localPath)) {
             return {
                 path: lib.localPath,
+                getPath: () => lib.localPath,
+                getMime: () => lib.mime || mimeForFile(lib.localPath),
                 mime: lib.mime || mimeForFile(lib.localPath),
                 expectedSize: lib.size,
                 inProgress: false,

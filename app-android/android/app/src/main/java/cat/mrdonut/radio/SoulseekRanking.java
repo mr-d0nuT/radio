@@ -22,6 +22,9 @@ final class SoulseekRanking {
     private static final Set<String> LOSSLESS_EXTS = new HashSet<>(Arrays.asList(
             "flac", "wav", "aiff", "aif", "alac"
     ));
+    private static final Set<String> PLAYABLE_EXTS = new HashSet<>(Arrays.asList(
+            "flac", "wav", "mp3", "m4a", "aac", "ogg", "opus"
+    ));
 
     private SoulseekRanking() {}
 
@@ -33,6 +36,7 @@ final class SoulseekRanking {
         final String album;
         final String ext;
         final boolean lossless;
+        final boolean playable;
         final long size;
         final int bitrate;
         final int duration;
@@ -53,6 +57,7 @@ final class SoulseekRanking {
             this.album = extractAlbumName(parts[0]);
             this.ext = SoulseekProtocol.fileExt(filename);
             this.lossless = LOSSLESS_EXTS.contains(this.ext);
+            this.playable = PLAYABLE_EXTS.contains(this.ext);
             this.size = size;
             this.bitrate = bitrate;
             this.duration = duration;
@@ -104,20 +109,26 @@ final class SoulseekRanking {
     static double score(Candidate c, String query) {
         double s = 0;
         if (c.lossless) {
-            s += "flac".equals(c.ext) ? 50 : 44;
-            if (c.bitDepth >= 24) s += 4;
+            s += "flac".equals(c.ext) ? 50 : (c.playable ? 44 : 18);
+            if (c.bitDepth >= 24 && c.playable) s += 4;
         } else if (c.bitrate >= 320) {
-            s += 38;
+            s += c.playable ? 38 : 10;
         } else if (c.bitrate >= 256 || (c.vbr && c.bitrate >= 220)) {
-            s += 31;
+            s += c.playable ? 31 : 8;
         } else if (c.bitrate >= 192) {
-            s += 22;
+            s += c.playable ? 22 : 6;
         } else if (c.bitrate >= 128) {
-            s += 12;
+            s += c.playable ? 12 : 2;
         } else if (isAudioFile(c.filename)) {
-            s += 16;
+            s += c.playable ? 16 : 2;
         } else {
             s -= 40;
+        }
+        if (isAudioFile(c.filename) && !c.playable) {
+            s -= 25;
+        }
+        if (c.size > 0 && c.size < 100_000L) {
+            s -= 30;
         }
 
         if (c.slotFree) s += 26;

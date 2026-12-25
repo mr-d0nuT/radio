@@ -70,3 +70,17 @@ test('Tracks tab is wired into index.html and sw.js', () => {
     assert.ok(html.includes('class="btn-q-glass"'));
     assert.ok(sw.includes("'./tracks.js'"));
 });
+
+test('streamStartThreshold and findLibraryMatchForFile handle formats and library reuse', () => {
+    assert.equal(Tracks.streamStartThreshold({ ext: 'mp3' }), 131072);
+    assert.equal(Tracks.streamStartThreshold({ filename: 'a\\b\\track.flac' }), 262144);
+    assert.equal(Tracks.streamStartThreshold({ ext: 'm4a' }), 262144);
+
+    const lib = [
+        { id: '1', username: 'alice', filename: 'Music\\Daft Punk\\01 - One More Time.flac', title: '01 - One More Time' },
+        { id: '2', username: 'bob', filename: 'Shared\\Nightcall.mp3', title: 'Nightcall' },
+    ];
+    assert.equal(Tracks.findLibraryMatchForFile(lib, { username: 'alice', filename: 'Music\\Daft Punk\\01 - One More Time.flac' }).id, '1');
+    assert.equal(Tracks.findLibraryMatchForFile(lib, { username: 'carol', filename: 'Other\\Folder\\Nightcall.mp3' }).id, '2');
+    assert.equal(Tracks.findLibraryMatchForFile(lib, { username: 'carol', filename: 'Other\\Unknown.mp3' }), null);
+});

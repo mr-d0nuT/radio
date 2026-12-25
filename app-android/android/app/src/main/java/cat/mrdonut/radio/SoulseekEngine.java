@@ -229,7 +229,8 @@ final class SoulseekEngine {
      * Prevents premature EOF in Android WebView audio playback during progressive streaming.
      */
     static final class GrowingFileInputStream extends InputStream {
-        private final File file;
+        private File file;
+        private final DownloadEntry dl;
         private final BooleanSupplier isActive;
         private long pos = 0;
         private FileInputStream fis;
@@ -237,13 +238,25 @@ final class SoulseekEngine {
 
         GrowingFileInputStream(File file, BooleanSupplier isActive) {
             this.file = file;
+            this.dl = null;
             this.isActive = isActive;
+        }
+
+        GrowingFileInputStream(DownloadEntry dl) {
+            this.file = dl.localFile;
+            this.dl = dl;
+            this.isActive = dl::isActive;
         }
 
         private int ensureData() throws IOException {
             long idleStart = System.currentTimeMillis();
             while (!closed) {
-                long len = file.length();
+                if (dl != null && dl.localFile != file) {
+                    if (fis != null) { try { fis.close(); } catch (IOException ignored) {} fis = null; }
+                    file = dl.localFile;
+                    pos = 0;
+                }
+                long len = (file != null && file.isFile()) ? file.length() : 0L;
                 if (len > pos) {
                     if (fis == null) {
                         fis = new FileInputStream(file);
@@ -1004,9 +1017,12 @@ final class SoulseekEngine {
     DownloadEntry enqueueDownload(String username, String filename, long size, int bitrate, int duration,
                                   List<SoulseekRanking.Candidate> fallbacks) {
         for (DownloadEntry existing : downloads.values()) {
-            if (existing.username.equals(username) && existing.filename.equals(filename)
-                    && (existing.isActive() || "completed".equals(existing.state))) {
-                return existing;
+            if (existing.username.equals(username) && existing.filename.equals(filename)) {
+                boolean validCompleted = "completed".equals(existing.state)
+                        && existing.localFile != null && existing.localFile.isFile();
+                if (existing.isActive() || validCompleted) {
+                    return existing;
+                }
             }
         }
         String name = SoulseekProtocol.splitVirtualPath(filename)[1];
