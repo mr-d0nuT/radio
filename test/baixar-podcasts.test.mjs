@@ -37,7 +37,7 @@ test('cada episodio tiene su botón de descarga (si se puede descargar algo)', (
   assert.match(p, /closest\('\.fav-btn, \.baix-btn'\)/);
   const c = cos('clickBaixada');
   assert.match(c, /cancelaBaixada\(id\)/);
-  assert.match(c, /esborraBaixada\(id, true\)/);
+  assert.match(c, /esborraBaixada\(id\)/);
   assert.match(c, /baixaEpisodi\(pod, ep\)/);
 });
 
@@ -47,15 +47,17 @@ test('"Descargados": botón junto a las preferidas, desplegable y lista escapada
   const l = cos('pintaLlistaBaixades');
   assert.match(l, /escapaText\(/);
   assert.match(l, /urlImatge\(/);
-  assert.match(l, /esborraTotesBaixades\(\)/);
+  assert.match(l, /esborraTotesBaixades/);
   assert.match(l, /baixador\.lliure\(\)/);
   assert.match(cos('pintaBarraFav'), /veuBaixades\(\)/);
   assert.match(cos('renderFavorites'), /pintaBarraFav\(\)/);
 });
 
-test('borrar pregunta antes, uno o todos', () => {
-  assert.match(cos('esborraBaixada'), /confirm\(t\(\)\.esborrarBaixada\)/);
-  assert.match(cos('esborraTotesBaixades'), /confirm\(t\(\)\.confirmaTot\)/);
+test('borrar pide dos toques, uno o todos', () => {
+  assert.match(cos('clickBaixada'), /Botons\.dosTocs\(boto, \(\) => esborraBaixada\(id\), t\(\)\.esborrarBaixada\)/);
+  assert.match(cos('pintaLlistaBaixades'), /Botons\.dosTocs\(this, esborraTotesBaixades, t\(\)\.confirmaTot\)/);
+  assert.match(html, /Botons\.dosTocs\(del, \(\) => esborraBaixada\(del\.dataset\.esborra\)/);
+  assert.equal((html.match(/esborraBaixada\(/g) || []).length, 3, 'nadie más borra sin preguntar');
 });
 
 test('un episodio descargado suena desde el aparato, y con un altavoz, desde internet', () => {

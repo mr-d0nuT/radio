@@ -23,6 +23,7 @@
     <script src="baixades.js"></script>
     <script src="visuals.js"></script>
     <script src="sincro.js"></script>
+    <script src="botons.js"></script>
     <script src="tracks.js"></script>
     <style>
         @keyframes spin-slow { 100% { transform: rotate(360deg); } }
@@ -83,18 +84,6 @@
             pointer-events: auto;
         }
         .offline-badge:hover { background: rgba(239, 68, 68, .38); color: #fff; }
-
-        /* Tornar a l'app: tanca la finestra de fora i porta aquesta al davant. */
-        .btn-tanca {
-            display: inline-flex; align-items: center; gap: 4px;
-            font-size: 10px; font-weight: 800; letter-spacing: .02em;
-            padding: 2px 7px 2px 5px; border-radius: 999px;
-            background: rgba(239, 68, 68, .16); color: #ff8f8f;
-            border: 1px solid rgba(239, 68, 68, .45);
-            transition: background .15s, color .15s, border-color .15s;
-        }
-        .btn-tanca:hover { background: rgba(239, 68, 68, .85); color: #fff; border-color: transparent; }
-        .btn-tanca svg { width: 11px; height: 11px; stroke-width: 3; }
 
         /* Apaguem el contingut, no la targeta sencera: així el distintiu
            vermell conserva tota la seva força i es veu d'un cop d'ull. */
@@ -227,20 +216,7 @@
         body.pip-body.w-narrow #gadget-subtitle { display: none; }
 
         /* Xips de preferides del gadget */
-        .fav-chip {
-            width: 22px; height: 22px; border-radius: 7px;
-            font-size: 10px; font-weight: 700;
-            display: flex; align-items: center; justify-content: center;
-            background: rgba(255,255,255,0.06);
-            color: rgba(255,255,255,0.45);
-            border: 1px solid rgba(255,255,255,0.08);
-            transition: all .15s ease;
-        }
-        .fav-chip:hover { background: rgba(255,255,255,0.14); color: #fff; }
-        .fav-chip.is-active {
-            background: #ffd600; color: #000; border-color: #ffd600;
-            box-shadow: 0 0 10px rgba(255,214,0,.35);
-        }
+        .fav-chip { width: 24px; height: 24px; border-radius: 8px; font-size: 10px; font-weight: 700; }
 
         /* Toast */
         #toast {
@@ -252,124 +228,122 @@
         }
         #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-        /* Botó de reproducció amb relleu: llum a dalt a l'esquerra, ombra
-           interior a baix i ombra projectada. Verd per engegar, taronja
-           mentre sona. */
-        /* Botó quadrat d'aparell, no de caramel: cantonades suaus, una vora
-           de llum a dalt, una ombra a baix i prou. El color diu l'estat. */
-        .btn-so {
-            border: 1px solid rgba(255,255,255,.16);
-            border-radius: 14px;
-            color: #0a0a0f;
-            transition: transform .1s ease, filter .2s ease, background .3s ease;
-            box-shadow: inset 0 1px 0 rgba(255,255,255,.30),
-                        inset 0 -1px 0 rgba(0,0,0,.40),
-                        0 6px 14px rgba(0,0,0,.45);
+        /* ============================================================
+           BOTONS — un sol estil per a tota l'app
+           Cristall amb una llum LED a baix i una aura del mateix color.
+           El color diu què fa (led-*); `encen`, que està actiu; `viu`, que
+           està passant ara; `carrega`, que hi treballa; `armat`, que espera
+           el segon toc per esborrar. Sense backdrop-filter: a les llistes
+           n'hi ha centenars i el mòbil s'hi ofegaria.
+           ============================================================ */
+        /* Amb :where les utilitats (hidden, absolute, w-…) sempre guanyen */
+        :where(.btn-led) {
+            position: relative; flex-shrink: 0;
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            width: 36px; height: 36px; border-radius: 11px;
         }
-        .btn-so:hover  { filter: brightness(1.08); }
-        .btn-so:active { transform: translateY(1px) scale(.985);
-                         box-shadow: inset 0 2px 5px rgba(0,0,0,.45); }
-        .btn-so-play   { background: linear-gradient(180deg, #4ade80 0%, #22c55e 48%, #15803d 100%); }
-        .btn-so-pause  { background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 48%, #c2410c 100%); }
+        :where(.btn-led.led-m)    { width: 30px; height: 30px; border-radius: 9px; }
+        :where(.btn-led.led-text) { width: auto; }
+        :where(.btn-led.led-text.led-xs) { height: 24px; border-radius: 8px; }
+        :where(.btn-led.led-fila) { width: 100%; justify-content: space-between; text-align: left; }
+        .btn-led {
+            --led: 226, 232, 255; --to: .10; --vora: .26;
+            isolation: isolate; cursor: pointer; user-select: none; -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            color: rgb(var(--led));
+            border: 1px solid rgba(var(--led), var(--vora));
+            background-color: transparent;
+            background-image:
+                linear-gradient(115deg, transparent 42%, rgba(255,255,255,.42) 50%, transparent 58%),
+                radial-gradient(85% 60% at 50% 112%, rgba(var(--led), .42), transparent),
+                linear-gradient(155deg, rgba(255,255,255,.20), rgba(255,255,255,.05) 52%, rgba(var(--led), var(--to)));
+            background-size: 280% 100%, 100% 100%, 100% 100%;
+            background-position: 120% 0, 0 0, 0 0;
+            background-repeat: no-repeat;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.34), inset 0 -1px 0 rgba(0,0,0,.28), 0 3px 9px rgba(0,0,0,.28);
+            transition: transform .2s cubic-bezier(.34,1.56,.64,1), background-position .65s ease, border-color .2s ease, color .2s ease;
+        }
+        .btn-led svg { width: 16px; height: 16px; flex-shrink: 0; pointer-events: none; }
+        .btn-led.led-m svg { width: 14px; height: 14px; }
+        .btn-led.led-text { padding: 0 12px; font-size: 12px; font-weight: 700; line-height: 1; white-space: nowrap; }
+        .btn-led.led-text.led-m { padding: 0 10px; font-size: 11px; }
+        .btn-led.led-text.led-xs { padding: 0 8px; font-size: 10px; }
+        .btn-led.led-xs svg { width: 11px; height: 11px; }
 
-        /* El botó gran de sota batega: respira una mica i porta una aura del
-           seu mateix color, que s'obre i es tanca amb ell. El primer intent
-           movia una ombra que quedava invisible als dos extrems del cicle. */
-        @keyframes respiraBoto {
-            0%, 100% { transform: scale(1); }
-            50%      { transform: scale(1.045); }
+        /* La llum */
+        .btn-led::before {
+            content: ''; position: absolute; left: 50%; bottom: 2.5px;
+            width: 12px; height: 2px; margin-left: -6px; border-radius: 2px;
+            background: rgb(var(--led)); box-shadow: 0 0 6px 1px rgba(var(--led), .75);
+            opacity: .55; transition: opacity .2s ease; pointer-events: none;
         }
-        @keyframes auraBoto {
-            0%, 100% { box-shadow: inset 0 1px 0 rgba(255,255,255,.30),
-                                   inset 0 -1px 0 rgba(0,0,0,.40),
-                                   0 6px 14px rgba(0,0,0,.45),
-                                   0 0 7px 1px var(--aura); }
-            50%      { box-shadow: inset 0 1px 0 rgba(255,255,255,.30),
-                                   inset 0 -1px 0 rgba(0,0,0,.40),
-                                   0 6px 14px rgba(0,0,0,.45),
-                                   0 0 19px 4px var(--aura); }
+        /* L'aura: només canvia l'opacitat, que no costa gens de pintar */
+        .btn-led::after {
+            content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+            box-shadow: 0 0 15px 3px rgba(var(--led), .6);
+            opacity: 0; transition: opacity .25s ease; pointer-events: none;
         }
-        #btn-play {
-            --aura: rgba(34, 197, 94, .85);
-            animation: respiraBoto 2.1s ease-in-out infinite,
-                       auraBoto    2.1s ease-in-out infinite;
-        }
-        #btn-play.sona {
-            --aura: rgba(245, 158, 11, .9);
-            animation-duration: 1.45s, 1.45s;
-        }
-        @media (prefers-reduced-motion: reduce) { #btn-play { animation: none; } }
+        .led-verd    { --led: 74, 222, 128; }
+        .led-ambre   { --led: 251, 191, 36; }
+        .led-blau    { --led: 86, 196, 255; }
+        .led-vermell { --led: 255, 107, 129; }
+        .led-or      { --led: 255, 214, 0; }
+        .led-rosa.encen { --led: 255, 72, 112; } /* el cor només s'encén si és preferida */
 
-        /* Controls de cua de Spotify/Tracks: botons quadrats de cristall transparent animats */
-        .btn-q-glass {
-            position: relative;
-            width: 36px; height: 36px;
-            display: inline-flex; align-items: center; justify-content: center;
-            border-radius: 11px;
-            border: 1px solid rgba(255,255,255,.22);
-            background: linear-gradient(155deg, rgba(255,255,255,.18) 0%, rgba(255,255,255,.06) 55%, rgba(255,255,255,.03) 100%);
-            backdrop-filter: blur(14px) saturate(1.6);
-            -webkit-backdrop-filter: blur(14px) saturate(1.6);
-            color: rgba(255,255,255,.88);
-            box-shadow: inset 0 1px 0 rgba(255,255,255,.38),
-                        inset 0 -1px 0 rgba(0,0,0,.25),
-                        0 5px 14px rgba(0,0,0,.32);
-            overflow: hidden;
-            cursor: pointer;
-            transition: transform .18s cubic-bezier(.34,1.56,.64,1),
-                        border-color .22s ease,
-                        background .25s ease,
-                        box-shadow .25s ease,
-                        color .2s ease;
+        @media (hover: hover) {
+            .btn-led:not(:disabled):hover { transform: translateY(-1px) scale(1.04); background-position: -20% 0, 0 0, 0 0; --vora: .6; }
+            .btn-led.led-fila:not(:disabled):hover { transform: none; }
+            .btn-led:not(:disabled):hover::before { opacity: 1; }
+            .btn-led:not(:disabled):hover::after { opacity: .6; }
         }
-        .btn-q-glass::before {
-            content: '';
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(115deg, transparent 20%, rgba(255,255,255,.28) 48%, transparent 72%);
-            transform: translateX(-115%);
-            transition: transform .5s ease;
-            pointer-events: none;
+        .btn-led:not(:disabled):active { transform: scale(.92); --vora: .85; }
+        .btn-led.led-fila:not(:disabled):active { transform: scale(.98); }
+        .btn-led:not(:disabled):active::before { opacity: 1; }
+        .btn-led:not(:disabled):active::after { opacity: 1; transition-duration: .05s; }
+        .btn-led:focus-visible { outline: 2px solid rgb(var(--led)); outline-offset: 2px; }
+        .btn-led:disabled { cursor: default; }
+        .btn-led:disabled:not(.encen):not(.carrega) { opacity: .5; }
+
+        .btn-led.encen { --to: .34; --vora: .72; }
+        .btn-led.encen::before { opacity: 1; }
+        .btn-led.encen::after { opacity: .38; }
+
+        /* --fase la posa qui repinta: així la respiració no torna a començar */
+        .btn-led.viu::before { opacity: 1; }
+        .btn-led.viu::after { animation: ledRespira 2.4s ease-in-out var(--fase, 0ms) infinite; }
+        @keyframes ledRespira { 0%, 100% { opacity: .22; } 50% { opacity: .95; } }
+
+        .btn-led.carrega::before { opacity: 1; animation: ledCorre 1.2s ease-in-out var(--fase, 0ms) infinite alternate; }
+        .btn-led.carrega::after { opacity: .4; }
+        @keyframes ledCorre { from { transform: translateX(-9px); } to { transform: translateX(9px); } }
+        .gira-ico { animation: spin-slow .9s linear infinite; }
+
+        /* Armat: la llum fa de compte enrere */
+        .btn-led.armat { --led: 255, 72, 92; --to: .5; --vora: .95; color: #fff; }
+        .btn-led.armat::before {
+            left: 5px; right: 5px; width: auto; margin: 0; opacity: 1;
+            transform-origin: left; animation: ledCompta 3.5s linear var(--fet, 0ms) both;
         }
-        .btn-q-glass:hover {
-            transform: translateY(-2px) scale(1.06);
-            border-color: rgba(255,255,255,.42);
-            color: #fff;
-            box-shadow: inset 0 1px 0 rgba(255,255,255,.55),
-                        0 8px 18px rgba(0,0,0,.38),
-                        0 0 14px rgba(255,255,255,.14);
+        .btn-led.armat::after { animation: ledRespira .8s ease-in-out infinite; }
+        @keyframes ledCompta { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+        /* El play gran */
+        .btn-led.btn-so { border-radius: 14px; }
+        .btn-so-play  { --led: 74, 222, 128; --to: .34; --vora: .72; }
+        .btn-so-pause { --led: 251, 191, 36; --to: .34; --vora: .72; }
+        .btn-so::before { width: 18px; margin-left: -9px; bottom: 4px; }
+        #btn-play { animation: respiraBoto 2.4s ease-in-out infinite; }
+        #btn-play:hover, #btn-play:active { animation: none; }
+        @keyframes respiraBoto { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.045); } }
+        /* El + de la cerca es torna una creu mentre el formulari és obert */
+        #btn-add-station svg { transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
+        #btn-add-station.encen svg { transform: rotate(45deg); }
+
+        @media (prefers-reduced-motion: reduce) {
+            .btn-led, .btn-led::before, .btn-led::after, #btn-play { animation: none !important; transition: opacity .15s ease; }
+            .btn-led.viu::after, .btn-led.armat::after { opacity: .6; }
         }
-        .btn-q-glass:hover::before { transform: translateX(115%); }
-        .btn-q-glass:active { transform: translateY(1px) scale(.94); }
-        .btn-q-glass svg { width: 16px; height: 16px; pointer-events: none; transition: transform .2s ease; }
-        #btn-q-prev:hover svg { transform: translateX(-1.5px); }
-        #btn-q-next:hover svg { transform: translateX(1.5px); }
-        .btn-q-glass.q-on-order {
-            color: #ffd600;
-            border-color: rgba(255,214,0,.58);
-            background: linear-gradient(155deg, rgba(255,214,0,.28) 0%, rgba(255,214,0,.10) 100%);
-            animation: qGlowGold 2.2s ease-in-out infinite;
-        }
-        .btn-q-glass.q-on-shuffle {
-            color: #34d399;
-            border-color: rgba(52,211,153,.58);
-            background: linear-gradient(155deg, rgba(52,211,153,.28) 0%, rgba(52,211,153,.10) 100%);
-            animation: qGlowEmerald 2.2s ease-in-out infinite;
-        }
-        .btn-q-glass.q-stop:hover {
-            color: #fda4af;
-            border-color: rgba(244,63,94,.55);
-            background: linear-gradient(155deg, rgba(244,63,94,.30) 0%, rgba(244,63,94,.10) 100%);
-            box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 14px rgba(244,63,94,.35);
-        }
-        @keyframes qGlowGold {
-            0%, 100% { box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 5px 14px rgba(0,0,0,.32), 0 0 8px rgba(255,214,0,.28); }
-            50%      { box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 5px 14px rgba(0,0,0,.32), 0 0 18px rgba(255,214,0,.58); }
-        }
-        @keyframes qGlowEmerald {
-            0%, 100% { box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 5px 14px rgba(0,0,0,.32), 0 0 8px rgba(52,211,153,.28); }
-            50%      { box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 5px 14px rgba(0,0,0,.32), 0 0 18px rgba(52,211,153,.58); }
-        }
+
         #tracks-queue-controls {
             display: inline-flex; align-items: center; gap: 6px;
             animation: qBarIn .3s cubic-bezier(.34,1.4,.64,1);
@@ -383,10 +357,9 @@
         #player-bar.amb-cua #player-controls > .flex { gap: 0.65rem; }
         #player-bar.amb-cua #player-info { width: 28%; }
         #player-bar.amb-cua #player-volume { width: auto; }
-        #player-bar.amb-cua .btn-q-glass { width: 32px; height: 32px; border-radius: 10px; }
-        #player-bar.amb-cua .btn-q-glass svg { width: 14px; height: 14px; }
+        #player-bar.amb-cua .btn-q { width: 32px; height: 32px; border-radius: 10px; }
         @media (prefers-reduced-motion: reduce) {
-            .btn-q-glass, .btn-q-glass::before, #tracks-queue-controls { animation: none !important; transition: opacity .15s ease; }
+            #tracks-queue-controls { animation: none !important; }
         }
 
         /* El símbol no es canvia de cop: el triangle s'encongeix girant i les
@@ -650,8 +623,7 @@
             #stations-list .station-card > div:first-child { width: 34px; height: 34px; }
             #stations-list .station-card .text-sm { font-size: 13px; line-height: 1.25; }
             #stations-list .station-card .text-xs { font-size: 11px; line-height: 1.2; }
-            #stations-list .station-card .fav-btn,
-            #stations-list .station-card .del-btn { padding: 5px; }
+            #stations-list .station-card .btn-led { width: 32px; height: 32px; border-radius: 10px; }
         }
 
         /* Pantalles molt estretes: retallem marges perquè hi càpiga tot */
@@ -679,7 +651,7 @@
                 border-top: 1px solid rgba(255,255,255,.07);
                 gap: 8px;
             }
-            #player-bar.amb-cua .btn-q-glass { width: 34px; height: 34px; border-radius: 10px; }
+            #player-bar.amb-cua .btn-q { width: 34px; height: 34px; border-radius: 10px; }
         }
     </style>
 </head>
@@ -702,7 +674,7 @@
         <!-- MAC HEADER & FLAGS -->
         <div id="header-bar" class="min-h-[3.5rem] py-2 bg-black/40 border-b border-white/5 flex items-center px-4 justify-between select-none shrink-0">
             <div id="header-left" class="flex items-center gap-2 min-w-0">
-                <button id="btn-gadget-mode" onclick="enterGadgetMode()" class="text-white/30 hover:text-white transition-colors p-1 bg-white/5 hover:bg-white/10 rounded-md" title="Minimitzar a gadget flotant (sobre l'escriptori)">
+                <button id="btn-gadget-mode" onclick="enterGadgetMode()" class="btn-led led-m" title="Minimitzar a gadget flotant (sobre l'escriptori)">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                 </button>
 
@@ -775,19 +747,19 @@
                     <button data-region="CO" onclick="changeLanguage('es', 'CO')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Colombia"><img src="https://flagcdn.com/w20/co.png" class="w-full h-full object-cover"></button>
                     <button data-region="CL" onclick="changeLanguage('es', 'CL')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Chile"><img src="https://flagcdn.com/w20/cl.png" class="w-full h-full object-cover"></button>
                 </div>
-                <div id="header-utils" class="flex items-center gap-3.5 pr-0.5 pt-0.5">
-                    <button id="btn-pantalla" onclick="tocaPantalla()" class="hidden-app text-white/50 hover:text-white transition-colors" title="Pantalla completa">
+                <div id="header-utils" class="flex items-center gap-1.5 pr-0.5 pt-0.5">
+                    <button id="btn-pantalla" onclick="tocaPantalla()" class="hidden-app btn-led led-m" title="Pantalla completa">
                         <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 9V5a1 1 0 011-1h4M20 9V5a1 1 0 00-1-1h-4M4 15v4a1 1 0 001 1h4M20 15v4a1 1 0 01-1 1h-4"/></svg>
                     </button>
-                    <button id="btn-altaveus" onclick="obreAltaveus(event)" class="hidden-app text-white/50 hover:text-white transition-colors" title="Altaveus">
+                    <button id="btn-altaveus" onclick="obreAltaveus(event)" class="hidden-app btn-led led-m" title="Altaveus">
                         <svg class="w-[17px] h-[17px] pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><circle cx="12" cy="14.5" r="3.6"/><circle cx="12" cy="7" r="1" fill="currentColor"/></svg>
                     </button>
-                    <button id="btn-velocitat" onclick="obreVelocitat(event)" class="hidden text-[10px] font-bold tabular-nums text-white/60 hover:text-white border border-white/25 rounded-md px-1.5 py-0.5 transition-colors leading-none" title="Velocitat">1×</button>
-                    <button id="btn-dormir" onclick="obreDormir(event)" class="relative text-white/50 hover:text-white transition-colors" title="Temporitzador">
+                    <button id="btn-velocitat" onclick="obreVelocitat(event)" class="hidden btn-led led-text led-m tabular-nums" title="Velocitat">1×</button>
+                    <button id="btn-dormir" onclick="obreDormir(event)" class="btn-led led-m" title="Temporitzador">
                         <svg class="w-[17px] h-[17px] pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 14.6A8.5 8.5 0 019.4 3.6a8.5 8.5 0 1011 11z"/></svg>
                         <span id="dormir-queden" class="hidden absolute -top-2 -right-3 min-w-[18px] px-1 rounded-full bg-[#ffd600] text-black text-[9px] font-bold leading-[14px] text-center pointer-events-none"></span>
                     </button>
-                    <button class="text-white/50 hover:text-white transition-colors" id="btn-copy-link" title="Copiar enllaç"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg></button>
+                    <button class="btn-led led-m" id="btn-copy-link" title="Copiar enllaç"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg></button>
                 </div>
             </div>
         </div>
@@ -799,8 +771,8 @@
                 <div id="apk-titol" class="text-xs font-semibold text-white truncate"></div>
                 <div id="apk-sub" class="text-[10px] leading-snug text-white/45"></div>
             </div>
-            <a id="apk-instal" href="https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk" rel="noopener" class="shrink-0 px-3 py-1.5 rounded-full bg-[#ffd600] text-black text-xs font-bold hover:brightness-110 transition"></a>
-            <button id="apk-tanca" class="shrink-0 p-1 text-white/30 hover:text-white/70 transition-colors">
+            <a id="apk-instal" href="https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk" rel="noopener" class="btn-led led-text led-or encen"></a>
+            <button id="apk-tanca" class="btn-led led-m">
                 <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
             </button>
         </div>
@@ -810,7 +782,7 @@
             <div class="relative flex-1">
                 <svg class="w-4 h-4 absolute left-3 top-3 text-white/40" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
                 <input type="text" id="search-input" placeholder="Cercar emissora (ex: Altafulla)..." class="w-full bg-white/5 border border-white/10 rounded-lg py-2.5 pl-10 pr-9 text-sm text-white placeholder-white/40 focus:outline-none focus:border-[#ffd600]/50 transition-colors">
-                <button id="btn-clear-search" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded-full text-white/40 hover:text-white hover:bg-white/10 transition-colors" title="Esborrar"></button>
+                <button id="btn-clear-search" class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 btn-led led-xs" title="Esborrar"></button>
             </div>
             <select id="country-select" class="bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#ffd600]/50 w-32 shrink-0 cursor-pointer appearance-none">
                 <option value="Catalunya" class="bg-gray-900">Catalunya</option>
@@ -829,22 +801,22 @@
                 <option value="PT" class="bg-gray-900">Portugal</option>
                 <option value="GB" class="bg-gray-900">Reino Unido</option>
             </select>
-            <button id="btn-add-station" onclick="toggleAddForm()" class="shrink-0 px-3 rounded-lg bg-white/5 border border-white/10 text-white/40 hover:text-white hover:bg-white/10 transition-colors flex items-center justify-center" title="Afegir una emissora que no és a la llista">
+            <button id="btn-add-station" onclick="toggleAddForm()" class="btn-led led-or h-auto w-10" title="Afegir una emissora que no és a la llista">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
             </button>
         </div>
 
         <!-- AFEGIR EMISSORA A MÀ (per a les que no són a Radio Browser) -->
         <div id="add-form" class="hidden px-6 py-3 flex gap-2 border-b border-white/5 bg-[#ffd600]/5 shrink-0 items-center">
-            <input type="text" id="add-name" placeholder="Nom" class="w-40 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:border-[#ffd600]/50">
-            <input type="text" id="add-url" placeholder="https://... (URL del stream)" class="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:border-[#ffd600]/50">
-            <button onclick="addCustomStation()" class="px-4 py-2 bg-[#ffd600] text-black text-sm font-bold rounded-lg hover:bg-yellow-400 transition-colors shrink-0" id="lbl-add-btn">Afegir</button>
+            <input type="text" id="add-name" placeholder="Nom" class="w-40 min-w-0 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:border-[#ffd600]/50">
+            <input type="text" id="add-url" placeholder="https://... (URL del stream)" class="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:border-[#ffd600]/50">
+            <button onclick="addCustomStation()" class="btn-led led-text led-or encen" id="lbl-add-btn">Afegir</button>
         </div>
 
         <!-- FAVORITES ROW (Dropdown) -->
         <div id="fav-bar" class="hidden px-6 py-2 border-b border-white/5 bg-black/20 shrink-0 relative flex items-center z-[100]">
              <div id="fav-wrap" class="relative">
-                 <button id="fav-toggle" onclick="toggleFavPanel()" class="flex items-center gap-2 text-[11px] font-bold text-[#ffd600] hover:text-yellow-400 px-3 py-1.5 rounded-md bg-[#ffd600]/10 hover:bg-[#ffd600]/20 border border-[#ffd600]/20 transition-colors cursor-pointer tracking-wider">
+                 <button id="fav-toggle" onclick="toggleFavPanel()" class="btn-led led-text led-m led-or tracking-wider">
                      <span id="lbl-favorites">PREFERIDES (0/10)</span>
                      <svg id="fav-caret" class="w-3.5 h-3.5 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
                  </button>
@@ -854,7 +826,7 @@
              </div>
              <!-- Episodis baixats per escoltar sense connexió -->
              <div id="baix-bar" class="hidden relative ml-2">
-                 <button id="baix-toggle" onclick="toggleBaixPanel()" class="flex items-center gap-2 text-[11px] font-bold text-white/70 hover:text-white px-3 py-1.5 rounded-md bg-white/5 hover:bg-white/10 border border-white/10 transition-colors cursor-pointer tracking-wider">
+                 <button id="baix-toggle" onclick="toggleBaixPanel()" class="btn-led led-text led-m led-blau tracking-wider">
                      <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg>
                      <span id="lbl-baixades" class="tabular-nums pointer-events-none">DESCARREGATS</span>
                      <svg id="baix-caret" class="w-3.5 h-3.5 transition-transform duration-200 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
@@ -882,7 +854,7 @@
                 </div>
                 <div id="episodes-head" class="hidden-app flex-col gap-1.5 mb-3 sticky top-0 z-10 bg-black/40 backdrop-blur-md -mx-1 px-1 py-2 rounded-lg">
                     <div class="flex items-center gap-3">
-                        <button onclick="closeEpisodes()" class="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-white transition-colors shrink-0">
+                        <button onclick="closeEpisodes()" class="btn-led">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
                         </button>
                         <img id="episodes-art" src="" alt="" class="w-9 h-9 rounded-lg object-cover shrink-0 bg-white/5">
@@ -899,11 +871,11 @@
         </div>
 
         <div id="seek-row" class="hidden-app flex px-6 pt-2 items-center gap-2 bg-black/60 backdrop-blur-xl">
-            <button id="btn-enrere" onclick="botoEnrere()" class="hidden shrink-0 text-[10px] font-bold tabular-nums text-white/60 hover:text-white border border-white/15 rounded px-1.5 py-0.5 transition-colors">−15</button>
+            <button id="btn-enrere" onclick="botoEnrere()" class="hidden btn-led led-text led-xs tabular-nums">−15</button>
             <span id="seek-now" class="text-[10px] text-white/40 tabular-nums w-10 text-right shrink-0">0:00</span>
             <input type="range" id="seek" min="0" max="1000" value="0" class="vol-range flex-1 min-w-0">
             <span id="seek-total" class="text-[10px] text-white/40 tabular-nums w-9 shrink-0">0:00</span>
-            <button id="btn-endavant" onclick="botoEndavant()" class="hidden shrink-0 text-[10px] font-bold tabular-nums text-white/60 hover:text-white border border-white/15 rounded px-1.5 py-0.5 transition-colors">+30</button>
+            <button id="btn-endavant" onclick="botoEndavant()" class="hidden btn-led led-text led-xs tabular-nums">+30</button>
         </div>
 
         <!-- EL DISC EN GRAN: el de la barra, ampliat al mig. Tocant-lo torna al seu lloc. -->
@@ -927,8 +899,8 @@
                     <span class="text-sm font-bold text-white truncate" id="player-title">Selecciona una emissora</span>
                     <span class="text-xs truncate flex items-center gap-1">
                         <span id="player-subtitle" class="text-[#ffd600] truncate">Milers d'opcions</span>
-                        <button id="btn-open-tab" onclick="openStreamInTab()" class="hidden text-[10px] font-bold text-black bg-[#ffd600] hover:bg-yellow-400 rounded px-1.5 py-0.5 ml-1 shrink-0 transition-colors">▶</button>
-                        <button id="btn-close-extern" onclick="tornaAlaApp()" class="hidden btn-tanca ml-1 shrink-0" title="Tancar"></button>
+                        <button id="btn-open-tab" onclick="openStreamInTab()" class="hidden btn-led led-text led-xs led-or encen ml-1">▶</button>
+                        <button id="btn-close-extern" onclick="tornaAlaApp()" class="hidden btn-led led-text led-xs led-vermell ml-1" title="Tancar"></button>
                         <span id="player-eq" class="hidden h-3 flex items-end gap-[1px] ml-1 shrink-0">
                             <span class="eq-bar h-1"></span><span class="eq-bar h-2"></span><span class="eq-bar h-3"></span><span class="eq-bar h-1.5"></span><span class="eq-bar h-2.5"></span>
                         </span>
@@ -938,27 +910,27 @@
 
             <div id="player-controls" class="flex-1 flex flex-col items-center justify-center gap-2">
                 <div class="flex items-center gap-6">
-                    <button id="btn-fav-main" class="text-white/40 hover:text-white transition-colors" title="Preferida"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg></button>
+                    <button id="btn-fav-main" class="btn-led led-rosa" title="Preferida"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg></button>
 
-                    <button id="btn-play" class="btn-so btn-so-play w-12 h-12 flex items-center justify-center">
+                    <button id="btn-play" class="btn-led viu btn-so btn-so-play w-12 h-12">
                         <span class="glif"><svg class="g-play" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"><path d="M9.7 6.6 17.8 12l-8.1 5.4z"/></svg><svg class="g-pausa" viewBox="0 0 24 24" fill="currentColor"><rect x="7.2" y="5" width="3.9" height="14" rx="1.95"/><rect x="12.9" y="5" width="3.9" height="14" rx="1.95"/></svg></span>
                     </button>
 
                     <!-- Controls de cua de Spotify/Tracks (cristall transparent quadrat) -->
                     <div id="tracks-queue-controls" class="hidden flex items-center gap-1.5">
-                        <button id="btn-q-prev" class="btn-q-glass" title="Anterior">
+                        <button id="btn-q-prev" class="btn-led btn-q" title="Anterior">
                             <svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="2.4" height="14" rx="1.2"/><path d="M18.2 5.9v12.2a.9.9 0 0 1-1.4.7L8.6 12.7a.9.9 0 0 1 0-1.4l8.2-6.1a.9.9 0 0 1 1.4.7z"/></svg>
                         </button>
-                        <button id="btn-q-order" class="btn-q-glass" title="En ordre">
+                        <button id="btn-q-order" class="btn-led btn-q led-or" title="En ordre">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h11M4 12h11M4 17h7"/><path d="M17 15l3 3-3 3"/><path d="M14 18h6"/></svg>
                         </button>
-                        <button id="btn-q-shuffle" class="btn-q-glass" title="Aleatori">
+                        <button id="btn-q-shuffle" class="btn-led btn-q led-verd" title="Aleatori">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg>
                         </button>
-                        <button id="btn-q-next" class="btn-q-glass" title="Següent">
+                        <button id="btn-q-next" class="btn-led btn-q" title="Següent">
                             <svg viewBox="0 0 24 24" fill="currentColor"><rect x="16.6" y="5" width="2.4" height="14" rx="1.2"/><path d="M5.8 5.9v12.2a.9.9 0 0 0 1.4.7l8.2-6.1a.9.9 0 0 0 0-1.4L7.2 5.2a.9.9 0 0 0-1.4.7z"/></svg>
                         </button>
-                        <button id="btn-q-stop" class="btn-q-glass q-stop" title="Aturar">
+                        <button id="btn-q-stop" class="btn-led btn-q led-vermell" title="Aturar">
                             <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.2" y="6.2" width="11.6" height="11.6" rx="2.6"/></svg>
                         </button>
                         <span id="q-bar-count" class="text-[10px] font-bold tabular-nums text-white/65 px-2 py-1 rounded-lg bg-white/5 border border-white/10 backdrop-blur-md"></span>
@@ -967,7 +939,7 @@
             </div>
 
             <div id="player-volume" class="w-1/3 flex items-center justify-end gap-2 text-white/50">
-                <button id="btn-mute-main" class="hover:text-white transition-colors" title="Silenciar (M)"></button>
+                <button id="btn-mute-main" class="btn-led led-m" title="Silenciar (M)"></button>
                 <input type="range" id="vol-slider" min="0" max="1" step="0.05" value="0.8" class="vol-range w-24">
             </div>
         </div>
@@ -979,7 +951,7 @@
          style="bottom: calc(5.75rem + env(safe-area-inset-bottom));">
         <div class="flex items-center justify-between px-2 pt-1 pb-2">
             <span id="altaveus-titol" class="text-[11px] font-bold text-[#ffd600] tracking-wider uppercase">Reproduir a</span>
-            <button id="altaveus-refresca" onclick="cercaAltaveus()" class="text-white/40 hover:text-white transition-colors p-1" title="">
+            <button id="altaveus-refresca" onclick="cercaAltaveus()" class="btn-led led-m" title="">
                 <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/></svg>
             </button>
         </div>
@@ -993,7 +965,7 @@
     <!-- TEMPORITZADOR PER DORMIR -->
     <div id="dormir-panel" class="hidden-app fixed -translate-x-1/2 w-60 flex flex-col p-1.5 rounded-xl bg-[#12121a] border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.9)] z-[300]">
         <div id="dormir-titol" class="px-2 pt-1 pb-2 text-[11px] font-bold text-[#ffd600] tracking-wider uppercase"></div>
-        <div id="dormir-opcions" class="flex flex-col gap-0.5"></div>
+        <div id="dormir-opcions" class="flex flex-col gap-1.5"></div>
     </div>
 
     <!-- PODCASTS: VELOCITAT I SILENCIS -->
@@ -1012,7 +984,7 @@
         <div class="text-xs text-white/50 leading-relaxed" id="lbl-detached-desc">
             El reproductor està en una finestra petita per damunt de l'escriptori.<br>No tanquis aquesta pestanya: l'àudio surt d'aquí.
         </div>
-        <button onclick="exitGadgetMode()" class="mt-2 px-5 py-2 bg-[#ffd600] text-black text-sm font-bold rounded-lg hover:bg-yellow-400 transition-colors" id="lbl-detached-btn">
+        <button onclick="exitGadgetMode()" class="mt-2 btn-led led-text led-or encen" id="lbl-detached-btn">
             Tornar a la finestra gran
         </button>
     </div>
@@ -1027,7 +999,7 @@
 
         <div id="gadget-header" class="flex justify-between items-center shrink-0">
             <div class="flex gap-2 items-center">
-                <button onclick="exitGadgetMode()" class="only-in-page text-white/30 hover:text-white transition-colors p-1 bg-white/5 hover:bg-white/10 rounded-md" title="Maximitzar">
+                <button onclick="exitGadgetMode()" class="only-in-page btn-led led-m" title="Maximitzar">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
                 </button>
                 <span class="only-in-float text-[9px] font-bold text-white/25 tracking-[0.2em] uppercase items-center">Ràdio</span>
@@ -1049,24 +1021,24 @@
             <div class="flex flex-col overflow-hidden flex-1 min-w-0">
                 <span class="text-base font-bold text-white truncate drop-shadow-md" id="gadget-title">Ràdio</span>
                 <span class="text-xs text-[#ffd600] truncate font-medium" id="gadget-subtitle">Cap emissora</span>
-                <button id="btn-open-tab-gadget" onclick="openStreamInTab()" class="hidden text-[10px] font-bold text-black bg-[#ffd600] hover:bg-yellow-400 rounded px-1.5 py-0.5 mt-1 self-start transition-colors">▶</button>
-                <button id="btn-close-extern-gadget" onclick="tornaAlaApp()" class="hidden btn-tanca mt-1 self-start" title="Tancar"></button>
+                <button id="btn-open-tab-gadget" onclick="openStreamInTab()" class="hidden btn-led led-text led-xs led-or encen mt-1 self-start">▶</button>
+                <button id="btn-close-extern-gadget" onclick="tornaAlaApp()" class="hidden btn-led led-text led-xs led-vermell mt-1 self-start" title="Tancar"></button>
             </div>
-            <button id="btn-gadget-fav" class="text-white/25 hover:text-white transition-colors shrink-0 p-1" title="Preferida"></button>
+            <button id="btn-gadget-fav" class="btn-led led-m led-rosa" title="Preferida"></button>
         </div>
 
         <div id="gadget-controls" class="flex items-center justify-between pt-3 border-t border-white/10 shrink-0">
-            <button id="btn-gadget-prev" class="text-white/60 hover:text-white p-2 transition-colors" title="Anterior (←)"><svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M8.445 14.832A1 1 0 0010 14v-2.798l5.445 3.63A1 1 0 0017 14V6a1 1 0 00-1.555-.832L10 8.798V6a1 1 0 00-1.555-.832l-6 4a1 1 0 000 1.664l6 4z"></path></svg></button>
+            <button id="btn-gadget-prev" class="btn-led" title="Anterior (←)"><svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M8.445 14.832A1 1 0 0010 14v-2.798l5.445 3.63A1 1 0 0017 14V6a1 1 0 00-1.555-.832L10 8.798V6a1 1 0 00-1.555-.832l-6 4a1 1 0 000 1.664l6 4z"></path></svg></button>
 
-            <button id="btn-gadget-play" class="btn-so btn-so-play w-14 h-14 flex items-center justify-center" title="Reproduir / pausar (Espai)">
+            <button id="btn-gadget-play" class="btn-led viu btn-so btn-so-play w-14 h-14" title="Reproduir / pausar (Espai)">
             <span class="glif"><svg class="g-play" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"><path d="M9.7 6.6 17.8 12l-8.1 5.4z"/></svg><svg class="g-pausa" viewBox="0 0 24 24" fill="currentColor"><rect x="7.2" y="5" width="3.9" height="14" rx="1.95"/><rect x="12.9" y="5" width="3.9" height="14" rx="1.95"/></svg></span>
         </button>
 
-            <button id="btn-gadget-next" class="text-white/60 hover:text-white p-2 transition-colors" title="Següent (→)"><svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M11.555 14.832A1 1 0 0010 14v-2.798l-5.445 3.63A1 1 0 003 14V6a1 1 0 001.555-.832L10 8.798V6a1 1 0 001.555-.832l6 4a1 1 0 000 1.664l-6 4z"></path></svg></button>
+            <button id="btn-gadget-next" class="btn-led" title="Següent (→)"><svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M11.555 14.832A1 1 0 0010 14v-2.798l-5.445 3.63A1 1 0 003 14V6a1 1 0 001.555-.832L10 8.798V6a1 1 0 001.555-.832l6 4a1 1 0 000 1.664l-6 4z"></path></svg></button>
         </div>
 
         <div id="gadget-volume" class="flex items-center gap-2 text-white/40 shrink-0">
-            <button id="btn-gadget-mute" class="hover:text-white transition-colors shrink-0" title="Silenciar (M)"></button>
+            <button id="btn-gadget-mute" class="btn-led led-m" title="Silenciar (M)"></button>
             <input type="range" id="gadget-vol" min="0" max="1" step="0.05" value="0.8" class="vol-range flex-1">
         </div>
 
@@ -1081,15 +1053,15 @@
             <div id="act-titol" class="text-sm font-bold text-white"></div>
             <div id="act-text" class="text-xs leading-relaxed text-white/55"></div>
             <div class="flex flex-col w-full gap-2 mt-1">
-                <button id="act-instal" class="w-full px-4 py-2.5 rounded-full bg-[#ffd600] text-black text-sm font-bold hover:brightness-110 transition disabled:opacity-60"></button>
-                <button id="act-ara-no" class="w-full px-4 py-2 rounded-full text-xs font-semibold text-white/60 hover:text-white hover:bg-white/10 transition"></button>
+                <button id="act-instal" class="w-full h-10 btn-led led-text led-or encen"></button>
+                <button id="act-ara-no" class="w-full btn-led led-text"></button>
             </div>
         </div>
     </div>
 
     <div id="about" class="hidden-app fixed inset-0 z-[60] flex items-center justify-center p-6 bg-black/70 backdrop-blur-sm">
         <div id="about-card" class="w-[300px] max-w-full rounded-2xl border border-white/10 bg-[#12121a] p-6 shadow-2xl flex flex-col items-center gap-3 text-center relative">
-            <button onclick="toggleAbout(false)" class="absolute top-2 right-2 p-2 rounded-lg text-white/30 hover:text-white hover:bg-white/10 transition-colors">
+            <button onclick="toggleAbout(false)" class="absolute top-2 right-2 btn-led led-m">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
             <img src="donut.png" alt="" class="h-16 w-auto object-contain drop-shadow-[0_2px_8px_rgba(0,0,0,.6)]">
@@ -1612,8 +1584,9 @@
             const f = byId('add-form');
             byId('add-url').placeholder = mode === 'podcasts' ? t().addPodUrl : t().addUrl;
             byId('add-name').placeholder = mode === 'podcasts' ? t().addPodName : t().addName;
-            f.classList.toggle('hidden');
-            if (!f.classList.contains('hidden')) byId('add-name').focus();
+            const obert = !f.classList.toggle('hidden');
+            byId('btn-add-station').classList.toggle('encen', obert);
+            if (obert) byId('add-name').focus();
         }
 
         /**
@@ -2337,7 +2310,6 @@
                 const borderStyle = isActive ? 'sonant'
                     : caiguda ? 'caiguda border-white/5'
                     : 'border-white/5 hover:border-white/20 hover:bg-white/5';
-                const heartStyle = isFav ? 'text-[#ff2d55] fill-current' : 'text-white/20 hover:text-white/60';
 
                 const card = document.createElement('div');
                 card.className = `station-card flex items-center p-3 rounded-xl border bg-black/40 cursor-pointer gap-3 ${borderStyle}`;
@@ -2361,10 +2333,10 @@
                             ${caiguda ? `<span class="offline-badge" title="${t().offlineTip}">OFFLINE</span>` : ''}
                         </div>
                     </div>
-                    <button class="fav-btn p-2 rounded-full hover:bg-white/10 transition-colors shrink-0 ${heartStyle}">
+                    <button class="fav-btn btn-led led-rosa${isFav ? ' encen' : ''}">
                         ${isFav ? ICON.heartOn('w-4 h-4 pointer-events-none') : ICON.heartOff('w-4 h-4 pointer-events-none')}
                     </button>
-                    ${station.own ? `<button class="del-btn p-1 rounded-full text-white/20 hover:text-red-400 hover:bg-white/10 transition-colors shrink-0" title="Treure">
+                    ${station.own ? `<button class="del-btn btn-led led-m led-vermell" title="Treure">
                         <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                     </button>` : ''}
                 `;
@@ -2394,7 +2366,7 @@
                 const del = card.querySelector('.del-btn');
                 if (del) del.addEventListener('click', (e) => {
                     e.stopPropagation();
-                    removeCustomStation(station.stationuuid);
+                    Botons.dosTocs(del, () => removeCustomStation(station.stationuuid));
                 });
 
                 list.appendChild(card);
@@ -2446,7 +2418,7 @@
                     <div class="flex-1 overflow-hidden">
                         <div class="text-xs font-semibold text-white truncate group-hover:text-[#ffd600] transition-colors">${etiqueta}</div>
                     </div>
-                    <button class="fav-del-btn text-white/25 hover:text-red-400 transition-colors p-1 shrink-0" title="Treure">
+                    <button class="fav-del-btn btn-led led-m led-vermell" title="Treure">
                         <svg class="w-3 h-3 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
                     </button>`;
                 fila.querySelector('.fav-del-btn').addEventListener('click', e => {
@@ -2484,7 +2456,7 @@
                     ? currentPodcast && currentPodcast.id === station.id
                     : currentStation && currentStation.stationuuid === station.stationuuid;
                 const chip = (box.ownerDocument || document).createElement('button');
-                chip.className = `fav-chip ${isActive ? 'is-active' : ''}`;
+                chip.className = `fav-chip btn-led${isActive ? ' led-or encen' : ''}`;
                 chip.textContent = i + 1;
                 chip.title = station.name;
                 chip.addEventListener('click', () => mode === 'podcasts' ? openEpisodes(station) : playStation(station));
@@ -2526,11 +2498,9 @@
             const isFav = x && favList().some(f => mode === 'podcasts' ? f.id === x.id : f.stationuuid === x.stationuuid);
             const main = byId('btn-fav-main');
             const gadget = byId('btn-gadget-fav');
+            [main, gadget].forEach(b => { if (b) b.classList.toggle('encen', !!isFav); });
             if (main)   main.innerHTML   = isFav ? ICON.heartOn('w-5 h-5') : ICON.heartOff('w-5 h-5');
-            if (gadget) {
-                gadget.innerHTML = isFav ? ICON.heartOn('w-4 h-4') : ICON.heartOff('w-4 h-4');
-                gadget.classList.toggle('text-white/25', !isFav);
-            }
+            if (gadget) gadget.innerHTML = isFav ? ICON.heartOn('w-4 h-4') : ICON.heartOff('w-4 h-4');
         }
 
         // ============================================================
@@ -2569,6 +2539,7 @@
             });
             const off = remot ? volAlt === 0 : (audio.muted || audio.volume === 0);
             const m1 = byId('btn-mute-main'), m2 = byId('btn-gadget-mute');
+            [m1, m2].forEach(b => { if (b) ['led-vermell', 'encen'].forEach(x => b.classList.toggle(x, off)); });
             if (m1) m1.innerHTML = off ? ICON.volOff('w-5 h-5') : ICON.volOn('w-5 h-5');
             if (m2) m2.innerHTML = off ? ICON.volOff('w-4 h-4') : ICON.volOn('w-4 h-4');
         }
@@ -3347,8 +3318,8 @@
             if (!active) return;
             const oBtn = byId('btn-q-order');
             const sBtn = byId('btn-q-shuffle');
-            if (oBtn) oBtn.classList.toggle('q-on-order', !q.shuffle);
-            if (sBtn) sBtn.classList.toggle('q-on-shuffle', Boolean(q.shuffle));
+            if (oBtn) { oBtn.classList.toggle('encen', !q.shuffle); oBtn.classList.toggle('viu', !q.shuffle); }
+            if (sBtn) { sBtn.classList.toggle('encen', Boolean(q.shuffle)); sBtn.classList.toggle('viu', Boolean(q.shuffle)); }
             const cnt = byId('q-bar-count');
             if (cnt) cnt.textContent = (q.cursor + 1) + '/' + q.total;
         }
@@ -3358,6 +3329,12 @@
                 tracksUI = window.Tracks.createUI({
                     onPlayTrack: trk => playStation(trk, true),
                     onStopTrack: () => aturaTot(),
+                    // El mateix botó continua la cançó on era, si encara és la del reproductor
+                    onResumeTrack: id => {
+                        if (!currentStation || currentStation.stationuuid !== 'trk-' + id) return false;
+                        togglePlay();
+                        return true;
+                    },
                     onQueueChange: q => paintQueueDeck(q),
                     getLang: () => currentLang,
                     toast: msg => toast(msg),
@@ -3774,7 +3751,7 @@
                     <div class="text-sm font-semibold text-white truncate">${escapaText(nomVisible)}</div>
                     <div class="pod-desc dues-linies text-[11px] leading-snug text-white/40 mt-0.5${pod.descripcio ? '' : ' hidden-app'}">${escapaText(pod.descripcio || '')}</div>
                 </div>
-                <button class="fav-btn p-2 rounded-full hover:bg-white/10 transition-colors shrink-0 ${esFav ? 'text-[#ff2d55] fill-current' : 'text-white/20 hover:text-white/60'}">
+                <button class="fav-btn btn-led led-rosa${esFav ? ' encen' : ''}">
                     ${esFav ? ICON.heartOn('w-4 h-4 pointer-events-none') : ICON.heartOff('w-4 h-4 pointer-events-none')}
                 </button>
                 <svg class="w-4 h-4 text-white/25 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>`;
@@ -4222,8 +4199,8 @@
                         <div class="text-sm font-semibold text-white truncate">${escapaText(ep.title)}</div>
                         <div class="text-xs text-white/40 truncate">${data}${ep.dur ? ' · ' + escapaText(ep.dur) : ''}</div>
                     </div>
-                    ${baixador ? `<button class="baix-btn p-2 rounded-full hover:bg-white/10 transition-colors shrink-0 text-white/30 hover:text-white/70" data-baix="${idB}" title="${escapaAttr(titolBotoBaix(idB))}">${iconaBaixada(idB)}</button>` : ''}
-                    <button class="fav-btn p-2 rounded-full hover:bg-white/10 transition-colors shrink-0 ${epFav ? 'text-[#ff2d55] fill-current' : 'text-white/20 hover:text-white/60'}">
+                    ${baixador ? `<button class="baix-btn btn-led led-blau${classeBaixada(idB)}" data-baix="${idB}" title="${escapaAttr(titolBotoBaix(idB))}">${iconaBaixada(idB)}</button>` : ''}
+                    <button class="fav-btn btn-led led-rosa${epFav ? ' encen' : ''}">
                         ${epFav ? ICON.heartOn('w-4 h-4 pointer-events-none') : ICON.heartOff('w-4 h-4 pointer-events-none')}
                     </button>`;
                 card.querySelector('.fav-btn').addEventListener('click', e => {
@@ -4231,7 +4208,7 @@
                     toggleFavorite(epComFavorit(pod, ep));
                 });
                 const bb = card.querySelector('.baix-btn');
-                if (bb) bb.addEventListener('click', e => { e.stopPropagation(); clickBaixada(pod, ep); });
+                if (bb) bb.addEventListener('click', e => { e.stopPropagation(); clickBaixada(pod, ep, bb); });
                 card.addEventListener('click', e => {
                     if (e.target.closest('.fav-btn, .baix-btn')) return;
                     // Si és el que ja sona, tornar-hi el pausa i el reprèn.
@@ -4333,6 +4310,8 @@
             return ICONA_BAIX.baixa('w-4 h-4 pointer-events-none');
         }
 
+        const classeBaixada = id => enCursBaix.has(id) ? ' carrega' : baixades.some(b => b.id === id) ? ' led-or encen' : '';
+
         function titolBotoBaix(id) {
             if (enCursBaix.has(id)) return t().cancelaBaixada;
             return baixades.some(b => b.id === id) ? t().baixat : t().baixar;
@@ -4340,16 +4319,18 @@
 
         function pintaBotoBaixada(id) {
             document.querySelectorAll(`[data-baix="${id}"]`).forEach(b => {
+                b.className = 'baix-btn btn-led led-blau' + classeBaixada(id);
                 b.innerHTML = iconaBaixada(id);
                 b.title = titolBotoBaix(id);
                 b.setAttribute('aria-label', b.title);
             });
         }
 
-        function clickBaixada(pod, ep) {
+        /** Un sol botó: baixar, cancel·lar mentre baixa i, un cop baixat, esborrar amb dos tocs. */
+        function clickBaixada(pod, ep, boto) {
             const id = Baixades.idDe(ep.url);
             if (enCursBaix.has(id)) cancelaBaixada(id);
-            else if (baixades.some(b => b.id === id)) esborraBaixada(id, true);
+            else if (baixades.some(b => b.id === id)) Botons.dosTocs(boto, () => esborraBaixada(id), t().esborrarBaixada);
             else baixaEpisodi(pod, ep);
         }
 
@@ -4423,9 +4404,8 @@
             if (baixador) baixador.cancela(id);
         }
 
-        async function esborraBaixada(id, preguntar) {
+        async function esborraBaixada(id) {
             if (!baixador) return;
-            if (preguntar && !confirm(t().esborrarBaixada)) return;
             try { await baixador.esborra(id); } catch (e) {}
             baixades = baixades.filter(b => b.id !== id);
             desaBaixades();
@@ -4434,7 +4414,7 @@
         }
 
         async function esborraTotesBaixades() {
-            if (!baixador || !baixades.length || !confirm(t().confirmaTot)) return;
+            if (!baixador || !baixades.length) return;
             const ids = baixades.map(b => b.id);
             for (const id of ids) { try { await baixador.esborra(id); } catch (e) {} }
             baixades = [];
@@ -4496,13 +4476,13 @@
             });
             baixades.slice().sort((a, b) => (b.quan || 0) - (a.quan || 0)).forEach(b => {
                 h += fila(b.id, b.titol, escapaText(b.podcast) + ' · ' + Baixades.mida(b.bytes, currentLang), b.art, b.artLocal,
-                    `<button class="p-1.5 rounded-full text-white/30 hover:text-red-400 hover:bg-white/10 transition-colors shrink-0" data-esborra="${b.id}" title="${escapaAttr(t().esborrarBaixada)}">${ICONA_BAIX.paperera('w-4 h-4 pointer-events-none')}</button>`);
+                    `<button class="btn-led led-m led-vermell" data-esborra="${b.id}" title="${escapaAttr(t().esborrarBaixada)}">${ICONA_BAIX.paperera('w-4 h-4 pointer-events-none')}</button>`);
             });
             if (!h) h = `<div class="px-3 py-4 text-center text-xs text-white/45">${t().senseBaixades}</div>`;
             else if (baixades.length) h += `
                 <div class="flex items-center justify-between gap-2 px-2 pt-2 mt-1 border-t border-white/5">
                     <span id="baix-lliure" class="text-[10px] text-white/35 tabular-nums"></span>
-                    <button onclick="esborraTotesBaixades()" class="text-[11px] font-bold text-red-300/80 hover:text-red-300 px-2 py-1 rounded-md hover:bg-white/5 transition-colors">${t().esborrarTot}</button>
+                    <button onclick="Botons.dosTocs(this, esborraTotesBaixades, t().confirmaTot)" class="btn-led led-text led-m led-vermell">${t().esborrarTot}</button>
                 </div>`;
             list.innerHTML = h;
             list.querySelectorAll('img[data-art]').forEach(im => im.addEventListener('error', () => { im.style.visibility = 'hidden'; }));
@@ -4534,7 +4514,7 @@
 
         byId('baix-list').addEventListener('click', e => {
             const del = e.target.closest('[data-esborra]');
-            if (del) { esborraBaixada(del.dataset.esborra, true); return; }
+            if (del) { Botons.dosTocs(del, () => esborraBaixada(del.dataset.esborra), t().esborrarBaixada); return; }
             const f = e.target.closest('[data-fila]');
             const b = f && baixades.find(x => x.id === f.dataset.fila);
             if (!b) return;   // encara baixant
@@ -5879,8 +5859,7 @@
 
             const fila = (icona, nom, sub, actiu, onClick) => {
                 const el = document.createElement('button');
-                el.className = 'flex items-center gap-2.5 p-2 rounded-lg border text-left transition-all '
-                    + (actiu ? 'bg-white/10 border-[#ffd600]/50 text-[#ffd600]' : 'bg-white/[.03] border-white/5 text-white/80 hover:bg-white/10 hover:border-white/10');
+                el.className = 'btn-led led-text led-fila h-auto py-2' + (actiu ? ' led-or encen' : '');
                 el.innerHTML = `<span class="shrink-0 ${actiu ? 'text-[#ffd600]' : 'text-white/50'}">${icona}</span>
                     <span class="flex-1 min-w-0"><span class="block text-xs font-semibold truncate"></span><span class="block text-[10px] text-white/40 truncate"></span></span>
                     ${actiu ? '<svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}`;
@@ -5915,8 +5894,7 @@
             const b = byId('btn-altaveus');
             if (!b) return;
             const actiu = !!desti || airplayActiu;
-            b.classList.toggle('text-[#ffd600]', actiu);
-            b.classList.toggle('text-white/40', !actiu);
+            ['led-or', 'encen', 'viu'].forEach(x => b.classList.toggle(x, actiu));
             b.title = desti ? nomSala(t().altOn, desti.nom) : (airplayActiu ? 'AirPlay' : t().altBtn);
             // A l'app d'Android, amb un altaveu triat les tecles de volum són seves.
             const P = pluginNatiu();
@@ -6813,8 +6791,7 @@
             const b = byId('btn-dormir'), q = byId('dormir-queden');
             if (!b || !q) return;
             b.title = t().dormir;
-            b.classList.toggle('text-[#ffd600]', !!dormir);
-            b.classList.toggle('text-white/40', !dormir);
+            ['led-or', 'encen', 'viu'].forEach(x => b.classList.toggle(x, !!dormir));
             q.classList.toggle('hidden', !dormir);
             q.textContent = !dormir ? '' : dormir.episodi ? '•'
                 : String(Escolta.minutsQueden(Escolta.restant(dormir.fi, Date.now())));
@@ -6825,7 +6802,7 @@
             byId('dormir-titol').textContent = t().dormirTitol;
             // Tots els textos són nostres (traduccions), no venen de fora.
             const fila = (text, accio, marcat) =>
-                `<button onclick="${accio}" class="w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${marcat ? 'bg-[#ffd600] text-black font-bold' : 'text-white/80 hover:bg-white/10'}">${text}</button>`;
+                `<button onclick="${accio}" class="btn-led led-text led-fila${marcat ? ' led-or encen' : ''}">${text}</button>`;
             let h = Escolta.MINUTS_DORMIR.map(m => fila(m + ' ' + t().minCurt, `programaDormir(${m})`, false)).join('');
             if (currentStation && currentStation.episodi) h += fila(t().fiEpisodi, "programaDormir('episodi')", !!(dormir && dormir.episodi));
             if (dormir) h += fila(t().cancelaDormir, 'cancelaDormir()', false);
@@ -6933,9 +6910,7 @@
             b.textContent = fmtVel(velPod);
             b.title = t().velocitat;
             const canviat = velPod !== 1 || silencisOn;
-            b.classList.toggle('text-[#ffd600]', canviat);
-            b.classList.toggle('border-[#ffd600]/60', canviat);
-            b.classList.toggle('text-white/50', !canviat);
+            ['led-or', 'encen'].forEach(x => b.classList.toggle(x, canviat));
             if (!ep) tancaVelocitat();
             else if (!byId('velocitat-panel').classList.contains('hidden-app')) pintaOpcionsVelocitat();
         }
@@ -6943,16 +6918,16 @@
         function pintaOpcionsVelocitat() {
             byId('velocitat-titol').textContent = t().velocitat;
             const xips = Escolta.VELOCITATS.map(v =>
-                `<button onclick="posaVelocitat(${v})" class="py-1.5 rounded-lg text-xs font-bold tabular-nums transition-colors ${v === velPod ? 'bg-[#ffd600] text-black' : 'text-white/70 bg-white/5 hover:bg-white/10'}">${fmtVel(v)}</button>`).join('');
+                `<button onclick="posaVelocitat(${v})" class="btn-led led-text led-m tabular-nums${v === velPod ? ' led-or encen' : ''}">${fmtVel(v)}</button>`).join('');
             const on = silencisOn;
-            const interruptor = `<button onclick="commutaSilencis()" class="flex items-center justify-between w-full px-3 py-2 rounded-lg hover:bg-white/10 text-sm text-white/80 transition-colors">
+            const interruptor = `<button onclick="commutaSilencis()" class="btn-led led-text led-fila${on ? ' led-or encen' : ''}">
                     <span>${t().silencis}</span>
                     <span class="relative w-8 h-4 rounded-full ${on ? 'bg-[#ffd600]' : 'bg-white/20'}"><span class="absolute top-0.5 ${on ? 'left-[18px]' : 'left-0.5'} w-3 h-3 rounded-full bg-black/80"></span></span>
                 </button>`;
             let nota = '';
             if (on && !audioCors && isPlaying) nota = `<div class="px-3 pb-1 text-[11px] leading-snug text-red-300/80">${t().silencisNo}</div>`;
             else if (estalviTotal >= 1) nota = `<div class="px-3 pb-1 text-[11px] text-white/45">${t().estalviat.replace('{t}', fmt(estalviTotal))}</div>`;
-            byId('velocitat-opcions').innerHTML = `<div class="grid grid-cols-3 gap-1 px-1 pb-1">${xips}</div>` + interruptor + nota;
+            byId('velocitat-opcions').innerHTML = `<div class="grid grid-cols-3 gap-1.5 px-1 pb-2">${xips}</div>` + interruptor + nota;
         }
 
         function obreVelocitat(e) {
@@ -7360,7 +7335,10 @@
 
         document.getElementById('btn-copy-link').addEventListener('click', () => {
             if (!currentStation) return;
-            navigator.clipboard.writeText(currentStation.url_resolved).then(() => toast(t().copied));
+            navigator.clipboard.writeText(currentStation.url_resolved).then(() => {
+                Botons.fetUnMoment(byId('btn-copy-link'));
+                toast(t().copied);
+            });
         });
 
         if ('mediaSession' in navigator) {

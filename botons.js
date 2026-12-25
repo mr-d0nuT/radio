@@ -1,0 +1,111 @@
+/*
+ * BOTONS — els botons de tota l'app (Ràdio, Podcasts i Spoty)
+ *
+ * L'aspecte és a l'index.html (.btn-led): cristall, una llum LED a baix i una
+ * aura del mateix color. Aquí hi ha el que fan: un mateix botó que canvia de
+ * feina, i els que esborren, que demanen un segon toc en comptes d'una finestra.
+ */
+(function (root) {
+    'use strict';
+
+    const ESPERA = 3500;  // el que dura armat un botó d'esborrar (com l'animació .armat)
+    const DOBLE_TOC = 450; // més ràpid que això no és un sí: és un doble toc
+
+    const linia = (d, gruix = 2.3, extra = '') =>
+        `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${gruix}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${extra}>${d}</svg>`;
+    const ICO = {
+        play: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><path d="M9.4 6.6 18 12l-8.6 5.4z"/></svg>',
+        pausa: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.6" y="5" width="4" height="14" rx="1.7"/><rect x="13.4" y="5" width="4" height="14" rx="1.7"/></svg>',
+        gira: linia('<path d="M12 3a9 9 0 1 0 9 9"/>', 2.5, ' class="gira-ico"'),
+        fet: linia('<path d="M5 13l4 4L19 7"/>', 2.6),
+        barreja: linia('<path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>', 2.2),
+        creu: linia('<path d="M6 6l12 12M18 6L6 18"/>', 2.6),
+        paperera: linia('<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.2 10.8v5M13.8 10.8v5"/>', 2),
+        baixa: linia('<path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/>'),
+        torna: linia('<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5"/>'),
+    };
+
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+    /** Un botó de símbol. `dades` són els data-*; `classe`, estats i mides. */
+    function html({ led = '', ico, titol = '', dades = {}, classe = '', inactiu = false, premut, estil = '' }) {
+        const d = Object.entries(dades).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
+        return `<button type="button"${d}${inactiu ? ' disabled' : ''}${premut === undefined ? '' : ` aria-pressed="${Boolean(premut)}"`}`
+            + ` title="${esc(titol)}" aria-label="${esc(titol)}" class="btn-led${led ? ' led-' + led : ''}${classe ? ' ' + classe : ''}"`
+            + `${estil ? ` style="${esc(estil)}"` : ''}>${ICO[ico] || ''}</button>`;
+    }
+
+    /**
+     * Dos tocs, per a pantalles que es repinten senceres: qui està armat es
+     * recorda per clau, no per element. `toca` torna true quan és un sí.
+     */
+    function creaArmat({ ara = () => Date.now(), programa = setTimeout, anulla = clearTimeout, onCanvi = () => {} } = {}) {
+        let clau = null, quan = 0, temporitzador = null;
+        const desarma = () => {
+            if (clau === null) return;
+            anulla(temporitzador);
+            clau = null;
+            onCanvi();
+        };
+        return {
+            es: k => clau === k,
+            /** Mil·lisegons que fa que està armat, perquè l'animació no torni a començar en repintar. */
+            fa: () => (clau === null ? 0 : ara() - quan),
+            desarma,
+            toca(k) {
+                if (clau === k) {
+                    if (ara() - quan < DOBLE_TOC) return false;
+                    desarma();
+                    return true;
+                }
+                if (clau !== null) anulla(temporitzador);
+                clau = k;
+                quan = ara();
+                temporitzador = programa(desarma, ESPERA);
+                onCanvi();
+                return false;
+            },
+        };
+    }
+
+    /** El mateix, per a un botó que es queda al seu lloc. `text`: el que diu mentre espera el sí. */
+    function dosTocs(boto, fes, text = '') {
+        if (boto._armat) {
+            if (Date.now() - boto._armat.quan < DOBLE_TOC) return;
+            boto._armat.desfes();
+            fes();
+            return;
+        }
+        const abans = boto.innerHTML, titol = boto.title;
+        const desfes = () => {
+            clearTimeout(boto._armat.temps);
+            boto._armat = null;
+            boto.classList.remove('armat');
+            boto.innerHTML = abans;
+            boto.title = titol;
+        };
+        boto._armat = { quan: Date.now(), desfes, temps: setTimeout(desfes, ESPERA) };
+        boto.classList.add('armat');
+        if (boto.classList.contains('led-text')) boto.textContent = text;
+        else boto.innerHTML = ICO.fet;
+        if (text) boto.title = text;
+    }
+
+    /** Un «fet» d'un moment al mateix botó (copiar l'enllaç…). */
+    function fetUnMoment(boto) {
+        if (boto._fet) return;
+        const abans = boto.innerHTML;
+        boto._fet = true;
+        boto.classList.add('led-verd', 'encen');
+        boto.innerHTML = ICO.fet;
+        setTimeout(() => {
+            boto._fet = false;
+            boto.classList.remove('led-verd', 'encen');
+            boto.innerHTML = abans;
+        }, 1400);
+    }
+
+    const Botons = { ICO, html, creaArmat, dosTocs, fetUnMoment };
+    root.Botons = Botons;
+    if (typeof module !== 'undefined' && module.exports) module.exports = Botons;
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -10,7 +10,7 @@
 const MEMORIA = 'radio-app-1';
 const CLOSCA = [
     './', './index.html', './salut.js', './escolta.js', './directe.js', './baixades.js', './visuals.js', './sincro.js',
-    './altaveus.js', './mpg123.js', './tracks.js', './manifest.json', './donut.png',
+    './altaveus.js', './mpg123.js', './botons.js', './tracks.js', './manifest.json', './donut.png',
     './icon-32.png', './icon-180.png', './icon-512.png'
 ];
 // Com les demana el navegador: https://cdn.tailwindcss.com hi arriba com a …com/.

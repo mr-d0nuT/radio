@@ -69,7 +69,7 @@ test('Tracks tab is wired into index.html and sw.js', () => {
     assert.ok(html.includes('id="mode-tracks"'));
     assert.ok(html.includes('id="tracks-panel"'));
     assert.ok(html.includes('id="tracks-queue-controls"'));
-    assert.ok(html.includes('class="btn-q-glass"'));
+    assert.match(html, /id="btn-q-stop" class="btn-led /);
     assert.ok(sw.includes("'./tracks.js'"));
 });
 

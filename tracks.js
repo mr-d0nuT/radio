@@ -6,6 +6,8 @@
 (function (root) {
     'use strict';
 
+    const Botons = root.Botons || (typeof require !== 'undefined' ? require('./botons.js') : null);
+
     // ---------- Pure helpers (unit-tested in Node) ----------
 
     function esc(s) {
@@ -188,7 +190,12 @@
             fileMissing: 'Aquest arxiu ja no és al disc. Cercant una altra font…',
             trackUnavailable: 'No s\'ha pogut reproduir aquest tema. Prova una altra font.',
             unplayableFmt: 'Format no compatible',
+            retry: 'Tornar-ho a provar',
             noTransfers: 'Cap transferència activa.', noLibrary: 'Encara no tens tracks baixats.',
+            pause: 'Pausa', resume: 'Continuar', sure: 'Toca un altre cop per esborrar', sureList: 'Toca un altre cop per treure la llista',
+            libLoose: 'Cançons soltes', libOf: '{n} de {total} baixades', libDelList: 'Esborrar les cançons de la llista',
+            libAsk: 'Esborrar {n} cançons d\'aquest dispositiu? Toca un altre cop el botó.', libAskOne: 'Esborrar 1 cançó d\'aquest dispositiu? Toca un altre cop el botó.',
+            libShared: 'També en una altra llista: {n}.', libDelFail: 'No s\'han pogut esborrar: {n}',
             rooms: 'Salas', join: 'Entrar', leave: 'Sortir', send: 'Enviar',
             friends: 'Amics', wishlist: 'Wishlist', addWish: 'Afegir a Wishlist',
             pm: 'Missatges privats', startHint: 'Arranca el motor al teu Mac o servidor:',
@@ -252,7 +259,12 @@
             fileMissing: 'Este archivo ya no está en disco. Buscando otra fuente…',
             trackUnavailable: 'No se pudo reproducir este tema. Prueba otra fuente.',
             unplayableFmt: 'Formato no compatible',
+            retry: 'Reintentar',
             noTransfers: 'Sin transferencias activas.', noLibrary: 'Aún no tienes tracks descargados.',
+            pause: 'Pausa', resume: 'Continuar', sure: 'Toca otra vez para borrar', sureList: 'Toca otra vez para quitar la lista',
+            libLoose: 'Canciones sueltas', libOf: '{n} de {total} descargadas', libDelList: 'Borrar las canciones de la lista',
+            libAsk: '¿Borrar {n} canciones de este dispositivo? Toca otra vez el botón.', libAskOne: '¿Borrar 1 canción de este dispositivo? Toca otra vez el botón.',
+            libShared: 'También en otra lista: {n}.', libDelFail: 'No se han podido borrar: {n}',
             rooms: 'Salas', join: 'Entrar', leave: 'Salir', send: 'Enviar',
             friends: 'Amigos', wishlist: 'Wishlist', addWish: 'Añadir a Wishlist',
             pm: 'Mensajes privados', startHint: 'Arranca el motor en tu Mac o servidor:',
@@ -316,7 +328,12 @@
             fileMissing: 'File is no longer on disk. Searching another source…',
             trackUnavailable: 'Could not play this track. Try another peer.',
             unplayableFmt: 'Unsupported format',
+            retry: 'Retry',
             noTransfers: 'No active transfers.', noLibrary: 'No downloaded tracks yet.',
+            pause: 'Pause', resume: 'Resume', sure: 'Tap again to delete', sureList: 'Tap again to remove the list',
+            libLoose: 'Other songs', libOf: '{n} of {total} downloaded', libDelList: 'Delete the songs in this list',
+            libAsk: 'Delete {n} songs from this device? Tap the button again.', libAskOne: 'Delete 1 song from this device? Tap the button again.',
+            libShared: 'Also in another list: {n}.', libDelFail: 'Could not delete: {n}',
             rooms: 'Rooms', join: 'Join', leave: 'Leave', send: 'Send',
             friends: 'Friends', wishlist: 'Wishlist', addWish: 'Save to Wishlist',
             pm: 'Direct messages', startHint: 'Start the engine on your Mac or server:',
@@ -374,17 +391,41 @@
 
     function findLibraryMatch(library, trk) {
         if (!Array.isArray(library) || !trk) return null;
-        const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
         const titleToks = norm(trk.title).split(' ').filter(w => w.length >= 3);
-        const artistFirst = norm(String(trk.artist || '').split(',')[0]).split(' ').filter(w => w.length >= 3);
+        const artistAll = norm(String(trk.artist || '').split(',')[0]).split(' ').filter(Boolean);
+        const artistLong = artistAll.filter(w => w.length >= 3);
+        const artistFirst = artistLong.length ? artistLong : artistAll; // «U2» també compta
         if (titleToks.length === 0) return null;
         for (const item of library) {
             const hay = norm((item.title || '') + ' ' + (item.filename || ''));
-            const titleOk = titleToks.every(t => hay.includes(t));
+            // Paraules senceres: «One» no és «Everyone», i la Biblioteca esborra segons això
+            const words = new Set(hay.split(' '));
+            const titleOk = titleToks.every(t => words.has(t));
             const artistOk = artistFirst.length === 0 || artistFirst.some(a => hay.includes(a));
             if (titleOk && artistOk) return item;
         }
         return null;
+    }
+
+    /**
+     * Agrupa la Biblioteca per llistes, segons el dlId de cada cançó. Només
+     * surten les llistes amb alguna cançó baixada; una cançó pot ser en més
+     * d'una. `loose` són les que no són de cap.
+     */
+    function groupLibrary(library, playlists) {
+        const byId = new Map((library || []).map(x => [x.id, x]));
+        const used = new Set();
+        const groups = [];
+        for (const playlist of playlists || []) {
+            const ids = new Set();
+            for (const trk of playlist.tracks || []) if (trk.dlId && byId.has(trk.dlId)) ids.add(trk.dlId);
+            if (ids.size === 0) continue;
+            for (const id of ids) used.add(id);
+            groups.push({ playlist, items: [...ids].map(id => byId.get(id)) });
+        }
+        return { groups, loose: (library || []).filter(x => !used.has(x.id)) };
     }
 
     /**
@@ -425,7 +466,7 @@
 
     // ---------- Browser UI Controller ----------
 
-    function createUI({ onPlayTrack, onStopTrack, onQueueChange, getLang, toast }) {
+    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, onQueueChange, getLang, toast }) {
         const native = getNativePlugin();
         const LS_KEY = 'radioTracksConn';
         const LS_PL_KEY = 'radioTracksPlaylist';
@@ -475,7 +516,9 @@
             uploads: [],
             library: [],
             libFilter: '',
+            libOpen: new Set(), // llistes desplegades a la Biblioteca
             playingId: null,
+            pausedId: null, // en pausa: el mateix botó la continua
             rooms: { joined: [], available: [] },
             activeRoom: '',
             pmThreads: [],
@@ -502,7 +545,7 @@
                     cover: p.cover || '',
                     type: p.type || 'playlist',
                     expanded: p.expanded !== false && idx === 0,
-                    tracks: p.tracks.map(t => ({ ...t, status: 'pending', dlId: null, trackUuid: null, progress: 0, speed: 0, badge: '' })),
+                    tracks: p.tracks.map(t => ({ ...t, status: 'pending', dlId: t.dlId || null, trackUuid: null, progress: 0, speed: 0, badge: '' })),
                 }));
             if (state.playlists.length > 0) state.playlist = state.playlists[0];
         } catch {}
@@ -515,7 +558,7 @@
                     cover: pl.cover,
                     type: pl.type,
                     expanded: Boolean(pl.expanded),
-                    tracks: pl.tracks.map(t => ({ title: t.title, artist: t.artist, duration: t.duration, durationMs: t.durationMs, query: t.query })),
+                    tracks: pl.tracks.map(t => ({ title: t.title, artist: t.artist, duration: t.duration, durationMs: t.durationMs, query: t.query, dlId: t.dlId || undefined })),
                 }))));
             } catch {}
         }
@@ -525,7 +568,7 @@
                 if (!pl || !Array.isArray(pl.tracks)) continue;
                 for (const trk of pl.tracks) {
                     if (trk.status === 'playing' || trk.status === 'searching' || trk.status === 'downloading') continue;
-                    const hit = findLibraryMatch(state.library, trk);
+                    const hit = state.library.find(x => x.id === trk.dlId) || findLibraryMatch(state.library, trk);
                     if (hit) {
                         trk.dlId = hit.id;
                         trk.trackUuid = 'trk-' + hit.id;
@@ -535,9 +578,32 @@
                     }
                 }
             }
+            savePlaylistLocal();
+        }
+
+        /** Esborra cançons de la Biblioteca, arxiu inclòs, i les treu de les llistes com a baixades. */
+        async function deleteFromLibrary(ids) {
+            const gone = new Set();
+            for (const id of ids) {
+                try {
+                    await api('/api/library/' + id + '?deleteFile=1', { method: 'DELETE' });
+                    gone.add(id);
+                } catch {}
+            }
+            if (gone.has(state.playingId) || gone.has(state.pausedId)) stopActiveTrack();
+            for (const pl of state.playlists) {
+                for (const trk of pl.tracks) {
+                    if (gone.has(trk.dlId)) Object.assign(trk, { status: 'pending', dlId: null, trackUuid: null, progress: 0, speed: 0, badge: '' });
+                }
+            }
+            state.library = state.library.filter(x => !gone.has(x.id));
+            savePlaylistLocal();
+            if (gone.size < ids.length) notify('⚠ ' + lang().libDelFail.replace('{n}', ids.length - gone.size));
+            await loadAll();
         }
 
         let container = null;
+        const armat = Botons.creaArmat({ onCanvi: () => render() });
         let ws = null;
         let wsRetry = null;
         let nativeListenerAdded = false;
@@ -1094,19 +1160,45 @@
                 emitQueue();
             }
             state.playingId = null;
+            state.pausedId = null;
             if (onStopTrack) onStopTrack();
             render();
         }
 
+        /** Pausa sense perdre la cua ni el punt on era. */
+        function pauseTrack(id) {
+            state.playingId = null;
+            state.pausedId = id;
+            if (onStopTrack) onStopTrack();
+            render();
+        }
+
+        /** Torna false si el reproductor ja està en una altra cosa. */
+        function resumeTrack(id) {
+            if (state.pausedId !== id || !onResumeTrack || !onResumeTrack(id)) return false;
+            state.pausedId = null;
+            state.playingId = id;
+            render();
+            return true;
+        }
+
+        /** El que fa el botó de play d'una cançó: pausa, continua o comença. */
+        function toggleItem(item) {
+            if (!item) return;
+            if (state.playingId === item.id) pauseTrack(item.id);
+            else if (!resumeTrack(item.id)) { playItem(item); render(); }
+        }
+
         function onPlaybackState(station, playing) {
             if (!station || !String(station.stationuuid || '').startsWith('trk-')) {
-                if (state.playingId) { state.playingId = null; scheduleRender(); }
+                if (state.playingId || state.pausedId) { state.playingId = state.pausedId = null; scheduleRender(); }
                 return;
             }
             const id = String(station.stationuuid).slice(4);
-            const next = playing ? id : null;
-            if (state.playingId !== next) {
+            const next = playing ? id : null, paused = playing ? null : id;
+            if (state.playingId !== next || state.pausedId !== paused) {
                 state.playingId = next;
+                state.pausedId = paused;
                 scheduleRender();
             }
         }
@@ -1117,6 +1209,7 @@
                 : streamUrlWithToken(conn.url, item.streamUrl || ('/api/stream/' + item.id), conn.token);
             if (!url) return;
             state.playingId = item.id;
+            state.pausedId = null;
             const rawAlbum = String(item.album || '').trim();
             const subtitleBase = rawAlbum.length > 1 ? rawAlbum : (item.username || 'Soulseek');
             if (onPlayTrack) {
@@ -1660,6 +1753,10 @@
         }
 
         function onTrackEnded(station) {
+            if (station && state.playingId && station.stationuuid === 'trk-' + state.playingId) {
+                state.playingId = null;
+                scheduleRender();
+            }
             if (!state.queue.active || !station || !station.stationuuid) return false;
             if (!String(station.stationuuid).startsWith('trk-')) return false;
             const dlId = String(station.stationuuid).slice(4);
@@ -1675,15 +1772,26 @@
             return false;
         }
 
-        const ICO_PLAY = '<svg viewBox="0 0 24 24" class="w-4 h-4 fill-current translate-x-[1px]" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
-        const ICO_STOP = '<svg viewBox="0 0 24 24" class="w-3.5 h-3.5 fill-current" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+        const boto = Botons.html;
+        const confirma = (k, dades, o) => boto({
+            led: 'vermell', ico: armat.es(k) ? 'fet' : 'paperera', dades, ...o,
+            titol: armat.es(k) ? o.segur : o.titol,
+            classe: (o.classe || '') + (armat.es(k) ? ' armat' : ''),
+            estil: armat.es(k) ? '--fet:-' + armat.fa() + 'ms' : '',
+        });
+        /**
+         * El botó de reproduir, sempre el mateix: play → carregant (tocant-lo,
+         * ho deixa) → pausa → continuar. `dades` és el que fa quan és play.
+         */
+        function botoPlay(id, dades, t, { espera = false, atura = { 'trk-stop': id || '' }, titol = t.play, classe = '' } = {}) {
+            if (espera) return boto({ led: 'ambre', ico: 'gira', titol: t.spStop, dades: atura, classe: classe + ' carrega' });
+            if (id && state.playingId === id) return boto({ led: 'ambre', ico: 'pausa', titol: t.pause, dades: { 'trk-pausa': id }, classe: classe + ' encen viu' });
+            const pausat = id && state.pausedId === id;
+            return boto({ led: 'verd', ico: 'play', titol: pausat ? t.resume : titol, dades: pausat ? { 'trk-cont': id } : dades, classe: classe + (pausat ? ' encen viu' : '') });
+        }
         const ICO_SPIN = '<svg viewBox="0 0 24 24" class="w-4 h-4 animate-spin stroke-current" fill="none" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg>';
-        const ICO_CHECK = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
-        const ICO_SHUFFLE = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>';
         const ICO_SEARCH_NAV = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.6 15.6L20 20"/></svg>';
-        const ICO_CLOSE = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
         const ICO_DOWN = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>';
-        const ICO_RETRY = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5"/></svg>';
         const ICO_GEAR = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.2.6.7 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
         const ICO_SEARCH = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
         const ICO_HEART = '<svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/></svg>';
@@ -1695,22 +1803,18 @@
             const statusTitle = (state.status === 'connected' ? t.connected : state.status === 'connecting' ? t.connecting : t.offline)
                 + (state.engineInfo && state.engineInfo.username && state.status === 'connected' ? ' · ' + state.engineInfo.username : '');
             const pill = (id, label, active) =>
-                '<button type="button" data-trk-tab="' + id + '" class="h-8 px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-1 transition-all ' +
-                (active ? 'bg-[#ffd600] text-black shadow-sm' : 'bg-white/[0.06] text-white/75 hover:text-white hover:bg-white/12') + '">' +
+                '<button type="button" data-trk-tab="' + id + '" class="btn-led led-text led-m' + (active ? ' led-or encen' : '') + '">' +
                 label + '</button>';
             const badge = n => n > 0 ? ' <span class="opacity-70 text-[10px] font-bold">' + n + '</span>' : '';
             const searchActive = state.subTab === 'search' || state.subTab === 'browse';
-            return '<div class="flex items-center gap-1.5 mb-2.5 pb-2 border-b border-white/10 overflow-x-auto">' +
-                '<button type="button" data-trk-tab="search" title="' + esc(t.subSearch) + '" aria-label="' + esc(t.subSearch) + '" class="w-9 h-8 rounded-lg flex items-center justify-center shrink-0 transition-all ' +
-                (searchActive ? 'bg-[#ffd600] text-black shadow-sm' : 'bg-white/[0.06] text-white/80 hover:text-white hover:bg-white/12') + '">' +
+            return '<div class="flex items-center gap-1.5 mb-2.5 pb-2 border-b border-white/10 overflow-x-auto px-2 -mx-2 pt-2 -mt-2">' +
+                '<button type="button" data-trk-tab="search" title="' + esc(t.subSearch) + '" aria-label="' + esc(t.subSearch) + '" class="btn-led led-m' + (searchActive ? ' led-or encen' : '') + '">' +
                 ICO_SEARCH_NAV + '</button>' +
                 pill('spotify', esc(t.subPlaylists || 'Llistes') + badge(state.playlists.length), state.subTab === 'spotify') +
-                '<button type="button" data-trk-tab="transfers" title="' + esc(t.subTransfers) + '" aria-label="' + esc(t.subTransfers) + '" class="h-8 px-2.5 rounded-lg flex items-center gap-1 text-xs font-semibold shrink-0 transition-all ' +
-                (state.subTab === 'transfers' ? 'bg-[#ffd600] text-black shadow-sm' : 'bg-white/[0.06] text-white/75 hover:text-white hover:bg-white/12') + '">' +
+                '<button type="button" data-trk-tab="transfers" title="' + esc(t.subTransfers) + '" aria-label="' + esc(t.subTransfers) + '" class="btn-led led-text led-m' + (state.subTab === 'transfers' ? ' led-or encen' : dlCount ? ' led-blau carrega' : '') + '">' +
                 ICO_DOWN + (dlCount ? '<span class="text-[10px] font-bold">' + dlCount + '</span>' : '') + '</button>' +
                 pill('library', esc(t.subLibrary) + badge(state.library.length), state.subTab === 'library') +
-                '<button type="button" data-trk-tab="settings" title="' + esc(t.subSettings + ' · ' + statusTitle) + '" aria-label="' + esc(t.subSettings) + '" class="ml-auto h-8 px-2.5 rounded-lg flex items-center gap-1.5 shrink-0 transition-all ' +
-                (state.subTab === 'settings' || state.subTab === 'community' ? 'bg-[#ffd600] text-black shadow-sm' : 'bg-white/[0.06] text-white/80 hover:text-white hover:bg-white/12') + '">' +
+                '<button type="button" data-trk-tab="settings" title="' + esc(t.subSettings + ' · ' + statusTitle) + '" aria-label="' + esc(t.subSettings) + '" class="ml-auto btn-led led-text led-m' + (state.subTab === 'settings' || state.subTab === 'community' ? ' led-or encen' : '') + '">' +
                 '<span class="w-2 h-2 rounded-full ' + dot + '"></span>' + ICO_GEAR + '</button></div>';
         }
 
@@ -1720,7 +1824,7 @@
             if (count > 0) return '';
             return '<div class="mb-2 flex items-center justify-between gap-2 rounded-lg bg-amber-500/15 border border-amber-500/35 px-2.5 py-1.5 text-[11px] text-amber-100">' +
                 '<span class="truncate">⚠ ' + esc(t.sharingZero) + '</span>' +
-                (native ? '' : '<button type="button" id="trk-share-music" class="px-2 py-0.5 rounded bg-amber-400 text-black font-bold hover:brightness-110 shrink-0">' + esc(t.shareMusicBtn) + '</button>') +
+                (native ? '' : '<button type="button" id="trk-share-music" class="btn-led led-text led-xs led-ambre encen">' + esc(t.shareMusicBtn) + '</button>') +
                 '</div>';
         }
 
@@ -1742,26 +1846,26 @@
                 (state.error ? '<div class="rounded-lg bg-rose-500/15 border border-rose-500/40 px-3 py-2 text-xs text-rose-200 text-center">' + esc(state.error) + '</div>' : '') +
                 '<form id="trk-onboard-form" class="space-y-3">' +
                 '<div class="grid grid-cols-2 rounded-xl bg-black/40 p-1 border border-white/10">' +
-                '<button type="button" data-trk-auth="signup" class="py-1.5 rounded-lg text-xs font-bold transition-colors ' + (isSignup ? 'bg-[#ffd600] text-black' : 'text-white/60 hover:text-white') + '">' + esc(t.newAccount) + '</button>' +
-                '<button type="button" data-trk-auth="login" class="py-1.5 rounded-lg text-xs font-bold transition-colors ' + (!isSignup ? 'bg-[#ffd600] text-black' : 'text-white/60 hover:text-white') + '">' + esc(t.haveAccount) + '</button>' +
+                '<button type="button" data-trk-auth="signup" class="btn-led led-text led-m' + (isSignup ? ' led-or encen' : '') + '">' + esc(t.newAccount) + '</button>' +
+                '<button type="button" data-trk-auth="login" class="btn-led led-text led-m' + (!isSignup ? ' led-or encen' : '') + '">' + esc(t.haveAccount) + '</button>' +
                 '</div>' +
                 '<div class="space-y-1">' +
                 '<label class="block text-[11px] font-semibold text-white/70">' + esc(t.slskUser) + '</label>' +
                 '<div class="flex gap-1.5">' +
                 '<input id="trk-ob-user" type="text" autocomplete="username" value="' + esc(cfg.username || '') + '" placeholder="donut_vinyl42" class="flex-1 bg-black/45 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-white/30 focus:outline-none focus:border-[#ffd600]">' +
-                (isSignup ? '<button type="button" id="trk-ob-suggest" class="px-3 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white shrink-0">🎲 ' + esc(t.suggestBtn) + '</button>' : '') +
+                (isSignup ? '<button type="button" id="trk-ob-suggest" class="btn-led led-text h-auto">🎲 ' + esc(t.suggestBtn) + '</button>' : '') +
                 '</div></div>' +
                 '<div class="space-y-1">' +
                 '<label class="block text-[11px] font-semibold text-white/70">' + esc(t.slskPass) + '</label>' +
                 '<div class="relative">' +
                 '<input id="trk-ob-pass" type="' + inputType + '" autocomplete="' + (isSignup ? 'new-password' : 'current-password') + '" placeholder="' + (!isSignup && cfg.hasPassword ? '••••••••' : '••••••') + '" class="w-full bg-black/45 border border-white/15 rounded-xl pl-3.5 pr-10 py-2.5 text-sm text-white placeholder-white/30 focus:outline-none focus:border-[#ffd600]">' +
-                '<button type="button" id="trk-ob-eye" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/50 hover:text-white text-sm" aria-label="Mostrar">' + (state.showPass ? '🙈' : '👁') + '</button>' +
+                '<button type="button" id="trk-ob-eye" class="absolute right-1.5 top-1/2 -translate-y-1/2 btn-led led-m" aria-label="Mostrar">' + (state.showPass ? '🙈' : '👁') + '</button>' +
                 '</div></div>' +
                 (isSignup ? '<div class="space-y-1">' +
                 '<label class="block text-[11px] font-semibold text-white/70">' + esc(t.slskPass2) + '</label>' +
                 '<input id="trk-ob-pass2" type="' + inputType + '" autocomplete="new-password" placeholder="••••••" class="w-full bg-black/45 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-white/30 focus:outline-none focus:border-[#ffd600]">' +
                 '</div>' : '') +
-                '<button type="submit" ' + (state.submittingAuth ? 'disabled' : '') + ' class="w-full py-3 rounded-xl bg-gradient-to-r from-[#ffd600] to-amber-400 text-black text-sm font-extrabold shadow-lg hover:brightness-110 active:scale-[0.99] transition disabled:opacity-60">' +
+                '<button type="submit" ' + (state.submittingAuth ? 'disabled' : '') + ' class="w-full h-11 btn-led led-text led-or encen">' +
                 esc(state.submittingAuth ? t.connecting : (isSignup ? t.signupCta : t.loginCta)) + '</button>' +
                 '<div class="text-center text-[11px] text-emerald-200/80">' + esc(isSignup ? t.heroFreeBadge : t.loginHint) + '</div>' +
                 '</form></div>';
@@ -1790,8 +1894,7 @@
             }
 
             const filterBtn = (label, active, attr) =>
-                '<button type="button" ' + attr + ' aria-pressed="' + (active ? 'true' : 'false') + '" class="px-2.5 py-1 rounded-full text-[11px] font-semibold border whitespace-nowrap shrink-0 transition-all ' +
-                (active ? 'bg-[#ffd600] border-[#ffd600] text-black shadow-sm' : 'bg-white/[0.06] border-white/15 text-white/75 hover:text-white hover:bg-white/12') + '">' +
+                '<button type="button" ' + attr + ' aria-pressed="' + (active ? 'true' : 'false') + '" class="btn-led led-text led-xs' + (active ? ' led-or encen' : '') + '">' +
                 esc(label) + '</button>';
 
             const isAllFmt = state.filters.format === 'all' && !state.filters.minBitrate && !state.filters.maxBitrate;
@@ -1800,17 +1903,17 @@
                 '<div class="relative flex-1 min-w-0 flex items-center rounded-2xl bg-white/[0.13] border-2 border-[#ffd600]/60 shadow-[0_6px_24px_rgba(0,0,0,0.35),0_0_18px_rgba(255,214,0,0.16)] focus-within:border-[#ffd600] focus-within:bg-white/[0.17] focus-within:shadow-[0_0_26px_rgba(255,214,0,0.32)] transition-all">' +
                 '<span class="pl-3.5 text-[#ffd600] shrink-0">' + ICO_SEARCH_NAV + '</span>' +
                 '<input id="trk-q" type="text" value="' + esc(state.searchQuery) + '" placeholder="' + esc(t.searchPh) + '" class="w-full bg-transparent pl-2.5 pr-8 py-2.5 text-[15px] font-medium text-white placeholder-white/70 focus:outline-none">' +
-                (state.searchQuery ? '<button type="button" id="trk-q-clear" class="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center text-xs" aria-label="Clear">×</button>' : '') +
+                (state.searchQuery ? '<button type="button" id="trk-q-clear" class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 btn-led led-xs" aria-label="Clear">×</button>' : '') +
                 '</div>' +
-                '<button type="submit" ' + (state.searching ? 'disabled' : '') + ' title="' + esc(t.searchBtn) + '" aria-label="' + esc(t.searchBtn) + '" class="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#ffd600] to-amber-400 text-black flex items-center justify-center font-bold hover:brightness-110 active:scale-95 disabled:opacity-65 transition shrink-0 shadow-[0_4px_16px_rgba(255,214,0,0.35)]">' + (state.searching ? ICO_SPIN : ICO_SEARCH) + '</button>' +
+                '<button type="submit" ' + (state.searching ? 'disabled' : '') + ' title="' + esc(t.searchBtn) + '" aria-label="' + esc(t.searchBtn) + '" class="w-11 h-11 btn-led led-or encen">' + (state.searching ? ICO_SPIN : ICO_SEARCH) + '</button>' +
                 '</form>' +
-                '<div class="flex items-center gap-1.5 mb-2.5 overflow-x-auto">' +
+                '<div class="flex items-center gap-1.5 mb-0.5 overflow-x-auto px-2 -mx-2 py-2 -mt-2">' +
                 filterBtn(t.all, isAllFmt, 'data-trk-fmt="all"') +
                 filterBtn(t.lossless, state.filters.format === 'lossless', 'data-trk-fmt="lossless"') +
                 filterBtn('320k', state.filters.minBitrate >= 320, 'data-trk-fmt="320"') +
                 filterBtn('128k', state.filters.maxBitrate > 0, 'data-trk-fmt="128"') +
                 filterBtn(t.freeSlot, state.filters.freeSlotOnly, 'data-trk-slot="1"') +
-                (state.searchQuery ? '<button type="button" data-trk-wish-add="' + esc(state.searchQuery) + '" title="' + esc(t.addWish) + '" aria-label="' + esc(t.addWish) + '" class="ml-auto w-7 h-7 rounded-full bg-white/5 border border-white/10 text-white/60 hover:text-[#ffd600] flex items-center justify-center shrink-0">' + ICO_HEART + '</button>' : '') +
+                (state.searchQuery ? '<button type="button" data-trk-wish-add="' + esc(state.searchQuery) + '" title="' + esc(t.addWish) + '" aria-label="' + esc(t.addWish) + '" class="ml-auto btn-led led-m led-rosa">' + ICO_HEART + '</button>' : '') +
                 '</div>';
 
             if (state.searching) {
@@ -1824,7 +1927,7 @@
                 if (state.totalRaw > 0 && hasFilter) {
                     return html + '<div class="py-8 text-center space-y-2.5">' +
                         '<p class="text-xs text-white/60">' + esc(t.noFilterMatches) + '</p>' +
-                        '<button type="button" data-trk-clear-filter="1" class="px-3.5 py-1.5 rounded-full bg-[#ffd600] text-black text-xs font-bold hover:brightness-110">' + esc(t.showAll) + '</button>' +
+                        '<button type="button" data-trk-clear-filter="1" class="btn-led led-text led-or encen">' + esc(t.showAll) + '</button>' +
                         '</div>';
                 }
                 if (state.searching || !state.searchToken) {
@@ -1866,17 +1969,15 @@
                     (g.duration ? '<span>' + esc(fmtDur(g.duration)) + '</span>' : '') +
                     '<span class="' + (b.slotFree ? 'text-emerald-400' : 'text-white/35') + '">' + (b.slotFree ? '● ' : '○ ') + esc(b.username) + '</span>' +
                     (b.avgSpeed ? '<span>' + esc(fmtSpeed(b.avgSpeed)) + '</span>' : '') +
-                    (g.peerCount > 1 ? '<button type="button" data-trk-expand="' + esc(g.key) + '" class="underline text-white/60 hover:text-white">+' + (g.peerCount - 1) + ' ' + esc(t.peers) + '</button>' : '') +
+                    (g.peerCount > 1 ? '<button type="button" data-trk-expand="' + esc(g.key) + '" class="btn-led led-text led-xs">+' + (g.peerCount - 1) + ' ' + esc(t.peers) + '</button>' : '') +
                     '</div></div>' +
                     '<div class="flex items-center gap-1.5 shrink-0">' +
                     (libHit
-                        ? '<span class="w-9 h-9 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 flex items-center justify-center" title="' + esc(t.inLibrary) + '">' + ICO_CHECK + '</span>'
+                        ? boto({ led: 'verd', ico: 'fet', titol: t.inLibrary, classe: 'encen', inactiu: true })
                         : isDownloading
-                            ? '<button type="button" disabled class="w-9 h-9 rounded-lg bg-sky-500/25 border border-sky-400/50 text-sky-200 flex items-center justify-center cursor-not-allowed">' + ICO_SPIN + '</button>'
-                            : '<button type="button" data-trk-grab="' + esc(g.key) + '" title="' + esc(t.grab) + '" aria-label="' + esc(t.grab) + '" class="w-9 h-9 rounded-lg bg-white/10 hover:bg-white/20 active:scale-95 text-white flex items-center justify-center transition">' + ICO_DOWN + '</button>') +
-                    (isActivePlay
-                        ? '<button type="button" data-trk-stop="' + esc((dlHit && dlHit.id) || '') + '" title="' + esc(t.spStop) + '" aria-label="' + esc(t.spStop) + '" class="w-9 h-9 rounded-lg bg-amber-500 hover:bg-amber-400 ring-2 ring-amber-300/60 active:scale-95 text-black flex items-center justify-center shadow-inner transition">' + (isWaitingPlay ? ICO_SPIN : ICO_STOP) + '</button>'
-                        : '<button type="button" data-trk-play-grab="' + esc(g.key) + '" title="' + esc(t.play) + '" aria-label="' + esc(t.play) + '" class="w-9 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + ICO_PLAY + '</button>') +
+                            ? boto({ led: 'blau', ico: 'gira', titol: t.cancel, dades: { 'trk-cancel': dlHit.id }, classe: 'encen carrega' })
+                            : boto({ led: 'blau', ico: 'baixa', titol: t.grab, dades: { 'trk-grab': g.key } })) +
+                    botoPlay((libHit && libHit.id) || (dlHit && dlHit.id), { 'trk-play-grab': g.key }, t, { espera: isWaitingPlay, atura: { 'trk-stop': (dlHit && dlHit.id) || '' } }) +
                     '</div></div>' +
                     (isDownloading ? '<div class="mt-2 h-1 rounded-full bg-white/10 overflow-hidden"><div data-dl-bar="' + esc(dlHit.id) + '" class="h-full rounded-full bg-sky-400 transition-all duration-200" style="width:' + Math.max(2, pct) + '%"></div></div>' : '');
 
@@ -1887,9 +1988,9 @@
                             '<div class="truncate flex-1"><span class="' + (p.slotFree ? 'text-emerald-400' : 'text-white/40') + '">' + esc(p.username) + '</span> · ' +
                             esc(formatBadge(p)) + (p.playable === false ? ' ⚠' : '') + ' · ' + esc(fmtSize(p.size)) + (p.queueLen ? ' · q:' + p.queueLen : '') + '</div>' +
                             '<div class="flex items-center gap-1.5 shrink-0">' +
-                            '<button type="button" data-trk-browse="' + esc(p.username) + '" title="' + esc(t.browse) + '" class="w-7 h-7 rounded bg-white/5 hover:bg-white/15 flex items-center justify-center text-white/65 hover:text-white">📁</button>' +
-                            '<button type="button" data-trk-grab-peer="' + esc(g.key) + '|' + esc(p.username) + '" title="' + esc(t.grab) + '" class="w-7 h-7 rounded bg-white/10 hover:bg-white/20 flex items-center justify-center text-white">' + ICO_DOWN + '</button>' +
-                            '<button type="button" data-trk-play-peer="' + esc(g.key) + '|' + esc(p.username) + '" title="' + esc(t.play) + '" class="w-7 h-7 rounded bg-emerald-600 hover:bg-emerald-500 flex items-center justify-center text-white">' + ICO_PLAY + '</button>' +
+                            '<button type="button" data-trk-browse="' + esc(p.username) + '" title="' + esc(t.browse) + '" class="btn-led led-m">📁</button>' +
+                            boto({ led: 'blau', ico: 'baixa', titol: t.grab, dades: { 'trk-grab-peer': g.key + '|' + p.username }, classe: 'led-m' }) +
+                            boto({ led: 'verd', ico: 'play', titol: t.play, dades: { 'trk-play-peer': g.key + '|' + p.username }, classe: 'led-m' }) +
                             '</div></div>';
                     }
                     html += '</div>';
@@ -1909,7 +2010,6 @@
                 const pct = Math.round((d.progress || 0) * 100);
                 const stateLabel = t[d.state] || d.state;
                 const canStream = d.state === 'downloading' || d.state === 'completed';
-                const isPlayingDl = state.playingId === d.id;
                 html += '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-3">' +
                     '<div class="flex items-center justify-between gap-2">' +
                     '<div class="min-w-0 flex-1">' +
@@ -1922,12 +2022,10 @@
                     '</div></div>' +
                     '<div class="flex items-center gap-1.5 shrink-0">' +
                     (canStream
-                        ? (isPlayingDl
-                            ? '<button type="button" data-trk-stop="' + esc(d.id) + '" title="' + esc(t.spStop) + '" aria-label="' + esc(t.spStop) + '" class="w-9 h-9 rounded-lg bg-amber-500 hover:bg-amber-400 ring-2 ring-amber-300/60 active:scale-95 text-black flex items-center justify-center shadow-inner transition">' + ICO_STOP + '</button>'
-                            : '<button type="button" data-trk-stream="' + esc(d.id) + '" title="' + esc(t.play) + '" aria-label="' + esc(t.play) + '" class="w-9 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + ICO_PLAY + '</button>')
+                        ? botoPlay(d.id, { 'trk-stream': d.id }, t)
                         : '') +
-                    (d.state === 'failed' ? '<button type="button" data-trk-retry="' + esc(d.id) + '" title="Reintentar" aria-label="Reintentar" class="w-9 h-9 rounded-lg bg-amber-500 hover:bg-amber-400 active:scale-95 text-black flex items-center justify-center shadow-sm transition">' + ICO_RETRY + '</button>' : '') +
-                    (d.state !== 'completed' && d.state !== 'cancelled' ? '<button type="button" data-trk-cancel="' + esc(d.id) + '" title="' + esc(t.cancel) + '" aria-label="' + esc(t.cancel) + '" class="w-9 h-9 rounded-lg bg-rose-600 hover:bg-rose-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + ICO_CLOSE + '</button>' : '') +
+                    (d.state === 'failed' ? boto({ led: 'ambre', ico: 'torna', titol: t.retry, dades: { 'trk-retry': d.id } }) : '') +
+                    (d.state !== 'completed' && d.state !== 'cancelled' ? boto({ led: 'vermell', ico: 'creu', titol: t.cancel, dades: { 'trk-cancel': d.id } }) : '') +
                     '</div></div>' +
                     '<div class="mt-2 h-1.5 rounded-full bg-white/10 overflow-hidden">' +
                     '<div data-dl-bar="' + esc(d.id) + '" class="h-full rounded-full bg-[#ffd600] transition-all duration-200" style="width:' + pct + '%"></div>' +
@@ -1949,17 +2047,16 @@
                 return '<p class="text-xs text-white/40 py-8 text-center">' + esc(t.noLibrary) + '</p>';
             }
             const needle = state.libFilter.trim().toLowerCase();
-            const items = needle
-                ? state.library.filter(x => ((x.title || '') + ' ' + (x.album || '') + ' ' + (x.filename || '')).toLowerCase().includes(needle))
-                : state.library;
+            const matches = x => !needle || ((x.title || '') + ' ' + (x.album || '') + ' ' + (x.filename || '')).toLowerCase().includes(needle);
+            const { groups, loose } = groupLibrary(state.library, state.playlists);
             let html = '';
             if (state.library.length >= 6) {
                 html += '<div class="relative mb-2">' +
                     '<input id="trk-lib-filter" type="text" value="' + esc(state.libFilter) + '" placeholder="' + esc(t.subSearch + ' ' + t.subLibrary.toLowerCase() + '…') + '" class="w-full bg-black/30 border border-white/10 rounded-xl pl-3.5 pr-8 py-1.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#ffd600]/50">' +
-                    (state.libFilter ? '<button type="button" id="trk-lib-clear" class="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-white/10 text-white/70 flex items-center justify-center text-[10px]">×</button>' : '') +
+                    (state.libFilter ? '<button type="button" id="trk-lib-clear" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 btn-led led-xs">×</button>' : '') +
                     '</div>';
             }
-            return html + '<div class="flex flex-col gap-2">' + items.map(item => {
+            const row = item => {
                 const isPlayingRow = state.playingId === item.id;
                 return '<div class="rounded-xl border px-3 py-2.5 flex items-center gap-2.5 transition-colors ' +
                     (isPlayingRow ? 'bg-[#ffd600]/10 border-[#ffd600]/50' : 'bg-white/[0.04] border-white/10 hover:border-white/25') + '">' +
@@ -1970,19 +2067,48 @@
                     '<div class="text-[11px] text-white/50 truncate mt-0.5">' + esc(item.album || item.username || '') + ' · ' + esc(fmtSize(item.size)) + (item.bitrate ? ' · ' + item.bitrate + 'k' : '') + '</div>' +
                     '</div>' +
                     '<div class="flex items-center gap-1.5 shrink-0">' +
-                    (isPlayingRow
-                        ? '<button type="button" data-trk-stop="" title="' + esc(t.spStop) + '" aria-label="' + esc(t.spStop) + '" class="w-9 h-9 rounded-lg bg-amber-500 hover:bg-amber-400 ring-2 ring-amber-300/60 active:scale-95 text-black flex items-center justify-center shadow-inner transition">' + ICO_STOP + '</button>'
-                        : '<button type="button" data-trk-lib-play="' + esc(item.id) + '" title="' + esc(t.play) + '" aria-label="' + esc(t.play) + '" class="w-9 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + ICO_PLAY + '</button>') +
-                    '<button type="button" data-trk-lib-del="' + esc(item.id) + '" title="' + esc(t.del) + '" aria-label="' + esc(t.del) + '" class="w-9 h-9 rounded-lg bg-rose-600 hover:bg-rose-500 active:scale-95 text-white flex items-center justify-center shadow-sm transition">' + ICO_CLOSE + '</button>' +
+                    botoPlay(item.id, { 'trk-lib-play': item.id }, t) +
+                    confirma('can:' + item.id, { 'trk-lib-del': item.id }, { titol: t.del, segur: t.sure }) +
                     '</div></div>';
-            }).join('') + '</div>';
+            };
+
+            html += '<div class="flex flex-col gap-2">';
+            for (const { playlist: pl, items } of groups) {
+                // Si el que es busca és el nom de la llista, hi surten totes
+                const byName = pl.name.toLowerCase().includes(needle);
+                const shown = byName ? items : items.filter(matches);
+                if (shown.length === 0) continue;
+                const open = state.libOpen.has(pl.id) || !byName;
+                html += '<div class="rounded-xl bg-white/[0.04] border border-emerald-400/20 overflow-hidden">' +
+                    '<div class="p-3 flex items-center gap-2.5">' +
+                    '<button type="button" data-trk-lib-toggle="' + esc(pl.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '" class="flex items-center gap-2.5 min-w-0 flex-1 text-left group">' +
+                    '<span class="text-white/50 group-hover:text-white text-xs w-4 text-center shrink-0">' + (open ? '▾' : '▸') + '</span>' +
+                    (pl.cover ? '<img src="' + esc(pl.cover) + '" alt="" class="w-11 h-11 rounded-lg object-cover shrink-0 bg-black/40">' : '') +
+                    '<div class="min-w-0 flex-1">' +
+                    '<div class="text-sm font-bold text-white truncate">' + esc(pl.name) + '</div>' +
+                    '<div class="text-[11px] text-white/50 truncate">' + esc(t.libOf.replace('{n}', items.length).replace('{total}', pl.tracks.length)) + '</div>' +
+                    '</div></button>' +
+                    confirma('llista:' + pl.id, { 'trk-lib-del-list': pl.id }, { titol: t.libDelList, segur: t.sure }) +
+                    '</div>';
+                if (armat.es('llista:' + pl.id)) {
+                    const shared = items.filter(x => groups.some(g => g.playlist !== pl && g.items.includes(x))).length;
+                    html += '<div class="px-3 py-2.5 border-t border-rose-500/40 bg-rose-500/15 text-xs text-rose-100" role="status">' +
+                        esc(items.length === 1 ? t.libAskOne : t.libAsk.replace('{n}', items.length)) +
+                        (shared ? ' ' + esc(t.libShared.replace('{n}', shared)) : '') + '</div>';
+                }
+                if (open) html += '<div class="px-2.5 pb-2.5 pt-2 border-t border-white/10 flex flex-col gap-1.5">' + shown.map(row).join('') + '</div>';
+                html += '</div>';
+            }
+            const looseShown = loose.filter(matches);
+            if (groups.length && looseShown.length) html += '<div class="text-[11px] font-semibold text-white/50 px-1 pt-2">' + esc(t.libLoose) + '</div>';
+            return html + looseShown.map(row).join('') + '</div>';
         }
 
         function renderBrowse(t) {
             const br = state.browse;
             if (!br) return '';
             let html = '<div class="flex items-center gap-2 mb-3">' +
-                '<button data-trk-tab="search" class="px-2.5 py-1 rounded-lg bg-white/10 text-xs text-white/70 hover:text-white">←</button>' +
+                '<button data-trk-tab="search" class="btn-led led-text led-m">←</button>' +
                 '<div class="text-sm font-bold text-white truncate">' + esc(br.username) + '</div></div>';
             if (br.info) {
                 html += '<div class="rounded-xl bg-white/5 border border-white/10 p-3 mb-3 text-xs text-white/60">' +
@@ -1996,13 +2122,13 @@
                 '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-3">' +
                 '<div class="flex items-center justify-between gap-2 mb-2">' +
                 '<div class="text-xs font-semibold text-[#ffd600] truncate">' + esc(d.name) + '</div>' +
-                '<button data-trk-grab-dir="' + di + '" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold shrink-0">' + esc(t.grabAlbum) + '</button>' +
+                '<button data-trk-grab-dir="' + di + '" class="btn-led led-text led-xs led-blau">' + esc(t.grabAlbum) + '</button>' +
                 '</div>' +
                 '<div class="flex flex-col gap-1">' + (d.files || []).slice(0, 40).map((f, fi) =>
                     '<div class="flex items-center justify-between text-[11px] text-white/70 py-1 px-2 rounded bg-black/25">' +
                     '<span class="truncate flex-1">' + esc(f.filename) + '</span>' +
                     '<span class="text-white/40 mx-2 shrink-0">' + esc(fmtSize(f.size)) + '</span>' +
-                    '<button data-trk-grab-file="' + di + ':' + fi + '" class="text-[#ffd600] hover:underline font-semibold shrink-0">' + esc(t.grab) + '</button>' +
+                    '<button data-trk-grab-file="' + di + ':' + fi + '" class="btn-led led-text led-xs led-blau">' + esc(t.grab) + '</button>' +
                     '</div>'
                 ).join('') + '</div></div>'
             ).join('') + '</div>';
@@ -2016,37 +2142,36 @@
                 '<div class="text-xs font-bold text-white/80 mb-2">' + esc(t.rooms) + '</div>' +
                 '<form id="trk-room-join" class="flex gap-1.5 mb-2">' +
                 '<input id="trk-room-name" placeholder="electronic" class="flex-1 bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white">' +
-                '<button class="px-2.5 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold">' + esc(t.join) + '</button></form>' +
+                '<button class="btn-led led-text led-or encen">' + esc(t.join) + '</button></form>' +
                 '<div class="flex flex-wrap gap-1 mb-2">' + joined.map(r =>
-                    '<button data-trk-room="' + esc(r.name) + '" class="px-2 py-0.5 rounded text-[11px] ' +
-                    (active && active.name === r.name ? 'bg-[#ffd600]/25 text-[#ffd600]' : 'bg-white/5 text-white/60') + '">' + esc(r.name) + '</button>'
+                    '<button data-trk-room="' + esc(r.name) + '" class="btn-led led-text led-xs' + (active && active.name === r.name ? ' led-or encen' : '') + '">' + esc(r.name) + '</button>'
                 ).join('') + '</div>' +
                 (active ? '<div class="h-36 overflow-y-auto bg-black/30 rounded-lg p-2 text-[11px] space-y-1 mb-2">' +
                     (active.messages || []).map(m => '<div><span class="text-[#ffd600] font-semibold">' + esc(m.username) + ':</span> <span class="text-white/80">' + esc(m.message) + '</span></div>').join('') +
                     '</div><form id="trk-room-say" class="flex gap-1.5">' +
                     '<input id="trk-room-msg" class="flex-1 bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white">' +
-                    '<button class="px-2.5 py-1.5 rounded-lg bg-white/10 text-white text-xs">' + esc(t.send) + '</button></form>' : '') +
+                    '<button class="btn-led led-text">' + esc(t.send) + '</button></form>' : '') +
                 '</div>' +
                 '<div class="space-y-3">' +
                 '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-3">' +
                 '<div class="text-xs font-bold text-white/80 mb-2">' + esc(t.wishlist) + '</div>' +
                 '<form id="trk-wish-form" class="flex gap-1.5 mb-2">' +
                 '<input id="trk-wish-input" placeholder="Daft Punk FLAC" class="flex-1 bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white">' +
-                '<button class="px-2.5 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold">+</button></form>' +
+                '<button class="btn-led led-text led-or encen">+</button></form>' +
                 '<div class="flex flex-wrap gap-1">' + state.wishlist.map(q =>
                     '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 text-[11px] text-white/80">' + esc(q) +
-                    '<button data-trk-wish-del="' + esc(q) + '" class="text-white/40 hover:text-rose-400">×</button></span>'
+                    '<button data-trk-wish-del="' + esc(q) + '" class="btn-led led-text led-xs led-vermell">×</button></span>'
                 ).join('') + '</div></div>' +
                 '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-3">' +
                 '<div class="text-xs font-bold text-white/80 mb-2">' + esc(t.friends) + '</div>' +
                 '<form id="trk-friend-form" class="flex gap-1.5 mb-2">' +
                 '<input id="trk-friend-input" placeholder="username" class="flex-1 bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white">' +
-                '<button class="px-2.5 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold">+</button></form>' +
+                '<button class="btn-led led-text led-or encen">+</button></form>' +
                 '<div class="space-y-1">' + state.friends.map(f =>
                     '<div class="flex items-center justify-between text-[11px] text-white/75">' +
                     '<span>' + (f.status === 2 ? '🟢' : f.status === 1 ? '🟡' : '⚪') + ' ' + esc(f.username) + '</span>' +
-                    '<div class="flex gap-2"><button data-trk-browse="' + esc(f.username) + '" class="text-[#ffd600] hover:underline">' + esc(t.browse) + '</button>' +
-                    '<button data-trk-friend-del="' + esc(f.username) + '" class="text-white/40 hover:text-rose-400">×</button></div></div>'
+                    '<div class="flex gap-2"><button data-trk-browse="' + esc(f.username) + '" class="btn-led led-text led-xs">' + esc(t.browse) + '</button>' +
+                    '<button data-trk-friend-del="' + esc(f.username) + '" class="btn-led led-text led-xs led-vermell">×</button></div></div>'
                 ).join('') + '</div></div>' +
                 '</div></div>';
         }
@@ -2060,7 +2185,7 @@
             if (unreachable && !state.showAdvanced) {
                 return '<div class="max-w-lg mx-auto space-y-3">' +
                     renderBrowserBridgeCard(t) +
-                    '<button type="button" id="trk-adv-toggle" class="w-full py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-white/60 hover:text-white font-semibold">' + esc(t.advanced) + ' ▸</button>' +
+                    '<button type="button" id="trk-adv-toggle" class="w-full btn-led led-text">' + esc(t.advanced) + ' ▸</button>' +
                     '</div>';
             }
             const errText = state.error ? friendlyAuthError(state.error, isSignup, t) : '';
@@ -2069,14 +2194,14 @@
                 '<div class="min-w-0">' + statusPill(t) +
                 (state.status === 'connected' ? '<div class="text-[10px] text-emerald-200/75 mt-1 truncate">📤 ' + esc(t.sharingOk.replace('{n}', String(sharedCount))) + '</div>' : '') +
                 '</div>' +
-                '<button type="button" data-trk-tab="community" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white shrink-0">' + esc(t.subCommunity) + ' →</button>' +
+                '<button type="button" data-trk-tab="community" class="btn-led led-text led-m">' + esc(t.subCommunity) + ' →</button>' +
                 '</div>' +
                 (errText ? '<div class="rounded-lg bg-rose-500/15 border border-rose-500/40 px-3 py-2 text-xs text-rose-200">' + esc(errText) + '</div>' : '') +
                 '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-4 space-y-3">' +
                 (state.status === 'connected' ? '' :
                     '<div class="inline-flex rounded-lg bg-black/40 p-0.5 border border-white/10">' +
-                    '<button type="button" data-trk-auth="login" class="px-3 py-1 rounded-md text-[11px] font-bold transition-colors ' + (!isSignup ? 'bg-[#ffd600] text-black' : 'text-white/60 hover:text-white') + '">' + esc(t.modeLogin) + '</button>' +
-                    '<button type="button" data-trk-auth="signup" class="px-3 py-1 rounded-md text-[11px] font-bold transition-colors ' + (isSignup ? 'bg-[#ffd600] text-black' : 'text-white/60 hover:text-white') + '">' + esc(t.modeSignup) + '</button>' +
+                    '<button type="button" data-trk-auth="login" class="btn-led led-text led-m' + (!isSignup ? ' led-or encen' : '') + '">' + esc(t.modeLogin) + '</button>' +
+                    '<button type="button" data-trk-auth="signup" class="btn-led led-text led-m' + (isSignup ? ' led-or encen' : '') + '">' + esc(t.modeSignup) + '</button>' +
                     '</div>') +
                 '<div><div class="text-sm font-bold text-white">' + esc(isSignup ? t.modeSignup : t.loginTitle) + '</div>' +
                 '<div class="text-[11px] text-white/45 mt-0.5">' + esc(isSignup ? t.signupHint : t.loginHint) + '</div></div>' +
@@ -2087,15 +2212,15 @@
                 (isSignup ? '<label class="block text-[11px] text-white/60">' + esc(t.slskPass2) +
                 '<input id="trk-cfg-pass2" type="password" autocomplete="new-password" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#ffd600]/60"></label>' : '') +
                 '<div class="flex flex-wrap items-center gap-2 pt-1">' +
-                '<button type="submit" id="trk-btn-login" class="px-5 py-2 rounded-lg bg-[#ffd600] text-black text-xs font-bold hover:brightness-110">' +
+                '<button type="submit" id="trk-btn-login" class="btn-led led-text led-or encen">' +
                 esc(state.status === 'connected' ? t.save : (isSignup ? t.signupBtn : t.connect)) + '</button>' +
                 (state.status === 'connected'
-                    ? '<button type="button" id="trk-btn-connect" class="px-4 py-2 rounded-lg bg-white/10 text-white text-xs font-semibold hover:bg-white/20">' + esc(t.disconnect) + '</button>'
+                    ? '<button type="button" id="trk-btn-connect" class="btn-led led-text led-verd">' + esc(t.disconnect) + '</button>'
                     : '') +
                 (cfg.downloadDir ? '<span class="text-[10px] text-white/40 ml-auto truncate max-w-[200px]" title="' + esc(cfg.downloadDir) + '">📁 ' + esc(cfg.downloadDir) + '</span>' : '') +
                 '</div></div>' +
                 (native ? '' : '<div class="rounded-xl bg-white/[0.03] border border-white/10 p-3 text-xs text-white/70">' +
-                '<button type="button" id="trk-adv-toggle" class="w-full flex items-center justify-between font-semibold text-white/70 hover:text-white select-none">' +
+                '<button type="button" id="trk-adv-toggle" class="w-full btn-led led-text">' +
                 '<span>' + esc(t.advanced) + '</span><span>' + (state.showAdvanced || (!engineReachable && !boot) ? '▾' : '▸') + '</span></button>' +
                 (state.showAdvanced || (!engineReachable && !boot)
                     ? '<div class="mt-3 space-y-2.5">' +
@@ -2105,7 +2230,7 @@
                     '<textarea id="trk-cfg-shares" rows="2" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-xs text-white">' + esc((cfg.sharedDirs || []).join('\n')) + '</textarea></label>' +
                     '<label class="flex items-center gap-2 text-xs text-white/75">' +
                     '<input id="trk-cfg-fallback" type="checkbox"' + (cfg.autoFallback !== false ? ' checked' : '') + '> ' + esc(t.autoFallback) + '</label>' +
-                    '<button type="button" id="trk-btn-rescan" class="px-3 py-1.5 rounded-lg bg-white/10 text-white text-xs hover:bg-white/20">' + esc(t.rescan) + '</button>' +
+                    '<button type="button" id="trk-btn-rescan" class="btn-led led-text led-m">' + esc(t.rescan) + '</button>' +
                     '<div class="pt-2 border-t border-white/10 space-y-2">' +
                     '<label class="block text-[11px] text-white/50">' + esc(t.engineUrl) +
                     '<input id="trk-cfg-url" type="text" value="' + esc(conn.url) + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"></label>' +
@@ -2119,7 +2244,7 @@
         function renderSpotify(t) {
             let html = '<form id="trk-sp-form" class="flex gap-2 mb-3">' +
                 '<input id="trk-sp-url" type="text" placeholder="https://open.spotify.com/playlist/..." class="flex-1 min-w-0 bg-white/[0.11] border-2 border-emerald-400/50 rounded-xl px-3.5 py-2 text-sm text-white placeholder-white/60 focus:outline-none focus:border-emerald-400 shadow-sm">' +
-                '<button type="submit" ' + (state.playlistLoading ? 'disabled' : '') + ' class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 disabled:cursor-not-allowed text-black text-sm font-bold transition shrink-0 flex items-center gap-1.5">' +
+                '<button type="submit" ' + (state.playlistLoading ? 'disabled' : '') + ' class="h-auto btn-led led-text led-verd encen">' +
                 (state.playlistLoading ? ICO_SPIN : 'Importar') + '</button>' +
                 '</form>';
 
@@ -2143,6 +2268,8 @@
                 const isShuffledThis = Boolean(isPlayingThis && q.shuffle);
                 const isBulkThis = Boolean(state.bulkDownloading && state.bulkPlId === pl.id);
                 const readyCount = pl.tracks.filter(x => x.status === 'ready' || (x.status === 'playing' && x.progress >= 1)).length;
+                // En cua però ni sona ni està en pausa: encara es prepara
+                const buffering = isPlayingThis && !(q.currentDlId && (state.playingId === q.currentDlId || state.pausedId === q.currentDlId));
                 const allReady = pl.tracks.length > 0 && readyCount >= pl.tracks.length;
 
                 html += '<div class="rounded-xl bg-white/[0.04] border ' + (isPlayingThis ? 'border-[#ffd600]/45 shadow-[0_0_20px_rgba(255,214,0,0.08)]' : 'border-emerald-400/20') + ' overflow-hidden">' +
@@ -2158,22 +2285,19 @@
                     '</div></div></button>' +
                     '<div class="flex items-center justify-end gap-1.5 shrink-0 pl-6 sm:pl-0">' +
                     (isPlayingThis
-                        ? '<button type="button" data-trk-pl-stop="' + esc(pl.id) + '" class="w-9 h-9 rounded-lg bg-amber-500 hover:bg-amber-400 ring-2 ring-amber-300/60 text-black flex items-center justify-center shadow-inner active:scale-95 transition" title="' + esc(t.spStop) + '" aria-label="' + esc(t.spStop) + '">' + ICO_STOP + '</button>'
-                        : '<button type="button" data-trk-pl-order="' + esc(pl.id) + '" class="w-9 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center shadow-sm active:scale-95 transition" title="' + esc(t.spPlayOrder) + '" aria-label="' + esc(t.spPlayOrder) + '">' + ICO_PLAY + '</button>') +
-                    '<button type="button" data-trk-pl-shuffle="' + esc(pl.id) + '" aria-pressed="' + (isShuffledThis ? 'true' : 'false') + '" class="w-9 h-9 rounded-lg flex items-center justify-center active:scale-95 transition ' +
-                    (isShuffledThis ? 'bg-[#ffd600] text-black ring-2 ring-[#ffd600]/60 shadow-inner' : 'bg-white/10 hover:bg-white/20 text-white/85') + '" title="' + esc(t.spPlayShuffle) + '" aria-label="' + esc(t.spPlayShuffle) + '">' + ICO_SHUFFLE + '</button>' +
+                        ? botoPlay(q.currentDlId, {}, t, { espera: buffering, atura: { 'trk-pl-stop': pl.id } })
+                        : boto({ led: 'verd', ico: 'play', titol: t.spPlayOrder, dades: { 'trk-pl-order': pl.id } })) +
+                    boto({ led: 'or', ico: 'barreja', titol: t.spPlayShuffle, dades: { 'trk-pl-shuffle': pl.id }, premut: isShuffledThis, classe: isShuffledThis ? 'encen viu' : '' }) +
                     (allReady
-                        ? '<button type="button" disabled class="w-9 h-9 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 flex items-center justify-center cursor-default" title="100%">' + ICO_CHECK + '</button>'
-                        : '<button type="button" data-trk-pl-all="' + esc(pl.id) + '" aria-pressed="' + (isBulkThis ? 'true' : 'false') + '" class="w-9 h-9 rounded-lg flex items-center justify-center active:scale-95 transition ' +
-                            (isBulkThis ? 'bg-sky-400 text-black ring-2 ring-sky-200/70 shadow-inner' : 'bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/40 text-sky-200') + '" title="' + esc(isBulkThis ? t.spStop : t.spDownloadAll) + '">' + (isBulkThis ? ICO_SPIN : ICO_DOWN) + '</button>') +
-                    '<button type="button" data-trk-pl-del="' + esc(pl.id) + '" class="w-9 h-9 flex items-center justify-center rounded-lg bg-rose-600/90 hover:bg-rose-500 text-white active:scale-95 transition shrink-0" title="' + esc(t.del) + '" aria-label="' + esc(t.del) + '">' + ICO_CLOSE + '</button>' +
+                        ? boto({ led: 'verd', ico: 'fet', titol: '100%', classe: 'encen', inactiu: true })
+                        : boto({ led: 'blau', ico: isBulkThis ? 'gira' : 'baixa', titol: isBulkThis ? t.spStop : t.spDownloadAll, dades: { 'trk-pl-all': pl.id }, premut: isBulkThis, classe: isBulkThis ? 'encen carrega' : '' })) +
+                    confirma('treu:' + pl.id, { 'trk-pl-del': pl.id }, { titol: t.del, segur: t.sureList }) +
                     '</div></div>';
 
                 if (pl.expanded) {
                     html += '<div class="px-2.5 pb-2.5 pt-1 border-t border-white/10 flex flex-col gap-1.5">';
                     pl.tracks.forEach((tr, i) => {
                         const isCurr = Boolean(isPlayingThis && q.order[q.cursor] === i);
-                        const isBufferingCurr = Boolean(isCurr && (!tr.dlId || pendingAutoPlay.has(tr.dlId) || tr._resolving));
                         const pct = Math.round((tr.progress || 0) * 100);
                         const statusColor = isCurr ? 'text-[#ffd600]' : tr.status === 'ready' ? 'text-emerald-400' : tr.status === 'downloading' ? 'text-sky-300' : tr.status === 'missing' ? 'text-rose-400' : 'text-white/40';
                         const showBar = (tr.status === 'downloading' || (isCurr && tr.progress > 0 && tr.progress < 1)) && tr.dlId;
@@ -2192,8 +2316,8 @@
                                 : (isCurr && tr._resolving ? '<span class="text-[#ffd600]">' + esc(t.searching) + '</span>' : '')) +
                             '</div></div>' +
                             (isCurr
-                                ? '<button type="button" data-trk-pl-stop="' + esc(pl.id) + '" title="' + esc(t.spStop) + '" aria-label="' + esc(t.spStop) + '" class="w-8 h-8 rounded-lg bg-amber-500 hover:bg-amber-400 ring-2 ring-amber-300/60 active:scale-95 text-black flex items-center justify-center shrink-0 shadow-inner transition">' + (isBufferingCurr ? ICO_SPIN : ICO_STOP) + '</button>'
-                                : '<button type="button" data-trk-sp-play="' + esc(pl.id) + ':' + i + '" title="' + esc(t.play) + '" aria-label="' + esc(t.play) + '" class="w-8 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white flex items-center justify-center shrink-0 transition">' + ICO_PLAY + '</button>') +
+                                ? botoPlay(q.currentDlId, {}, t, { espera: buffering, atura: { 'trk-pl-stop': pl.id }, classe: 'led-m' })
+                                : botoPlay(tr.dlId, { 'trk-sp-play': pl.id + ':' + i }, t, { classe: 'led-m' })) +
                             '</div>' +
                             (showBar
                                 ? '<div class="mt-1.5 h-1 rounded-full bg-white/10 overflow-hidden"><div data-dl-bar="' + esc(tr.dlId) + '" class="h-full bg-sky-400 transition-all duration-200" style="width:' + Math.max(2, pct) + '%"></div></div>'
@@ -2219,6 +2343,8 @@
             else if (state.subTab === 'community') body = renderCommunity(t);
             else body = renderSettings(t);
 
+            // Les llums segueixen el seu ritme encara que es repinti tot
+            if (container.style) container.style.setProperty('--fase', '-' + Math.round(performance.now() % 4800) + 'ms');
             container.innerHTML = '<div class="max-w-5xl mx-auto pb-14">' + renderSubNav(t) + body + '</div>';
             bindEvents();
         }
@@ -2227,6 +2353,7 @@
             container.querySelectorAll('[data-trk-tab]').forEach(btn => {
                 btn.onclick = () => {
                     state.subTab = btn.dataset.trkTab;
+                    armat.desarma();
                     if (state.subTab === 'community' && state.status === 'connected') loadCommunity();
                     render();
                 };
@@ -2372,14 +2499,16 @@
                 };
             });
             container.querySelectorAll('[data-trk-pl-del]').forEach(btn => {
-                btn.onclick = () => removePlaylist(btn.dataset.trkPlDel);
+                btn.onclick = () => { if (armat.toca('treu:' + btn.dataset.trkPlDel)) removePlaylist(btn.dataset.trkPlDel); };
             });
             container.querySelectorAll('[data-trk-sp-play]').forEach(btn => {
                 btn.onclick = () => {
                     const [plId, idxStr] = btn.dataset.trkSpPlay.split(':');
                     const idx = Number(idxStr);
                     if (state.playlist && state.playlist.id === plId && state.queue.active && state.queue.order[state.queue.cursor] === idx) {
-                        queueStop();
+                        const id = state.queue.currentDlId;
+                        if (id && state.playingId === id) pauseTrack(id);
+                        else if (!id || !resumeTrack(id)) queueStop();
                         return;
                     }
                     if (selectPlaylist(plId)) startPlaylistQueue(Boolean(state.queue.shuffle), idx);
@@ -2468,8 +2597,7 @@
             });
             container.querySelectorAll('[data-trk-stream]').forEach(btn => {
                 btn.onclick = () => {
-                    const d = state.downloads.find(x => x.id === btn.dataset.trkStream);
-                    if (d) playItem(d);
+                    toggleItem(state.downloads.find(x => x.id === btn.dataset.trkStream));
                 };
             });
             container.querySelectorAll('[data-trk-retry]').forEach(btn => {
@@ -2484,14 +2612,39 @@
             });
             container.querySelectorAll('[data-trk-lib-play]').forEach(btn => {
                 btn.onclick = () => {
-                    const item = state.library.find(x => x.id === btn.dataset.trkLibPlay);
-                    if (item) playItem(item);
+                    toggleItem(state.library.find(x => x.id === btn.dataset.trkLibPlay));
+                };
+            });
+            container.querySelectorAll('[data-trk-pausa]').forEach(btn => {
+                btn.onclick = ev => { ev.stopPropagation(); pauseTrack(btn.dataset.trkPausa); };
+            });
+            container.querySelectorAll('[data-trk-cont]').forEach(btn => {
+                btn.onclick = ev => {
+                    ev.stopPropagation();
+                    const id = btn.dataset.trkCont;
+                    toggleItem(state.library.find(x => x.id === id) || state.downloads.find(x => x.id === id));
                 };
             });
             container.querySelectorAll('[data-trk-lib-del]').forEach(btn => {
-                btn.onclick = async () => {
-                    await api('/api/library/' + btn.dataset.trkLibDel, { method: 'DELETE' }).catch(e => notify(e.message));
-                    loadAll();
+                btn.onclick = () => {
+                    const id = btn.dataset.trkLibDel;
+                    if (armat.toca('can:' + id)) return deleteFromLibrary([id]);
+                };
+            });
+            container.querySelectorAll('[data-trk-lib-toggle]').forEach(btn => {
+                btn.onclick = () => {
+                    const id = btn.dataset.trkLibToggle;
+                    if (!state.libOpen.delete(id)) state.libOpen.add(id);
+                    render();
+                };
+            });
+            container.querySelectorAll('[data-trk-lib-del-list]').forEach(btn => {
+                btn.onclick = () => {
+                    const plId = btn.dataset.trkLibDelList;
+                    if (!armat.toca('llista:' + plId)) return;
+                    const g = groupLibrary(state.library, state.playlists).groups.find(x => x.playlist.id === plId);
+                    if (state.bulkPlId === plId) { state.bulkDownloading = false; state.bulkPlId = null; }
+                    if (g) return deleteFromLibrary(g.items.map(x => x.id));
                 };
             });
             container.querySelectorAll('[data-trk-grab-file]').forEach(btn => {
@@ -2686,6 +2839,7 @@
         streamStartThreshold,
         findLibraryMatchForFile,
         findLibraryMatch,
+        groupLibrary,
         pickFreshCandidate,
         fmtSize,
         fmtSpeed,
