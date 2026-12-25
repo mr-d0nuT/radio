@@ -402,45 +402,55 @@
             wishlist: [],
             browse: null, // { username, dirs, info }
             playlist: null,
+            playlists: [],
+            playlistLoading: false,
+            playlistError: '',
             bulkDownloading: false,
             queue: { active: false, shuffle: false, order: [], cursor: -1, currentDlId: null, runId: 0 },
             error: '',
         };
         try {
-            const savedPl = JSON.parse(localStorage.getItem(LS_PL_KEY) || 'null');
-            if (savedPl && Array.isArray(savedPl.tracks) && savedPl.tracks.length > 0) {
-                state.playlist = {
-                    ...savedPl,
-                    loading: false,
-                    error: '',
-                    tracks: savedPl.tracks.map(t => ({ ...t, status: 'pending', dlId: null, trackUuid: null, progress: 0, speed: 0, badge: '' })),
-                };
-            }
+            const rawSaved = JSON.parse(localStorage.getItem(LS_PL_KEY) || 'null');
+            const arr = Array.isArray(rawSaved) ? rawSaved : (rawSaved && Array.isArray(rawSaved.tracks) ? [rawSaved] : []);
+            state.playlists = arr
+                .filter(p => p && Array.isArray(p.tracks) && p.tracks.length > 0)
+                .map((p, idx) => ({
+                    id: p.id || ('pl-' + Date.now() + '-' + idx),
+                    name: p.name || 'Spotify Playlist',
+                    cover: p.cover || '',
+                    type: p.type || 'playlist',
+                    expanded: p.expanded !== false && idx === 0,
+                    tracks: p.tracks.map(t => ({ ...t, status: 'pending', dlId: null, trackUuid: null, progress: 0, speed: 0, badge: '' })),
+                }));
+            if (state.playlists.length > 0) state.playlist = state.playlists[0];
         } catch {}
 
         function savePlaylistLocal() {
             try {
-                if (!state.playlist || !state.playlist.tracks || !state.playlist.tracks.length) return;
-                localStorage.setItem(LS_PL_KEY, JSON.stringify({
-                    name: state.playlist.name,
-                    cover: state.playlist.cover,
-                    type: state.playlist.type,
-                    tracks: state.playlist.tracks.map(t => ({ title: t.title, artist: t.artist, duration: t.duration, durationMs: t.durationMs, query: t.query })),
-                }));
+                localStorage.setItem(LS_PL_KEY, JSON.stringify(state.playlists.map(pl => ({
+                    id: pl.id,
+                    name: pl.name,
+                    cover: pl.cover,
+                    type: pl.type,
+                    expanded: Boolean(pl.expanded),
+                    tracks: pl.tracks.map(t => ({ title: t.title, artist: t.artist, duration: t.duration, durationMs: t.durationMs, query: t.query })),
+                }))));
             } catch {}
         }
 
         function syncPlaylistWithLibrary() {
-            if (!state.playlist || !Array.isArray(state.playlist.tracks)) return;
-            for (const trk of state.playlist.tracks) {
-                if (trk.status === 'playing' || trk.status === 'searching' || trk.status === 'downloading') continue;
-                const hit = findLibraryMatch(state.library, trk);
-                if (hit) {
-                    trk.dlId = hit.id;
-                    trk.trackUuid = 'trk-' + hit.id;
-                    trk.status = 'ready';
-                    trk.progress = 1;
-                    trk.badge = formatBadge({ ext: String(hit.localPath || hit.filename || '').split('.').pop(), bitrate: hit.bitrate });
+            for (const pl of state.playlists) {
+                if (!pl || !Array.isArray(pl.tracks)) continue;
+                for (const trk of pl.tracks) {
+                    if (trk.status === 'playing' || trk.status === 'searching' || trk.status === 'downloading') continue;
+                    const hit = findLibraryMatch(state.library, trk);
+                    if (hit) {
+                        trk.dlId = hit.id;
+                        trk.trackUuid = 'trk-' + hit.id;
+                        trk.status = 'ready';
+                        trk.progress = 1;
+                        trk.badge = formatBadge({ ext: String(hit.localPath || hit.filename || '').split('.').pop(), bitrate: hit.bitrate });
+                    }
                 }
             }
         }
@@ -832,17 +842,18 @@
         // ---------- Spotify Playlist Queue Engine ----------
 
         async function importSpotify(url) {
-            state.playlist = { loading: true, name: '', cover: '', tracks: [], error: '' };
+            state.playlistLoading = true;
+            state.playlistError = '';
             state.subTab = 'spotify';
             render();
             try {
                 const data = await api('/api/spotify/parse', { method: 'POST', body: { url } });
-                state.playlist = {
-                    loading: false,
+                const newPl = {
+                    id: 'pl-' + Date.now(),
                     name: data.name || 'Spotify Playlist',
                     cover: data.cover || '',
                     type: data.type || 'playlist',
-                    error: '',
+                    expanded: true,
                     tracks: (data.tracks || []).map(tr => ({
                         ...tr,
                         status: 'pending',
@@ -853,13 +864,42 @@
                         badge: '',
                     })),
                 };
+                for (const p of state.playlists) p.expanded = false;
+                state.playlists.unshift(newPl);
+                state.playlist = newPl;
                 syncPlaylistWithLibrary();
                 savePlaylistLocal();
-                state.queue = { active: false, shuffle: false, order: [], cursor: -1, currentDlId: null, runId: state.queue.runId + 1 };
             } catch (e) {
-                state.playlist = { loading: false, name: '', cover: '', tracks: [], error: e.message || String(e) };
+                state.playlistError = e.message || String(e);
+            } finally {
+                state.playlistLoading = false;
             }
             render();
+        }
+
+        function removePlaylist(plId) {
+            const idx = state.playlists.findIndex(p => p.id === plId);
+            if (idx === -1) return;
+            const removingActive = state.playlist && state.playlist.id === plId;
+            state.playlists.splice(idx, 1);
+            if (removingActive) {
+                state.playlist = state.playlists[0] || null;
+                if (state.queue.active) {
+                    state.queue.active = false;
+                    state.queue.runId++;
+                    emitQueue();
+                }
+            }
+            savePlaylistLocal();
+            render();
+        }
+
+        function selectPlaylist(plId) {
+            const found = state.playlists.find(p => p.id === plId);
+            if (found && state.playlist !== found) {
+                state.playlist = found;
+            }
+            return found || null;
         }
 
         const prefetchInFlight = new Set();
@@ -1141,7 +1181,7 @@
             const dlCount = state.downloads.filter(d => d.state === 'downloading' || d.state === 'connecting' || d.state === 'queued').length;
             const tabs = [
                 ['search', t.subSearch],
-                ['spotify', 'Spotify' + (state.playlist && state.playlist.tracks.length ? ' (' + state.playlist.tracks.length + ')' : '')],
+                ['spotify', 'Spotify' + (state.playlists.length ? ' (' + state.playlists.length + ')' : '')],
                 ['transfers', t.subTransfers + (dlCount ? ' (' + dlCount + ')' : '')],
                 ['library', t.subLibrary + (state.library.length ? ' (' + state.library.length + ')' : '')],
                 ['community', t.subCommunity],
@@ -1481,61 +1521,77 @@
         }
 
         function renderSpotify(t) {
-            const pl = state.playlist;
             let html = '<form id="trk-sp-form" class="flex gap-2 mb-3">' +
                 '<input id="trk-sp-url" type="text" placeholder="https://open.spotify.com/playlist/..." class="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:border-emerald-400/60">' +
                 '<button type="submit" class="px-4 py-2 rounded-lg bg-emerald-400 text-black text-sm font-bold hover:brightness-110 shrink-0">Importar</button>' +
                 '</form>';
 
-            if (!pl) {
-                return html + '<p class="text-xs text-white/45 py-8 text-center">' + esc(t.spEmpty) + '</p>';
+            if (state.playlistLoading) {
+                html += '<p class="text-xs text-emerald-300 py-3 text-center">' + esc(t.spLoading) + '</p>';
             }
-            if (pl.loading) {
-                return html + '<p class="text-xs text-emerald-300 py-8 text-center">' + esc(t.spLoading) + '</p>';
+            if (state.playlistError) {
+                html += '<div class="rounded-xl bg-rose-500/15 border border-rose-500/40 p-3 mb-3 text-xs text-rose-200">' + esc(state.playlistError) + '</div>';
             }
-            if (pl.error) {
-                return html + '<div class="rounded-xl bg-rose-500/15 border border-rose-500/40 p-3 text-xs text-rose-200">' + esc(pl.error) + '</div>';
+            if (state.playlists.length === 0) {
+                return html + (state.playlistLoading ? '' : '<p class="text-xs text-white/45 py-8 text-center">' + esc(t.spEmpty) + '</p>');
             }
 
             const q = state.queue;
             const iconOf = st => st === 'playing' ? '▶' : st === 'searching' ? '🔍' : st === 'downloading' ? '↓' : st === 'ready' ? '✓' : st === 'missing' ? '✗' : '·';
-            html += '<div class="rounded-xl bg-white/[0.04] border border-emerald-400/25 p-3 mb-3 flex flex-wrap items-center gap-3">' +
-                (pl.cover ? '<img src="' + esc(pl.cover) + '" alt="" class="w-14 h-14 rounded-lg object-cover shrink-0 bg-black/40">' : '') +
-                '<div class="min-w-0 flex-1">' +
-                '<div class="text-sm font-bold text-white truncate">' + esc(pl.name) + '</div>' +
-                '<div class="text-[11px] text-white/50">' + pl.tracks.length + ' tracks' +
-                (q.active ? ' · ' + esc(t.spQueue) + ' ' + (q.cursor + 1) + '/' + q.order.length + (q.shuffle ? ' 🔀' : '') : '') +
-                '</div></div>' +
-                '<div class="flex flex-wrap gap-1.5">' +
-                (q.active ? '' : '<button type="button" id="trk-sp-order" class="px-3 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold hover:brightness-110">' + esc(t.spPlayOrder) + '</button>' +
-                    '<button type="button" id="trk-sp-shuffle" class="px-3 py-1.5 rounded-lg bg-emerald-400 text-black text-xs font-bold hover:brightness-110">' + esc(t.spPlayShuffle) + '</button>') +
-                '<button type="button" id="trk-sp-all" class="px-3 py-1.5 rounded-lg bg-sky-400/90 text-black text-xs font-bold hover:brightness-110">' + esc(state.bulkDownloading ? t.spDownloadingAll : t.spDownloadAll) + '</button>' +
-                '</div></div>';
 
-            html += '<div class="flex flex-col gap-1.5">';
-            pl.tracks.forEach((tr, i) => {
-                const isCurr = q.active && q.order[q.cursor] === i;
-                const pct = Math.round((tr.progress || 0) * 100);
-                const statusColor = isCurr ? 'text-[#ffd600]' : tr.status === 'ready' ? 'text-emerald-400' : tr.status === 'downloading' ? 'text-sky-300' : tr.status === 'missing' ? 'text-rose-400' : 'text-white/40';
-                html += '<div class="rounded-lg px-3 py-2 text-xs ' +
-                    (isCurr ? 'bg-[#ffd600]/15 border border-[#ffd600]/40' : 'bg-white/[0.03] border border-white/5 hover:border-white/15') + '">' +
-                    '<div class="flex items-center gap-2.5">' +
-                    '<span class="w-5 text-center shrink-0 ' + statusColor + '">' + iconOf(tr.status) + '</span>' +
+            html += '<div class="flex flex-col gap-3">';
+            for (const pl of state.playlists) {
+                const isActivePl = state.playlist && state.playlist.id === pl.id;
+                const isPlayingThis = isActivePl && q.active;
+                const readyCount = pl.tracks.filter(x => x.status === 'ready' || x.status === 'playing').length;
+
+                html += '<div class="rounded-xl bg-white/[0.04] border ' + (isPlayingThis ? 'border-[#ffd600]/40' : 'border-emerald-400/20') + ' overflow-hidden">' +
+                    '<div class="p-3 flex flex-wrap items-center gap-2.5">' +
+                    '<button type="button" data-trk-pl-toggle="' + esc(pl.id) + '" class="flex items-center gap-2.5 min-w-0 flex-1 text-left group">' +
+                    '<span class="text-white/50 group-hover:text-white text-xs w-4 text-center shrink-0 transition-transform">' + (pl.expanded ? '▾' : '▸') + '</span>' +
+                    (pl.cover ? '<img src="' + esc(pl.cover) + '" alt="" class="w-11 h-11 rounded-lg object-cover shrink-0 bg-black/40">' : '') +
                     '<div class="min-w-0 flex-1">' +
-                    '<div class="text-white font-medium truncate">' + esc(tr.title) + '</div>' +
-                    '<div class="text-[11px] text-white/45 truncate flex flex-wrap items-center gap-x-1.5">' +
-                    '<span>' + esc(tr.artist) + '</span>' +
-                    (tr.duration ? '<span>· ' + esc(fmtDur(tr.duration)) + '</span>' : '') +
-                    (tr.badge ? '<span class="px-1 rounded bg-white/10 text-[10px] font-bold text-white/75">' + esc(tr.badge) + '</span>' : '') +
-                    (tr.status === 'downloading' ? '<span class="text-sky-300">· ' + pct + '%' + (tr.speed ? ' · ' + esc(fmtSpeed(tr.speed)) : '') + '</span>' : '') +
-                    '</div></div>' +
-                    '<button type="button" data-trk-sp-play="' + i + '" class="px-2.5 py-1 rounded-md bg-white/10 hover:bg-[#ffd600] hover:text-black text-white text-[11px] font-bold shrink-0">▶</button>' +
-                    '</div>' +
-                    (tr.status === 'downloading' && pct > 0 && pct < 100
-                        ? '<div class="mt-1.5 h-1 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-sky-400 transition-all duration-300" style="width:' + pct + '%"></div></div>'
-                        : '') +
-                    '</div>';
-            });
+                    '<div class="text-sm font-bold text-white truncate">' + esc(pl.name) + '</div>' +
+                    '<div class="text-[11px] text-white/50">' + pl.tracks.length + ' tracks' +
+                    (readyCount ? ' · <span class="text-emerald-300">' + readyCount + ' ✓</span>' : '') +
+                    (isPlayingThis ? ' · <span class="text-[#ffd600]">' + esc(t.spQueue) + ' ' + (q.cursor + 1) + '/' + q.order.length + (q.shuffle ? ' 🔀' : '') + '</span>' : '') +
+                    '</div></div></button>' +
+                    '<div class="flex items-center gap-1.5 shrink-0">' +
+                    '<button type="button" data-trk-pl-order="' + esc(pl.id) + '" class="px-2.5 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold hover:brightness-110" title="' + esc(t.spPlayOrder) + '">▶</button>' +
+                    '<button type="button" data-trk-pl-shuffle="' + esc(pl.id) + '" class="px-2.5 py-1.5 rounded-lg bg-emerald-400 text-black text-xs font-bold hover:brightness-110" title="' + esc(t.spPlayShuffle) + '">🔀</button>' +
+                    '<button type="button" data-trk-pl-all="' + esc(pl.id) + '" class="px-2.5 py-1.5 rounded-lg bg-sky-400/90 text-black text-xs font-bold hover:brightness-110" title="' + esc(t.spDownloadAll) + '">⬇</button>' +
+                    '<button type="button" data-trk-pl-del="' + esc(pl.id) + '" class="w-7 h-7 flex items-center justify-center rounded-lg bg-white/5 hover:bg-rose-500/35 text-white/50 hover:text-rose-100 text-sm font-bold transition-colors ml-0.5" title="' + esc(t.del) + '">×</button>' +
+                    '</div></div>';
+
+                if (pl.expanded) {
+                    html += '<div class="px-2.5 pb-2.5 pt-1 border-t border-white/10 flex flex-col gap-1.5">';
+                    pl.tracks.forEach((tr, i) => {
+                        const isCurr = isPlayingThis && q.order[q.cursor] === i;
+                        const pct = Math.round((tr.progress || 0) * 100);
+                        const statusColor = isCurr ? 'text-[#ffd600]' : tr.status === 'ready' ? 'text-emerald-400' : tr.status === 'downloading' ? 'text-sky-300' : tr.status === 'missing' ? 'text-rose-400' : 'text-white/40';
+                        html += '<div class="rounded-lg px-3 py-2 text-xs ' +
+                            (isCurr ? 'bg-[#ffd600]/15 border border-[#ffd600]/40' : 'bg-white/[0.03] border border-white/5 hover:border-white/15') + '">' +
+                            '<div class="flex items-center gap-2.5">' +
+                            '<span class="w-5 text-center shrink-0 ' + statusColor + '">' + iconOf(tr.status) + '</span>' +
+                            '<div class="min-w-0 flex-1">' +
+                            '<div class="text-white font-medium truncate">' + esc(tr.title) + '</div>' +
+                            '<div class="text-[11px] text-white/45 truncate flex flex-wrap items-center gap-x-1.5">' +
+                            '<span>' + esc(tr.artist) + '</span>' +
+                            (tr.duration ? '<span>· ' + esc(fmtDur(tr.duration)) + '</span>' : '') +
+                            (tr.badge ? '<span class="px-1 rounded bg-white/10 text-[10px] font-bold text-white/75">' + esc(tr.badge) + '</span>' : '') +
+                            (tr.status === 'downloading' ? '<span class="text-sky-300">· ' + pct + '%' + (tr.speed ? ' · ' + esc(fmtSpeed(tr.speed)) : '') + '</span>' : '') +
+                            '</div></div>' +
+                            '<button type="button" data-trk-sp-play="' + esc(pl.id) + ':' + i + '" class="px-2.5 py-1 rounded-md bg-white/10 hover:bg-[#ffd600] hover:text-black text-white text-[11px] font-bold shrink-0">▶</button>' +
+                            '</div>' +
+                            (tr.status === 'downloading' && pct > 0 && pct < 100
+                                ? '<div class="mt-1.5 h-1 rounded-full bg-white/10 overflow-hidden"><div class="h-full bg-sky-400 transition-all duration-300" style="width:' + pct + '%"></div></div>'
+                                : '') +
+                            '</div>';
+                    });
+                    html += '</div>';
+                }
+                html += '</div>';
+            }
             return html + '</div>';
         }
 
@@ -1662,24 +1718,39 @@
                 const u = container.querySelector('#trk-sp-url').value.trim();
                 if (u) await importSpotify(u);
             };
-            const spOrder = container.querySelector('#trk-sp-order');
-            if (spOrder) spOrder.onclick = () => startPlaylistQueue(false);
-            const spShuffle = container.querySelector('#trk-sp-shuffle');
-            if (spShuffle) spShuffle.onclick = () => startPlaylistQueue(true);
-            const spAll = container.querySelector('#trk-sp-all');
-            if (spAll) spAll.onclick = () => downloadEntirePlaylist();
-            const spPrev = container.querySelector('#trk-sp-prev');
-            if (spPrev) spPrev.onclick = () => playQueueAt(Math.max(0, state.queue.cursor - 1));
-            const spNext = container.querySelector('#trk-sp-next');
-            if (spNext) spNext.onclick = () => playQueueAt(state.queue.cursor + 1);
-            const spStop = container.querySelector('#trk-sp-stop');
-            if (spStop) spStop.onclick = () => {
-                state.queue.active = false;
-                state.queue.runId++;
-                render();
-            };
+            container.querySelectorAll('[data-trk-pl-toggle]').forEach(btn => {
+                btn.onclick = () => {
+                    const pl = state.playlists.find(p => p.id === btn.dataset.trkPlToggle);
+                    if (pl) {
+                        pl.expanded = !pl.expanded;
+                        savePlaylistLocal();
+                        render();
+                    }
+                };
+            });
+            container.querySelectorAll('[data-trk-pl-order]').forEach(btn => {
+                btn.onclick = () => {
+                    if (selectPlaylist(btn.dataset.trkPlOrder)) startPlaylistQueue(false);
+                };
+            });
+            container.querySelectorAll('[data-trk-pl-shuffle]').forEach(btn => {
+                btn.onclick = () => {
+                    if (selectPlaylist(btn.dataset.trkPlShuffle)) startPlaylistQueue(true);
+                };
+            });
+            container.querySelectorAll('[data-trk-pl-all]').forEach(btn => {
+                btn.onclick = () => {
+                    if (selectPlaylist(btn.dataset.trkPlAll)) downloadEntirePlaylist();
+                };
+            });
+            container.querySelectorAll('[data-trk-pl-del]').forEach(btn => {
+                btn.onclick = () => removePlaylist(btn.dataset.trkPlDel);
+            });
             container.querySelectorAll('[data-trk-sp-play]').forEach(btn => {
-                btn.onclick = () => startPlaylistQueue(false, Number(btn.dataset.trkSpPlay));
+                btn.onclick = () => {
+                    const [plId, idxStr] = btn.dataset.trkSpPlay.split(':');
+                    if (selectPlaylist(plId)) startPlaylistQueue(false, Number(idxStr));
+                };
             });
 
             container.querySelectorAll('[data-trk-fmt]').forEach(btn => {
