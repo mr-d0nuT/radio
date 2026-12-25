@@ -61,9 +61,72 @@ function extractToken(req, url) {
     return url.searchParams.get('token') || '';
 }
 
+function streamGrowingFile(req, res, info) {
+    // Progressive live stream while Soulseek download is still writing to disk.
+    // Tails newly appended bytes until download completes/stops so playback starts
+    // immediately and never hits an early EOF mid-track.
+    res.setHeader('Content-Type', info.mime || 'audio/mpeg');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Accept-Ranges', 'none');
+    res.writeHead(200);
+
+    let pos = 0;
+    let closed = false;
+    let reading = false;
+    let timer = null;
+
+    const finish = () => {
+        if (closed) return;
+        closed = true;
+        if (timer) { clearInterval(timer); timer = null; }
+        res.end();
+    };
+
+    req.on('close', () => {
+        closed = true;
+        if (timer) { clearInterval(timer); timer = null; }
+    });
+
+    const pump = () => {
+        if (closed || reading) return;
+        let size = 0;
+        try { size = fs.statSync(info.path).size; } catch { return finish(); }
+        if (size > pos) {
+            reading = true;
+            const rs = fs.createReadStream(info.path, { start: pos, end: size - 1 });
+            pos = size;
+            rs.on('data', chunk => {
+                if (!closed) res.write(chunk);
+            });
+            rs.on('error', () => { reading = false; finish(); });
+            rs.on('end', () => {
+                reading = false;
+                if (closed) return;
+                const st = info.getState ? info.getState() : 'completed';
+                if (st === 'completed' || st === 'failed' || st === 'cancelled') {
+                    // One last check for trailing bytes written before state flip
+                    let latest = pos;
+                    try { latest = fs.statSync(info.path).size; } catch {}
+                    if (latest > pos) pump();
+                    else finish();
+                }
+            });
+            return;
+        }
+        const st = info.getState ? info.getState() : 'completed';
+        if (st === 'completed' || st === 'failed' || st === 'cancelled') finish();
+    };
+
+    pump();
+    timer = setInterval(pump, 150);
+}
+
 function serveAudioStream(req, res, info) {
+    if (info.inProgress) {
+        return streamGrowingFile(req, res, info);
+    }
     const stat = fs.statSync(info.path);
-    const total = Math.max(stat.size, info.inProgress ? info.expectedSize || stat.size : stat.size);
+    const total = stat.size;
     const range = req.headers.range;
 
     res.setHeader('Content-Type', info.mime || 'audio/mpeg');

@@ -175,10 +175,32 @@
         let ws = null;
         let wsRetry = null;
         let pollSearchTimer = null;
+        const pendingAutoPlay = new Set(); // download ids waiting for first playable chunk
+        const STREAM_START_BYTES = 131072; // 128 KB buffer before launching progressive <audio>
 
         const lang = () => tr((getLang && getLang()) || 'ca');
         const notify = msg => { if (toast) toast(msg); };
         const saveConn = () => localStorage.setItem(LS_KEY, JSON.stringify(conn));
+
+        function upsertDownload(dl) {
+            if (!dl || !dl.id) return;
+            const idx = state.downloads.findIndex(d => d.id === dl.id);
+            if (idx >= 0) state.downloads[idx] = dl;
+            else state.downloads.unshift(dl);
+        }
+
+        function maybeAutoPlay(dl) {
+            if (!dl || !pendingAutoPlay.has(dl.id)) return;
+            if (dl.state === 'failed' || dl.state === 'cancelled') {
+                pendingAutoPlay.delete(dl.id);
+                notify('Error: ' + (dl.reason || dl.state));
+                return;
+            }
+            if (dl.state === 'completed' || (dl.downloaded || 0) >= STREAM_START_BYTES) {
+                pendingAutoPlay.delete(dl.id);
+                playItem(dl);
+            }
+        }
 
         async function api(path, opts = {}) {
             const base = normalizeBaseUrl(conn.url);
@@ -228,9 +250,8 @@
                     scheduleSearchRefresh();
                 }
             } else if (event === 'download') {
-                const idx = state.downloads.findIndex(d => d.id === data.id);
-                if (idx >= 0) state.downloads[idx] = data;
-                else state.downloads.unshift(data);
+                upsertDownload(data);
+                maybeAutoPlay(data);
                 render();
             } else if (event === 'upload') {
                 const idx = state.uploads.findIndex(u => u.id === data.id);
@@ -337,12 +358,14 @@
         function playItem(item) {
             const url = streamUrlWithToken(conn.url, item.streamUrl || ('/api/stream/' + item.id), conn.token);
             if (!url) return;
+            const rawAlbum = String(item.album || '').trim();
+            const subtitleBase = rawAlbum.length > 1 ? rawAlbum : (item.username || 'Soulseek');
             if (onPlayTrack) {
                 onPlayTrack({
                     stationuuid: 'trk-' + item.id,
                     name: item.title || item.filename || 'Track',
                     url_resolved: url,
-                    country: (item.album || item.username || 'Soulseek') + (item.bitrate ? ' · ' + item.bitrate + 'k' : ''),
+                    country: subtitleBase + (item.bitrate ? ' · ' + item.bitrate + 'k' : ''),
                     favicon: '',
                     episodi: true,
                 });
@@ -362,14 +385,17 @@
                         fallbacks,
                     },
                 });
-                state.downloads.unshift(dl);
+                upsertDownload(dl);
                 if (autoPlay) {
-                    notify('Streaming: ' + (dl.title || 'track') + '…');
-                    setTimeout(() => playItem(dl), 1800);
+                    if (dl.state === 'completed' || (dl.downloaded || 0) >= STREAM_START_BYTES) {
+                        playItem(dl);
+                    } else {
+                        pendingAutoPlay.add(dl.id);
+                        notify('⏳ ' + (dl.title || 'track') + '…');
+                    }
                 } else {
                     notify('↓ ' + (dl.title || 'track'));
                 }
-                state.subTab = 'transfers';
                 render();
             } catch (e) {
                 notify(e.message);

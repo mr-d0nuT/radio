@@ -318,3 +318,43 @@ test('static serving works inside dot-prefixed parent dirs and blocks hidden rep
         fs.rmSync(tmp, { recursive: true, force: true });
     }
 });
+
+test('progressive streaming tails growing downloads without early EOF and deduplicates active downloads', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'trk-prog-'));
+    const store = new StateStore(tmp);
+    const engine = new TracksEngine(store);
+    const { server, close } = createTracksServer({ engine, store });
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    const base = `http://127.0.0.1:${server.address().port}`;
+
+    try {
+        engine._kickDownload = () => {};
+        // Deduplication check
+        const d1 = engine.enqueueDownload({ username: 'alice', filename: 'Music\\Track.mp3', size: 100 });
+        const d2 = engine.enqueueDownload({ username: 'alice', filename: 'Music\\Track.mp3', size: 100 });
+        assert.equal(d1.id, d2.id);
+        assert.equal(engine.listDownloads().length, 1);
+
+        // Simulate in-progress download writing two chunks over time
+        const entry = engine.downloads.get(d1.id);
+        entry.state = 'downloading';
+        entry.reason = 'Queued';
+        engine._setDownloadState(entry, 'downloading', { reason: '', queuePlace: 0 });
+        assert.equal(entry.reason, '');
+        fs.writeFileSync(entry.localPath, Buffer.from('CHUNK1-'));
+
+        const fetchPromise = fetch(`${base}/api/stream/${d1.id}?token=${store.data.apiToken}`);
+        await new Promise(r => setTimeout(r, 200));
+        fs.appendFileSync(entry.localPath, Buffer.from('CHUNK2-END'));
+        entry.state = 'completed';
+
+        const res = await fetchPromise;
+        assert.equal(res.status, 200);
+        const body = await res.text();
+        assert.equal(body, 'CHUNK1-CHUNK2-END');
+    } finally {
+        engine.shutdown();
+        await close();
+        fs.rmSync(tmp, { recursive: true, force: true });
+    }
+});

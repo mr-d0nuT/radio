@@ -971,6 +971,13 @@ export class TracksEngine extends EventEmitter {
     // ---------- Downloads (with Auto-Fallback & Progressive Streaming) ----------
 
     enqueueDownload({ username, filename, size = 0, bitrate = 0, duration = 0, fallbacks = [] }) {
+        // Reuse existing active or completed download for the exact same peer+file
+        for (const existing of this.downloads.values()) {
+            if (existing.username === username && existing.filename === filename &&
+                (existing.state === 'queued' || existing.state === 'connecting' || existing.state === 'downloading' || existing.state === 'completed')) {
+                return this.publicDownload(existing);
+            }
+        }
         const { name, dir } = splitVirtualPath(filename);
         const id = makeId(`${username}:${filename}`);
         const localPath = ensureUniquePath(this.store.data.downloadDir, name);
@@ -1131,58 +1138,79 @@ export class TracksEngine extends EventEmitter {
 
         const stream = fs.createWriteStream(dl.localPath, { flags: resumeOffset > 0 ? 'a' : 'w' });
         dl._stream = stream;
-        this._setDownloadState(dl, 'downloading');
+        dl._lastBytes = resumeOffset;
+        dl._lastTs = Date.now();
+        let finalized = false;
+
+        const finishSuccess = () => {
+            if (finalized || dl.state === 'cancelled') return;
+            finalized = true;
+            if (dl._sock) { try { dl._sock.destroy(); } catch {} dl._sock = null; }
+            stream.end(() => {
+                dl._stream = null;
+                dl.size = Math.max(dl.size, dl.downloaded);
+                dl.speed = 0;
+                this._setDownloadState(dl, 'completed', { reason: '', queuePlace: 0 });
+                this.store.addLibraryItem({
+                    id: dl.id,
+                    title: dl.title,
+                    album: dl.album,
+                    username: dl.username,
+                    filename: dl.filename,
+                    localPath: dl.localPath,
+                    mime: dl.mime,
+                    size: dl.size,
+                    bitrate: dl.bitrate,
+                    duration: dl.duration,
+                    streamUrl: `/api/stream/${dl.id}`,
+                    addedAt: Date.now(),
+                });
+                this.emitState('library', this.store.getLibrary());
+            });
+        };
+
+        this._setDownloadState(dl, 'downloading', { reason: '', queuePlace: 0 });
 
         const recordChunk = (chunk) => {
+            if (finalized || dl.state === 'cancelled') return;
             dl.downloaded += chunk.length;
+            stream.write(chunk);
             const now = Date.now();
-            if (now - dl._lastTs >= 400) {
-                dl.speed = Math.round(((dl.downloaded - dl._lastBytes) / (now - dl._lastTs)) * 1000);
+            if (now - dl._lastTs >= 200 || dl.downloaded <= 262144) {
+                const dt = Math.max(1, now - dl._lastTs);
+                dl.speed = Math.round(((dl.downloaded - dl._lastBytes) / dt) * 1000);
                 dl._lastBytes = dl.downloaded;
                 dl._lastTs = now;
                 dl.updatedAt = now;
                 this.emitState('download', this.publicDownload(dl));
             }
-            stream.write(chunk);
+            if (dl.size > 0 && dl.downloaded >= dl.size) {
+                finishSuccess();
+            }
         };
 
         if (leadingData && leadingData.length > 0) recordChunk(leadingData);
         sock.on('data', recordChunk);
 
         sock.on('end', () => {
-            stream.end(() => {
+            if (finalized || dl.state === 'cancelled') return;
+            if (dl.size === 0 || dl.downloaded >= dl.size) {
+                finishSuccess();
+            } else {
+                finalized = true;
+                stream.end();
                 dl._sock = null;
                 dl._stream = null;
-                if (dl.state === 'cancelled') return;
-                if (dl.size === 0 || dl.downloaded >= dl.size) {
-                    dl.size = dl.downloaded;
-                    dl.speed = 0;
-                    this._setDownloadState(dl, 'completed');
-                    this.store.addLibraryItem({
-                        id: dl.id,
-                        title: dl.title,
-                        album: dl.album,
-                        username: dl.username,
-                        filename: dl.filename,
-                        localPath: dl.localPath,
-                        mime: dl.mime,
-                        size: dl.size,
-                        bitrate: dl.bitrate,
-                        duration: dl.duration,
-                        streamUrl: `/api/stream/${dl.id}`,
-                        addedAt: Date.now(),
-                    });
-                    this.emitState('library', this.store.getLibrary());
-                } else {
-                    this._handleDownloadFailure(dl, 'Transfer ended prematurely');
-                }
-            });
+                this._handleDownloadFailure(dl, 'Transfer ended prematurely');
+            }
         });
         sock.on('error', err => {
+            if (finalized || dl.state === 'cancelled') return;
+            finalized = true;
             stream.end();
             dl._sock = null;
             dl._stream = null;
-            if (dl.state !== 'cancelled') this._handleDownloadFailure(dl, err.message || 'Transfer socket error');
+            this._handleDownloadFailure(dl, err.message || 'Transfer socket error');
         });
     }
 
@@ -1224,11 +1252,13 @@ export class TracksEngine extends EventEmitter {
     getStreamInfo(id) {
         const dl = this.downloads.get(id);
         if (dl && fs.existsSync(dl.localPath)) {
+            const inProgress = dl.state === 'downloading' || dl.state === 'connecting' || dl.state === 'queued';
             return {
                 path: dl.localPath,
                 mime: dl.mime,
                 expectedSize: dl.size,
-                inProgress: dl.state === 'downloading' || dl.state === 'connecting',
+                inProgress,
+                getState: () => dl.state,
             };
         }
         const lib = this.store.getLibraryItem(id);
@@ -1238,6 +1268,7 @@ export class TracksEngine extends EventEmitter {
                 mime: lib.mime || mimeForFile(lib.localPath),
                 expectedSize: lib.size,
                 inProgress: false,
+                getState: () => 'completed',
             };
         }
         return null;
