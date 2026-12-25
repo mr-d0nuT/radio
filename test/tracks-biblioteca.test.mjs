@@ -848,9 +848,9 @@ test('un enllaç d\'una altra cosa no es busca: es diu', async () => {
 
 // ---------- Llistes per nom (Deezer) i etiquetes ----------
 const dz = (id, title, nb_tracks, extra = {}) => ({ id, title, nb_tracks, picture_medium: 'https://i.example/' + id, user: { name: 'Marta' }, ...extra });
-const ambDeezer = async (llistes, cancons = [{ title: 'Mar Endins', artist: { name: 'Banda Blava' }, duration: 200 }, { title: '' }]) => {
+const ambDeezer = async (llistes, cancons = [{ title: 'Mar Endins', artist: { name: 'Banda Blava' }, duration: 200 }, { title: '' }], albums = []) => {
     const camins = [];
-    deezer = async cami => { camins.push(cami); return { data: cami.startsWith('search') ? llistes : cancons }; };
+    deezer = async cami => { camins.push(cami); return { data: cami.startsWith('search/album') ? albums : cami.startsWith('search') ? llistes : cancons }; };
     return camins;
 };
 
@@ -859,11 +859,11 @@ test('els noms de llista també es busquen, i surten les que s\'assemblen, sense
     const { p } = await obreCerca();
     await p.escriu('nits d\'estiu');
     await p.retorn();
-    assert.equal(camins[0], 'search/playlist?limit=50&q=' + encodeURIComponent('nits d\'estiu'));
-    assert.deepEqual([...p._html.matchAll(/data-trk-llista="([^"]*)"/g)].map(m => m[1]), ['3', '2']);
+    assert.ok(camins.includes('search/playlist?limit=50&q=' + encodeURIComponent('nits d\'estiu')));
+    assert.deepEqual([...p._html.matchAll(/data-trk-llista="([^"]*)"/g)].map(m => m[1]), ['l3', 'l2']);
     assert.ok(p._html.includes('>' + t.etLlista + ' Deezer<'));
     await pausa(600);
-    assert.ok(p._html.indexOf('data-trk-llista="3"') < p._html.indexOf('Trobada'), 'i a sota, les cançons');
+    assert.ok(p._html.indexOf('data-trk-llista="l3"') < p._html.indexOf('Trobada'), 'i a sota, les cançons');
 });
 
 test('una llista de Deezer s\'obre per veure què té i s\'afegeix a la Biblioteca', async () => {
@@ -872,10 +872,10 @@ test('una llista de Deezer s\'obre per veure què té i s\'afegeix a la Bibliote
     await p.escriu('nits');
     await p.retorn();
     assert.ok(!p._html.includes('Nits <b>'));
-    await p.prem('data-trk-llista', '3');
-    assert.equal(camins[1], 'playlist/3/tracks?limit=400');
+    await p.prem('data-trk-llista', 'l3');
+    assert.equal(camins.at(-1), 'playlist/3/tracks?limit=400');
     assert.ok(p._html.includes('Mar Endins') && !desat.get('radioTracksPlaylist')?.includes('Nits'));
-    await p.prem('data-trk-llista-afegeix', '3');
+    await p.prem('data-trk-llista-afegeix', 'l3');
     const pl = JSON.parse(desat.get('radioTracksPlaylist'))[0];
     assert.deepEqual([pl.name, pl.tracks.map(x => [x.title, x.artist, x.query, x.duration])], ['Nits <b>', [['Mar Endins', 'Banda Blava', 'Banda Blava Mar Endins', 200]]]);
     assert.ok(p.te('data-trk-lib-order', pl.id));
@@ -903,4 +903,36 @@ test('cada resultat diu de quin tipus és', () => {
     assert.equal(Tracks.etiquetaSo({ ext: 'mp3', bitrate: 320 }), 'MP3 · 320 kbps');
     assert.equal(Tracks.etiquetaSo({ filename: 'a\\b.m4a', bitrate: 256, vbr: true }), 'M4A · ~256 kbps');
     assert.equal(Tracks.etiquetaSo({ filename: 'sense' }), 'AUDIO');
+});
+
+test('els àlbums es busquen pel títol o per l\'artista, sense senzills, i s\'afegeixen', async () => {
+    const al = (id, title, artist, nb_tracks, record_type = 'album') => ({ id, title, nb_tracks, record_type, cover_medium: '', artist: { name: artist } });
+    const tots = [al(1, 'Tribut a la Marea', 'Els Altres', 9), al(2, 'Marea Alta', 'Banda Blava', 1, 'single'), al(3, 'Marea', 'Banda Blava', 10), al(4, 'MAREA', 'Banda Blava', 11), al(5, 'Gel', 'Marea', 8)];
+    const camins = await ambDeezer([dz(3, 'Marea', 40)], undefined, tots);
+    const { p } = await obreCerca();
+    const surten = () => [...p._html.matchAll(/data-trk-llista="([^"]*)"/g)].map(m => m[1]);
+    await p.escriu('marea');
+    await p.retorn();
+    assert.ok(camins.includes('search/album?limit=50&q=marea'));
+    assert.deepEqual(surten(), ['a3', 'a5', 'l3']);
+    assert.ok(p._html.includes('>' + t.etAlbum + ' Deezer<'));
+    await p.prem('data-trk-llistes-totes', 'a');
+    assert.deepEqual(surten(), ['a3', 'a5', 'a1', 'l3']);
+    await p.escriu('marea banda blava');
+    await p.retorn();
+    assert.deepEqual(surten(), ['a3'], 'títol i artista alhora');
+    await p.prem('data-trk-llista', 'a3');
+    assert.equal(camins.at(-1), 'album/3/tracks?limit=400');
+    await p.prem('data-trk-llista-afegeix', 'a3');
+    const pl = JSON.parse(desat.get('radioTracksPlaylist'))[0];
+    assert.deepEqual([pl.name, pl.type, pl.tracks.length], ['Marea', 'album', 1]);
+});
+
+test('si el que s\'escriu és un artista, no li passa al davant un disc d\'un altre que es titula igual', async () => {
+    const al = (id, title, artist) => ({ id, title, nb_tracks: 10, record_type: 'album', artist: { name: artist } });
+    await ambDeezer([], undefined, [al(1, 'La Veritat', 'Siloé'), al(2, 'Siloé', 'Un Altre')]);
+    const { p } = await obreCerca();
+    await p.escriu('siloe');
+    await p.retorn();
+    assert.deepEqual([...p._html.matchAll(/data-trk-llista="([^"]*)"/g)].map(m => m[1]), ['a1', 'a2']);
 });

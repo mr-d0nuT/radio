@@ -108,15 +108,26 @@
     }
 
     const senzill = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-    /** De tot el que torna Deezer, les que tenen totes les paraules; primer les que es diuen igual. Sense repetides ni gairebé buides. */
-    function triaLlistes(data, query) {
+    /**
+     * De tot el que torna Deezer, el que té totes les paraules; primer el que es diu igual.
+     * D'un àlbum també compta l'artista. Sense repetits, senzills ni llistes gairebé buides.
+     */
+    function triaLlistes(data, query, album = false) {
         const q = senzill(query), paraules = q.split(' '), vistes = new Set();
-        const punts = x => (x.nom === q ? 2 : x.nom.startsWith(q) ? 1 : 0);
-        return (data || []).map(x => ({ id: Number(x && x.id), name: String((x && x.title) || '').trim(), nom: senzill(x && x.title), total: Number(x && x.nb_tracks) || 0,
-            qui: String((x && x.user && x.user.name) || ''), cover: /^https:/.test((x && x.picture_medium) || '') ? x.picture_medium : '' }))
-            .filter(x => Number.isSafeInteger(x.id) && x.id > 0 && x.total > 2 && paraules.every(p => (' ' + x.nom + ' ').includes(' ' + p + ' ')))
-            .sort((a, b) => punts(b) - punts(a) || Math.min(b.total, 100) - Math.min(a.total, 100))
-            .filter(x => { const k = x.nom + '|' + x.total; return !vistes.has(k) && vistes.add(k); })
+        const te = (text, p) => (' ' + text + ' ').includes(' ' + p + ' ');
+        const totes = (text, ps) => ps.every(p => te(text, p));
+        const punts = x => (x.nom === q ? 3
+            : album && totes(q, (x.nom + ' ' + x.de).split(' ')) ? 3   // «títol artista»
+            : album && x.de === q ? 3 : x.nom.startsWith(q) ? 1 : 0);   // igual que el títol: mana l'ordre de Deezer
+        return (data || []).filter(Boolean).map(x => {
+            const qui = String((album ? x.artist && x.artist.name : x.user && x.user.name) || ''), cover = (album ? x.cover_medium : x.picture_medium) || '';
+            return { id: Number(x.id), clau: (album ? 'a' : 'l') + Number(x.id), type: album ? 'album' : 'playlist', name: String(x.title || '').trim(), nom: senzill(x.title),
+                qui, de: senzill(qui), total: x.record_type === 'single' ? 0 : Number(x.nb_tracks) || 0, cover: /^https:/.test(cover) ? cover : '' };
+        })
+            .filter(x => Number.isSafeInteger(x.id) && x.id > 0 && x.total > 2 && totes(album ? x.nom + ' ' + x.de : x.nom, paraules))
+            // Els àlbums ja venen per importància; de llistes amb el mateix nom, la més plena
+            .sort((a, b) => punts(b) - punts(a) || (album ? 0 : Math.min(b.total, 100) - Math.min(a.total, 100)))
+            .filter(x => { const k = x.nom + '|' + (album ? x.de : x.total); return !vistes.has(k) && vistes.add(k); })
             .slice(0, 12);
     }
 
@@ -187,9 +198,9 @@
 
     const TRACKS_I18N = {
         ca: {
-            tab: 'Spoty', searchPh: 'Cançó, artista o enllaç de Spotify', cercaTitol: 'Què vols escoltar?', cercaCanco: 'Cançó i artista', cercaEnllac: 'Enllaç d\'una cançó', cercaLlista: 'Enllaç d\'una llista o àlbum',
+            tab: 'Spoty', searchPh: 'Cançó, àlbum, llista o enllaç', cercaTitol: 'Què vols escoltar?', cercaCanco: 'Cançó, àlbum o artista', cercaEnllac: 'Enllaç de Spotify', cercaLlista: 'Nom d\'una llista',
             enllacLlegint: 'Llegint l\'enllaç…', enllacNo: 'Aquest enllaç no és d\'una cançó, un àlbum ni una llista de Spotify.', enllacCancoNo: 'No s\'ha pogut llegir la cançó de l\'enllaç. Escriu-ne el nom i l\'artista.',
-            enllacAfegeix: 'Afegir a la Biblioteca', enllacN: '{n} cançons', enllacMes: 'i {n} més', llistaNo: 'No s\'ha pogut llegir aquesta llista.', mesLlistes: 'llistes', etLlista: 'Llista', etAlbum: 'Àlbum', etCanco: 'Cançó', deQui: 'de {qui}',
+            enllacAfegeix: 'Afegir a la Biblioteca', enllacN: '{n} cançons', enllacMes: 'i {n} més', llistaNo: 'No s\'ha pogut llegir aquesta llista.', mesLlistes: 'llistes', mesAlbums: 'àlbums', etLlista: 'Llista', etAlbum: 'Àlbum', etCanco: 'Cançó', deQui: 'de {qui}',
             spPlayOrder: '▶ En ordre', spPlayShuffle: '🔀 Aleatori',
             spDownloadAll: '⬇ Baixar llista', spDownloadingAll: 'Baixant llista…',
             spNext: 'Següent', spStop: 'Aturar',
@@ -261,9 +272,9 @@
             queued: 'A la cua', downloading: 'Baixant', completed: 'Completat', failed: 'Error', cancelled: 'Cancel·lat',
         },
         es: {
-            tab: 'Spoty', searchPh: 'Canción, artista o enlace de Spotify', cercaTitol: '¿Qué quieres escuchar?', cercaCanco: 'Canción y artista', cercaEnllac: 'Enlace de una canción', cercaLlista: 'Enlace de una lista o álbum',
+            tab: 'Spoty', searchPh: 'Canción, álbum, lista o enlace', cercaTitol: '¿Qué quieres escuchar?', cercaCanco: 'Canción, álbum o artista', cercaEnllac: 'Enlace de Spotify', cercaLlista: 'Nombre de una lista',
             enllacLlegint: 'Leyendo el enlace…', enllacNo: 'Este enlace no es de una canción, un álbum ni una lista de Spotify.', enllacCancoNo: 'No se ha podido leer la canción del enlace. Escribe su nombre y el artista.',
-            enllacAfegeix: 'Añadir a la Biblioteca', enllacN: '{n} canciones', enllacMes: 'y {n} más', llistaNo: 'No se ha podido leer esta lista.', mesLlistes: 'listas', etLlista: 'Lista', etAlbum: 'Álbum', etCanco: 'Canción', deQui: 'de {qui}',
+            enllacAfegeix: 'Añadir a la Biblioteca', enllacN: '{n} canciones', enllacMes: 'y {n} más', llistaNo: 'No se ha podido leer esta lista.', mesLlistes: 'listas', mesAlbums: 'álbumes', etLlista: 'Lista', etAlbum: 'Álbum', etCanco: 'Canción', deQui: 'de {qui}',
             spPlayOrder: '▶ En orden', spPlayShuffle: '🔀 Aleatorio',
             spDownloadAll: '⬇ Bajar lista', spDownloadingAll: 'Bajando lista…',
             spNext: 'Siguiente', spStop: 'Parar',
@@ -335,9 +346,9 @@
             queued: 'En cola', downloading: 'Descargando', completed: 'Completado', failed: 'Error', cancelled: 'Cancelado',
         },
         en: {
-            tab: 'Spoty', searchPh: 'Song, artist or Spotify link', cercaTitol: 'What do you want to hear?', cercaCanco: 'Song and artist', cercaEnllac: 'Link to a song', cercaLlista: 'Link to a playlist or album',
+            tab: 'Spoty', searchPh: 'Song, album, playlist or link', cercaTitol: 'What do you want to hear?', cercaCanco: 'Song, album or artist', cercaEnllac: 'Spotify link', cercaLlista: 'Name of a playlist',
             enllacLlegint: 'Reading the link…', enllacNo: 'That link is not a Spotify song, album or playlist.', enllacCancoNo: 'Could not read the song from that link. Type its name and artist.',
-            enllacAfegeix: 'Add to Library', enllacN: '{n} songs', enllacMes: 'and {n} more', llistaNo: 'Could not read this playlist.', mesLlistes: 'playlists', etLlista: 'Playlist', etAlbum: 'Album', etCanco: 'Song', deQui: 'by {qui}',
+            enllacAfegeix: 'Add to Library', enllacN: '{n} songs', enllacMes: 'and {n} more', llistaNo: 'Could not read this playlist.', mesLlistes: 'playlists', mesAlbums: 'albums', etLlista: 'Playlist', etAlbum: 'Album', etCanco: 'Song', deQui: 'by {qui}',
             spPlayOrder: '▶ In order', spPlayShuffle: '🔀 Shuffle',
             spDownloadAll: '⬇ Grab all', spDownloadingAll: 'Grabbing all…',
             spNext: 'Next', spStop: 'Stop',
@@ -655,7 +666,7 @@
             browse: null, // { username, dirs, info }
             playlist: null,
             playlists: [],
-            llistes: [], llistaOberta: null, totesLlistes: false, // les de Deezer amb el nom que s'ha buscat
+            llistes: [], llistaOberta: null, totesLlistes: '', // àlbums i llistes de Deezer que lliguen amb el que s'ha buscat
             enllac: null, // el de Spotify que hi ha al quadre: { tipus, url, carrega, dades, error }
             bulkDownloading: false,
             bulkPlId: null,
@@ -1632,7 +1643,7 @@
             clearSearchPolls();
             cercaNum++;
             cercada = '';
-            Object.assign(state, { searchQuery: '', searchToken: null, searchGroups: [], totalRaw: 0, searching: false, enllac: null, llistes: [], llistaOberta: null, totesLlistes: false });
+            Object.assign(state, { searchQuery: '', searchToken: null, searchGroups: [], totalRaw: 0, searching: false, enllac: null, llistes: [], llistaOberta: null, totesLlistes: '' });
         }
 
         /** Cada lletra que s'escriu, o el que s'enganxa. `ja`: s'ha premut Retorn. */
@@ -1653,31 +1664,36 @@
             render();
         }
 
-        /** Cançons a Soulseek i, alhora, llistes que es diguin així. */
+        /** Cançons a Soulseek i, alhora, àlbums i llistes que es diguin així. */
         function cercaTot(q) {
             const cancons = runSearch(q, { llistes: true });
             cercaLlistes(q, cercaNum);
             return cancons;
         }
 
-        async function cercaLlistes(q, meva) {
-            let trobades = [];
-            try { trobades = triaLlistes((await demanaDeezer('search/playlist?limit=50&q=' + encodeURIComponent(q))).data, q); } catch {}
-            if (meva !== cercaNum) return;
-            Object.assign(state, { llistes: trobades, llistaOberta: null, totesLlistes: false });
-            render();
+        function cercaLlistes(q, meva) {
+            for (const type of ['album', 'playlist']) {
+                demanaDeezer('search/' + type + '?limit=50&q=' + encodeURIComponent(q))
+                    .then(r => triaLlistes(r.data, q, type === 'album'), () => [])
+                    .then(noves => {
+                        if (meva !== cercaNum) return;
+                        const altres = state.llistes.filter(x => x.type !== type);
+                        Object.assign(state, { llistes: type === 'album' ? [...noves, ...altres] : [...altres, ...noves], llistaOberta: null, totesLlistes: '' });
+                        render();
+                    });
+            }
         }
 
         /** Tocar una llista trobada: ensenya què té. Tornar-hi, la plega. */
-        async function obreLlista(id) {
-            const x = state.llistes.find(y => y.id === id);
+        async function obreLlista(clau) {
+            const x = state.llistes.find(y => y.clau === clau);
             if (!x) return;
-            state.llistaOberta = state.llistaOberta === id ? null : id;
+            state.llistaOberta = state.llistaOberta === clau ? null : clau;
             x.error = false;
             render();
-            if (x.tracks || state.llistaOberta !== id) return;
+            if (x.tracks || state.llistaOberta !== clau) return;
             try {
-                const { data } = await demanaDeezer('playlist/' + id + '/tracks?limit=400');
+                const { data } = await demanaDeezer(x.type + '/' + x.id + '/tracks?limit=400');
                 x.tracks = data.map(y => {
                     const title = String((y && y.title) || '').trim(), artist = String((y && y.artist && y.artist.name) || '').trim(), duration = Number(y && y.duration) || 0;
                     return { title, artist, duration, durationMs: duration * 1000, query: (artist + ' ' + title).trim() };
@@ -2639,7 +2655,7 @@
             if (buit) {
                 const pista = (ico, text, to) => '<label for="trk-q" class="pista" style="--h:' + to + '">' + ico + '<span>' + esc(text) + '</span></label>';
                 return html + '<div data-fila="cerca-pistes">' + ones('') + '<div class="flex flex-col gap-2 max-w-xs mx-auto">' +
-                    pista(ICO_NOTA, t.cercaCanco, 48) + pista(ICO_CADENA, t.cercaEnllac, 190) + pista(ICO_LIB, t.cercaLlista, 285) + '</div></div>';
+                    pista(ICO_NOTA, t.cercaCanco, 48) + pista(ICO_LIB, t.cercaLlista, 285) + pista(ICO_CADENA, t.cercaEnllac, 190) + '</div></div>';
             }
             if (state.enllac && state.enllac.tipus !== 'track') return html;
             if (state.enllac && (state.enllac.error || state.enllac.carrega)) return html;
@@ -3058,22 +3074,26 @@
             (cancons.length > MOSTRA ? '<li class="text-white/50">' + esc(t.enllacMes.replace('{n}', cancons.length - MOSTRA)) + '</li>' : '') + '</ol>' +
             '<button type="button"' + dades + ' class="mt-3 w-full h-11 btn-led led-text led-verd encen">' + esc(t.enllacAfegeix) + '</button>';
 
-        const POQUES = 3;                     // llistes que es veuen abans de demanar-les totes
+        const POQUES = 2;                     // àlbums i llistes que es veuen abans de demanar-los tots
         function renderLlistes(t) {
             if (!state.llistes.length || state.enllac) return '';
-            const surten = state.totesLlistes ? state.llistes : state.llistes.slice(0, POQUES), queden = state.llistes.length - surten.length;
-            return '<div data-fila="cerca-llistes" class="flex flex-col gap-2 mb-3">' + surten.map(x => {
-                const oberta = state.llistaOberta === x.id;
-                return '<div data-fila="dz' + x.id + '" class="' + (oberta ? 'targeta-enllac' : 'llista-trobada') + '">' +
-                    '<div data-trk-llista="' + x.id + '" role="button" aria-expanded="' + oberta + '" class="flex items-center gap-2.5 cursor-pointer">' +
+            const grups = [['a', 'album', t.mesAlbums], ['l', 'playlist', t.mesLlistes]].map(([g, type, mes]) => {
+                const totes = state.llistes.filter(x => x.type === type), surten = state.totesLlistes.includes(g) ? totes : totes.slice(0, POQUES);
+                return { g, mes, surten, queden: totes.length - surten.length };
+            });
+            const botons = grups.filter(x => x.queden).map(x => '<button type="button" data-trk-llistes-totes="' + x.g + '" class="btn-led led-text led-xs">+' + x.queden + ' ' + esc(x.mes) + '</button>').join('');
+            return '<div data-fila="cerca-llistes" class="flex flex-col gap-2 mb-3">' + grups.flatMap(x => x.surten).map(x => {
+                const oberta = state.llistaOberta === x.clau, album = x.type === 'album';
+                return '<div data-fila="dz' + x.clau + '" style="--h:' + (album ? 330 : 270) + '" class="' + (oberta ? 'targeta-enllac' : 'llista-trobada') + '">' +
+                    '<div data-trk-llista="' + x.clau + '" role="button" aria-expanded="' + oberta + '" class="flex items-center gap-2.5 cursor-pointer">' +
                     (x.cover ? '<img src="' + esc(x.cover) + '" alt="" class="w-11 h-11 rounded-lg object-cover shrink-0 bg-black/40">' : '') +
                     '<div class="min-w-0 flex-1"><div class="text-[13px] font-bold leading-tight text-white break-words">' + esc(x.name) + '</div>' +
-                    '<div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1 text-[10.5px] text-white/60">' + etiqueta(t.etLlista + ' Deezer', 275) +
+                    '<div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1 text-[10.5px] text-white/60">' + etiqueta((album ? t.etAlbum : t.etLlista) + ' Deezer', album ? 330 : 270) +
                     '<span>' + esc(t.enllacN.replace('{n}', x.total)) + '</span>' + (x.qui ? '<span class="truncate max-w-[9rem]">' + esc(t.deQui.replace('{qui}', x.qui)) + '</span>' : '') + '</div></div>' +
                     '<span class="text-white/60 text-xs shrink-0 px-1">' + (oberta ? '▾' : '▸') + '</span></div>' +
                     (!oberta ? '' : x.error || (x.tracks && !x.tracks.length) ? '<p class="mt-2 text-xs text-rose-200">' + esc(t.llistaNo) + '</p>'
-                        : x.tracks ? dinsLlista(x.tracks, t, ' data-trk-llista-afegeix="' + x.id + '"') : ones('corre')) + '</div>';
-            }).join('') + (queden ? '<button type="button" data-trk-llistes-totes="1" class="self-center btn-led led-text led-xs">+' + queden + ' ' + esc(t.mesLlistes) + '</button>' : '') + '</div>';
+                        : x.tracks ? dinsLlista(x.tracks, t, ' data-trk-llista-afegeix="' + x.clau + '"') : ones('corre')) + '</div>';
+            }).join('') + (botons ? '<div class="flex justify-center gap-2">' + botons + '</div>' : '') + '</div>';
         }
 
         /**
@@ -3263,16 +3283,16 @@
                 return escriu(camp.value, true);
             };
             container.querySelectorAll('[data-trk-llista]').forEach(el => {
-                el.onclick = () => obreLlista(Number(el.dataset.trkLlista));
+                el.onclick = () => obreLlista(el.dataset.trkLlista);
             });
             container.querySelectorAll('[data-trk-llista-afegeix]').forEach(btn => {
                 btn.onclick = () => {
-                    const x = state.llistes.find(y => y.id === Number(btn.dataset.trkLlistaAfegeix));
+                    const x = state.llistes.find(y => y.clau === btn.dataset.trkLlistaAfegeix);
                     if (x && x.tracks) afegeixLlista(x);
                 };
             });
             container.querySelectorAll('[data-trk-llistes-totes]').forEach(btn => {
-                btn.onclick = () => { state.totesLlistes = true; render(); };
+                btn.onclick = () => { state.totesLlistes += btn.dataset.trkLlistesTotes; render(); };
             });
             container.querySelectorAll('[data-trk-enllac-afegeix]').forEach(el => {
                 el.onclick = () => { if (state.enllac && state.enllac.dades) afegeixLlista(state.enllac.dades); };
