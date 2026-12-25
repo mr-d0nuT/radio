@@ -23,6 +23,7 @@
     <script src="baixades.js"></script>
     <script src="visuals.js"></script>
     <script src="sincro.js"></script>
+    <script src="tracks.js"></script>
     <style>
         @keyframes spin-slow { 100% { transform: rotate(360deg); } }
         .vinyl-spin {
@@ -614,7 +615,7 @@
 
                 <div class="flex items-center gap-2 min-w-0" id="main-title">
                     <img src="donut.png" alt="" id="logo-donut" onclick="toggleAbout(true)" title="mr_d0nuT" class="h-10 w-auto object-contain shrink-0 cursor-pointer drop-shadow-[0_1px_3px_rgba(0,0,0,0.5)] transition-transform hover:scale-105 active:scale-95">
-                    <div class="flex flex-col leading-none gap-[5px] select-none">
+                    <div class="flex flex-col leading-none gap-[3px] select-none">
                         <button onclick="setMode('radio')" id="mode-radio" class="mode-btn">
                             <svg class="mode-ico" viewBox="0 0 24 24" fill="none">
                                 <defs>
@@ -649,6 +650,18 @@
                                 <path d="M10.15 20.4c.5-1.5 3.2-1.5 3.7 0" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
                             </svg>
                             <span id="mode-podcasts-text">Podcast</span>
+                        </button>
+                        <button onclick="setMode('tracks')" id="mode-tracks" class="mode-btn">
+                            <svg class="mode-ico" viewBox="0 0 24 24" fill="none">
+                                <defs>
+                                    <linearGradient id="tk-bg" x1="0" y1="0" x2="1" y2="1">
+                                        <stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#0ea5e9"/>
+                                    </linearGradient>
+                                </defs>
+                                <rect x="2" y="2" width="20" height="20" rx="5" fill="url(#tk-bg)"/>
+                                <path d="M7 15v-4m4 6V7m4 10v-6m4 4v-2" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+                            </svg>
+                            <span id="mode-tracks-text">Tracks</span>
                         </button>
                     </div>
                 </div>
@@ -778,6 +791,7 @@
                 </div>
                 <div id="stations-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 hidden"></div>
             </div>
+            <div id="tracks-panel" class="hidden flex-1 overflow-y-auto p-4"></div>
         </div>
 
         <div id="seek-row" class="hidden-app flex px-6 pt-2 items-center gap-2 bg-black/60 backdrop-blur-xl">
@@ -1865,9 +1879,10 @@
 
             document.title = x.title;
             if (floatWin && !floatWin.closed && !currentStation) floatWin.document.title = x.title;
-            // El títol de la capçalera ara són els dos botons del commutador.
+            // El títol de la capçalera ara són els botons del commutador.
             const etiq = byId('mode-radio-text');
             if (etiq) etiq.textContent = x.short;
+            if (tracksUI && mode === 'tracks') tracksUI.render();
             byId('search-input').placeholder = mode === 'podcasts' ? x.searchPod : x.search;
             byId('lbl-detached-title').innerText = x.floatTitle;
             byId('lbl-detached-desc').innerHTML = x.floatDesc;
@@ -3200,18 +3215,46 @@
         // ens quedem amb el que ve de cases catalanes.
         const CAT_PRODUCTORA = /catalunya r|rac ?1|rac105|3cat|ccma|la sotana|ser catalunya|r[àa]dio 4|vilaweb|nació digital|el nacional|catalan|català|r[àa]dio barcelona|betevé|el m[óo]n a rac/i;
 
-        let mode = localStorage.getItem('radioMode') === 'podcasts' ? 'podcasts' : 'radio';
+        let mode = (() => {
+            const saved = localStorage.getItem('radioMode');
+            return saved === 'podcasts' || saved === 'tracks' ? saved : 'radio';
+        })();
+        let tracksUI = null;
         let allPodcasts = [];
         let customPods = [];
         try { customPods = JSON.parse(localStorage.getItem('radioPodsCustom') || '[]') || []; } catch (e) {}
         const savePods = () => localStorage.setItem('radioPodsCustom', JSON.stringify(customPods));
         let currentPodcast = null;
 
+        function ensureTracksUI() {
+            if (!tracksUI && window.Tracks) {
+                tracksUI = window.Tracks.createUI({
+                    onPlayTrack: trk => playStation(trk, true),
+                    getLang: () => currentLang,
+                    toast: msg => toast(msg),
+                });
+            }
+            return tracksUI;
+        }
+
         function paintMode() {
-            const r = byId('mode-radio'), pc = byId('mode-podcasts');
+            const r = byId('mode-radio'), pc = byId('mode-podcasts'), tk = byId('mode-tracks');
             if (!r || !pc) return;
             r.className = 'mode-btn ' + (mode === 'radio' ? 'mode-on' : 'mode-off');
             pc.className = 'mode-btn ' + (mode === 'podcasts' ? 'mode-on' : 'mode-off');
+            if (tk) tk.className = 'mode-btn ' + (mode === 'tracks' ? 'mode-on' : 'mode-off');
+
+            const isTracks = mode === 'tracks';
+            const sRow = byId('search-row'), fBar = byId('fav-bar'), grid = byId('stations-grid'), panel = byId('tracks-panel'), addForm = byId('add-form');
+            if (sRow) sRow.classList.toggle('hidden', isTracks);
+            if (fBar && isTracks) fBar.classList.add('hidden');
+            if (addForm && isTracks) addForm.classList.add('hidden');
+            if (grid) grid.classList.toggle('hidden', isTracks);
+            if (panel) panel.classList.toggle('hidden', !isTracks);
+            if (isTracks && panel) {
+                const ui = ensureTracksUI();
+                if (ui) ui.mount(panel);
+            }
         }
 
         function setMode(m) {
@@ -3219,6 +3262,7 @@
             mode = m;
             localStorage.setItem('radioMode', m);
             paintMode();
+            if (m === 'tracks') return;
             closeEpisodes(true);
             renderFavorites();   // cada mode té les seves preferides
             pintaBaixades();
@@ -3230,6 +3274,7 @@
         }
 
         function loadList(region) {
+            if (mode === 'tracks') return;
             return mode === 'podcasts' ? fetchPodcasts(region) : fetchStations(region);
         }
 
@@ -7203,7 +7248,11 @@
             startViz();
             paintMode();
             if (mode === 'podcasts') byId('search-input').placeholder = t().searchPod;
-            loadList(currentLang === 'ca' ? 'Catalunya' : byId('country-select').value);
+            if (mode === 'tracks') {
+                if (tracksUI) tracksUI.render();
+            } else {
+                loadList(currentLang === 'ca' ? 'Catalunya' : byId('country-select').value);
+            }
             conciliaBaixades();
             // Sense connexió les emissores no sonen: el que hi ha és el baixat.
             if (navigator.onLine === false && baixador && baixades.length) {

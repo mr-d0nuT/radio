@@ -1,0 +1,48 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const Tracks = require('../tracks.js');
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+
+test('tracks.js escaping neutralizes XSS vectors', () => {
+    assert.equal(
+        Tracks.esc('<img src=x onerror="alert(1)">\''),
+        '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;&#39;'
+    );
+});
+
+test('tracks.js URL helpers sanitize schemes and append token', () => {
+    assert.equal(Tracks.normalizeBaseUrl('javascript:alert(1)'), '');
+    assert.equal(Tracks.normalizeBaseUrl('http://127.0.0.1:8765///'), 'http://127.0.0.1:8765');
+    assert.equal(
+        Tracks.streamUrlWithToken('http://127.0.0.1:8765', '/api/stream/abc', 'tok123'),
+        'http://127.0.0.1:8765/api/stream/abc?token=tok123'
+    );
+    assert.equal(
+        Tracks.wsUrlFromBase('https://my-host.example/engine', 'xyz'),
+        'wss://my-host.example/engine/ws?token=xyz'
+    );
+});
+
+test('tracks.js formatting helpers and i18n work cleanly', () => {
+    assert.equal(Tracks.fmtSize(0), '0 B');
+    assert.equal(Tracks.fmtSize(5240000), '5.2 MB');
+    assert.equal(Tracks.fmtSpeed(2048000), '2.0 MB/s');
+    assert.equal(Tracks.fmtDur(205), '3:25');
+    assert.equal(Tracks.formatBadge({ ext: 'flac', lossless: true }), 'FLAC');
+    assert.equal(Tracks.formatBadge({ ext: 'mp3', bitrate: 320 }), '320k');
+    assert.equal(Tracks.tr('es').subSearch, 'Buscar');
+    assert.equal(Tracks.tr('ca').subSearch, 'Cerca');
+    assert.equal(Tracks.tr('xx').subSearch, 'Search');
+});
+
+test('Tracks tab is wired into index.html and sw.js', () => {
+    assert.ok(html.includes('<script src="tracks.js"></script>'));
+    assert.ok(html.includes('id="mode-tracks"'));
+    assert.ok(html.includes('id="tracks-panel"'));
+    assert.ok(sw.includes("'./tracks.js'"));
+});

@@ -1,0 +1,910 @@
+/*
+ * TRACKS — Frontend module for the clean-room Soulseek P2P engine (tracks-engine)
+ * Same pattern as baixades.js / salut.js: pure helpers testable in Node,
+ * plus the full browser UI rendered cleanly into #tracks-panel.
+ */
+(function (root) {
+    'use strict';
+
+    // ---------- Pure helpers (unit-tested in Node) ----------
+
+    function esc(s) {
+        return String(s ?? '').replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        })[ch]);
+    }
+
+    function normalizeBaseUrl(raw) {
+        const s = String(raw || '').trim().replace(/\/+$/, '');
+        if (!s) return '';
+        let u;
+        try { u = new URL(s); } catch { return ''; }
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+        return u.origin + u.pathname.replace(/\/+$/, '');
+    }
+
+    function streamUrlWithToken(baseUrl, streamPath, token) {
+        const base = normalizeBaseUrl(baseUrl);
+        if (!base || !streamPath) return '';
+        const p = streamPath.startsWith('/') ? streamPath : '/' + streamPath;
+        const url = new URL(base + p);
+        if (token) url.searchParams.set('token', token);
+        return url.href;
+    }
+
+    function wsUrlFromBase(baseUrl, token) {
+        const base = normalizeBaseUrl(baseUrl);
+        if (!base) return '';
+        const u = new URL(base + '/ws');
+        u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
+        if (token) u.searchParams.set('token', token);
+        return u.href;
+    }
+
+    function fmtSize(bytes) {
+        const b = Math.max(0, Number(bytes) || 0);
+        if (b >= 1e9) return (b / 1e9).toFixed(1) + ' GB';
+        if (b >= 1e6) return (b / 1e6).toFixed(b >= 1e7 ? 0 : 1) + ' MB';
+        if (b >= 1e3) return Math.round(b / 1e3) + ' KB';
+        return b + ' B';
+    }
+
+    function fmtSpeed(bps) {
+        const b = Math.max(0, Number(bps) || 0);
+        if (b >= 1e6) return (b / 1e6).toFixed(1) + ' MB/s';
+        if (b >= 1e3) return Math.round(b / 1e3) + ' KB/s';
+        return b + ' B/s';
+    }
+
+    function fmtDur(sec) {
+        const s = Math.max(0, Math.round(Number(sec) || 0));
+        if (!s) return '';
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return m + ':' + String(r).padStart(2, '0');
+    }
+
+    function formatBadge(item) {
+        if (!item) return '';
+        const ext = String(item.ext || '').toUpperCase();
+        if (item.lossless || ext === 'FLAC' || ext === 'WAV' || ext === 'AIFF') {
+            return ext || 'FLAC';
+        }
+        if (item.bitrate > 0) return (item.vbr ? '~' : '') + item.bitrate + 'k';
+        return ext || 'AUDIO';
+    }
+
+    const TRACKS_I18N = {
+        ca: {
+            tab: 'Tracks', searchPh: 'Cerca artista, cançó o àlbum a Soulseek…',
+            searchBtn: 'Cercar', subSearch: 'Cerca', subTransfers: 'Descàrregues',
+            subLibrary: 'Biblioteca', subCommunity: 'Comunitat', subSettings: 'Ajustos',
+            all: 'Tot', lossless: 'FLAC', freeSlot: 'Slot lliure', peers: 'fonts',
+            play: 'Reproduir', grab: 'Baixar', grabAlbum: 'Baixar àlbum', browse: 'Explorar',
+            cancel: 'Cancel·lar', del: 'Esborrar', connect: 'Connectar', disconnect: 'Desconnectar',
+            save: 'Desar', connected: 'Connectat', connecting: 'Connectant…', offline: 'Desconnectat',
+            engineOffline: 'Connecta el teu motor Tracks (Soulseek P2P) per cercar, baixar i reproduir música amb equalitzador i altaveus de casa.',
+            engineUrl: 'URL del motor', apiToken: 'API Token', slskUser: 'Usuari Soulseek',
+            slskPass: 'Contrasenya Soulseek', sharedDirs: 'Carpetes compartides (una per línia)',
+            rescan: 'Reescanejar', autoFallback: 'Canviar de font automàticament si falla',
+            noResults: 'Encara no hi ha resultats. Escriu una cerca a dalt.',
+            noTransfers: 'Cap transferència activa.', noLibrary: 'Encara no tens tracks baixats.',
+            rooms: 'Salas', join: 'Entrar', leave: 'Sortir', send: 'Enviar',
+            friends: 'Amics', wishlist: 'Wishlist', addWish: 'Afegir a Wishlist',
+            pm: 'Missatges privats', startHint: 'Arranca el motor al teu Mac o servidor:',
+            queued: 'A la cua', downloading: 'Baixant', completed: 'Completat', failed: 'Error', cancelled: 'Cancel·lat',
+        },
+        es: {
+            tab: 'Tracks', searchPh: 'Busca artista, canción o álbum en Soulseek…',
+            searchBtn: 'Buscar', subSearch: 'Buscar', subTransfers: 'Transferencias',
+            subLibrary: 'Biblioteca', subCommunity: 'Comunidad', subSettings: 'Ajustes',
+            all: 'Todo', lossless: 'FLAC', freeSlot: 'Slot libre', peers: 'fuentes',
+            play: 'Reproducir', grab: 'Bajar', grabAlbum: 'Bajar álbum', browse: 'Explorar',
+            cancel: 'Cancelar', del: 'Borrar', connect: 'Conectar', disconnect: 'Desconectar',
+            save: 'Guardar', connected: 'Conectado', connecting: 'Conectando…', offline: 'Desconectado',
+            engineOffline: 'Conecta tu motor Tracks (Soulseek P2P) para buscar, descargar y reproducir música con ecualizador y altavoces de casa.',
+            engineUrl: 'URL del motor', apiToken: 'API Token', slskUser: 'Usuario Soulseek',
+            slskPass: 'Contraseña Soulseek', sharedDirs: 'Carpetas compartidas (una por línea)',
+            rescan: 'Reescanear', autoFallback: 'Cambiar de peer automáticamente si falla',
+            noResults: 'Aún no hay resultados. Escribe una búsqueda arriba.',
+            noTransfers: 'Sin transferencias activas.', noLibrary: 'Aún no tienes tracks descargados.',
+            rooms: 'Salas', join: 'Entrar', leave: 'Salir', send: 'Enviar',
+            friends: 'Amigos', wishlist: 'Wishlist', addWish: 'Añadir a Wishlist',
+            pm: 'Mensajes privados', startHint: 'Arranca el motor en tu Mac o servidor:',
+            queued: 'En cola', downloading: 'Descargando', completed: 'Completado', failed: 'Error', cancelled: 'Cancelado',
+        },
+        en: {
+            tab: 'Tracks', searchPh: 'Search artist, track or album on Soulseek…',
+            searchBtn: 'Search', subSearch: 'Search', subTransfers: 'Transfers',
+            subLibrary: 'Library', subCommunity: 'Community', subSettings: 'Settings',
+            all: 'All', lossless: 'FLAC', freeSlot: 'Free slot', peers: 'peers',
+            play: 'Play', grab: 'Grab', grabAlbum: 'Grab album', browse: 'Browse',
+            cancel: 'Cancel', del: 'Delete', connect: 'Connect', disconnect: 'Disconnect',
+            save: 'Save', connected: 'Connected', connecting: 'Connecting…', offline: 'Offline',
+            engineOffline: 'Connect your Tracks Engine (Soulseek P2P) to search, download and stream music with the equalizer and house speakers.',
+            engineUrl: 'Engine URL', apiToken: 'API Token', slskUser: 'Soulseek username',
+            slskPass: 'Soulseek password', sharedDirs: 'Shared folders (one per line)',
+            rescan: 'Rescan', autoFallback: 'Auto-switch peer on failure',
+            noResults: 'No results yet. Run a search above.',
+            noTransfers: 'No active transfers.', noLibrary: 'No downloaded tracks yet.',
+            rooms: 'Rooms', join: 'Join', leave: 'Leave', send: 'Send',
+            friends: 'Friends', wishlist: 'Wishlist', addWish: 'Save to Wishlist',
+            pm: 'Direct messages', startHint: 'Start the engine on your Mac or server:',
+            queued: 'Queued', downloading: 'Downloading', completed: 'Completed', failed: 'Failed', cancelled: 'Cancelled',
+        },
+    };
+
+    function tr(lang) {
+        return TRACKS_I18N[lang] || TRACKS_I18N.en;
+    }
+
+    // ---------- Browser UI Controller ----------
+
+    function createUI({ onPlayTrack, getLang, toast }) {
+        const LS_KEY = 'radioTracksConn';
+        let conn = { url: 'http://127.0.0.1:8765', token: '' };
+        try {
+            const saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+            if (saved && typeof saved === 'object') conn = { url: saved.url || conn.url, token: saved.token || '' };
+        } catch {}
+
+        const state = {
+            subTab: 'search', // search | transfers | library | community | settings | browse
+            status: 'disconnected',
+            engineInfo: null,
+            config: null,
+            searchToken: null,
+            searchQuery: '',
+            filters: { format: 'all', freeSlotOnly: false, minBitrate: 0 },
+            searchGroups: [],
+            totalRaw: 0,
+            expandedGroups: new Set(),
+            downloads: [],
+            uploads: [],
+            library: [],
+            rooms: { joined: [], available: [] },
+            activeRoom: '',
+            pmThreads: [],
+            friends: [],
+            wishlist: [],
+            browse: null, // { username, dirs, info }
+            error: '',
+        };
+
+        let container = null;
+        let ws = null;
+        let wsRetry = null;
+        let pollSearchTimer = null;
+
+        const lang = () => tr((getLang && getLang()) || 'ca');
+        const notify = msg => { if (toast) toast(msg); };
+        const saveConn = () => localStorage.setItem(LS_KEY, JSON.stringify(conn));
+
+        async function api(path, opts = {}) {
+            const base = normalizeBaseUrl(conn.url);
+            if (!base) throw new Error('Invalid engine URL');
+            const headers = { ...(opts.headers || {}) };
+            if (conn.token) headers.Authorization = 'Bearer ' + conn.token;
+            if (opts.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+            const res = await fetch(base + path, {
+                ...opts,
+                headers,
+                body: opts.body && typeof opts.body !== 'string' ? JSON.stringify(opts.body) : opts.body,
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+            return data;
+        }
+
+        function connectWs() {
+            if (ws) { try { ws.close(); } catch {} ws = null; }
+            if (wsRetry) { clearTimeout(wsRetry); wsRetry = null; }
+            const url = wsUrlFromBase(conn.url, conn.token);
+            if (!url) return;
+            try {
+                ws = new WebSocket(url);
+                ws.onmessage = ev => {
+                    try {
+                        const msg = JSON.parse(ev.data);
+                        handleWsEvent(msg.event, msg.data);
+                    } catch {}
+                };
+                ws.onclose = () => {
+                    wsRetry = setTimeout(() => {
+                        if (container && !container.classList.contains('hidden')) connectWs();
+                    }, 5000);
+                };
+            } catch {}
+        }
+
+        function handleWsEvent(event, data) {
+            if (event === 'status') {
+                state.engineInfo = data;
+                state.status = data.status || 'disconnected';
+                render();
+            } else if (event === 'search_results') {
+                if (data && data.token === state.searchToken) {
+                    state.totalRaw = data.totalRaw || state.totalRaw;
+                    scheduleSearchRefresh();
+                }
+            } else if (event === 'download') {
+                const idx = state.downloads.findIndex(d => d.id === data.id);
+                if (idx >= 0) state.downloads[idx] = data;
+                else state.downloads.unshift(data);
+                render();
+            } else if (event === 'upload') {
+                const idx = state.uploads.findIndex(u => u.id === data.id);
+                if (idx >= 0) state.uploads[idx] = data;
+                else state.uploads.unshift(data);
+                render();
+            } else if (event === 'library') {
+                state.library = Array.isArray(data) ? data : [];
+                render();
+            } else if (event === 'room_message') {
+                const room = state.rooms.joined.find(r => r.name === data.room);
+                if (room) {
+                    room.messages.push(data);
+                    if (room.messages.length > 80) room.messages.shift();
+                    if (state.subTab === 'community') render();
+                }
+            } else if (event === 'pm') {
+                let th = state.pmThreads.find(t => t.username === (data.outgoing ? data.to : data.from));
+                if (!th) {
+                    th = { username: data.outgoing ? data.to : data.from, messages: [] };
+                    state.pmThreads.unshift(th);
+                }
+                th.messages.push(data);
+                if (state.subTab === 'community') render();
+            } else if (event === 'friend') {
+                const idx = state.friends.findIndex(f => f.username === data.username);
+                if (idx >= 0) state.friends[idx] = data;
+                else state.friends.push(data);
+                if (state.subTab === 'community') render();
+            }
+        }
+
+        function scheduleSearchRefresh() {
+            if (pollSearchTimer) return;
+            pollSearchTimer = setTimeout(async () => {
+                pollSearchTimer = null;
+                await loadSearchResults();
+            }, 600);
+        }
+
+        async function loadAll() {
+            state.error = '';
+            try {
+                const [st, cfg, dls, ups, lib, wish, friends] = await Promise.all([
+                    api('/api/status'),
+                    api('/api/config'),
+                    api('/api/downloads'),
+                    api('/api/uploads'),
+                    api('/api/library'),
+                    api('/api/wishlist'),
+                    api('/api/friends'),
+                ]);
+                state.engineInfo = st;
+                state.status = st.status || 'disconnected';
+                state.config = cfg;
+                state.downloads = dls.downloads || [];
+                state.uploads = ups.uploads || [];
+                state.library = lib.items || [];
+                state.wishlist = wish.wishlist || [];
+                state.friends = friends.friends || [];
+                connectWs();
+            } catch (e) {
+                state.status = 'disconnected';
+                state.error = e.message || String(e);
+            }
+            render();
+        }
+
+        async function loadSearchResults() {
+            if (!state.searchToken) return;
+            const p = new URLSearchParams({
+                format: state.filters.format,
+                freeSlotOnly: state.filters.freeSlotOnly ? '1' : '0',
+                minBitrate: String(state.filters.minBitrate || 0),
+                limit: '100',
+            });
+            try {
+                const data = await api('/api/search/' + state.searchToken + '?' + p.toString());
+                state.searchGroups = data.groups || [];
+                state.totalRaw = data.totalRaw || 0;
+                render();
+            } catch {}
+        }
+
+        async function loadCommunity() {
+            try {
+                const [rooms, pm, friends, wish] = await Promise.all([
+                    api('/api/rooms'),
+                    api('/api/pm'),
+                    api('/api/friends'),
+                    api('/api/wishlist'),
+                ]);
+                state.rooms = rooms;
+                if (!state.activeRoom && rooms.joined && rooms.joined[0]) state.activeRoom = rooms.joined[0].name;
+                state.pmThreads = pm.threads || [];
+                state.friends = friends.friends || [];
+                state.wishlist = wish.wishlist || [];
+                render();
+            } catch (e) {
+                notify(e.message);
+            }
+        }
+
+        function playItem(item) {
+            const url = streamUrlWithToken(conn.url, item.streamUrl || ('/api/stream/' + item.id), conn.token);
+            if (!url) return;
+            if (onPlayTrack) {
+                onPlayTrack({
+                    stationuuid: 'trk-' + item.id,
+                    name: item.title || item.filename || 'Track',
+                    url_resolved: url,
+                    country: (item.album || item.username || 'Soulseek') + (item.bitrate ? ' · ' + item.bitrate + 'k' : ''),
+                    favicon: '',
+                    episodi: true,
+                });
+            }
+        }
+
+        async function grabTrack(best, fallbacks = [], autoPlay = false) {
+            try {
+                const dl = await api('/api/downloads', {
+                    method: 'POST',
+                    body: {
+                        username: best.username,
+                        filename: best.filename,
+                        size: best.size,
+                        bitrate: best.bitrate,
+                        duration: best.duration,
+                        fallbacks,
+                    },
+                });
+                state.downloads.unshift(dl);
+                if (autoPlay) {
+                    notify('Streaming: ' + (dl.title || 'track') + '…');
+                    setTimeout(() => playItem(dl), 1800);
+                } else {
+                    notify('↓ ' + (dl.title || 'track'));
+                }
+                state.subTab = 'transfers';
+                render();
+            } catch (e) {
+                notify(e.message);
+            }
+        }
+
+        async function openBrowse(username) {
+            state.subTab = 'browse';
+            state.browse = { username, loading: true, dirs: [], info: null, error: '' };
+            render();
+            try {
+                const [br, info] = await Promise.all([
+                    api('/api/browse/' + encodeURIComponent(username)),
+                    api('/api/user/' + encodeURIComponent(username) + '/info').catch(() => null),
+                ]);
+                state.browse = { username, loading: false, dirs: br.dirs || [], info, error: '' };
+            } catch (e) {
+                state.browse = { username, loading: false, dirs: [], info: null, error: e.message };
+            }
+            render();
+        }
+
+        // ---------- Rendering ----------
+
+        function statusPill(t) {
+            const dot = state.status === 'connected' ? 'bg-emerald-400'
+                : state.status === 'connecting' ? 'bg-amber-400 animate-pulse' : 'bg-rose-400';
+            const label = state.status === 'connected' ? t.connected
+                : state.status === 'connecting' ? t.connecting : t.offline;
+            return '<span class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-white/80">' +
+                '<span class="w-2 h-2 rounded-full ' + dot + '"></span>' + esc(label) +
+                (state.engineInfo && state.engineInfo.username && state.status === 'connected'
+                    ? ' <span class="text-white/40">· ' + esc(state.engineInfo.username) + '</span>' : '') +
+                '</span>';
+        }
+
+        function renderSubNav(t) {
+            const dlCount = state.downloads.filter(d => d.state === 'downloading' || d.state === 'connecting' || d.state === 'queued').length;
+            const tabs = [
+                ['search', t.subSearch],
+                ['transfers', t.subTransfers + (dlCount ? ' (' + dlCount + ')' : '')],
+                ['library', t.subLibrary + (state.library.length ? ' (' + state.library.length + ')' : '')],
+                ['community', t.subCommunity],
+                ['settings', t.subSettings],
+            ];
+            return '<div class="flex flex-wrap items-center gap-1.5 mb-3 pb-2 border-b border-white/10">' +
+                tabs.map(([id, lbl]) => {
+                    const active = state.subTab === id;
+                    return '<button data-trk-tab="' + id + '" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ' +
+                        (active ? 'bg-[#ffd600] text-black' : 'bg-white/5 text-white/60 hover:text-white hover:bg-white/10') + '">' +
+                        esc(lbl) + '</button>';
+                }).join('') +
+                '<div class="ml-auto">' + statusPill(t) + '</div></div>';
+        }
+
+        function renderSearch(t) {
+            const filterBtn = (label, active, attr) =>
+                '<button ' + attr + ' class="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ' +
+                (active ? 'bg-[#ffd600]/20 border-[#ffd600]/60 text-[#ffd600]' : 'bg-white/5 border-white/10 text-white/50 hover:text-white') + '">' +
+                esc(label) + '</button>';
+
+            let html =
+                '<form id="trk-search-form" class="flex gap-2 mb-2.5">' +
+                '<input id="trk-q" type="text" value="' + esc(state.searchQuery) + '" placeholder="' + esc(t.searchPh) + '" class="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-white/40 focus:outline-none focus:border-[#ffd600]/50">' +
+                '<button type="submit" class="px-4 py-2 rounded-lg bg-[#ffd600] text-black text-sm font-bold hover:brightness-110 shrink-0">' + esc(t.searchBtn) + '</button>' +
+                '</form>' +
+                '<div class="flex flex-wrap items-center gap-1.5 mb-3">' +
+                filterBtn(t.all, state.filters.format === 'all' && !state.filters.minBitrate, 'data-trk-fmt="all"') +
+                filterBtn(t.lossless, state.filters.format === 'lossless', 'data-trk-fmt="lossless"') +
+                filterBtn('MP3 320+', state.filters.minBitrate >= 320, 'data-trk-fmt="320"') +
+                filterBtn(t.freeSlot, state.filters.freeSlotOnly, 'data-trk-slot="1"') +
+                (state.searchQuery ? '<button data-trk-wish-add="' + esc(state.searchQuery) + '" class="ml-auto px-2.5 py-1 rounded-full text-[11px] bg-white/5 border border-white/10 text-white/60 hover:text-white">+ ' + esc(t.wishlist) + '</button>' : '') +
+                (state.totalRaw ? '<span class="text-[11px] text-white/35 ml-2">' + state.searchGroups.length + ' / ' + state.totalRaw + ' raw</span>' : '') +
+                '</div>';
+
+            if (state.status !== 'connected') {
+                html += '<div class="rounded-xl bg-white/5 border border-white/10 p-4 text-xs text-white/70 space-y-2">' +
+                    '<p>' + esc(t.engineOffline) + '</p>' +
+                    '<p class="text-white/45">' + esc(t.startHint) + '</p>' +
+                    '<code class="block bg-black/50 rounded-lg px-3 py-2 text-[#ffd600] select-all">node tracks-engine/index.mjs --serve-radio</code>' +
+                    '<button data-trk-tab="settings" class="mt-2 px-3 py-1.5 rounded-lg bg-[#ffd600] text-black font-bold">' + esc(t.subSettings) + '</button>' +
+                    '</div>';
+                return html;
+            }
+
+            if (state.searchGroups.length === 0) {
+                return html + '<p class="text-xs text-white/40 py-8 text-center">' + esc(t.noResults) + '</p>';
+            }
+
+            html += '<div class="flex flex-col gap-2">';
+            for (const g of state.searchGroups) {
+                const b = g.best;
+                const badge = formatBadge(b);
+                const expanded = state.expandedGroups.has(g.key);
+                html += '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-3 hover:border-white/20 transition-colors">' +
+                    '<div class="flex items-center gap-3">' +
+                    '<div class="min-w-0 flex-1">' +
+                    '<div class="text-sm font-semibold text-white truncate">' + esc(g.title) + '</div>' +
+                    '<div class="text-[11px] text-white/45 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">' +
+                    '<span class="px-1.5 py-0.5 rounded bg-[#ffd600]/15 text-[#ffd600] font-bold text-[10px]">' + esc(badge) + '</span>' +
+                    (g.album ? '<span class="truncate max-w-[180px]">' + esc(g.album) + '</span>' : '') +
+                    '<span>' + esc(fmtSize(b.size)) + '</span>' +
+                    (g.duration ? '<span>' + esc(fmtDur(g.duration)) + '</span>' : '') +
+                    '<span class="' + (b.slotFree ? 'text-emerald-400' : 'text-white/35') + '">' + (b.slotFree ? '● ' : '○ ') + esc(b.username) + '</span>' +
+                    (b.avgSpeed ? '<span>' + esc(fmtSpeed(b.avgSpeed)) + '</span>' : '') +
+                    (g.peerCount > 1 ? '<button data-trk-expand="' + esc(g.key) + '" class="underline text-white/60 hover:text-white">+' + (g.peerCount - 1) + ' ' + esc(t.peers) + '</button>' : '') +
+                    '</div></div>' +
+                    '<div class="flex items-center gap-1.5 shrink-0">' +
+                    '<button data-trk-browse="' + esc(b.username) + '" class="px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 hover:text-white text-[11px]" title="' + esc(t.browse) + '">📁</button>' +
+                    '<button data-trk-grab="' + esc(g.key) + '" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold">' + esc(t.grab) + '</button>' +
+                    '<button data-trk-play-grab="' + esc(g.key) + '" class="px-2.5 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold hover:brightness-110">▶</button>' +
+                    '</div></div>';
+
+                if (expanded) {
+                    html += '<div class="mt-2 pt-2 border-t border-white/10 flex flex-col gap-1">';
+                    for (const p of g.peers.slice(0, 12)) {
+                        html += '<div class="flex items-center justify-between text-[11px] text-white/60 py-1 px-2 rounded bg-black/25">' +
+                            '<div class="truncate flex-1"><span class="' + (p.slotFree ? 'text-emerald-400' : 'text-white/40') + '">' + esc(p.username) + '</span> · ' +
+                            esc(formatBadge(p)) + ' · ' + esc(fmtSize(p.size)) + (p.queueLen ? ' · q:' + p.queueLen : '') + '</div>' +
+                            '<div class="flex gap-1.5 shrink-0 ml-2">' +
+                            '<button data-trk-browse="' + esc(p.username) + '" class="text-white/50 hover:text-white">' + esc(t.browse) + '</button>' +
+                            '<button data-trk-grab-peer="' + esc(g.key) + '|' + esc(p.username) + '" class="text-[#ffd600] hover:underline font-semibold">' + esc(t.grab) + '</button>' +
+                            '</div></div>';
+                    }
+                    html += '</div>';
+                }
+                html += '</div>';
+            }
+            return html + '</div>';
+        }
+
+        function renderTransfers(t) {
+            if (state.downloads.length === 0 && state.uploads.length === 0) {
+                return '<p class="text-xs text-white/40 py-8 text-center">' + esc(t.noTransfers) + '</p>';
+            }
+            let html = '<div class="flex flex-col gap-2">';
+            for (const d of state.downloads) {
+                const pct = Math.round((d.progress || 0) * 100);
+                const stateLabel = t[d.state] || d.state;
+                const canStream = d.state === 'downloading' || d.state === 'completed';
+                html += '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-3">' +
+                    '<div class="flex items-center justify-between gap-2">' +
+                    '<div class="min-w-0 flex-1">' +
+                    '<div class="text-sm font-semibold text-white truncate">' + esc(d.title || d.filename) + '</div>' +
+                    '<div class="text-[11px] text-white/45 mt-0.5">' + esc(d.username) + ' · ' + esc(stateLabel) +
+                    (d.queuePlace ? ' #' + d.queuePlace : '') +
+                    ' · ' + esc(fmtSize(d.downloaded)) + (d.size ? ' / ' + esc(fmtSize(d.size)) : '') +
+                    (d.speed ? ' · ' + esc(fmtSpeed(d.speed)) : '') +
+                    (d.reason ? ' · <span class="text-amber-300">' + esc(d.reason) + '</span>' : '') +
+                    '</div></div>' +
+                    '<div class="flex items-center gap-1.5 shrink-0">' +
+                    (canStream ? '<button data-trk-stream="' + esc(d.id) + '" class="px-2.5 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold">▶</button>' : '') +
+                    (d.state !== 'completed' && d.state !== 'cancelled' ? '<button data-trk-cancel="' + esc(d.id) + '" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-rose-500/30 text-white/70 text-xs">' + esc(t.cancel) + '</button>' : '') +
+                    '</div></div>' +
+                    '<div class="mt-2 h-1.5 rounded-full bg-white/10 overflow-hidden">' +
+                    '<div class="h-full rounded-full bg-[#ffd600] transition-all duration-300" style="width:' + pct + '%"></div>' +
+                    '</div></div>';
+            }
+            if (state.uploads.length > 0) {
+                html += '<div class="text-[11px] font-bold text-white/40 uppercase mt-3 mb-1">Uploads</div>';
+                for (const u of state.uploads) {
+                    html += '<div class="rounded-lg bg-white/[0.03] border border-white/10 px-3 py-2 text-[11px] text-white/60 flex justify-between">' +
+                        '<span class="truncate">' + esc(u.username) + ' ← ' + esc(u.filename) + '</span>' +
+                        '<span class="shrink-0 ml-2">' + esc(u.state) + ' · ' + esc(fmtSize(u.sent)) + '</span></div>';
+                }
+            }
+            return html + '</div>';
+        }
+
+        function renderLibrary(t) {
+            if (state.library.length === 0) {
+                return '<p class="text-xs text-white/40 py-8 text-center">' + esc(t.noLibrary) + '</p>';
+            }
+            return '<div class="flex flex-col gap-2">' + state.library.map(item =>
+                '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-3 flex items-center gap-3">' +
+                '<div class="min-w-0 flex-1">' +
+                '<div class="text-sm font-semibold text-white truncate">' + esc(item.title || item.filename) + '</div>' +
+                '<div class="text-[11px] text-white/45">' + esc(item.album || item.username || '') + ' · ' + esc(fmtSize(item.size)) + (item.bitrate ? ' · ' + item.bitrate + 'k' : '') + '</div>' +
+                '</div>' +
+                '<button data-trk-lib-play="' + esc(item.id) + '" class="px-3 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold">▶ ' + esc(t.play) + '</button>' +
+                '<button data-trk-lib-del="' + esc(item.id) + '" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-rose-500/30 text-white/60 text-xs">' + esc(t.del) + '</button>' +
+                '</div>'
+            ).join('') + '</div>';
+        }
+
+        function renderBrowse(t) {
+            const br = state.browse;
+            if (!br) return '';
+            let html = '<div class="flex items-center gap-2 mb-3">' +
+                '<button data-trk-tab="search" class="px-2.5 py-1 rounded-lg bg-white/10 text-xs text-white/70 hover:text-white">←</button>' +
+                '<div class="text-sm font-bold text-white truncate">' + esc(br.username) + '</div></div>';
+            if (br.info) {
+                html += '<div class="rounded-xl bg-white/5 border border-white/10 p-3 mb-3 text-xs text-white/60">' +
+                    (br.info.description ? '<div class="text-white/80 mb-1">' + esc(br.info.description) + '</div>' : '') +
+                    '<div>Uploads: ' + br.info.totalUploads + ' · Queue: ' + br.info.queueSize + (br.info.slotsFull ? ' · Full' : ' · Free slot') + '</div></div>';
+            }
+            if (br.loading) return html + '<p class="text-xs text-white/50 py-6 text-center">Loading shares…</p>';
+            if (br.error) return html + '<p class="text-xs text-rose-400 py-4">' + esc(br.error) + '</p>';
+            if (!br.dirs.length) return html + '<p class="text-xs text-white/40 py-6 text-center">Empty share list.</p>';
+            return html + '<div class="flex flex-col gap-2">' + br.dirs.slice(0, 80).map((d, di) =>
+                '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-3">' +
+                '<div class="flex items-center justify-between gap-2 mb-2">' +
+                '<div class="text-xs font-semibold text-[#ffd600] truncate">' + esc(d.name) + '</div>' +
+                '<button data-trk-grab-dir="' + di + '" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold shrink-0">' + esc(t.grabAlbum) + '</button>' +
+                '</div>' +
+                '<div class="flex flex-col gap-1">' + (d.files || []).slice(0, 40).map((f, fi) =>
+                    '<div class="flex items-center justify-between text-[11px] text-white/70 py-1 px-2 rounded bg-black/25">' +
+                    '<span class="truncate flex-1">' + esc(f.filename) + '</span>' +
+                    '<span class="text-white/40 mx-2 shrink-0">' + esc(fmtSize(f.size)) + '</span>' +
+                    '<button data-trk-grab-file="' + di + ':' + fi + '" class="text-[#ffd600] hover:underline font-semibold shrink-0">' + esc(t.grab) + '</button>' +
+                    '</div>'
+                ).join('') + '</div></div>'
+            ).join('') + '</div>';
+        }
+
+        function renderCommunity(t) {
+            const joined = state.rooms.joined || [];
+            const active = joined.find(r => r.name === state.activeRoom) || joined[0];
+            return '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">' +
+                '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-3">' +
+                '<div class="text-xs font-bold text-white/80 mb-2">' + esc(t.rooms) + '</div>' +
+                '<form id="trk-room-join" class="flex gap-1.5 mb-2">' +
+                '<input id="trk-room-name" placeholder="electronic" class="flex-1 bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white">' +
+                '<button class="px-2.5 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold">' + esc(t.join) + '</button></form>' +
+                '<div class="flex flex-wrap gap-1 mb-2">' + joined.map(r =>
+                    '<button data-trk-room="' + esc(r.name) + '" class="px-2 py-0.5 rounded text-[11px] ' +
+                    (active && active.name === r.name ? 'bg-[#ffd600]/25 text-[#ffd600]' : 'bg-white/5 text-white/60') + '">' + esc(r.name) + '</button>'
+                ).join('') + '</div>' +
+                (active ? '<div class="h-36 overflow-y-auto bg-black/30 rounded-lg p-2 text-[11px] space-y-1 mb-2">' +
+                    (active.messages || []).map(m => '<div><span class="text-[#ffd600] font-semibold">' + esc(m.username) + ':</span> <span class="text-white/80">' + esc(m.message) + '</span></div>').join('') +
+                    '</div><form id="trk-room-say" class="flex gap-1.5">' +
+                    '<input id="trk-room-msg" class="flex-1 bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white">' +
+                    '<button class="px-2.5 py-1.5 rounded-lg bg-white/10 text-white text-xs">' + esc(t.send) + '</button></form>' : '') +
+                '</div>' +
+                '<div class="space-y-3">' +
+                '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-3">' +
+                '<div class="text-xs font-bold text-white/80 mb-2">' + esc(t.wishlist) + '</div>' +
+                '<form id="trk-wish-form" class="flex gap-1.5 mb-2">' +
+                '<input id="trk-wish-input" placeholder="Daft Punk FLAC" class="flex-1 bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white">' +
+                '<button class="px-2.5 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold">+</button></form>' +
+                '<div class="flex flex-wrap gap-1">' + state.wishlist.map(q =>
+                    '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/10 text-[11px] text-white/80">' + esc(q) +
+                    '<button data-trk-wish-del="' + esc(q) + '" class="text-white/40 hover:text-rose-400">×</button></span>'
+                ).join('') + '</div></div>' +
+                '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-3">' +
+                '<div class="text-xs font-bold text-white/80 mb-2">' + esc(t.friends) + '</div>' +
+                '<form id="trk-friend-form" class="flex gap-1.5 mb-2">' +
+                '<input id="trk-friend-input" placeholder="username" class="flex-1 bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white">' +
+                '<button class="px-2.5 py-1.5 rounded-lg bg-[#ffd600] text-black text-xs font-bold">+</button></form>' +
+                '<div class="space-y-1">' + state.friends.map(f =>
+                    '<div class="flex items-center justify-between text-[11px] text-white/75">' +
+                    '<span>' + (f.status === 2 ? '🟢' : f.status === 1 ? '🟡' : '⚪') + ' ' + esc(f.username) + '</span>' +
+                    '<div class="flex gap-2"><button data-trk-browse="' + esc(f.username) + '" class="text-[#ffd600] hover:underline">' + esc(t.browse) + '</button>' +
+                    '<button data-trk-friend-del="' + esc(f.username) + '" class="text-white/40 hover:text-rose-400">×</button></div></div>'
+                ).join('') + '</div></div>' +
+                '</div></div>';
+        }
+
+        function renderSettings(t) {
+            const cfg = state.config || {};
+            return '<form id="trk-settings-form" class="max-w-lg space-y-3">' +
+                (state.error ? '<div class="rounded-lg bg-rose-500/15 border border-rose-500/40 px-3 py-2 text-xs text-rose-200">' + esc(state.error) + '</div>' : '') +
+                '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-3 space-y-2.5">' +
+                '<label class="block text-[11px] text-white/50">' + esc(t.engineUrl) +
+                '<input id="trk-cfg-url" type="text" value="' + esc(conn.url) + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-white"></label>' +
+                '<label class="block text-[11px] text-white/50">' + esc(t.apiToken) +
+                '<input id="trk-cfg-token" type="password" value="' + esc(conn.token) + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-white"></label>' +
+                '</div>' +
+                '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-3 space-y-2.5">' +
+                '<label class="block text-[11px] text-white/50">' + esc(t.slskUser) +
+                '<input id="trk-cfg-user" type="text" value="' + esc(cfg.username || '') + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-white"></label>' +
+                '<label class="block text-[11px] text-white/50">' + esc(t.slskPass) +
+                '<input id="trk-cfg-pass" type="password" placeholder="' + (cfg.hasPassword ? '••••••••' : '') + '" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-sm text-white"></label>' +
+                '<label class="block text-[11px] text-white/50">' + esc(t.sharedDirs) +
+                '<textarea id="trk-cfg-shares" rows="2" class="mt-1 w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-xs text-white">' + esc((cfg.sharedDirs || []).join('\n')) + '</textarea></label>' +
+                '<label class="flex items-center gap-2 text-xs text-white/75">' +
+                '<input id="trk-cfg-fallback" type="checkbox"' + (cfg.autoFallback !== false ? ' checked' : '') + '> ' + esc(t.autoFallback) + '</label>' +
+                '</div>' +
+                '<div class="flex flex-wrap gap-2">' +
+                '<button type="submit" class="px-4 py-2 rounded-lg bg-[#ffd600] text-black text-xs font-bold">' + esc(t.save) + '</button>' +
+                '<button type="button" id="trk-btn-connect" class="px-4 py-2 rounded-lg bg-emerald-500 text-black text-xs font-bold">' + esc(state.status === 'connected' ? t.disconnect : t.connect) + '</button>' +
+                '<button type="button" id="trk-btn-rescan" class="px-3 py-2 rounded-lg bg-white/10 text-white text-xs">' + esc(t.rescan) + '</button>' +
+                '</div></form>';
+        }
+
+        function render() {
+            if (!container) return;
+            const t = lang();
+            let body = '';
+            if (state.subTab === 'search') body = renderSearch(t);
+            else if (state.subTab === 'transfers') body = renderTransfers(t);
+            else if (state.subTab === 'library') body = renderLibrary(t);
+            else if (state.subTab === 'browse') body = renderBrowse(t);
+            else if (state.subTab === 'community') body = renderCommunity(t);
+            else body = renderSettings(t);
+
+            container.innerHTML = '<div class="max-w-5xl mx-auto pb-8">' + renderSubNav(t) + body + '</div>';
+            bindEvents();
+        }
+
+        function bindEvents() {
+            container.querySelectorAll('[data-trk-tab]').forEach(btn => {
+                btn.onclick = () => {
+                    state.subTab = btn.dataset.trkTab;
+                    if (state.subTab === 'community' && state.status === 'connected') loadCommunity();
+                    render();
+                };
+            });
+
+            const sf = container.querySelector('#trk-search-form');
+            if (sf) sf.onsubmit = async ev => {
+                ev.preventDefault();
+                const q = container.querySelector('#trk-q').value.trim();
+                if (!q) return;
+                state.searchQuery = q;
+                state.searchGroups = [];
+                state.totalRaw = 0;
+                try {
+                    const res = await api('/api/search', { method: 'POST', body: { query: q } });
+                    state.searchToken = res.token;
+                    render();
+                    setTimeout(loadSearchResults, 1200);
+                } catch (e) { notify(e.message); }
+            };
+
+            container.querySelectorAll('[data-trk-fmt]').forEach(btn => {
+                btn.onclick = () => {
+                    const f = btn.dataset.trkFmt;
+                    if (f === '320') { state.filters.format = 'all'; state.filters.minBitrate = state.filters.minBitrate >= 320 ? 0 : 320; }
+                    else { state.filters.format = f; state.filters.minBitrate = 0; }
+                    loadSearchResults();
+                    render();
+                };
+            });
+
+            container.querySelectorAll('[data-trk-slot]').forEach(btn => {
+                btn.onclick = () => {
+                    state.filters.freeSlotOnly = !state.filters.freeSlotOnly;
+                    loadSearchResults();
+                    render();
+                };
+            });
+
+            container.querySelectorAll('[data-trk-expand]').forEach(btn => {
+                btn.onclick = () => {
+                    const k = btn.dataset.trkExpand;
+                    if (state.expandedGroups.has(k)) state.expandedGroups.delete(k);
+                    else state.expandedGroups.add(k);
+                    render();
+                };
+            });
+
+            container.querySelectorAll('[data-trk-grab]').forEach(btn => {
+                btn.onclick = () => {
+                    const g = state.searchGroups.find(x => x.key === btn.dataset.trkGrab);
+                    if (g) grabTrack(g.best, g.peers, false);
+                };
+            });
+            container.querySelectorAll('[data-trk-play-grab]').forEach(btn => {
+                btn.onclick = () => {
+                    const g = state.searchGroups.find(x => x.key === btn.dataset.trkPlayGrab);
+                    if (g) grabTrack(g.best, g.peers, true);
+                };
+            });
+            container.querySelectorAll('[data-trk-grab-peer]').forEach(btn => {
+                btn.onclick = () => {
+                    const [key, user] = btn.dataset.trkGrabPeer.split('|');
+                    const g = state.searchGroups.find(x => x.key === key);
+                    const p = g && g.peers.find(x => x.username === user);
+                    if (p) grabTrack(p, g.peers, false);
+                };
+            });
+            container.querySelectorAll('[data-trk-browse]').forEach(btn => {
+                btn.onclick = () => openBrowse(btn.dataset.trkBrowse);
+            });
+            container.querySelectorAll('[data-trk-stream]').forEach(btn => {
+                btn.onclick = () => {
+                    const d = state.downloads.find(x => x.id === btn.dataset.trkStream);
+                    if (d) playItem(d);
+                };
+            });
+            container.querySelectorAll('[data-trk-cancel]').forEach(btn => {
+                btn.onclick = async () => {
+                    await api('/api/downloads/' + btn.dataset.trkCancel, { method: 'DELETE' }).catch(() => {});
+                };
+            });
+            container.querySelectorAll('[data-trk-lib-play]').forEach(btn => {
+                btn.onclick = () => {
+                    const item = state.library.find(x => x.id === btn.dataset.trkLibPlay);
+                    if (item) playItem(item);
+                };
+            });
+            container.querySelectorAll('[data-trk-lib-del]').forEach(btn => {
+                btn.onclick = async () => {
+                    await api('/api/library/' + btn.dataset.trkLibDel, { method: 'DELETE' }).catch(e => notify(e.message));
+                    loadAll();
+                };
+            });
+            container.querySelectorAll('[data-trk-grab-file]').forEach(btn => {
+                btn.onclick = () => {
+                    const [di, fi] = btn.dataset.trkGrabFile.split(':').map(Number);
+                    const dir = state.browse && state.browse.dirs[di];
+                    const f = dir && dir.files[fi];
+                    if (f) grabTrack({ username: state.browse.username, filename: dir.name + '\\' + f.filename, size: f.size });
+                };
+            });
+            container.querySelectorAll('[data-trk-grab-dir]').forEach(btn => {
+                btn.onclick = () => {
+                    const dir = state.browse && state.browse.dirs[Number(btn.dataset.trkGrabDir)];
+                    if (!dir) return;
+                    (dir.files || []).forEach(f => grabTrack({ username: state.browse.username, filename: dir.name + '\\' + f.filename, size: f.size }));
+                };
+            });
+
+            // Community forms
+            const rj = container.querySelector('#trk-room-join');
+            if (rj) rj.onsubmit = async ev => {
+                ev.preventDefault();
+                const room = container.querySelector('#trk-room-name').value.trim();
+                if (!room) return;
+                await api('/api/rooms/' + encodeURIComponent(room) + '/join', { method: 'POST' }).catch(e => notify(e.message));
+                state.activeRoom = room;
+                setTimeout(loadCommunity, 500);
+            };
+            container.querySelectorAll('[data-trk-room]').forEach(btn => {
+                btn.onclick = () => { state.activeRoom = btn.dataset.trkRoom; render(); };
+            });
+            const rs = container.querySelector('#trk-room-say');
+            if (rs) rs.onsubmit = async ev => {
+                ev.preventDefault();
+                const msg = container.querySelector('#trk-room-msg').value.trim();
+                if (!msg || !state.activeRoom) return;
+                await api('/api/rooms/' + encodeURIComponent(state.activeRoom) + '/messages', { method: 'POST', body: { message: msg } }).catch(e => notify(e.message));
+                container.querySelector('#trk-room-msg').value = '';
+            };
+            const wf = container.querySelector('#trk-wish-form');
+            if (wf) wf.onsubmit = async ev => {
+                ev.preventDefault();
+                const q = container.querySelector('#trk-wish-input').value.trim();
+                if (!q) return;
+                const res = await api('/api/wishlist', { method: 'POST', body: { query: q } }).catch(e => notify(e.message));
+                if (res && res.wishlist) { state.wishlist = res.wishlist; render(); }
+            };
+            container.querySelectorAll('[data-trk-wish-add]').forEach(btn => {
+                btn.onclick = async () => {
+                    const res = await api('/api/wishlist', { method: 'POST', body: { query: btn.dataset.trkWishAdd } }).catch(e => notify(e.message));
+                    if (res && res.wishlist) { state.wishlist = res.wishlist; notify('+ Wishlist'); }
+                };
+            });
+            container.querySelectorAll('[data-trk-wish-del]').forEach(btn => {
+                btn.onclick = async () => {
+                    const res = await api('/api/wishlist', { method: 'DELETE', body: { query: btn.dataset.trkWishDel } }).catch(e => notify(e.message));
+                    if (res && res.wishlist) { state.wishlist = res.wishlist; render(); }
+                };
+            });
+            const ff = container.querySelector('#trk-friend-form');
+            if (ff) ff.onsubmit = async ev => {
+                ev.preventDefault();
+                const u = container.querySelector('#trk-friend-input').value.trim();
+                if (!u) return;
+                await api('/api/friends', { method: 'POST', body: { username: u } }).catch(e => notify(e.message));
+                loadCommunity();
+            };
+            container.querySelectorAll('[data-trk-friend-del]').forEach(btn => {
+                btn.onclick = async () => {
+                    await api('/api/friends/' + encodeURIComponent(btn.dataset.trkFriendDel), { method: 'DELETE' }).catch(() => {});
+                    loadCommunity();
+                };
+            });
+
+            // Settings form
+            const cfgForm = container.querySelector('#trk-settings-form');
+            if (cfgForm) cfgForm.onsubmit = async ev => {
+                ev.preventDefault();
+                conn.url = container.querySelector('#trk-cfg-url').value.trim();
+                conn.token = container.querySelector('#trk-cfg-token').value.trim();
+                saveConn();
+                const patch = {
+                    username: container.querySelector('#trk-cfg-user').value.trim(),
+                    sharedDirs: container.querySelector('#trk-cfg-shares').value.split('\n').map(s => s.trim()).filter(Boolean),
+                    autoFallback: container.querySelector('#trk-cfg-fallback').checked,
+                };
+                const pass = container.querySelector('#trk-cfg-pass').value;
+                if (pass) patch.password = pass;
+                try {
+                    state.config = await api('/api/config', { method: 'PUT', body: patch });
+                    notify('Saved');
+                    loadAll();
+                } catch (e) {
+                    state.error = e.message;
+                    render();
+                }
+            };
+            const btnConn = container.querySelector('#trk-btn-connect');
+            if (btnConn) btnConn.onclick = async () => {
+                try {
+                    if (state.status === 'connected') await api('/api/disconnect', { method: 'POST' });
+                    else await api('/api/connect', { method: 'POST' });
+                    loadAll();
+                } catch (e) {
+                    state.error = e.message;
+                    render();
+                }
+            };
+            const btnRescan = container.querySelector('#trk-btn-rescan');
+            if (btnRescan) btnRescan.onclick = async () => {
+                try {
+                    const st = await api('/api/shares/rescan', { method: 'POST' });
+                    notify(st.files + ' files / ' + st.folders + ' folders');
+                } catch (e) { notify(e.message); }
+            };
+        }
+
+        function mount(el) {
+            container = el;
+            render();
+            loadAll();
+        }
+
+        return { mount, render, loadAll };
+    }
+
+    const Tracks = {
+        esc,
+        normalizeBaseUrl,
+        streamUrlWithToken,
+        wsUrlFromBase,
+        fmtSize,
+        fmtSpeed,
+        fmtDur,
+        formatBadge,
+        tr,
+        createUI,
+    };
+
+    root.Tracks = Tracks;
+    if (typeof module !== 'undefined' && module.exports) module.exports = Tracks;
+})(typeof window !== 'undefined' ? window : globalThis);
