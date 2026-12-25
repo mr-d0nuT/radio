@@ -236,6 +236,13 @@
            el segon toc per esborrar. Sense backdrop-filter: a les llistes
            n'hi ha centenars i el mòbil s'hi ofegaria.
            ============================================================ */
+        /* Cançons d'una llista de la Biblioteca: mantenint-les premudes es mouen */
+        [data-trk-mou] { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+        [data-trk-mou].agafada {
+            position: relative; z-index: 5; cursor: grabbing;
+            background-color: #2a2440; border-color: rgba(255, 214, 0, .7);
+            box-shadow: 0 14px 34px rgba(0, 0, 0, .55), 0 0 20px rgba(255, 214, 0, .3);
+        }
         /* Amb :where les utilitats (hidden, absolute, w-…) sempre guanyen */
         :where(.btn-led) {
             position: relative; flex-shrink: 0;
@@ -3305,6 +3312,7 @@
             mode = m;
             localStorage.setItem('radioMode', m);
             paintMode();
+            pintaVelocitat();
             if (m === 'tracks') return;
             closeEpisodes(true);
             renderFavorites();   // cada mode té les seves preferides
@@ -6838,10 +6846,12 @@
         let enSilenci = false, buffSil = null, darrerTickSil = 0, estalviComptat = 0, estalviDesat = 0;
 
         const fmtVel = v => v.toLocaleString(currentLang) + '×';
+        // Les cançons de Spoty també porten `episodi` (per la barra), però van sempre a 1
+        const esPodcast = () => !!(currentStation && currentStation.episodi) && !esCanco(currentStation);
 
         function aplicaVelocitat() {
             if (!audio) return;
-            const v = currentStation && currentStation.episodi ? velPod : 1;
+            const v = esPodcast() ? velPod : 1;
             try {
                 audio.defaultPlaybackRate = v;
                 if (!enSilenci) audio.playbackRate = v;
@@ -6867,7 +6877,7 @@
         function surtSilenci() {
             if (!enSilenci) return;
             enSilenci = false;
-            try { audio.playbackRate = currentStation && currentStation.episodi ? velPod : 1; } catch (e) {}
+            try { audio.playbackRate = esPodcast() ? velPod : 1; } catch (e) {}
         }
 
         function tickSilencis() {
@@ -6875,7 +6885,7 @@
             const salt = ara - darrerTickSil;
             darrerTickSil = ara;
             const pot = silencisOn && audioCors && analyser && !desti && audio && !audio.paused
-                && currentStation && currentStation.episodi;
+                && esPodcast();
             // Si el navegador ens ha adormit els rellotges, no sabem què ha
             // sonat mentrestant: millor tornar a la velocitat normal.
             if (!pot || salt > 400) { surtSilenci(); return; }
@@ -6897,7 +6907,7 @@
         function pintaVelocitat() {
             const b = byId('btn-velocitat');
             if (!b) return;
-            const ep = !!(currentStation && currentStation.episodi) && !desti;
+            const ep = mode === 'podcasts' && esPodcast() && !desti;
             b.classList.toggle('hidden', !ep);
             b.textContent = fmtVel(velPod);
             b.title = t().velocitat;

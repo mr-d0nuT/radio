@@ -63,7 +63,7 @@ test('hay un botón de velocidad con su panel', () => {
 test('la velocidad se aplica al episodio, y las emisoras van siempre a 1', () => {
   const a = cos('aplicaVelocitat');
   assert.match(a, /playbackRate/);
-  assert.match(a, /episodi \? velPod : 1/);
+  assert.match(a, /esPodcast\(\) \? velPod : 1/);
   const i = html.indexOf("el.addEventListener('playing'");
   assert.ok(html.slice(i, i + 1200).includes('aplicaVelocitat()'));
 });
@@ -155,4 +155,32 @@ test('móvil en vertical: los botones secundarios viven bajo las banderas y el t
   const utilsBlock = html.slice(hu, html.indexOf('</div>', hu));
   for (const id of ['btn-pantalla', 'btn-altaveus', 'btn-velocitat', 'btn-dormir', 'btn-copy-link'])
     assert.ok(utilsBlock.includes(`id="${id}"`), `${id} tiene que estar en #header-utils`);
+});
+
+// Les cançons de Spoty també porten `episodi` (per la barra), però no són podcasts.
+test('la velocitat i els silencis només són dels podcasts, i el botó només surt al seu apartat', () => {
+  const troba = n => new RegExp(`function ${n}\\([^)]*\\) \\{[\\s\\S]*?\\n        \\}`).exec(html)[0];
+  const EPISODI = { stationuuid: 'pod-1', episodi: true }, CANCO = { stationuuid: 'trk-1', episodi: true }, EMISSORA = { stationuuid: 'u1' };
+  const prova = (currentStation, mode) => {
+    const classes = new Set(), boto = { classList: { toggle: (c, v) => (v ? classes.add(c) : classes.delete(c)) } };
+    const audio = {};
+    new Function('currentStation', 'mode', 'audio', 'boto', `
+      const desti = null, velPod = 1.5, silencisOn = false, enSilenci = false, t = () => ({}), fmtVel = v => v + '×';
+      const byId = id => id === 'btn-velocitat' ? boto : { classList: { contains: () => true } };
+      const tancaVelocitat = () => {}, pintaOpcionsVelocitat = () => {};
+      ${/const esCanco = .*/.exec(html)[0]}
+      ${/const esPodcast = .*/.exec(html)?.[0] || ''}
+      ${troba('pintaVelocitat')}
+      ${troba('aplicaVelocitat')}
+      aplicaVelocitat();`)(currentStation, mode, audio, boto);
+    return [audio.playbackRate, !classes.has('hidden')];
+  };
+  assert.deepEqual(prova(EPISODI, 'podcasts'), [1.5, true]);
+  assert.deepEqual(prova(EPISODI, 'tracks'), [1.5, false], 'el podcast segueix a la seva velocitat');
+  assert.deepEqual(prova(EPISODI, 'radio'), [1.5, false]);
+  assert.deepEqual(prova(CANCO, 'tracks'), [1, false]);
+  assert.deepEqual(prova(CANCO, 'podcasts'), [1, false]);
+  assert.deepEqual(prova(EMISSORA, 'radio'), [1, false]);
+  assert.match(troba('setMode'), /pintaVelocitat\(\)/, 'en canviar d\'apartat es repinta');
+  assert.match(troba('tickSilencis'), /esPodcast\(\)/);
 });

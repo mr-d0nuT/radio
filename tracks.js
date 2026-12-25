@@ -1741,6 +1741,127 @@
             render();
         }
 
+        /** Posa la cançó `id` just abans de `abansDe` (o al final, si és null) dins la llista. */
+        function mouCanco(plId, id, abansDe) {
+            const pl = state.playlists.find(x => x.id === plId);
+            const mogudes = pl ? pl.tracks.filter(x => x.dlId === id) : [];
+            if (!mogudes.length || id === abansDe) return;
+            const q = state.queue, deLaCua = q.active && state.playlist === pl;
+            const cua = deLaCua ? q.order.map(i => pl.tracks[i]) : [], ara = cua[q.cursor];
+            const resta = pl.tracks.filter(x => x.dlId !== id);
+            const on = abansDe == null ? resta.length : resta.findIndex(x => x.dlId === abansDe);
+            if (on < 0) return;
+            pl.tracks = [...resta.slice(0, on), ...mogudes, ...resta.slice(on)];
+            if (deLaCua) {
+                // La cua apunta per posició. En ordre, segueix el nou; en aleatori, el que ja tenia
+                q.order = cua.map(x => pl.tracks.indexOf(x));
+                if (!q.shuffle) q.order.sort((x, y) => x - y);
+                q.cursor = q.order.indexOf(pl.tracks.indexOf(ara));
+            }
+            savePlaylistLocal();
+            render();
+        }
+
+        // ---------- Mantenir premuda una cançó i arrossegar-la ----------
+        const PREMUDA = 400;      // ms quiet abans d'agafar-la
+        const TREMOLOR = 10;      // px que es pot moure el dit sense que compti
+        const VORA = 70;          // px de dalt i de baix on la llista corre sola
+        let mou = null;           // { fila, files, ... } mentre s'arrossega
+        let pintaDespres = false; // s'ha demanat un repintat mentre s'arrossegava
+
+        function escoltaArrossega(el) {
+            if (!el.addEventListener || el.__mou) return;
+            el.__mou = true;
+            let espera = null, x0 = 0, y0 = 0, y = 0, acabada = false, bucle = 0;
+
+            const deixaEsperar = () => { clearTimeout(espera); espera = null; };
+
+            function comenca(fila) {
+                espera = null;
+                if (!fila.isConnected) return;
+                const files = [...fila.parentNode.children].filter(f => f.dataset.trkMou);
+                const caixes = files.map(f => f.getBoundingClientRect());
+                const i = files.indexOf(fila);
+                mou = {
+                    fila, files, i, fins: i, y0: y, sc0: el.scrollTop, caixes,
+                    pas: files.length > 1 ? Math.abs(caixes[1].top - caixes[0].top) : 0,
+                    plId: fila.parentNode.dataset.trkMouPl,
+                };
+                fila.classList.add('agafada');
+                files.forEach(f => { if (f !== fila) f.style.transition = 'transform .16s ease'; });
+                try { if (navigator.vibrate) navigator.vibrate(18); } catch {}
+                bucle = requestAnimationFrame(corre);
+            }
+
+            function situa() {
+                const { fila, files, i, caixes, pas } = mou;
+                const baixa = y - mou.y0 + (el.scrollTop - mou.sc0);
+                fila.style.transform = 'translateY(' + baixa + 'px) scale(1.02)';
+                const centre = caixes[i].top + caixes[i].height / 2 + baixa;
+                mou.fins = files.filter((f, k) => k !== i && caixes[k].top + caixes[k].height / 2 < centre).length;
+                files.forEach((f, k) => {
+                    if (k === i) return;
+                    const d = k > i && k <= mou.fins ? -pas : k < i && k >= mou.fins ? pas : 0;
+                    f.style.transform = d ? 'translateY(' + d + 'px)' : '';
+                });
+            }
+
+            /** Prop de la vora, la llista corre perquè s'hi pugui arribar. */
+            function corre() {
+                if (!mou) return;
+                const c = el.getBoundingClientRect();
+                const v = y < c.top + VORA ? y - c.top - VORA : y > c.bottom - VORA ? y - c.bottom + VORA : 0;
+                if (v) el.scrollTop += Math.max(-14, Math.min(14, v / 5));
+                situa();
+                bucle = requestAnimationFrame(corre);
+            }
+
+            function deixaAnar(val) {
+                deixaEsperar();
+                if (!mou) return;
+                cancelAnimationFrame(bucle);
+                if (val) situa();
+                const { fila, files, i, fins, plId } = mou;
+                mou = null;
+                files.forEach(f => { f.style.transition = f.style.transform = ''; });
+                fila.classList.remove('agafada');
+                // El clic que ve en deixar-la anar no l'ha de fer sonar
+                acabada = true;
+                setTimeout(() => { acabada = false; }, 60);
+                const altres = files.filter(f => f !== fila);
+                if (val && fins !== i) mouCanco(plId, fila.dataset.trkMou, altres[fins] ? altres[fins].dataset.trkMou : null);
+                if (pintaDespres) { pintaDespres = false; render(); }
+            }
+
+            function prem(ev, px, py) {
+                deixaAnar(false);
+                const fila = ev.target.closest && ev.target.closest('[data-trk-mou]');
+                if (!fila || ev.target.closest('button')) return;
+                x0 = px; y0 = y = py;
+                espera = setTimeout(() => comenca(fila), PREMUDA);
+            }
+            function segueix(ev, px, py) {
+                y = py;
+                if (mou) { if (ev.cancelable) ev.preventDefault(); return; }
+                if (espera && Math.hypot(px - x0, py - y0) > TREMOLOR) deixaEsperar();
+            }
+
+            el.addEventListener('touchstart', ev => {
+                if (ev.touches.length > 1) return deixaAnar(false);
+                prem(ev, ev.touches[0].clientX, ev.touches[0].clientY);
+            }, { passive: true });
+            // No passiu: si no, el navegador faria córrer la pàgina en comptes de moure-la
+            el.addEventListener('touchmove', ev => segueix(ev, ev.touches[0].clientX, ev.touches[0].clientY), { passive: false });
+            el.addEventListener('touchend', ev => { if (mou && ev.cancelable) ev.preventDefault(); deixaAnar(true); });
+            el.addEventListener('touchcancel', () => deixaAnar(false));
+            el.addEventListener('pointerdown', ev => { if (ev.pointerType === 'mouse' && ev.button === 0) prem(ev, ev.clientX, ev.clientY); });
+            window.addEventListener('pointermove', ev => { if (ev.pointerType === 'mouse') segueix(ev, ev.clientX, ev.clientY); });
+            window.addEventListener('pointerup', ev => { if (ev.pointerType === 'mouse') deixaAnar(true); });
+            // El menú de premuda llarga del mòbil
+            el.addEventListener('contextmenu', ev => { if (mou || (espera && ev.target.closest('[data-trk-mou]'))) ev.preventDefault(); });
+            el.addEventListener('click', ev => { if (acabada) { ev.stopPropagation(); ev.preventDefault(); } }, true);
+        }
+
         /** Tota la llista: atura el que baixa i el que encara havia de baixar. */
         function cancelaLlista(pl) {
             if (state.bulkPlId === pl.id) { state.bulkDownloading = false; state.bulkPlId = null; }
@@ -2303,20 +2424,20 @@
                 const stateLabel = t[d.state] || d.state;
                 // Sense botons: tocant-la sona, o si ha fallat, es torna a provar
                 const toc = d.state === 'downloading' ? 'data-trk-stream' : d.state === 'failed' ? 'data-trk-retry' : '';
-                html += '<div data-fila="' + esc(d.id) + '"' + (toc ? ' ' + toc + '="' + esc(d.id) + '"' : '') + ' class="' + (toc ? 'cursor-pointer ' : '') + 'rounded-xl bg-white/[0.04] border border-white/10 p-3">' +
-                    '<div class="flex items-center gap-2.5"><div class="min-w-0 flex-1">' +
-                    '<div class="text-sm font-semibold text-white truncate">' + esc(d.title || d.filename) + '</div>' +
-                    '<div data-dl-meta="' + esc(d.id) + '" data-dl-meta-mode="full" class="text-[11px] text-white/45 mt-0.5">' + esc(d.username) + ' · ' + esc(stateLabel) +
+                html += '<div data-fila="' + esc(d.id) + '"' + (toc ? ' ' + toc + '="' + esc(d.id) + '"' : '') + ' class="' + (toc ? 'cursor-pointer ' : '') + 'rounded-lg bg-white/[0.04] border border-white/10 px-2.5 py-1 leading-tight">' +
+                    '<div class="flex items-center gap-2"><div class="min-w-0 flex-1">' +
+                    '<div class="text-xs font-semibold text-white truncate">' + esc(d.title || d.filename) + '</div>' +
+                    '<div data-dl-meta="' + esc(d.id) + '" data-dl-meta-mode="full" class="text-[10.5px] text-white/45">' + esc(d.username) + ' · ' + esc(stateLabel) +
                     (d.queuePlace ? ' #' + d.queuePlace : '') +
                     ' · ' + esc(fmtSize(d.downloaded)) + (d.size ? ' / ' + esc(fmtSize(d.size)) : '') +
                     (d.speed ? ' · ' + esc(fmtSpeed(d.speed)) : '') +
                     (d.reason ? ' · ' + esc(d.reason) : '') +
                     '</div>' +
-                    (d.state === 'failed' ? '<div class="text-[11px] text-[#ffd600] mt-0.5">' + esc(t.tapRetry) + '</div>' : '') +
+                    (d.state === 'failed' ? '<div class="text-[10.5px] text-[#ffd600]">' + esc(t.tapRetry) + '</div>' : '') +
                     '</div>' + (d.state === 'failed' || d.state === 'cancelled'
-                        ? boto({ led: 'vermell', text: t.treu, dades: { 'trk-dl-treu': d.id }, classe: 'led-m' })
-                        : boto({ led: 'ambre', text: t.cancel, dades: { 'trk-cancel': d.id }, classe: 'led-m' })) + '</div>' +
-                    '<div class="mt-2 h-1.5 rounded-full bg-white/10 overflow-hidden">' +
+                        ? boto({ led: 'vermell', text: t.treu, dades: { 'trk-dl-treu': d.id }, classe: 'led-xs' })
+                        : boto({ led: 'ambre', text: t.cancel, dades: { 'trk-cancel': d.id }, classe: 'led-xs' })) + '</div>' +
+                    '<div class="mt-1 h-[3px] rounded-full bg-white/10 overflow-hidden">' +
                     '<div data-dl-bar="' + esc(d.id) + '" class="h-full rounded-full bg-[#ffd600] transition-all duration-200" style="width:' + pct + '%"></div>' +
                     '</div></div>';
             }
@@ -2359,19 +2480,19 @@
                     (state.libFilter ? '<button type="button" id="trk-lib-clear" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 btn-led led-xs">×</button>' : '') +
                     '</div>';
             }
-            const row = item => {
+            const row = (item, mobil) => {
                 const isPlayingRow = state.playingId === item.id;
-                return '<div data-fila="' + esc(item.id) + '" class="rounded-xl border px-3 py-2.5 flex items-center gap-2.5 transition-colors ' +
+                return '<div data-fila="' + esc(item.id) + '"' + (mobil === true ? ' data-trk-mou="' + esc(item.id) + '"' : '') + ' class="rounded-lg border px-2.5 py-1 leading-tight flex items-center gap-2 transition-colors ' +
                     (isPlayingRow ? 'bg-[#ffd600]/10 border-[#ffd600]/50' : 'bg-white/[0.04] border-white/10 hover:border-white/25') + '">' +
                     '<div data-trk-lib-play="' + esc(item.id) + '" class="min-w-0 flex-1 cursor-pointer">' +
-                    '<div class="text-sm font-semibold text-white truncate flex items-center gap-1.5">' +
+                    '<div class="text-[13px] font-semibold text-white truncate flex items-center gap-1.5">' +
                     (isPlayingRow ? '<span class="text-[#ffd600] text-xs shrink-0">♪</span>' : '') +
                     '<span class="truncate">' + esc(item.title || item.filename) + '</span></div>' +
-                    '<div class="text-[11px] text-white/50 truncate mt-0.5">' + esc(item.album || item.username || '') + ' · ' + esc(fmtSize(item.size)) + (item.bitrate ? ' · ' + item.bitrate + 'k' : '') + '</div>' +
+                    '<div class="text-[10.5px] text-white/50 truncate">' + esc(item.album || item.username || '') + ' · ' + esc(fmtSize(item.size)) + (item.bitrate ? ' · ' + item.bitrate + 'k' : '') + '</div>' +
                     '</div>' +
                     '<div class="flex items-center gap-1.5 shrink-0">' +
-                    botoPlay(item.id, { 'trk-lib-play': item.id }, t) +
-                    confirma('can:' + item.id, { 'trk-lib-del': item.id }, { titol: t.del, segur: t.sure }) +
+                    botoPlay(item.id, { 'trk-lib-play': item.id }, t, { classe: 'led-m' }) +
+                    confirma('can:' + item.id, { 'trk-lib-del': item.id }, { titol: t.del, segur: t.sure, classe: 'led-m' }) +
                     '</div></div>';
             };
 
@@ -2402,12 +2523,12 @@
                         esc(!items.length ? t.sureList : items.length === 1 ? t.libAskOne : t.libAsk.replace('{n}', items.length)) +
                         (shared ? ' ' + esc(t.libShared.replace('{n}', shared)) : '') + '</div>';
                 }
-                if (open) html += '<div class="px-2.5 pb-2.5 pt-2 border-t border-white/10 flex flex-col gap-1.5">' + shown.map(row).join('') + '</div>';
+                if (open) html += '<div data-trk-mou-pl="' + esc(pl.id) + '" class="px-2 py-1.5 border-t border-white/10 flex flex-col gap-1">' + shown.map(x => row(x, true)).join('') + '</div>';
                 html += '</div>';
             }
             const looseShown = loose.filter(matches);
             if (groups.length && looseShown.length) html += '<div class="text-[11px] font-semibold text-white/50 px-1 pt-2">' + esc(t.libLoose) + '</div>';
-            return html + looseShown.map(row).join('') + '</div>';
+            return html + looseShown.map(x => row(x)).join('') + '</div>';
         }
 
         function renderBrowse(t) {
@@ -2585,7 +2706,7 @@
                     '</div></div>';
 
                 if (pl.expanded) {
-                    html += '<div class="px-2.5 pb-2.5 pt-1 border-t border-white/10 flex flex-col gap-1.5">';
+                    html += '<div class="px-2 py-1.5 border-t border-white/10 flex flex-col gap-1">';
                     pl.tracks.forEach((tr, i) => {
                         if (esDesada(tr)) return;
                         const isCurr = Boolean(isPlayingThis && q.order[q.cursor] === i);
@@ -2596,20 +2717,20 @@
                             : tr.status === 'searching' || (isCurr && tr._resolving) ? '<span class="text-[#ffd600]">' + esc(t.searching) + '</span>'
                             : tr.status === 'missing' ? '<span class="text-rose-300">' + esc(t.spMissing) + '</span>' : '';
                         // Sense botons: tocant la fila, sona
-                        html += '<div data-fila="' + i + '" data-trk-sp-play="' + esc(pl.id) + ':' + i + '" class="cursor-pointer rounded-lg px-3 py-2 text-xs transition-colors ' +
+                        html += '<div data-fila="' + i + '" data-trk-sp-play="' + esc(pl.id) + ':' + i + '" class="cursor-pointer rounded-lg px-2.5 py-1 text-xs leading-tight transition-colors ' +
                             (isCurr ? 'bg-[#ffd600]/15 border border-[#ffd600]/45' : 'bg-white/[0.03] border border-white/5 hover:border-white/15') + '">' +
-                            '<div class="flex items-center gap-2.5"><div class="min-w-0 flex-1">' +
+                            '<div class="flex items-center gap-2"><div class="min-w-0 flex-1">' +
                             '<div class="text-white font-medium truncate">' + esc(tr.title) + '</div>' +
-                            '<div class="text-[11px] text-white/45 truncate flex flex-wrap items-center gap-x-1.5">' +
-                            '<span>' + esc(tr.artist) + '</span>' +
+                            '<div class="text-[10.5px] text-white/45 flex items-center gap-x-1 [&>*]:shrink-0">' +
+                            '<span class="truncate !shrink min-w-0">' + esc(tr.artist) + '</span>' +
                             (tr.duration ? '<span>· ' + esc(fmtDur(tr.duration)) + '</span>' : '') +
-                            (tr.badge ? '<span class="px-1 rounded bg-white/10 text-[10px] font-bold text-white/75">' + esc(tr.badge) + '</span>' : '') +
+                            (tr.badge ? '<span class="px-1 rounded bg-white/10 text-[9.5px] font-bold text-white/75">' + esc(tr.badge) + '</span>' : '') +
                             nota + '</div></div>' +
-                            (isCurr || enMarxa(tr) ? boto({ led: 'ambre', text: t.cancel, dades: { 'trk-sp-cancel': pl.id + ':' + i }, classe: 'led-m' })
-                                : tr.status === 'cancelled' || tr.status === 'missing' ? boto({ led: 'vermell', text: t.treu, dades: { 'trk-sp-treu': pl.id + ':' + i }, classe: 'led-m' }) : '') +
+                            (isCurr || enMarxa(tr) ? boto({ led: 'ambre', text: t.cancel, dades: { 'trk-sp-cancel': pl.id + ':' + i }, classe: 'led-xs' })
+                                : tr.status === 'cancelled' || tr.status === 'missing' ? boto({ led: 'vermell', text: t.treu, dades: { 'trk-sp-treu': pl.id + ':' + i }, classe: 'led-xs' }) : '') +
                             '</div>' +
                             (showBar
-                                ? '<div class="mt-1.5 h-1 rounded-full bg-white/10 overflow-hidden"><div data-dl-bar="' + esc(tr.dlId) + '" class="h-full bg-sky-400 transition-all duration-200" style="width:' + Math.max(2, pct) + '%"></div></div>'
+                                ? '<div class="mt-1 h-[3px] rounded-full bg-white/10 overflow-hidden"><div data-dl-bar="' + esc(tr.dlId) + '" class="h-full bg-sky-400 transition-all duration-200" style="width:' + Math.max(2, pct) + '%"></div></div>'
                                 : '') +
                             '</div>';
                     });
@@ -2622,6 +2743,7 @@
 
         function render() {
             if (!container) return;
+            if (mou) { pintaDespres = true; return; }
             const t = lang();
             let body = '';
             if (state.subTab === 'search') body = renderSearch(t);
@@ -3137,11 +3259,12 @@
 
         function mount(el) {
             container = el;
+            escoltaArrossega(el);
             render();
             loadAll();
         }
 
-        return { mount, render, loadAll, onTrackEnded, onTrackError, onPlaybackState, queuePrev, queueNext, queueStop, queueSetShuffle, saltaCua, estatFitxer, text: k => lang()[k] };
+        return { mount, render, loadAll, onTrackEnded, onTrackError, onPlaybackState, queuePrev, queueNext, queueStop, queueSetShuffle, saltaCua, mouCanco, estatFitxer, text: k => lang()[k] };
     }
 
     const Tracks = {

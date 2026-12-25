@@ -497,3 +497,63 @@ test('se sap si el que sona va començar a mig baixar i si ja hi és tot', async
     await p.prem('data-trk-lib-play', 'c');
     assert.deepEqual(ui.estatFitxer(EN('c')), { sencera: true, viu: false });
 });
+
+// ---------- Moure cançons dins la llista ----------
+const titols = p => [...p._html.matchAll(/ data-trk-mou="([^"]*)"/g)].map(m => m[1]);
+const desades = () => JSON.parse(desat.get('radioTracksPlaylist'))[0].tracks.map(x => x.title);
+const TRES = [can('a', 'Banda Blava - Mar Endins'), can('b', 'Banda Blava - Nit Clara'), can('d', 'Banda Blava - Boira')];
+const LLISTA4 = () => [llista('pl1', 'Estiu al Port', ['Mar Endins', 'Sense Baixar', 'Nit Clara', 'Boira'].map(title => ({ title, artist: 'Banda Blava' })))];
+
+test('moure una cançó amunt o avall canvia l\'ordre, i es desa', async () => {
+    const { p, ui } = await obre({ cancons: TRES, llistes: LLISTA4() });
+    await p.prem('data-trk-lib-toggle', 'pl1');
+    assert.deepEqual(titols(p), ['a', 'b', 'd']);
+    ui.mouCanco('pl1', 'd', 'a');              // la darrera, al davant de tot
+    assert.deepEqual(titols(p), ['d', 'a', 'b']);
+    ui.mouCanco('pl1', 'd', null);             // i al final
+    assert.deepEqual(titols(p), ['a', 'b', 'd']);
+    ui.mouCanco('pl1', 'a', 'd');              // entre les altres dues
+    assert.deepEqual(titols(p), ['b', 'a', 'd']);
+    assert.deepEqual(desades(), ['Sense Baixar', 'Nit Clara', 'Mar Endins', 'Boira'], 'les que falten no es perden');
+});
+
+test('la llista sona en l\'ordre que s\'ha posat', async () => {
+    const { p, ui } = await obre({ cancons: TRES, llistes: LLISTA4().map(l => ({ ...l, tracks: l.tracks.filter(x => x.title !== 'Sense Baixar') })) });
+    ui.mouCanco('pl1', 'd', 'a');
+    await p.prem('data-trk-lib-order', 'pl1');
+    ui.onTrackEnded(EN('d')); await espera();
+    ui.onTrackEnded(EN('a')); await espera();
+    assert.deepEqual(engegades, ['trk-d', 'trk-a', 'trk-b']);
+});
+
+test('moure mentre sona no la talla, i la següent és la del nou ordre', async () => {
+    const { p, ui } = await obre({ cancons: TRES, llistes: LLISTA4().map(l => ({ ...l, tracks: l.tracks.filter(x => x.title !== 'Sense Baixar') })) });
+    await p.prem('data-trk-lib-order', 'pl1');
+    ui.mouCanco('pl1', 'd', 'b');              // a, d, b: sonant la a
+    assert.deepEqual([engegades, aturades], [['trk-a'], 0]);
+    ui.onTrackEnded(EN('a')); await espera();
+    assert.deepEqual(engegades, ['trk-a', 'trk-d']);
+    ui.mouCanco('pl1', 'd', null);             // la que sona, al final: després no n'hi ha cap
+    assert.equal(ui.onTrackEnded(EN('d')), false);
+    assert.deepEqual(engegades, ['trk-a', 'trk-d']);
+});
+
+test('amb l\'aleatori en marxa, moure no canvia el que ha de venir', async () => {
+    const { p, ui } = await obre({ cancons: TRES, llistes: LLISTA4().map(l => ({ ...l, tracks: l.tracks.filter(x => x.title !== 'Sense Baixar') })) });
+    const atzar = Math.random;
+    Math.random = () => 0;                     // a, b, d -> b, d, a
+    try { await p.prem('data-trk-lib-shuffle', 'pl1'); } finally { Math.random = atzar; }
+    ui.mouCanco('pl1', 'd', 'a');
+    ui.onTrackEnded(EN('b')); await espera();
+    ui.onTrackEnded(EN('d')); await espera();
+    assert.deepEqual(engegades, ['trk-b', 'trk-d', 'trk-a']);
+});
+
+test('una cançó repetida a la llista es mou sencera; i moure el que no hi és no fa res', async () => {
+    const { p, ui } = await obre({ cancons: TRES.slice(0, 2), llistes: [llista('pl1', 'Estiu', ['Mar Endins', 'Nit Clara', 'Mar Endins'].map(title => ({ title, artist: 'Banda Blava' })))] });
+    await p.prem('data-trk-lib-toggle', 'pl1');
+    ui.mouCanco('pl1', 'a', null);
+    assert.deepEqual(titols(p), ['b', 'a']);
+    ui.mouCanco('pl1', 'zzz', 'a'); ui.mouCanco('cap', 'a', 'b'); ui.mouCanco('pl1', 'a', 'a');
+    assert.deepEqual(titols(p), ['b', 'a']);
+});
