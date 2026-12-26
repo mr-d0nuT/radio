@@ -1094,3 +1094,40 @@ test('una solta sense portada es torna a mirar quan entra en una llista, que ja 
     await pausa(80);
     assert.deepEqual(JSON.parse(desat.get('radioTracksPortades')), { a: 'https://i.example/mar.jpg' });
 });
+
+// ---------- Reconèixer el que ja es té ----------
+
+test('una llista reconeix una cançó de la Biblioteca encara que el títol dugui afegits que no canvien la cançó', () => {
+    const lib = [can('r', 'Banda Blava - Mar Endins'), can('d', "Cor del Poble - Dont Stop"), can('g', 'Moby - Go'), can('k', 'Кино - Группа крови')];
+    const troba = (title, artist) => (Tracks.findLibraryMatch(lib, { title, artist }) || {}).id;
+    assert.equal(troba('Mar Endins - Remastered 2011', 'Banda Blava'), 'r');
+    assert.equal(troba('Mar Endins - 2011 Remaster', 'Banda Blava'), 'r');
+    assert.equal(troba('Mar Endins (feat. Algú Més)', 'Banda Blava, Algú Més'), 'r');
+    assert.equal(troba('Mar Endins - Original Mix', 'Banda Blava'), 'r');
+    assert.equal(troba('Don’t Stop', 'Cor del Poble'), 'd', "l'apòstrof no compta");
+    assert.equal(troba('Go', 'Moby'), 'g', 'títols de dues lletres');
+    assert.equal(troba('Группа крови', 'Кино'), 'k', 'altres alfabets');
+});
+
+test('però una altra versió, un altre artista o una altra cançó no són la mateixa', () => {
+    const lib = [can('r', 'Banda Blava - Mar Endins'), can('g', 'Moby - Go')];
+    const troba = (title, artist) => Tracks.findLibraryMatch(lib, { title, artist });
+    assert.equal(troba('Mar Endins - Extended Remix', 'Banda Blava'), null);
+    assert.equal(troba('Mar Endins', 'Cor del Poble'), null);
+    assert.equal(troba('Mar', 'Go'), null);
+    assert.equal(troba('Go', 'Mobyland'), null);
+    assert.equal(troba('Remastered 2011', 'Banda Blava'), null, 'un títol fet només d\'afegits no val per a tot');
+});
+
+test('la versió exacta passa davant de la que només s\'hi assembla', () => {
+    const lib = [can('a', 'Banda Blava - Mar Endins'), can('b', 'Banda Blava - Mar Endins (Remastered 2011)')];
+    assert.equal(Tracks.findLibraryMatch(lib, { title: 'Mar Endins - Remastered 2011', artist: 'Banda Blava' }).id, 'b');
+});
+
+test('el filtre de la Biblioteca troba les paraules en qualsevol ordre, sense accents ni signes', () => {
+    const x = { title: '17. Desigual Vol 9 - Different', album: 'CD12', filename: 'Música\\CD12\\17. Desigual Vol 9 - Different.mp3' };
+    for (const q of ['different', 'desigual different', 'Different Desigual', 'musica cd12', 'vol.9', 'differ', ' ', '']) assert.ok(Tracks.teParaules(x, q), q);
+    for (const q of ['different altra', 'xyz']) assert.ok(!Tracks.teParaules(x, q), q);
+    assert.ok(Tracks.teParaules({ title: "Don't Stop" }, 'dont stop'));
+    assert.ok(Tracks.teParaules({ title: 'Dont Stop' }, 'don’t'));
+});

@@ -111,6 +111,36 @@
     }
 
     /**
+     * Quantes barres i de quin gruix. En una pantalla ampla no se'n posen més
+     * de MAX_BARRES: es fan més gruixudes, sempre de píxels sencers perquè
+     * totes siguin iguals, fins a omplir l'amplada.
+     */
+    const MAX_BARRES = 160;
+    function midaBarres(ample, petit) {
+        const pasMin = petit ? 4 : 5;
+        const pas = Math.max(pasMin, Math.ceil((ample + 1) / MAX_BARRES));
+        const gap = pas >= 10 ? 2 : 1;
+        return { bw: pas - gap, gap, n: Math.max(12, Math.min(MAX_BARRES, Math.floor((ample + gap) / pas))) };
+    }
+
+    /**
+     * Un raig del ventall: d'on surt (x, comptada des del mig) i cap on va
+     * (dx, dy fan 1, o sigui que no s'aixafa). `t` va de 0 a 1, d'esquerra a dreta.
+     *
+     * Obert com un cercle, el ventall només pot fer dues vegades l'alçada de la
+     * franja. En lloc d'estirar-lo, els raigs surten repartits per tota la base i
+     * s'inclinen cap enfora: a la vora, l'últim arriba just al marge. Quan la
+     * franja és tan alta com ampla, tots surten del mateix punt, com sempre.
+     */
+    function raigVentall(t, mig, maxH, obertura, gir) {
+        const u = 2 * t - 1;
+        const inclina = 0.6 + 0.4 * Math.min(1, maxH / mig);
+        const base = Math.max(0, mig - maxH * Math.sin(inclina * Math.PI / 2));
+        const ang = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, u * inclina * obertura / 2 + gir));
+        return { x: u * base, dx: Math.sin(ang), dy: -Math.cos(ang) };
+    }
+
+    /**
      * L'analitzador de barres. 'classic': el color depèn de l'alçada (el vermell
      * només surt quan la barra arriba a dalt). 'foc': el degradat va lligat al
      * cim de cada barra, que sempre és el més calent.
@@ -120,11 +150,10 @@
         const dt = pas(d);
         const pad = petit ? 6 : 18;
         const ample = Math.max(40, w - pad * 2);
-        const bw = petit ? 3 : 4, gap = 1;
-        const n = Math.max(12, Math.min(160, Math.floor((ample + gap) / (bw + gap))));
-        const x0 = pad + (ample - (n * (bw + gap) - gap)) / 2;
+        const { bw, gap, n } = midaBarres(ample, petit);
+        const x0 = Math.round(pad + (ample - (n * (bw + gap) - gap)) / 2);
         const base = h - 2, maxH = Math.max(8, h - 4);
-        const segH = 2, segGap = 1;
+        const segH = Math.max(2, Math.min(4, Math.round(bw * 0.4))), segGap = 1;
 
         let pics = d.estat.pics;
         if (!pics || pics.length !== n) {
@@ -331,7 +360,7 @@
         try { f(ctx, d); } finally { ctx.restore(); }
     }
 
-    const Visuals = { ESTILS, colorAlcada, mouPic, onaDeLEspectre, guanyOna, dibuixa };
+    const Visuals = { ESTILS, colorAlcada, mouPic, onaDeLEspectre, guanyOna, raigVentall, dibuixa };
 
     root.Visuals = Visuals;
     if (typeof module === 'object' && module.exports) module.exports = Visuals;

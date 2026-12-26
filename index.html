@@ -3226,7 +3226,15 @@
                     const from = Math.floor(Math.pow(i / n, 1.7) * usable);
                     const to = Math.max(from + 1, Math.floor(Math.pow((i + 1) / n, 1.7) * usable));
                     let v = 0;
-                    for (let k = from; k < to; k++) v = Math.max(v, freqData[k]);
+                    const de = Math.pow(i / n, 1.7) * usable, fins = Math.pow((i + 1) / n, 1.7) * usable;
+                    if (fins - de < 1) {
+                        // Als greus hi ha més barres que dades: si totes agafen la
+                        // mateixa, surt un tros pla. Es passa d'una dada a l'altra.
+                        const c = Math.max(0, (de + fins) / 2 - 0.5), k = Math.floor(c);
+                        v = freqData[k] + (freqData[k + 1] - freqData[k]) * (c - k);
+                    } else {
+                        for (let k = from; k < to; k++) v = Math.max(v, freqData[k]);
+                    }
 
                     // Mesurar cada banda contra una escala fixa no funciona: la
                     // ràdio va tan comprimida que gairebé tot cau a la meitat
@@ -3323,7 +3331,7 @@
                 } else if (VIZ_STYLES[vizStyle] === 'matriu') {
                     // Un plafó de leds de debò: es veuen els punts apagats, com
                     // a les pantalles de les cabines de ràdio.
-                    const cols = Math.max(24, Math.min(80, Math.floor(usableW / (petit ? 5 : 9))));
+                    const cols = Math.max(24, Math.min(140, Math.floor(usableW / (petit ? 5 : 9))));
                     const pas = usableW / cols;
                     const d = Math.max(1.5, pas * 0.62);
                     const files = Math.max(4, Math.floor(maxH / (d + (petit ? 1.5 : 2.6))));
@@ -3448,13 +3456,13 @@
                     ctx.shadowBlur = 0;
 
                 } else if (VIZ_STYLES[vizStyle] === 'ventall') {
-                    // Ventall: els raigs surten del centre de baix i s'obren en
-                    // mig cercle. La ràdio va molt comprimida i, amb els nivells
-                    // tal qual, sortiria sempre el mateix mig cercle. Per això
+                    // Ventall: els raigs surten de baix i s'obren cap enfora,
+                    // repartits per tota l'amplada (Visuals.raigVentall). La ràdio va molt comprimida i, amb els nivells
+                    // tal qual, sortiria sempre el mateix dibuix. Per això
                     // estirem el contrast del fotograma, els raigs pugen de cop
                     // i baixen a poc a poc, i el ventall s'obre i gira amb els
                     // greus. Així no para quiet.
-                    const n = Math.max(28, Math.min(72, Math.floor(usableW / 9)));
+                    const n = Math.max(28, Math.min(130, Math.floor(usableW / 9)));
                     let nivells = vizPeaks[id];
                     if (!nivells || nivells.length !== n) nivells = vizPeaks[id] = new Float32Array(n);
 
@@ -3483,14 +3491,14 @@
                         nivells[i] = norm > nivells[i] ? norm : nivells[i] * 0.86 + norm * 0.14;
 
                         const t = n === 1 ? 0.5 : i / (n - 1);
-                        const ang = Math.PI + gir + (Math.PI - obertura) / 2 + t * obertura;
+                        const raig = Visuals.raigVentall(t, usableW / 2, maxH, obertura, gir);
                         const r1 = r0 + Math.max(2, nivells[i] * llarg);
                         const col = 'hsl(' + to(i, n).toFixed(1) + ', 98%, ' + (45 + nivells[i] * 28).toFixed(0) + '%)';
                         ctx.strokeStyle = col;
                         ctx.shadowColor = col;
                         ctx.beginPath();
-                        ctx.moveTo(cxp + Math.cos(ang) * r0, cyp + Math.sin(ang) * r0);
-                        ctx.lineTo(cxp + Math.cos(ang) * r1, cyp + Math.sin(ang) * r1);
+                        ctx.moveTo(cxp + raig.x + raig.dx * r0, cyp + raig.dy * r0);
+                        ctx.lineTo(cxp + raig.x + raig.dx * r1, cyp + raig.dy * r1);
                         ctx.stroke();
                     }
                     ctx.shadowBlur = 0;
@@ -3564,6 +3572,9 @@
         }
 
         function startViz() { if (!vizRAF) vizRAF = requestAnimationFrame(drawViz); }
+
+        // En canviar la finestra o entrar a pantalla completa, la mida es torna a llegir de seguida
+        window.addEventListener('resize', () => { vizRefreshIn = 0; });
 
         ['viz-main', 'viz-gadget'].forEach(id => {
             const cv = document.getElementById(id);

@@ -501,22 +501,57 @@
         return null;
     }
 
+    /** El text en paraules planes: sense accents ni signes, i l'apòstrof no parteix («Don't» = «Dont»). */
+    const paraulesDe = s => senzill(String(s || '').replace(/['’‘`´]/g, '')).split(' ').filter(Boolean);
+
+    /** El que busca la Biblioteca: totes les paraules hi són, en qualsevol ordre i encara que estiguin a mitges. */
+    function teParaules(item, q) {
+        const ps = paraulesDe(q);
+        if (!ps.length) return true;
+        const text = paraulesDe([item.title, item.album, item.filename].join(' ')).join(' ');
+        return ps.every(p => text.includes(p));
+    }
+
+    /**
+     * El títol sense els afegits que no canvien la cançó: «- Remastered 2011»,
+     * «(feat. Algú)», «- Original Mix». Un remix o una versió llarga sí que
+     * són una altra cosa, i es queden.
+     */
+    const senseAfegits = s => String(s || '')
+        .replace(/[([]\s*(?:feat|ft|featuring|with)\b[^)\]]*[)\]]/gi, ' ')
+        .replace(/\s(?:feat|ft|featuring)\b\.?\s.*$/i, ' ')
+        .replace(/(?:\s-\s|[([])\s*(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?remaster(?:ed)?(?:\s+version)?(?:\s+\d{4})?\s*(?:[)\]]|$)/gi, ' ')
+        .replace(/(?:\s-\s|[([])\s*(?:original\s+(?:mix|version)|album\s+version|single\s+version)\s*(?:[)\]]|$)/gi, ' ')
+        .trim();
+
+    // Cada llista repassa tota la Biblioteca per cada cançó: les paraules de cada fitxa es fan un sol cop
+    const memParaules = new WeakMap();
+    function paraulesFitxa(item) {
+        const text = (item.title || '') + ' ' + (item.filename || ''), ja = memParaules.get(item);
+        if (ja && ja.text === text) return ja.paraules;
+        const paraules = new Set(paraulesDe(text));
+        memParaules.set(item, { text, paraules });
+        return paraules;
+    }
+
     function findLibraryMatch(library, trk) {
         if (!Array.isArray(library) || !trk) return null;
-        const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-            .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-        const titleToks = norm(trk.title).split(' ').filter(w => w.length >= 3);
-        const artistAll = norm(String(trk.artist || '').split(',')[0]).split(' ').filter(Boolean);
-        const artistLong = artistAll.filter(w => w.length >= 3);
-        const artistFirst = artistLong.length ? artistLong : artistAll; // «U2» també compta
-        if (titleToks.length === 0) return null;
-        for (const item of library) {
-            const hay = norm((item.title || '') + ' ' + (item.filename || ''));
-            // Paraules senceres: «One» no és «Everyone», i la Biblioteca esborra segons això
-            const words = new Set(hay.split(' '));
-            const titleOk = titleToks.every(t => words.has(t));
-            const artistOk = artistFirst.length === 0 || artistFirst.some(a => hay.includes(a));
-            if (titleOk && artistOk) return item;
+        const artista = paraulesDe(String(trk.artist || '').split(',')[0]);
+        const llargues = artista.filter(w => w.length >= 3);
+        const deQui = llargues.length ? llargues : artista; // «U2» també compta
+        const fitxes = library.map(item => ({ item, paraules: paraulesFitxa(item) }));
+        // Primer el títol tal com és; si no hi és, sense els afegits
+        for (const titol of new Set([trk.title, senseAfegits(trk.title)])) {
+            const totes = paraulesDe(titol), bones = totes.filter(w => w.length >= 3);
+            // Un títol curt («Go») demana l'artista sencer: hi ha massa cançons que hi caurien
+            const curt = !bones.length, demana = curt ? totes : bones;
+            if (!demana.length || (curt && !artista.length)) continue;
+            for (const { item, paraules } of fitxes) {
+                // Paraules senceres: «One» no és «Everyone», i la Biblioteca esborra segons això
+                if (!demana.every(w => paraules.has(w))) continue;
+                const text = [...paraules].join(' ');
+                if (curt ? artista.every(w => paraules.has(w)) : !deQui.length || deQui.some(a => text.includes(a))) return item;
+            }
         }
         return null;
     }
@@ -3067,8 +3102,7 @@
             if (state.library.length === 0 && state.playlists.length === 0) {
                 return '<p class="text-xs text-white/40 py-8 text-center">' + esc(t.noLibrary) + '</p>';
             }
-            const needle = state.libFilter.trim().toLowerCase();
-            const matches = x => !needle || ((x.title || '') + ' ' + (x.album || '') + ' ' + (x.filename || '')).toLowerCase().includes(needle);
+            const matches = x => teParaules(x, state.libFilter);
             const { groups: ambCancons, loose } = groupLibrary(state.library, state.playlists);
             // Les acabades d'importar també hi són, encara que no en tinguin cap de baixada
             const groups = state.playlists.map(pl => ambCancons.find(g => g.playlist === pl) || { playlist: pl, items: [] });
@@ -3084,7 +3118,7 @@
             html += '<div class="trk-graella flex flex-col gap-2">';
             for (const { playlist: pl, items } of groups) {
                 // Si el que es busca és el nom de la llista, hi surten totes
-                const byName = pl.name.toLowerCase().includes(needle);
+                const byName = teParaules({ title: pl.name }, state.libFilter);
                 const shown = byName ? items : items.filter(matches);
                 if (shown.length === 0 && !byName) continue;
                 const open = shown.length > 0 && (state.libOpen.has(pl.id) || !byName);
@@ -3972,6 +4006,7 @@
         streamStartThreshold,
         findLibraryMatchForFile,
         findLibraryMatch,
+        teParaules,
         groupLibrary,
         bridgeButtons,
         pickFreshCandidate,

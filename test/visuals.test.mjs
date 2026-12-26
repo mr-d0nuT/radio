@@ -281,3 +281,55 @@ test('la memoria del remolino se hace con el documento de la página: la de la v
 test('al cambiar de estilo se olvida el estado de los visuales nuevos', () => {
   assert.match(cos('cycleViz'), /vizVisuals/);
 });
+
+// ---------- A pantalla completa ----------
+
+/** Les barres (sense les ratlles dels segments ni els pics) que pinta un estil. */
+function barresDe(estil, w, h = 74, petit = false) {
+  const rects = [];
+  const grad = { addColorStop() {} };
+  const ctx = new Proxy({ globalCompositeOperation: 'source-over' }, {
+    get(o, k) {
+      if (k in o) return o[k];
+      if (k === 'createLinearGradient') return () => grad;
+      if (k === 'fillRect') return (x, y, a, b) => { if (o.globalCompositeOperation === 'source-over' && o.fillStyle === grad) rects.push({ x, w: a }); };
+      return () => {};
+    },
+    set(o, k, v) { o[k] = v; return true; }
+  });
+  const { d } = dades({ w, h, petit, so: true });
+  Visuals.dibuixa(estil, ctx, d);
+  return rects;
+}
+
+test('el clásico y el fuego llenan todo el ancho en cualquier pantalla, con barras enteras y todas iguales', () => {
+  for (const estil of ['classic', 'foc']) {
+    for (const w of [320, 375, 768, 1024, 1280, 1470, 1920, 2560, 3840]) {
+      const bs = barresDe(estil, w);
+      const esq = bs[0].x, dre = w - (bs.at(-1).x + bs.at(-1).w);
+      const pas = bs[1].x - bs[0].x;
+      assert.ok(esq < 18 + pas && dre < 18 + pas, `${estil} a ${w}: márgenes de ${esq} y ${dre}`);
+      assert.ok(Math.abs(esq - dre) <= 1.01, 'centrado');
+      assert.ok(bs.length <= 160, `${bs.length} barras`);
+      assert.ok(bs.every(b => b.w === bs[0].w && Number.isInteger(b.w)), 'barras enteras e iguales');
+    }
+  }
+});
+
+test('en pantallas pequeñas y en la ventana flotante las barras siguen siendo las de siempre', () => {
+  assert.equal(barresDe('classic', 375)[0].w, 4);
+  assert.equal(barresDe('classic', 300, 44, true)[0].w, 3);
+});
+
+test('el abanico: los rayos se reparten por todo el ancho y ninguno se sale ni se aplasta', () => {
+  for (const [w, maxH] of [[375, 70], [1470, 70], [2560, 70], [800, 250], [120, 70]]) {
+    const n = 60, mig = w / 2 - 18;
+    const rs = Array.from({ length: n }, (_, i) => Visuals.raigVentall(i / (n - 1), mig, maxH, Math.PI, 0));
+    const puntes = rs.map(r => r.x + r.dx * maxH);
+    assert.ok(puntes[0] <= -mig + 1 || maxH > mig, `izquierda ${puntes[0]} de ${-mig}`);
+    assert.ok(puntes.every(x => Math.abs(x) <= Math.max(mig, maxH) + 0.01), 'no se sale');
+    assert.ok(rs.every(r => Math.abs(Math.hypot(r.dx, r.dy) - 1) < 1e-9), 'la misma escala a lo ancho y a lo alto');
+    assert.ok(rs.every(r => r.dy <= 1e-9), 'siempre hacia arriba');
+    for (let i = 1; i < n; i++) assert.ok(puntes[i] > puntes[i - 1], 'no se cruzan');
+  }
+});
