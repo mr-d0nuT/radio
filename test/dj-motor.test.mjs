@@ -139,8 +139,9 @@ test('crossfader, equalitzador i filtre', () => {
     assert.deepEqual(guanyCreuat(.5), [1, 1]);
     assert.deepEqual(guanyCreuat(0).map(v => +v.toFixed(3)), [1, 0]);
     assert.deepEqual([Math.abs(eqDb(.5)), eqDb(0), eqDb(1)], [0, -60, 9]);
-    assert.equal(filtreDe(.5).tipus, 'allpass');
-    assert.ok(filtreDe(0).hz < 100 && filtreDe(1).hz > 6000);
+    assert.deepEqual([filtreDe(.5), filtreDe(1), filtreDe(0)], [{ hp: 0, lp: 0 }, { hp: 1, lp: 0 }, { hp: 0, lp: 1 }]);
+    const { hzGreus, hzAguts } = Plats;
+    assert.ok(hzAguts(1) < 100 && hzGreus(1) > 6000 && hzAguts(0) > 18000 && hzGreus(0) < 15);
 });
 
 // ---------- La taula, amb un àudio de mentida ----------
@@ -166,17 +167,12 @@ async function taula({ bpms = { x: 120, y: 125, z: 124 }, seguents = [], durada 
     const passa = async s => {
         for (let t = 0; t < s; t += .04) {
             corre(nucli, 1920); ctx.currentTime += .04;
-            port.onmessage({ data: { t: ctx.currentTime, p: nucli.estat() } });
-            if (batec) batec();
+            port.onmessage({ data: { t: ctx.currentTime, ...nucli.estat() } });
             await null;
         }
         await new Promise(r => setImmediate(r));
     };
-    let batec = null;
-    const si = globalThis.setInterval;
-    globalThis.setInterval = fn => { batec = fn; return 0; };
     await dj.engega();
-    globalThis.setInterval = si;
     return { dj, nucli, passa, mem };
 }
 
@@ -520,15 +516,16 @@ test('MAGIC amb un vinil que balla: enganxats cop a cop, i la mà el deixa anar'
     assert.ok(lluny(cop0(), cop1()) > .1, 'un copet amb la mà mana més');
 });
 
-test('es pot dir a quin cop entra abans d\'hora: silenci fins llavors, i cau exacte', () => {
-    const x = plats([140, 135]);
-    x.ordre({ k: 'toca', d: 0, on: true });
-    corre(x, 48000 * 2);
-    x.ordre({ k: 'quadra', d: 1, meu: 0, seu: 16 });
-    assert.ok(x.p[1].pos < 0);
-    corre(x, 48000 * 8);
-    const cops = [0, 1].map(d => (x.p[d].pos - x.p[d].primer) / x.per(d));
-    assert.ok(Math.abs(cops[0] - 16 - cops[1]) < .005, `${cops}`);
+test('la línia: entra on s\'ha dit, abans callada, i encara que s\'hagi dit tard cau al seu lloc', () => {
+    for (const espera of [0, 6.7]) {
+        const x = plats([140, 135]);
+        x.ordre({ k: 'toca', d: 0, on: true });
+        corre(x, 48000 * (2 + espera));
+        x.ordre({ k: 'linia', id: 1, ref: 0, seu: 16, fi: 40, linia: [{ t: -4, d: 1, fes: 'entra', cop: -4, junts: true }] });
+        corre(x, 48000 * 9);
+        const cops = [0, 1].map(d => (x.p[d].pos - x.p[d].primer) / x.per(d));
+        assert.ok(Math.abs(cops[0] - 16 - cops[1]) < .005, `${cops}`);
+    }
 });
 
 // ---------- El pla: on es troben dues cançons ----------
@@ -600,4 +597,78 @@ test('×2 i ÷2 compten diferent sobre la mateixa graella, i es recorda', async 
     assert.equal(mem.get('x').bpm, undefined, 'la graella fina no es perd');
     await dj.carrega(1, { id: 'x' });
     assert.deepEqual([dj.plats[1].bpm, dj.plats[1].mapa.length], [60, 2]);
+});
+
+// ---------- Qui toca mana ----------
+/** Dues cançons a mig mesclar: x surt i y entra, i ja se senten totes dues. */
+async function mesclant(cops = 24) {
+    const T = { x: peca2(TEMA, 140), y: peca2(TEMA, 136) };
+    const t = await taula({ bpms: { x: 140, y: 136 }, seguents: [{ id: 'y' }], durada: 448 * 60 / 140, analisi: id => T[id] });
+    await t.dj.carrega(0, { id: 'x' });
+    t.dj.fes('creuat', 0); t.dj.fes('auto', true); await t.passa(1);
+    if (!t.dj.estat(0).toca) t.dj.fes('a.play');
+    t.dj.fes('a.ves', 372 * 60 / 140); await t.passa(1);
+    for (let i = 0; i < 200 && !(t.dj.mescla() && t.dj.mesclant() && t.dj.mescla().t > cops); i++) await t.passa(.1);
+    assert.ok(t.dj.mesclant(), 'ja mescla');
+    return t;
+}
+
+test('tocar un mando enmig d\'una mescla se\'l queda la mà, i la resta segueix', async () => {
+    const { dj, passa } = await mesclant();
+    dj.fes('b.mig', .8); dj.fes('a.filtre', .7);
+    await passa(4.5);
+    assert.deepEqual([dj.mesclant(), dj.plats[1].mig, dj.plats[0].filtre], [true, .8, .7]);
+    assert.ok(dj.plats[1].baix > .4, 'els greus sí que han canviat de mans');
+    await passa(25);
+    assert.deepEqual([dj.mesclant(), dj.estat(0).toca, dj.taula.creuat, dj.plats[1].mig, dj.plats[1].alt, dj.plats[0].mig], [false, false, 1, .8, .5, .5]);
+});
+
+test('si la mà té la nova callada, l\'altra no s\'atura i els mandos tornen', async () => {
+    const { dj, passa } = await mesclant();
+    dj.fes('creuat', 0);
+    let sona = true;
+    for (let i = 0; i < 90 && dj.estat(1).toca; i++) { await passa(.2); if (dj.mesclant()) sona = sona && dj.estat(0).toca && dj.taula.creuat === 0; }
+    assert.ok(sona);
+});
+
+test('el mateix botó deixa la mescla on és, sense cap salt, i un altre cop l\'acaba', async () => {
+    const { dj, passa } = await mesclant(28);
+    const foto = () => [dj.taula.creuat, ...dj.plats.flatMap(p => [p.baix, p.mig, p.alt, p.vol])], abans = foto();
+    dj.fes('automix');
+    await passa(1);
+    assert.deepEqual([dj.mesclant(), dj.estat(0).toca, dj.estat(1).toca], [false, true, true]);
+    foto().forEach((v, i) => assert.ok(Math.abs(v - abans[i]) < .03, `${i}: ${abans[i]} → ${v}`));
+    dj.fes('automix');
+    await passa(9);
+    assert.deepEqual([dj.mesclant(), dj.estat(0).toca, dj.estat(1).toca, dj.taula.creuat], [false, false, true, 1]);
+    assert.deepEqual(dj.plats.flatMap(p => [p.baix, p.mig, p.alt, p.vol]), [.5, .5, .5, 1, .5, .5, .5, 1]);
+});
+
+test('una mescla deixada a mitges: quan només en queda una, els mandos tornen a lloc de mica en mica', async () => {
+    const { dj, passa } = await mesclant(20);
+    dj.fes('automix'); await passa(.5);
+    dj.fes('auto', false);
+    assert.ok(dj.plats[1].baix < .05);
+    dj.fes('a.play');                                         // l'usuari para la vella
+    let salt = 0, ant = dj.plats[1].baix;
+    for (let i = 0; i < 80; i++) { await passa(.04); salt = Math.max(salt, Math.abs(dj.plats[1].baix - ant)); ant = dj.plats[1].baix; }
+    assert.ok(salt < .06, `${salt}`);
+    assert.deepEqual([dj.plats[1].baix, dj.plats[1].mig, dj.plats[1].alt, dj.taula.creuat], [.5, .5, .5, 1]);
+});
+
+test('deixar-la abans que se senti: la nova torna on era, i AUTO ho prova més endavant', async () => {
+    const { dj, passa } = await mesclant(-3);
+    dj.fes('automix'); await passa(.3);
+    assert.deepEqual([dj.mesclant(), dj.estat(1).toca, dj.pos(1) < .02, dj.taula.creuat], [false, false, true, 0]);
+    await passa(1);
+    assert.equal(dj.mesclant(), false, 'no hi torna de seguida');
+    for (let i = 0; i < 200 && dj.estat(0).toca; i++) await passa(.2);
+    assert.equal(dj.estat(1).toca, true, 'però la festa no s\'atura');
+});
+
+test('la que entra es posa al tempo de l\'altra sense canviar de to, i després torna al seu', async () => {
+    const { dj, passa } = await mesclant();
+    assert.deepEqual([dj.estat(1).clau, Math.abs(dj.estat(1).vel - 140 / 136) < 1e-4], [true, true]);
+    await passa(45);
+    assert.equal(dj.estat(1).vel, 1);
 });

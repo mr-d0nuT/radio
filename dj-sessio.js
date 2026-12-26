@@ -105,8 +105,8 @@
     const teRitme = x => Boolean(x.b && x.c >= .3);
 
     /**
-     * Quant grinyolen dos tons junts, 0…1. Els plats són de vinil: estirar la que entra un 6 % la puja
-     * un semitò, i això (i com estigui afinada cadascuna) també compta.
+     * Quant grinyolen dos tons junts, 0…1. `vel`: com una de vinil, si a la segona se li ha mogut el to en
+     * estirar-la (un 6 % és un semitò). Com estigui afinada cadascuna també compta.
      */
     function xocDeTons(a, b, vel = 1) {
         const segur = Math.min(a.k, b.k);
@@ -125,7 +125,7 @@
             v += p <= 1 ? 0 : p <= LLARG ? (p - 1) * .55 : 14 + Math.min(p, 50) * .1;
             if (Math.abs(b.b / a.b - 1) > .3) v += 1.5;                  // 70 i 140 lliguen, però canvien l'ambient
             else if (b.b < a.b) v += Math.min(1, (1 - b.b / a.b) * 15);
-            if (p <= LLARG) v += 4 * xocDeTons(a, b, e);
+            if (p <= LLARG) v += 4 * xocDeTons(a, b);     // la que entra es posa a tempo sense canviar de to
         } else v += teRitme(a) === teRitme(b) ? 9 : 12;
         const puja = b.e - a.e;
         return v + 5 * Math.max(0, -puja - .06) + 4 * Math.max(0, puja - .15);
