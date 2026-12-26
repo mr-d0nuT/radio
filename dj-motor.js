@@ -245,10 +245,11 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
      * On es troben dues cançons, com ho faria un DJ: el començament d'una frase de la que entra a
      * sobre del d'una de la que surt, amb bombo a banda i banda i sense trepitjar-se quan van fortes.
      * `de` i `a`: plats; `des`: per quin cop va la que surt; `ara`: al compàs que ve, sense esperar el
-     * final; `fix`: el cop per on entra la nova, si algú ja l'ha triat.
+     * final; `fix`: el cop per on entra la nova, si algú ja l'ha triat; `xoc`: 0…1, si els tons
+     * no lliguen, i llavors com menys estona juntes, millor.
      * Torna { seu, meu, llarg, baix }: el cop `meu` cau amb el `seu`, dura `llarg` i al cop `baix` es canvien els greus.
      */
-    function planifica(de, a, { des = 0, ara = false, fix = null } = {}) {
+    function planifica(de, a, { des = 0, ara = false, fix = null, xoc: tons = 0 } = {}) {
         const mira = x => {
             const n = x.escala || 1, q = x.forca && x.forca.length ? x.forca : null, i0 = Math.max(0, Math.ceil(Ritme.copDe(x.mapa, 0) - .02)), i1 = Math.floor(Ritme.copDe(x.mapa, x.durada));
             const v = c => (c < i0 || c >= i1 ? 0 : q ? q[Math.floor(c / n) - x.inici] || 0 : 208);
@@ -285,7 +286,7 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
                     for (let c = E.i0; c < meu; c++) salta += E.ple(c);
                     const v = 2 * val(S.pos(seu)) + 2 * val(E.pos(meu)) + val(S.pos(gir)) + 1.5 * val(E.pos(Math.round(m(gir))))
                         + 1.5 * mit(S.bombo, seu, gir) + 3 * mit(E.bombo, Math.round(m(gir)), Math.round(m(fi))) + 2 * mit(E.bombo, Math.round(m(fi)), Math.round(m(fi)) + 16) + mit(E.ple, Math.round(m(fi)), Math.round(m(fi)) + 16)
-                        + (L === 16 ? 0 : .6) - 3 * xoc / llarg - (ara ? 0 : .02 * perd) - .012 * salta - 5 * Math.max(0, fi - S.fi - 2) / llarg;
+                        + (L === 16 ? 0 : .6) - 1.6 * tons * L / 32 - 3 * xoc / llarg - (ara ? 0 : .02 * perd) - .012 * salta - 5 * Math.max(0, fi - S.fi - 2) / llarg;
                     if (!bo || v > bo.v) bo = { v, seu, meu, llarg, baix };
                     if (llarg < 16) break;
                 }
@@ -328,14 +329,15 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
     }
 
     /**
-     * `ctx`: AudioContext. `llegeix(canco)` torna l'ArrayBuffer. `seguent(bpm)` dona la
-     * propera cançó per a l'automix, sabent a quin tempo va la que sona. `memoria`: { llegeix(id), desa(id, dades) }.
+     * `ctx`: AudioContext. `llegeix(canco)` torna l'ArrayBuffer. `seguent(bpm, queda)` dona la
+     * propera cançó per a l'automix, sabent a quin tempo va la que sona i quants segons li queden.
+     * `xoc(de, a, vel)`: quant grinyolen els tons de dues cançons, 0…1. `memoria`: { llegeix(id), desa(id, dades) }.
      */
-    function creaMotor({ ctx, llegeix, seguent = () => null, memoria = { llegeix: () => null, desa() {} }, onCanvi = () => {}, analitzaCanco = analitzaApart }) {
+    function creaMotor({ ctx, llegeix, seguent = () => null, xoc = () => 0, auto = false, memoria = { llegeix: () => null, desa() {} }, onCanvi = () => {}, analitzaCanco = analitzaApart }) {
         const plats = [nouPlat(), nouPlat()];
-        const taula = { creuat: .5, auto: false, volum: 1, quantitza: true, cascosMescla: 0, cascosVol: .7, quatre: false, fx: 0, volMostres: .7 };
+        const taula = { creuat: .5, auto, volum: 1, quantitza: true, cascosMescla: 0, cascosVol: .7, quatre: false, fx: 0, volMostres: .7 };
         let node = null, peces = [], mestre = null, sostre = null, cascos = null, ultim = { t: 0, p: [0, 1].map(() => ({ pos: 0, v: 0, vel: 1, toca: false, ma: false, fi: false, bucle: null })) };
-        let mescla = null, pla = null, torna = null, provat = -9, rellotge = null, encesa = null;
+        let mescla = null, pla = null, torna = null, provat = -9, rellotge = null, encesa = null, callat = false;
         const canvi = () => onCanvi();
         const envia = (m, tr) => { if (node) node.port.postMessage(m, tr || []); };
         const suau = (param, v, t = .015) => param.setTargetAtTime(v, ctx.currentTime, t);
@@ -655,10 +657,12 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             else if (qui === 'quantitza') taula.quantitza = !taula.quantitza;
             else if (qui === 'automix') mesclaAra();
             else if (qui === 'auto') {
-                taula.auto = valor === undefined ? !taula.auto : Boolean(valor);
-                if (taula.auto && mana() < 0) mesclaAra();   // no sona res: que comenci la festa
+                // En silenci, prémer-lo és demanar que comenci la festa, encara que ja fos encès
+                const quiet = mana() < 0 && !mescla && !plats.some(p => p.carregant);
+                taula.auto = valor === undefined ? quiet || !taula.auto : Boolean(valor);
+                if (taula.auto && quiet) mesclaAra();
             }
-            else if (qui === 'calla') { aturaMescla(); taula.auto = false; [0, 1].forEach(d => { if (ultim.p[d].toca) { envia({ k: 'toca', d, on: false }); ultim.p[d].toca = false; } }); }
+            else if (qui === 'calla') { aturaMescla(); callat = true; [0, 1].forEach(d => { if (ultim.p[d].toca) { envia({ k: 'toca', d, on: false }); ultim.p[d].toca = false; } }); }
             else return false;
             canvi();
             return true;
@@ -692,6 +696,8 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
         const gastada = d => Boolean(ultim.p[d].fi || plats[d].gastat || (!ultim.p[d].toca && pos(d) > plats[d].durada * .5));
 
         const EQ = ['baix', 'mig', 'alt'];
+        /** Quant grinyolaran els tons, amb la que entra posada al tempo de la que surt. Fins a .35 no se sent. */
+        const xocDe = (de, a) => { const x = plats[a], y = plats[de]; return lim((xoc(y.canco, x.canco, x.bpm ? estira(y.bpm * (ultim.p[de].vel || 1), x.bpm) : 1) - .35) / .65, 0, 1); };
         /** Per on entra la que ve, si algú ja ho ha triat: el seu CUE, o on l'han deixada. */
         const triat = d => { const x = plats[d]; return x.cue !== null || pos(d) > .05 ? Math.round(Ritme.copDe(x.mapa, pos(d))) : null; };
 
@@ -725,7 +731,8 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             guard.eq = [a, de].map(d => EQ.map(b => plats[d][b])); guard.vol = y.vol; guard.eco = y.eco; guard.k = 0;
             if (ritme) {
                 const va = y.bpm * (ultim.p[de].vel || 1), junts = Math.abs(estira(va, x.bpm) - 1) <= MAX_AUTO, fix = ja ? null : triat(a);
-                Object.assign(guard, ja ? { seu: Math.ceil(cop(de)), llarg: COPS_MESCLA, baix: COPS_MESCLA / 2 } : quan || planifica(y, x, { des: cop(de), ara: true, fix }));
+                Object.assign(guard, ja ? { seu: Math.ceil(cop(de)), llarg: COPS_MESCLA, baix: COPS_MESCLA / 2 } : quan || planifica(y, x, { des: cop(de), ara: true, fix, xoc: xocDe(de, a) }));
+                guard.xoc = xocDe(de, a);
                 guard.estil = junts || ja ? 'junts' : 'tall';
                 guard.dur = guard.llarg * 60 / va;
                 envia(ja ? { k: 'quadra', d: a, max: MAX_PITCH } : { k: 'quadra', d: a, max: MAX_PITCH, meu: guard.meu, seu: guard.seu, lliure: !junts });
@@ -776,8 +783,10 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             taula.creuat = x0 + (a - x0) * g;
             // Dos baixos alhora fan fang: canvien de mans en un sol cop, just abans de la frase
             const s = lim((c - m.baix + 1) / .85, 0, 1);
-            x.baix = eq[0][0] * s; x.mig = eq[0][1] * (.7 + .3 * abans); x.alt = eq[0][2] * (.8 + .2 * abans);
-            y.baix = eq[1][0] * (1 - s); y.mig = eq[1][1] * (1 - .35 * despres); y.alt = eq[1][2] * (1 - .3 * despres);
+            // Si els tons no lliguen, les melodies tampoc no se sumen: els mitjos canvien de mans amb els greus
+            const xo = .7 * (m.xoc || 0);
+            x.baix = eq[0][0] * s; x.mig = eq[0][1] * (.7 + .3 * abans) * (1 - xo * (1 - s)); x.alt = eq[0][2] * (.8 + .2 * abans);
+            y.baix = eq[1][0] * (1 - s); y.mig = eq[1][1] * (1 - .35 * despres) * (1 - xo * s); y.alt = eq[1][2] * (1 - .3 * despres);
             return m.k >= 1;
         }
 
@@ -804,22 +813,23 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             }
             if (taula.auto && !mescla) {
                 const d = mana();
+                if (d >= 0) callat = false;
                 if (d >= 0 && !plats[1 - d].carregant && !ultim.p[1 - d].toca) {
                     const x = plats[d], y = plats[1 - d], vel = ultim.p[d].vel || 1, queda = (x.durada - pos(d)) / vel, lliure = 1 - d;
                     // La següent, a punt des del principi: en un mòbil obrir-la vol uns segons
                     if (!y.tria && (!y.ondes || gastada(lliure)) && ctx.currentTime - provat > 2) {
                         provat = ctx.currentTime;
-                        const c = seguent(x.bpm * vel);
+                        const c = seguent(x.bpm * vel, queda);
                         if (c) { carrega(lliure, c); return; }
                     }
                     if (ultim.p[d].bucle) return;
                     if (!y.tria && y.ondes && !gastada(lliure) && teRitme(x) && teRitme(y)) {
                         // El pla es refà si es canvia de cançó, se salta endavant o es mou el CUE de la que ve
                         const c = cop(d), fix = triat(lliure), clau = [x.meva, y.meva, x.bpm, y.bpm, fix].join();
-                        if (!pla || pla.clau !== clau || c > pla.seu + .5) pla = { ...planifica(x, y, { des: c, fix }), clau };
+                        if (!pla || pla.clau !== clau || c > pla.seu + .5) pla = { ...planifica(x, y, { des: c, fix, xoc: xocDe(d, lliure) }), clau };
                         if (c > pla.seu - 6) mesclaAra(pla);
                     } else if (queda < COPS_MESCLA * 60 / (x.bpm || 120) + 6) mesclaAra();
-                } else if (d < 0 && ultim.p.some(p => p.fi) && !plats.some(p => p.carregant)) mesclaAra();
+                } else if (d < 0 && !callat && ultim.p.some(p => p.fi) && !plats.some(p => p.carregant)) mesclaAra();
             }
         }
 

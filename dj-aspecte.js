@@ -471,6 +471,8 @@ ${Object.entries({ vinil: 43.2, inpulse: 38.7, negre: 41.5, negre2: 41.6, alu: 4
 @media (orientation:portrait) and (min-width:700px){.hw-pantalla{--info:23%}.hw-info .dj-nom b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.15}}
 #dj.hw.costat .dj-llista{display:flex;inset:auto auto 8px 8px;width:var(--rw);height:var(--rh);background:rgba(255,255,255,.045)}
 #dj.hw.costat .dj-obre,#dj.hw.costat .dj-tanca{display:none!important}
+#dj.hw:not(.amb-llista):not(.costat) .dj-gran{display:none}#dj.hw:is(.amb-llista,.costat) .dj-gran{display:inline-flex}
+#dj.hw.gran:is(.amb-llista,.costat) .dj-llista{position:absolute;grid-area:1/1/-1/-1;inset:46px 12px 8px;width:auto;height:auto;z-index:20;background:rgba(14,14,24,.97)}
 
 /* Triar taula */
 .dj-taules{position:fixed;inset:0;z-index:9998;display:flex;flex-direction:column;gap:10px;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:rgba(6,7,11,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff}

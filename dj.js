@@ -12,18 +12,19 @@
     const Skins = root.DJSkins || (typeof require !== 'undefined' ? require('./dj-skins.js') : null);
     const Aspecte = root.DJAspecte || (typeof require !== 'undefined' ? require('./dj-aspecte.js') : null);
     const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
+    const Sessio = root.DJSessio || (typeof require !== 'undefined' ? require('./dj-sessio.js') : null);
     const Motor = root.DJMotor || (typeof require !== 'undefined' ? require('./dj-motor.js') : null);
 
     const TEXTOS = {
-        ca: { taules: 'Tria la teva taula', original: 'La de sempre', senseFeina: 'Aquesta peça és de la taula de debò: a la pantalla no hi té feina.', detecta: 'Busca la meva taula', capTaula: 'Cap taula connectada.', posa: 'Tria una cançó', cancons: 'Cançons', cerca: 'Cerca a la Biblioteca…', totes: 'Tota la Biblioteca', preferides: 'Preferides', buida: 'Encara no hi ha cap cançó baixada. Baixa\'n a Spotyseek i les tindràs aquí.', cap: 'Cap cançó amb aquest nom.', surt: 'Surt', auto: 'Encadena les cançons sola', ara: 'Mescla ara mateix amb la següent', sona: 'Aquest plat està sonant: atura\'l abans de canviar-li la cançó.', djMotor: 'L\'app Ràdio del Mac és tancada. L\'obro i carrego la cançó…', djMotorNo: 'Obre l\'app Ràdio del Mac i torna a carregar la cançó.', carpeta: 'Tria la carpeta de les cançons', carpetaBuida: 'En aquesta carpeta no hi ha cap cançó.', carpetaNom: 'Carpeta', carpetaObre: 'Torna a obrir la carpeta', tancada: 'Les cançons de la Biblioteca les dona l\'app Ràdio del Mac, i ara és tancada.', obreApp: 'Obre l\'app Ràdio', mes: '{n} més: escriu al cercador per trobar-les.', djNoLlegeix: 'No s\'ha pogut obrir aquesta cançó.', djLlarga: 'Massa llarga per a un plat (màxim, 20 minuts).', djSenseMes: 'No queden cançons per posar.', magic: 'Quadra la velocitat i el ritme amb l\'altre plat', tap: 'Pica el ritme amb el dit per corregir el BPM', treu: 'Mantén premut per esborrar', plat: 'Al plat ', mesaOk: 'Mesa connectada', mesaPermis: 'Digues que sí al permís que demana el telèfon.', mesaError: 'La mesa hi és, però no s\'ha pogut obrir. Desendolla-la i torna-la a endollar.', cascosSi: 'Als cascos sents el plat que triïs amb el botó dels cascos.', cascosNo: 'Aquest aparell només treu el so per la sala: els cascos de la mesa no podran preescoltar.', invers: 'Velocitat al revés', copia: 'Copia el diagnòstic', copiat: 'Copiat. Enganxa\'l on vulguis.' },
-        es: { taules: 'Elige tu mesa', original: 'La de siempre', senseFeina: 'Esta pieza es de la mesa real: en pantalla no tiene función.', detecta: 'Buscar mi mesa', capTaula: 'Ninguna mesa conectada.', posa: 'Elige una canción', cancons: 'Canciones', cerca: 'Buscar en la Biblioteca…', totes: 'Toda la Biblioteca', preferides: 'Favoritas', buida: 'Aún no hay canciones descargadas. Descárgalas en Spotyseek y las tendrás aquí.', cap: 'Ninguna canción con ese nombre.', surt: 'Salir', auto: 'Encadena las canciones sola', ara: 'Mezcla ahora mismo con la siguiente', sona: 'Este plato está sonando: páralo antes de cambiarle la canción.', djMotor: 'La app Ràdio del Mac está cerrada. La abro y cargo la canción…', djMotorNo: 'Abre la app Ràdio del Mac y vuelve a cargar la canción.', carpeta: 'Elige la carpeta de las canciones', carpetaBuida: 'En esta carpeta no hay ninguna canción.', carpetaNom: 'Carpeta', carpetaObre: 'Volver a abrir la carpeta', tancada: 'Las canciones de la Biblioteca las da la app Ràdio del Mac, y ahora está cerrada.', obreApp: 'Abrir la app Ràdio', mes: '{n} más: escribe en el buscador para encontrarlas.', djNoLlegeix: 'No se ha podido abrir esta canción.', djLlarga: 'Demasiado larga para un plato (máximo, 20 minutos).', djSenseMes: 'No quedan canciones por poner.', magic: 'Cuadra la velocidad y el ritmo con el otro plato', tap: 'Marca el ritmo con el dedo para corregir el BPM', treu: 'Mantén pulsado para borrar', plat: 'Al plato ', mesaOk: 'Mesa conectada', mesaPermis: 'Di que sí al permiso que pide el teléfono.', mesaError: 'La mesa está, pero no se ha podido abrir. Desenchúfala y vuelve a enchufarla.', cascosSi: 'En los cascos oyes el plato que elijas con el botón de los cascos.', cascosNo: 'Este aparato solo saca el sonido por la sala: los cascos de la mesa no podrán preescuchar.', invers: 'Velocidad al revés', copia: 'Copiar el diagnóstico', copiat: 'Copiado. Pégalo donde quieras.' },
-        en: { taules: 'Choose your controller', original: 'The original', senseFeina: 'This part belongs to the real controller: it does nothing on screen.', detecta: 'Find my controller', capTaula: 'No controller connected.', posa: 'Pick a song', cancons: 'Songs', cerca: 'Search the Library…', totes: 'Whole Library', preferides: 'Favourites', buida: 'No downloaded songs yet. Get some in Spotyseek and they will show up here.', cap: 'No song by that name.', surt: 'Exit', auto: 'Chain songs automatically', ara: 'Mix into the next song now', sona: 'This deck is playing: stop it before changing its song.', djMotor: 'The Ràdio app on your Mac is closed. Opening it to load the song…', djMotorNo: 'Open the Ràdio app on your Mac and load the song again.', carpeta: 'Choose the song folder', carpetaBuida: 'There are no songs in this folder.', carpetaNom: 'Folder', carpetaObre: 'Reopen the folder', tancada: 'Library songs come from the Ràdio app on your Mac, and it is closed.', obreApp: 'Open the Ràdio app', mes: '{n} more: type in the search box to find them.', djNoLlegeix: 'This song could not be opened.', djLlarga: 'Too long for a deck (20 minutes at most).', djSenseMes: 'No songs left to play.', magic: 'Match speed and beat with the other deck', tap: 'Tap the beat to correct the BPM', treu: 'Hold to delete', plat: 'To deck ', mesaOk: 'Mixer connected', mesaPermis: 'Say yes to the permission your phone asks for.', mesaError: 'The mixer is there but could not be opened. Unplug it and plug it back in.', cascosSi: 'Your headphones play the deck you pick with the headphone button.', cascosNo: 'This device only sends sound to the main output: the mixer headphones cannot preview.', invers: 'Reverse tempo fader', copia: 'Copy diagnostics', copiat: 'Copied. Paste it anywhere.' },
-        fr: { taules: 'Choisis ta table', original: 'L\'originale', senseFeina: 'Cette pièce appartient à la vraie table : elle ne fait rien à l\'écran.', detecta: 'Chercher ma table', capTaula: 'Aucune table connectée.', posa: 'Choisis un titre', cancons: 'Titres', cerca: 'Chercher dans la Bibliothèque…', totes: 'Toute la Bibliothèque', preferides: 'Favoris', buida: 'Aucun titre téléchargé. Télécharge-les dans Spotyseek et ils seront ici.', cap: 'Aucun titre à ce nom.', surt: 'Sortir', auto: 'Enchaîne les titres toute seule', ara: 'Mixer tout de suite avec le suivant', sona: 'Cette platine joue : arrête-la avant de changer de titre.', djMotor: 'L\'app Ràdio du Mac est fermée. Je l\'ouvre et je charge le titre…', djMotorNo: 'Ouvre l\'app Ràdio du Mac et recharge le titre.', carpeta: 'Choisis le dossier des titres', carpetaBuida: 'Aucun titre dans ce dossier.', carpetaNom: 'Dossier', carpetaObre: 'Rouvrir le dossier', tancada: 'Les titres de la Bibliothèque viennent de l\'app Ràdio du Mac, et elle est fermée.', obreApp: 'Ouvrir l\'app Ràdio', mes: '{n} de plus : utilise la recherche pour les trouver.', djNoLlegeix: 'Impossible d\'ouvrir ce titre.', djLlarga: 'Trop long pour une platine (20 minutes maximum).', djSenseMes: 'Plus aucun titre à jouer.', magic: 'Cale la vitesse et le rythme sur l\'autre platine', tap: 'Tape le rythme pour corriger le BPM', treu: 'Maintiens pour effacer', plat: 'Platine ', mesaOk: 'Table connectée', mesaPermis: 'Accepte l\'autorisation demandée par le téléphone.', mesaError: 'La table est là, mais impossible de l\'ouvrir. Débranche-la puis rebranche-la.', cascosSi: 'Au casque, tu entends la platine choisie avec le bouton casque.', cascosNo: 'Cet appareil n\'envoie le son que vers la salle : pas de préécoute au casque.', invers: 'Tempo inversé', copia: 'Copier le diagnostic', copiat: 'Copié. Colle-le où tu veux.' },
-        it: { taules: 'Scegli la tua console', original: 'L\'originale', senseFeina: 'Questo pezzo è della console vera: sullo schermo non fa nulla.', detecta: 'Cerca la mia console', capTaula: 'Nessuna console collegata.', posa: 'Scegli un brano', cancons: 'Brani', cerca: 'Cerca nella Libreria…', totes: 'Tutta la Libreria', preferides: 'Preferiti', buida: 'Nessun brano scaricato. Scaricali in Spotyseek e li troverai qui.', cap: 'Nessun brano con questo nome.', surt: 'Esci', auto: 'Concatena i brani da sola', ara: 'Mixa subito con il prossimo', sona: 'Questo piatto sta suonando: fermalo prima di cambiare brano.', djMotor: 'L\'app Ràdio del Mac è chiusa. La apro e carico il brano…', djMotorNo: 'Apri l\'app Ràdio del Mac e ricarica il brano.', carpeta: 'Scegli la cartella dei brani', carpetaBuida: 'In questa cartella non ci sono brani.', carpetaNom: 'Cartella', carpetaObre: 'Riapri la cartella', tancada: 'I brani della Libreria li fornisce l\'app Ràdio del Mac, e ora è chiusa.', obreApp: 'Apri l\'app Ràdio', mes: 'Altri {n}: scrivi nella ricerca per trovarli.', djNoLlegeix: 'Impossibile aprire questo brano.', djLlarga: 'Troppo lungo per un piatto (massimo 20 minuti).', djSenseMes: 'Non ci sono altri brani.', magic: 'Allinea velocità e ritmo con l\'altro piatto', tap: 'Batti il ritmo per correggere il BPM', treu: 'Tieni premuto per cancellare', plat: 'Sul piatto ', mesaOk: 'Console collegata', mesaPermis: 'Accetta il permesso richiesto dal telefono.', mesaError: 'La console c\'è, ma non si apre. Scollegala e ricollegala.', cascosSi: 'In cuffia senti il piatto che scegli con il tasto cuffia.', cascosNo: 'Questo dispositivo manda il suono solo alla sala: niente preascolto in cuffia.', invers: 'Tempo invertito', copia: 'Copia la diagnostica', copiat: 'Copiato. Incollalo dove vuoi.' },
-        de: { taules: 'Wähle deinen Controller', original: 'Das Original', senseFeina: 'Dieses Teil gehört zum echten Controller: auf dem Bildschirm hat es keine Funktion.', detecta: 'Meinen Controller suchen', capTaula: 'Kein Controller verbunden.', posa: 'Titel wählen', cancons: 'Titel', cerca: 'In der Bibliothek suchen…', totes: 'Ganze Bibliothek', preferides: 'Favoriten', buida: 'Noch keine Titel geladen. Lade sie in Spotyseek, dann sind sie hier.', cap: 'Kein Titel mit diesem Namen.', surt: 'Beenden', auto: 'Titel automatisch aneinanderreihen', ara: 'Jetzt in den nächsten Titel mixen', sona: 'Dieses Deck spielt: erst stoppen, dann Titel wechseln.', djMotor: 'Die Ràdio-App auf dem Mac ist geschlossen. Ich öffne sie und lade den Titel…', djMotorNo: 'Öffne die Ràdio-App auf dem Mac und lade den Titel erneut.', carpeta: 'Ordner mit den Titeln wählen', carpetaBuida: 'In diesem Ordner sind keine Titel.', carpetaNom: 'Ordner', carpetaObre: 'Ordner wieder öffnen', tancada: 'Die Titel der Bibliothek kommen von der Ràdio-App auf dem Mac, und die ist geschlossen.', obreApp: 'Ràdio-App öffnen', mes: '{n} weitere: über die Suche zu finden.', djNoLlegeix: 'Dieser Titel lässt sich nicht öffnen.', djLlarga: 'Zu lang für ein Deck (höchstens 20 Minuten).', djSenseMes: 'Keine weiteren Titel.', magic: 'Tempo und Takt an das andere Deck anpassen', tap: 'Takt tippen, um den BPM zu korrigieren', treu: 'Zum Löschen gedrückt halten', plat: 'Auf Deck ', mesaOk: 'Mixer verbunden', mesaPermis: 'Erlaube den Zugriff, nach dem das Telefon fragt.', mesaError: 'Der Mixer ist da, lässt sich aber nicht öffnen. Zieh ihn ab und steck ihn wieder an.', cascosSi: 'Im Kopfhörer hörst du das Deck, das du mit der Kopfhörertaste wählst.', cascosNo: 'Dieses Gerät gibt nur den Hauptausgang aus: Vorhören im Kopfhörer geht nicht.', invers: 'Tempo umkehren', copia: 'Diagnose kopieren', copiat: 'Kopiert. Füge sie ein, wo du willst.' },
-        zh: { taules: '选择你的控制器', original: '原版', senseFeina: '这是实体控制器上的部件，在屏幕上没有作用。', detecta: '查找我的控制器', capTaula: '未连接控制器。', posa: '选择歌曲', cancons: '歌曲', cerca: '搜索音乐库…', totes: '全部音乐库', preferides: '收藏', buida: '还没有已下载的歌曲。请在 Spotyseek 下载，之后会显示在这里。', cap: '没有这个名字的歌曲。', surt: '退出', auto: '自动连续混音', ara: '立即混入下一首', sona: '此唱盘正在播放：请先停止再换歌。', djMotor: 'Mac 上的 Ràdio 应用已关闭。正在打开并加载歌曲…', djMotorNo: '请打开 Mac 上的 Ràdio 应用，然后重新加载歌曲。', carpeta: '选择歌曲文件夹', carpetaBuida: '这个文件夹里没有歌曲。', carpetaNom: '文件夹', carpetaObre: '重新打开文件夹', tancada: '资料库的歌曲由 Mac 上的 Ràdio 应用提供，它现在已关闭。', obreApp: '打开 Ràdio 应用', mes: '还有 {n} 首：请用搜索查找。', djNoLlegeix: '无法打开这首歌曲。', djLlarga: '歌曲太长（最长 20 分钟）。', djSenseMes: '没有更多歌曲了。', magic: '与另一唱盘同步速度和节拍', tap: '敲击节拍以修正 BPM', treu: '长按删除', plat: '唱盘 ', mesaOk: '控制器已连接', mesaPermis: '请允许手机请求的权限。', mesaError: '检测到控制器，但无法打开。请拔下后重新插入。', cascosSi: '耳机播放你用耳机按钮选择的唱盘。', cascosNo: '此设备只能输出主声道：控制器耳机无法预听。', invers: '速度推子反向', copia: '复制诊断信息', copiat: '已复制，可粘贴到任意位置。' },
-        ja: { taules: 'コントローラーを選ぶ', original: 'オリジナル', senseFeina: 'これは実機の部品です。画面上では機能しません。', detecta: 'コントローラーを探す', capTaula: 'コントローラーが接続されていません。', posa: '曲を選ぶ', cancons: '曲', cerca: 'ライブラリを検索…', totes: 'ライブラリ全体', preferides: 'お気に入り', buida: 'ダウンロード済みの曲がありません。Spotyseek でダウンロードするとここに表示されます。', cap: 'その名前の曲はありません。', surt: '終了', auto: '自動で曲をつなぐ', ara: '今すぐ次の曲へミックス', sona: 'このデッキは再生中です。停止してから曲を変えてください。', djMotor: 'MacのRàdioアプリが閉じています。開いて曲を読み込みます…', djMotorNo: 'MacのRàdioアプリを開いて、もう一度曲を読み込んでください。', carpeta: '曲のフォルダを選ぶ', carpetaBuida: 'このフォルダに曲はありません。', carpetaNom: 'フォルダ', carpetaObre: 'フォルダを開き直す', tancada: 'ライブラリの曲はMacのRàdioアプリから読み込みますが、今は閉じています。', obreApp: 'Ràdioアプリを開く', mes: 'ほか{n}曲：検索で見つけられます。', djNoLlegeix: 'この曲を開けませんでした。', djLlarga: '長すぎます（最大 20 分）。', djSenseMes: '次の曲がありません。', magic: 'もう一方のデッキにテンポと拍を合わせる', tap: '拍をタップして BPM を直す', treu: '長押しで削除', plat: 'デッキ ', mesaOk: 'ミキサー接続済み', mesaPermis: 'スマホが求める許可を承認してください。', mesaError: 'ミキサーを開けませんでした。抜いてからもう一度つないでください。', cascosSi: 'ヘッドホンボタンで選んだデッキがヘッドホンから聞こえます。', cascosNo: 'この端末はメイン出力のみです。ヘッドホンでの試聴はできません。', invers: 'テンポを逆にする', copia: '診断情報をコピー', copiat: 'コピーしました。好きな場所に貼り付けてください。' },
-        ar: { taules: 'اختر طاولتك', original: 'الأصلية', senseFeina: 'هذه القطعة من الطاولة الحقيقية: لا وظيفة لها على الشاشة.', detecta: 'ابحث عن طاولتي', capTaula: 'لا توجد طاولة متصلة.', posa: 'اختر أغنية', cancons: 'الأغاني', cerca: 'ابحث في المكتبة…', totes: 'كل المكتبة', preferides: 'المفضلة', buida: 'لا توجد أغانٍ محمّلة بعد. حمّلها من Spotyseek لتظهر هنا.', cap: 'لا توجد أغنية بهذا الاسم.', surt: 'خروج', auto: 'تشغيل الأغاني تباعًا تلقائيًا', ara: 'امزج الآن مع الأغنية التالية', sona: 'هذا القرص يعمل: أوقفه قبل تغيير الأغنية.', djMotor: 'تطبيق Ràdio على الماك مغلق. سأفتحه وأحمّل الأغنية…', djMotorNo: 'افتح تطبيق Ràdio على الماك ثم أعد تحميل الأغنية.', carpeta: 'اختر مجلد الأغاني', carpetaBuida: 'لا توجد أغانٍ في هذا المجلد.', carpetaNom: 'مجلد', carpetaObre: 'أعد فتح المجلد', tancada: 'أغاني المكتبة يوفرها تطبيق Ràdio على الماك، وهو مغلق الآن.', obreApp: 'افتح تطبيق Ràdio', mes: '{n} أخرى: اكتب في البحث لتجدها.', djNoLlegeix: 'تعذّر فتح هذه الأغنية.', djLlarga: 'طويلة جدًا (20 دقيقة كحد أقصى).', djSenseMes: 'لا توجد أغانٍ أخرى.', magic: 'طابق السرعة والإيقاع مع القرص الآخر', tap: 'انقر الإيقاع لتصحيح BPM', treu: 'اضغط مطولاً للحذف', plat: 'إلى القرص ', mesaOk: 'الطاولة متصلة', mesaPermis: 'وافق على الإذن الذي يطلبه الهاتف.', mesaError: 'الطاولة موجودة لكن تعذّر فتحها. افصلها ثم أعد توصيلها.', cascosSi: 'تسمع في السماعات القرص الذي تختاره بزر السماعات.', cascosNo: 'هذا الجهاز يخرج الصوت الرئيسي فقط: لا يمكن الاستماع المسبق بالسماعات.', invers: 'عكس السرعة', copia: 'نسخ التشخيص', copiat: 'تم النسخ. الصقه حيث تشاء.' },
+        ca: { taules: 'Tria la teva taula', original: 'La de sempre', senseFeina: 'Aquesta peça és de la taula de debò: a la pantalla no hi té feina.', detecta: 'Busca la meva taula', capTaula: 'Cap taula connectada.', posa: 'Tria una cançó', cancons: 'Cançons', cerca: 'Cerca a la Biblioteca…', totes: 'Tota la Biblioteca', preferides: 'Preferides', buida: 'Encara no hi ha cap cançó baixada. Baixa\'n a Spotyseek i les tindràs aquí.', cap: 'Cap cançó amb aquest nom.', surt: 'Surt', auto: 'Encadena les cançons sola', ara: 'Mescla ara mateix amb la següent', sona: 'Aquest plat està sonant: atura\'l abans de canviar-li la cançó.', djMotor: 'L\'app Ràdio del Mac és tancada. L\'obro i carrego la cançó…', djMotorNo: 'Obre l\'app Ràdio del Mac i torna a carregar la cançó.', carpeta: 'Tria la carpeta de les cançons', carpetaBuida: 'En aquesta carpeta no hi ha cap cançó.', carpetaNom: 'Carpeta', carpetaObre: 'Torna a obrir la carpeta', tancada: 'Les cançons de la Biblioteca les dona l\'app Ràdio del Mac, i ara és tancada.', obreApp: 'Obre l\'app Ràdio', mes: '{n} més: escriu al cercador per trobar-les.', djNoLlegeix: 'No s\'ha pogut obrir aquesta cançó.', djLlarga: 'Massa llarga per a un plat (màxim, 20 minuts).', djSenseMes: 'No queden cançons per posar.', magic: 'Quadra la velocitat i el ritme amb l\'altre plat', tap: 'Pica el ritme amb el dit per corregir el BPM', treu: 'Mantén premut per esborrar', plat: 'Al plat ', mesaOk: 'Mesa connectada', mesaPermis: 'Digues que sí al permís que demana el telèfon.', mesaError: 'La mesa hi és, però no s\'ha pogut obrir. Desendolla-la i torna-la a endollar.', cascosSi: 'Als cascos sents el plat que triïs amb el botó dels cascos.', cascosNo: 'Aquest aparell només treu el so per la sala: els cascos de la mesa no podran preescoltar.', invers: 'Velocitat al revés', copia: 'Copia el diagnòstic', copiat: 'Copiat. Enganxa\'l on vulguis.', soltes: 'Cançons soltes', tria: 'Marca llistes, carpetes o cançons', triades: '{n} triades', escolta: 'Escoltant {n} de {m}: tempo, to i energia', apunt: 'A punt: ordenades com ho faria un DJ', senseTriar: 'AUTO barreja tota la Biblioteca', tot: 'Tria-ho tot', marca: 'Tria per a la sessió', ordre: 'Ordre', ordreTitol: 'L\'ordre de la sessió', comenca: 'Comença', mal: 'No s\'ha pogut escoltar' },
+        es: { taules: 'Elige tu mesa', original: 'La de siempre', senseFeina: 'Esta pieza es de la mesa real: en pantalla no tiene función.', detecta: 'Buscar mi mesa', capTaula: 'Ninguna mesa conectada.', posa: 'Elige una canción', cancons: 'Canciones', cerca: 'Buscar en la Biblioteca…', totes: 'Toda la Biblioteca', preferides: 'Favoritas', buida: 'Aún no hay canciones descargadas. Descárgalas en Spotyseek y las tendrás aquí.', cap: 'Ninguna canción con ese nombre.', surt: 'Salir', auto: 'Encadena las canciones sola', ara: 'Mezcla ahora mismo con la siguiente', sona: 'Este plato está sonando: páralo antes de cambiarle la canción.', djMotor: 'La app Ràdio del Mac está cerrada. La abro y cargo la canción…', djMotorNo: 'Abre la app Ràdio del Mac y vuelve a cargar la canción.', carpeta: 'Elige la carpeta de las canciones', carpetaBuida: 'En esta carpeta no hay ninguna canción.', carpetaNom: 'Carpeta', carpetaObre: 'Volver a abrir la carpeta', tancada: 'Las canciones de la Biblioteca las da la app Ràdio del Mac, y ahora está cerrada.', obreApp: 'Abrir la app Ràdio', mes: '{n} más: escribe en el buscador para encontrarlas.', djNoLlegeix: 'No se ha podido abrir esta canción.', djLlarga: 'Demasiado larga para un plato (máximo, 20 minutos).', djSenseMes: 'No quedan canciones por poner.', magic: 'Cuadra la velocidad y el ritmo con el otro plato', tap: 'Marca el ritmo con el dedo para corregir el BPM', treu: 'Mantén pulsado para borrar', plat: 'Al plato ', mesaOk: 'Mesa conectada', mesaPermis: 'Di que sí al permiso que pide el teléfono.', mesaError: 'La mesa está, pero no se ha podido abrir. Desenchúfala y vuelve a enchufarla.', cascosSi: 'En los cascos oyes el plato que elijas con el botón de los cascos.', cascosNo: 'Este aparato solo saca el sonido por la sala: los cascos de la mesa no podrán preescuchar.', invers: 'Velocidad al revés', copia: 'Copiar el diagnóstico', copiat: 'Copiado. Pégalo donde quieras.', soltes: 'Canciones sueltas', tria: 'Marca listas, carpetas o canciones', triades: '{n} elegidas', escolta: 'Escuchando {n} de {m}: tempo, tono y energía', apunt: 'Listo: ordenadas como lo haría un DJ', senseTriar: 'AUTO mezcla toda la Biblioteca', tot: 'Elegirlo todo', marca: 'Elegir para la sesión', ordre: 'Orden', ordreTitol: 'El orden de la sesión', comenca: 'Empezar', mal: 'No se ha podido escuchar' },
+        en: { taules: 'Choose your controller', original: 'The original', senseFeina: 'This part belongs to the real controller: it does nothing on screen.', detecta: 'Find my controller', capTaula: 'No controller connected.', posa: 'Pick a song', cancons: 'Songs', cerca: 'Search the Library…', totes: 'Whole Library', preferides: 'Favourites', buida: 'No downloaded songs yet. Get some in Spotyseek and they will show up here.', cap: 'No song by that name.', surt: 'Exit', auto: 'Chain songs automatically', ara: 'Mix into the next song now', sona: 'This deck is playing: stop it before changing its song.', djMotor: 'The Ràdio app on your Mac is closed. Opening it to load the song…', djMotorNo: 'Open the Ràdio app on your Mac and load the song again.', carpeta: 'Choose the song folder', carpetaBuida: 'There are no songs in this folder.', carpetaNom: 'Folder', carpetaObre: 'Reopen the folder', tancada: 'Library songs come from the Ràdio app on your Mac, and it is closed.', obreApp: 'Open the Ràdio app', mes: '{n} more: type in the search box to find them.', djNoLlegeix: 'This song could not be opened.', djLlarga: 'Too long for a deck (20 minutes at most).', djSenseMes: 'No songs left to play.', magic: 'Match speed and beat with the other deck', tap: 'Tap the beat to correct the BPM', treu: 'Hold to delete', plat: 'To deck ', mesaOk: 'Mixer connected', mesaPermis: 'Say yes to the permission your phone asks for.', mesaError: 'The mixer is there but could not be opened. Unplug it and plug it back in.', cascosSi: 'Your headphones play the deck you pick with the headphone button.', cascosNo: 'This device only sends sound to the main output: the mixer headphones cannot preview.', invers: 'Reverse tempo fader', copia: 'Copy diagnostics', copiat: 'Copied. Paste it anywhere.', soltes: 'Loose songs', tria: 'Tick playlists, folders or songs', triades: '{n} chosen', escolta: 'Listening {n} of {m}: tempo, key and energy', apunt: 'Ready: ordered the way a DJ would', senseTriar: 'AUTO mixes the whole Library', tot: 'Choose everything', marca: 'Choose for the set', ordre: 'Order', ordreTitol: 'The order of the set', comenca: 'Start', mal: 'Could not be analysed' },
+        fr: { taules: 'Choisis ta table', original: 'L\'originale', senseFeina: 'Cette pièce appartient à la vraie table : elle ne fait rien à l\'écran.', detecta: 'Chercher ma table', capTaula: 'Aucune table connectée.', posa: 'Choisis un titre', cancons: 'Titres', cerca: 'Chercher dans la Bibliothèque…', totes: 'Toute la Bibliothèque', preferides: 'Favoris', buida: 'Aucun titre téléchargé. Télécharge-les dans Spotyseek et ils seront ici.', cap: 'Aucun titre à ce nom.', surt: 'Sortir', auto: 'Enchaîne les titres toute seule', ara: 'Mixer tout de suite avec le suivant', sona: 'Cette platine joue : arrête-la avant de changer de titre.', djMotor: 'L\'app Ràdio du Mac est fermée. Je l\'ouvre et je charge le titre…', djMotorNo: 'Ouvre l\'app Ràdio du Mac et recharge le titre.', carpeta: 'Choisis le dossier des titres', carpetaBuida: 'Aucun titre dans ce dossier.', carpetaNom: 'Dossier', carpetaObre: 'Rouvrir le dossier', tancada: 'Les titres de la Bibliothèque viennent de l\'app Ràdio du Mac, et elle est fermée.', obreApp: 'Ouvrir l\'app Ràdio', mes: '{n} de plus : utilise la recherche pour les trouver.', djNoLlegeix: 'Impossible d\'ouvrir ce titre.', djLlarga: 'Trop long pour une platine (20 minutes maximum).', djSenseMes: 'Plus aucun titre à jouer.', magic: 'Cale la vitesse et le rythme sur l\'autre platine', tap: 'Tape le rythme pour corriger le BPM', treu: 'Maintiens pour effacer', plat: 'Platine ', mesaOk: 'Table connectée', mesaPermis: 'Accepte l\'autorisation demandée par le téléphone.', mesaError: 'La table est là, mais impossible de l\'ouvrir. Débranche-la puis rebranche-la.', cascosSi: 'Au casque, tu entends la platine choisie avec le bouton casque.', cascosNo: 'Cet appareil n\'envoie le son que vers la salle : pas de préécoute au casque.', invers: 'Tempo inversé', copia: 'Copier le diagnostic', copiat: 'Copié. Colle-le où tu veux.', soltes: 'Titres isolés', tria: 'Coche des listes, des dossiers ou des titres', triades: '{n} choisis', escolta: 'Écoute {n} sur {m} : tempo, tonalité et énergie', apunt: 'Prêt : dans l\'ordre qu\'un DJ choisirait', senseTriar: 'AUTO mixe toute la Bibliothèque', tot: 'Tout choisir', marca: 'Choisir pour le set', ordre: 'Ordre', ordreTitol: 'L\'ordre du set', comenca: 'Commencer', mal: 'Analyse impossible' },
+        it: { taules: 'Scegli la tua console', original: 'L\'originale', senseFeina: 'Questo pezzo è della console vera: sullo schermo non fa nulla.', detecta: 'Cerca la mia console', capTaula: 'Nessuna console collegata.', posa: 'Scegli un brano', cancons: 'Brani', cerca: 'Cerca nella Libreria…', totes: 'Tutta la Libreria', preferides: 'Preferiti', buida: 'Nessun brano scaricato. Scaricali in Spotyseek e li troverai qui.', cap: 'Nessun brano con questo nome.', surt: 'Esci', auto: 'Concatena i brani da sola', ara: 'Mixa subito con il prossimo', sona: 'Questo piatto sta suonando: fermalo prima di cambiare brano.', djMotor: 'L\'app Ràdio del Mac è chiusa. La apro e carico il brano…', djMotorNo: 'Apri l\'app Ràdio del Mac e ricarica il brano.', carpeta: 'Scegli la cartella dei brani', carpetaBuida: 'In questa cartella non ci sono brani.', carpetaNom: 'Cartella', carpetaObre: 'Riapri la cartella', tancada: 'I brani della Libreria li fornisce l\'app Ràdio del Mac, e ora è chiusa.', obreApp: 'Apri l\'app Ràdio', mes: 'Altri {n}: scrivi nella ricerca per trovarli.', djNoLlegeix: 'Impossibile aprire questo brano.', djLlarga: 'Troppo lungo per un piatto (massimo 20 minuti).', djSenseMes: 'Non ci sono altri brani.', magic: 'Allinea velocità e ritmo con l\'altro piatto', tap: 'Batti il ritmo per correggere il BPM', treu: 'Tieni premuto per cancellare', plat: 'Sul piatto ', mesaOk: 'Console collegata', mesaPermis: 'Accetta il permesso richiesto dal telefono.', mesaError: 'La console c\'è, ma non si apre. Scollegala e ricollegala.', cascosSi: 'In cuffia senti il piatto che scegli con il tasto cuffia.', cascosNo: 'Questo dispositivo manda il suono solo alla sala: niente preascolto in cuffia.', invers: 'Tempo invertito', copia: 'Copia la diagnostica', copiat: 'Copiato. Incollalo dove vuoi.', soltes: 'Brani sciolti', tria: 'Spunta liste, cartelle o brani', triades: '{n} scelti', escolta: 'Ascolto {n} di {m}: tempo, tonalità ed energia', apunt: 'Pronto: in ordine come farebbe un DJ', senseTriar: 'AUTO mixa tutta la Libreria', tot: 'Scegli tutto', marca: 'Scegli per il set', ordre: 'Ordine', ordreTitol: 'L\'ordine del set', comenca: 'Inizia', mal: 'Impossibile analizzarlo' },
+        de: { taules: 'Wähle deinen Controller', original: 'Das Original', senseFeina: 'Dieses Teil gehört zum echten Controller: auf dem Bildschirm hat es keine Funktion.', detecta: 'Meinen Controller suchen', capTaula: 'Kein Controller verbunden.', posa: 'Titel wählen', cancons: 'Titel', cerca: 'In der Bibliothek suchen…', totes: 'Ganze Bibliothek', preferides: 'Favoriten', buida: 'Noch keine Titel geladen. Lade sie in Spotyseek, dann sind sie hier.', cap: 'Kein Titel mit diesem Namen.', surt: 'Beenden', auto: 'Titel automatisch aneinanderreihen', ara: 'Jetzt in den nächsten Titel mixen', sona: 'Dieses Deck spielt: erst stoppen, dann Titel wechseln.', djMotor: 'Die Ràdio-App auf dem Mac ist geschlossen. Ich öffne sie und lade den Titel…', djMotorNo: 'Öffne die Ràdio-App auf dem Mac und lade den Titel erneut.', carpeta: 'Ordner mit den Titeln wählen', carpetaBuida: 'In diesem Ordner sind keine Titel.', carpetaNom: 'Ordner', carpetaObre: 'Ordner wieder öffnen', tancada: 'Die Titel der Bibliothek kommen von der Ràdio-App auf dem Mac, und die ist geschlossen.', obreApp: 'Ràdio-App öffnen', mes: '{n} weitere: über die Suche zu finden.', djNoLlegeix: 'Dieser Titel lässt sich nicht öffnen.', djLlarga: 'Zu lang für ein Deck (höchstens 20 Minuten).', djSenseMes: 'Keine weiteren Titel.', magic: 'Tempo und Takt an das andere Deck anpassen', tap: 'Takt tippen, um den BPM zu korrigieren', treu: 'Zum Löschen gedrückt halten', plat: 'Auf Deck ', mesaOk: 'Mixer verbunden', mesaPermis: 'Erlaube den Zugriff, nach dem das Telefon fragt.', mesaError: 'Der Mixer ist da, lässt sich aber nicht öffnen. Zieh ihn ab und steck ihn wieder an.', cascosSi: 'Im Kopfhörer hörst du das Deck, das du mit der Kopfhörertaste wählst.', cascosNo: 'Dieses Gerät gibt nur den Hauptausgang aus: Vorhören im Kopfhörer geht nicht.', invers: 'Tempo umkehren', copia: 'Diagnose kopieren', copiat: 'Kopiert. Füge sie ein, wo du willst.', soltes: 'Einzelne Titel', tria: 'Listen, Ordner oder Titel ankreuzen', triades: '{n} gewählt', escolta: 'Höre {n} von {m}: Tempo, Tonart und Energie', apunt: 'Fertig: sortiert wie von einem DJ', senseTriar: 'AUTO mixt die ganze Bibliothek', tot: 'Alles wählen', marca: 'Für das Set wählen', ordre: 'Folge', ordreTitol: 'Die Reihenfolge des Sets', comenca: 'Starten', mal: 'Konnte nicht analysiert werden' },
+        zh: { taules: '选择你的控制器', original: '原版', senseFeina: '这是实体控制器上的部件，在屏幕上没有作用。', detecta: '查找我的控制器', capTaula: '未连接控制器。', posa: '选择歌曲', cancons: '歌曲', cerca: '搜索音乐库…', totes: '全部音乐库', preferides: '收藏', buida: '还没有已下载的歌曲。请在 Spotyseek 下载，之后会显示在这里。', cap: '没有这个名字的歌曲。', surt: '退出', auto: '自动连续混音', ara: '立即混入下一首', sona: '此唱盘正在播放：请先停止再换歌。', djMotor: 'Mac 上的 Ràdio 应用已关闭。正在打开并加载歌曲…', djMotorNo: '请打开 Mac 上的 Ràdio 应用，然后重新加载歌曲。', carpeta: '选择歌曲文件夹', carpetaBuida: '这个文件夹里没有歌曲。', carpetaNom: '文件夹', carpetaObre: '重新打开文件夹', tancada: '资料库的歌曲由 Mac 上的 Ràdio 应用提供，它现在已关闭。', obreApp: '打开 Ràdio 应用', mes: '还有 {n} 首：请用搜索查找。', djNoLlegeix: '无法打开这首歌曲。', djLlarga: '歌曲太长（最长 20 分钟）。', djSenseMes: '没有更多歌曲了。', magic: '与另一唱盘同步速度和节拍', tap: '敲击节拍以修正 BPM', treu: '长按删除', plat: '唱盘 ', mesaOk: '控制器已连接', mesaPermis: '请允许手机请求的权限。', mesaError: '检测到控制器，但无法打开。请拔下后重新插入。', cascosSi: '耳机播放你用耳机按钮选择的唱盘。', cascosNo: '此设备只能输出主声道：控制器耳机无法预听。', invers: '速度推子反向', copia: '复制诊断信息', copiat: '已复制，可粘贴到任意位置。', soltes: '单曲', tria: '勾选歌单、文件夹或歌曲', triades: '已选 {n} 首', escolta: '正在分析 {n}/{m}：速度、调性和能量', apunt: '就绪：已按 DJ 的方式排序', senseTriar: 'AUTO 混合整个音乐库', tot: '全选', marca: '选入这一场', ordre: '顺序', ordreTitol: '这一场的播放顺序', comenca: '开始', mal: '无法分析' },
+        ja: { taules: 'コントローラーを選ぶ', original: 'オリジナル', senseFeina: 'これは実機の部品です。画面上では機能しません。', detecta: 'コントローラーを探す', capTaula: 'コントローラーが接続されていません。', posa: '曲を選ぶ', cancons: '曲', cerca: 'ライブラリを検索…', totes: 'ライブラリ全体', preferides: 'お気に入り', buida: 'ダウンロード済みの曲がありません。Spotyseek でダウンロードするとここに表示されます。', cap: 'その名前の曲はありません。', surt: '終了', auto: '自動で曲をつなぐ', ara: '今すぐ次の曲へミックス', sona: 'このデッキは再生中です。停止してから曲を変えてください。', djMotor: 'MacのRàdioアプリが閉じています。開いて曲を読み込みます…', djMotorNo: 'MacのRàdioアプリを開いて、もう一度曲を読み込んでください。', carpeta: '曲のフォルダを選ぶ', carpetaBuida: 'このフォルダに曲はありません。', carpetaNom: 'フォルダ', carpetaObre: 'フォルダを開き直す', tancada: 'ライブラリの曲はMacのRàdioアプリから読み込みますが、今は閉じています。', obreApp: 'Ràdioアプリを開く', mes: 'ほか{n}曲：検索で見つけられます。', djNoLlegeix: 'この曲を開けませんでした。', djLlarga: '長すぎます（最大 20 分）。', djSenseMes: '次の曲がありません。', magic: 'もう一方のデッキにテンポと拍を合わせる', tap: '拍をタップして BPM を直す', treu: '長押しで削除', plat: 'デッキ ', mesaOk: 'ミキサー接続済み', mesaPermis: 'スマホが求める許可を承認してください。', mesaError: 'ミキサーを開けませんでした。抜いてからもう一度つないでください。', cascosSi: 'ヘッドホンボタンで選んだデッキがヘッドホンから聞こえます。', cascosNo: 'この端末はメイン出力のみです。ヘッドホンでの試聴はできません。', invers: 'テンポを逆にする', copia: '診断情報をコピー', copiat: 'コピーしました。好きな場所に貼り付けてください。', soltes: 'その他の曲', tria: 'リスト、フォルダ、曲にチェック', triades: '{n}曲を選択', escolta: '解析中 {n}/{m}：テンポ、キー、エネルギー', apunt: '準備完了：DJのように並べました', senseTriar: 'AUTOはライブラリ全体をミックス', tot: 'すべて選ぶ', marca: 'セットに入れる', ordre: '曲順', ordreTitol: 'セットの曲順', comenca: '開始', mal: '解析できませんでした' },
+        ar: { taules: 'اختر طاولتك', original: 'الأصلية', senseFeina: 'هذه القطعة من الطاولة الحقيقية: لا وظيفة لها على الشاشة.', detecta: 'ابحث عن طاولتي', capTaula: 'لا توجد طاولة متصلة.', posa: 'اختر أغنية', cancons: 'الأغاني', cerca: 'ابحث في المكتبة…', totes: 'كل المكتبة', preferides: 'المفضلة', buida: 'لا توجد أغانٍ محمّلة بعد. حمّلها من Spotyseek لتظهر هنا.', cap: 'لا توجد أغنية بهذا الاسم.', surt: 'خروج', auto: 'تشغيل الأغاني تباعًا تلقائيًا', ara: 'امزج الآن مع الأغنية التالية', sona: 'هذا القرص يعمل: أوقفه قبل تغيير الأغنية.', djMotor: 'تطبيق Ràdio على الماك مغلق. سأفتحه وأحمّل الأغنية…', djMotorNo: 'افتح تطبيق Ràdio على الماك ثم أعد تحميل الأغنية.', carpeta: 'اختر مجلد الأغاني', carpetaBuida: 'لا توجد أغانٍ في هذا المجلد.', carpetaNom: 'مجلد', carpetaObre: 'أعد فتح المجلد', tancada: 'أغاني المكتبة يوفرها تطبيق Ràdio على الماك، وهو مغلق الآن.', obreApp: 'افتح تطبيق Ràdio', mes: '{n} أخرى: اكتب في البحث لتجدها.', djNoLlegeix: 'تعذّر فتح هذه الأغنية.', djLlarga: 'طويلة جدًا (20 دقيقة كحد أقصى).', djSenseMes: 'لا توجد أغانٍ أخرى.', magic: 'طابق السرعة والإيقاع مع القرص الآخر', tap: 'انقر الإيقاع لتصحيح BPM', treu: 'اضغط مطولاً للحذف', plat: 'إلى القرص ', mesaOk: 'الطاولة متصلة', mesaPermis: 'وافق على الإذن الذي يطلبه الهاتف.', mesaError: 'الطاولة موجودة لكن تعذّر فتحها. افصلها ثم أعد توصيلها.', cascosSi: 'تسمع في السماعات القرص الذي تختاره بزر السماعات.', cascosNo: 'هذا الجهاز يخرج الصوت الرئيسي فقط: لا يمكن الاستماع المسبق بالسماعات.', invers: 'عكس السرعة', copia: 'نسخ التشخيص', copiat: 'تم النسخ. الصقه حيث تشاء.', soltes: 'أغانٍ متفرقة', tria: 'حدّد قوائم أو مجلدات أو أغاني', triades: '{n} مختارة', escolta: 'أستمع إلى {n} من {m}: السرعة والمقام والطاقة', apunt: 'جاهز: مرتبة كما يفعل الدي جي', senseTriar: 'AUTO يمزج كل المكتبة', tot: 'اختر الكل', marca: 'اختر للجلسة', ordre: 'الترتيب', ordreTitol: 'ترتيب الجلسة', comenca: 'ابدأ', mal: 'تعذّر تحليلها' },
     };
 
     const VOLTA = 1.8;                      // segons que dura una volta: 33⅓ rpm
@@ -146,7 +147,7 @@
             ${boto({ text: 'S2', titol: 'Traktor Kontrol S2 MK3', led: 'blau', dades: { 'dj-mesa': '1' }, classe: 'led-m dj-mesa' })}
             ${boto({ ico: 'taula', titol: '', led: 'blau', dades: { 'dj-taules': '1' }, classe: 'led-m dj-skin' })}
         </div>`;
-    const htmlLlista = () => `<div class="dj-llista"><div class="dj-cerca"><select></select><input type="search" autocomplete="off" spellcheck="false">${boto({ ico: 'carpeta', titol: '', led: 'or', dades: { 'dj-carpeta': 'tria' }, classe: 'led-m dj-carpeta' })}${boto({ ico: 'creu', titol: '', dades: { 'dj-tanca': '1' }, classe: 'led-m dj-tanca' })}</div><div class="dj-files"></div></div>
+    const htmlLlista = () => `<div class="dj-llista"><div class="dj-cerca"><div class="dj-tria">${boto({ ico: 'fet', titol: '', led: 'verd', classe: 'led-m dj-marca dj-tots' })}<div class="dj-diu"><b></b><small></small><i></i></div>${boto({ text: '—', titol: '', led: 'blau', dades: { 'dj-ordre': '1' }, classe: 'led-m dj-ordre' })}${boto({ text: '—', titol: '', led: 'verd', dades: { 'dj-comenca': '1' }, classe: 'led-m dj-comenca' })}</div><input type="search" autocomplete="off" spellcheck="false">${boto({ ico: 'carpeta', titol: '', led: 'or', dades: { 'dj-carpeta': 'tria' }, classe: 'led-m dj-carpeta' })}${boto({ text: '⤢', titol: '', led: 'blau', dades: { 'dj-gran': '1' }, classe: 'led-m dj-gran' })}${boto({ ico: 'creu', titol: '', dades: { 'dj-tanca': '1' }, classe: 'led-m dj-tanca' })}</div><div class="dj-files"></div></div>
         <div class="dj-fitxa" hidden></div>`;
 
     const html = () => `<div id="dj" dir="ltr">
@@ -261,9 +262,29 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
 .dj-fader.horitz::before{content:'';position:absolute;left:12px;right:12px;top:50%;height:4px;margin-top:-2px;border-radius:3px;background:linear-gradient(90deg,rgb(var(--a)),rgba(255,255,255,.25) 50%,rgb(var(--b)))}
 .dj-fader.horitz>i{position:absolute;top:3px;bottom:3px;width:26px;left:calc(var(--v)*(100% - 26px));border-radius:6px;background:linear-gradient(90deg,#e4e4e7,#a1a1aa 44%,#18181b 46% 54%,#a1a1aa 56%,#71717a);box-shadow:0 2px 7px rgba(0,0,0,.6)}
 .dj-llista{grid-area:l;min-height:0;min-width:0;display:flex;flex-direction:column;gap:6px;border-radius:12px;padding:6px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.12)}
-.dj-cerca{display:flex;gap:6px}
-.dj-cerca select,.dj-cerca input{min-width:0;flex:1;height:32px;border-radius:9px;padding:0 10px;font-size:13px;color:#fff;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.14);outline:none}
-.dj-cerca option{background:#18181b}
+.dj-cerca{display:flex;flex-wrap:wrap;gap:6px}
+.dj-tria{display:flex;align-items:center;gap:6px;flex:3 1 330px;min-width:0}
+.dj-diu{position:relative;flex:1;min-width:0;line-height:1.15;padding:2px 0 4px}
+.dj-diu b,.dj-diu small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dj-diu b{font-size:13px;font-weight:700}.dj-diu small{font-size:10.5px;color:rgba(255,255,255,.6)}
+.dj-diu i{position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:2px;background:linear-gradient(90deg,#4ade80,#22d3ee);transform:scaleX(var(--fet,0));transform-origin:0 50%;transition:transform .4s;opacity:0}
+.dj-diu.escolta i{opacity:1}
+#dj .dj-marca{flex:none;width:30px;min-width:30px;padding:0}
+#dj .dj-marca svg{opacity:.18}#dj .dj-marca.encen svg{opacity:1}
+#dj .dj-marca.mig:not(.encen){box-shadow:inset 0 0 0 1.5px rgba(74,222,128,.75)}#dj .dj-marca.mig:not(.encen) svg{opacity:.7;color:#4ade80}
+#dj .dj-gran{display:none}#dj .dj-tria .led-text{flex:none}#dj .dj-comenca.hidden{display:none}
+.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-height:42px;padding:3px 8px 3px 5px;border-radius:10px;background:linear-gradient(90deg,rgba(var(--a),.2),rgba(255,255,255,.05));border:1px solid rgba(var(--a),.28)}
+.dj-cap.obert{grid-column:1/-1;position:sticky;top:0;z-index:3;background:linear-gradient(90deg,rgb(24,46,64),rgb(26,27,38))}
+.dj-cap.ara{border-color:#ffd600;box-shadow:inset 0 0 0 1px #ffd600}
+.dj-cap>button.dj-plega{flex:1;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;min-height:36px}
+.dj-plega img,.dj-plega s{width:34px;height:34px;flex:none;border-radius:7px;object-fit:cover;background:rgba(255,255,255,.08);display:grid;place-items:center;text-decoration:none;font-size:17px}
+.dj-plega span{flex:1;min-width:0;line-height:1.2}
+.dj-plega b,.dj-plega small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dj-plega b{font-size:13.5px;font-weight:700}.dj-plega small{font-size:10.5px;color:rgba(255,255,255,.6)}
+.dj-plega svg{width:16px;height:16px;flex:none;opacity:.7;transition:transform .15s}.obert>.dj-plega svg{transform:rotate(180deg)}
+.dj-fila.triada{background:rgba(74,222,128,.13)}
+.dj-fila>em{flex:none;min-width:22px;text-align:center;font-style:normal;font-size:13px;font-weight:800;color:#4ade80;font-variant-numeric:tabular-nums}
+.dj-cerca input{min-width:0;flex:1 1 150px;height:32px;border-radius:9px;padding:0 10px;font-size:13px;color:#fff;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.14);outline:none}
 .dj-files{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:4px 8px;align-content:start;user-select:none}
 .dj-fila{display:flex;align-items:center;gap:8px;min-width:0;padding:3px 5px;border-radius:9px;background:rgba(255,255,255,.05);content-visibility:auto;contain-intrinsic-size:auto 42px}
 .dj-fila.posada{opacity:.6}
@@ -291,6 +312,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
   #dj{gap:8px;padding:8px 12px;grid-template:"barra barra barra" 38px "ones ones ones" minmax(90px,14%) "a m b" minmax(0,1fr) "l l l" minmax(128px,21%) / minmax(0,1fr) minmax(230px,25%) minmax(0,1fr)}
   .dj-llista{position:static;display:flex;background:rgba(255,255,255,.045)}
   .dj-obre,.dj-tanca{display:none!important}
+  #dj .dj-gran{display:inline-flex}
+  #dj.gran .dj-llista{position:absolute;grid-area:1/1/-1/-1;inset:46px 12px 8px;z-index:20;background:rgba(14,14,24,.97)}
   #dj.tria .dj-llista{border-color:rgb(var(--tria,var(--a)));animation:djtria 1.1s ease-in-out 3}
   .dj-mig{display:block}
   .dj-nom b{font-size:16px}.dj-nom small{font-size:12px}.dj-bpm b{font-size:24px}
@@ -348,7 +371,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         const t = () => TEXTOS[lang()] || TEXTOS.en;
         const mem = memoria || creaMemoria(root.localStorage);
         const posades = new Set();
-        let el = null, motor = null, darrera = '', grup = 'totes', cerca = '', vista = [], brut = true, sonava = false, llistaBruta = true, bloqueig = null, desti = -1;
+        let el = null, motor = null, darrera = '', cerca = '', vista = [], brut = true, sonava = false, llistaBruta = true, bloqueig = null, desti = -1;
         const estatPlats = [{}, {}];                      // el que ja hi ha pintat
         let skin = Skins.ORIGINAL, llums = [], agulles = [0, 0, 0], passada = 0, aparellVist = '', midi = null;
         try { if (Skins.taulaDe(root.localStorage.getItem('radioDJtaula'))) skin = root.localStorage.getItem('radioDJtaula'); } catch {}
@@ -359,24 +382,126 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             sense: () => toast(t().senseFeina),
             llista(que, v) {
                 const oberta = el.querySelector('.dj-llista').offsetWidth > 0;
-                if (que === 'carrega') { if (oberta && vista[marcada]) posa(v, vista[marcada]).catch(() => {}); else obreLlista(true, v); }
-                else if (que === 'tria') { if (oberta && vista[marcada]) posa(v ?? lliure(), vista[marcada]).catch(() => {}); else obreLlista(true, v ?? -1); }
+                if (que === 'carrega') { if (oberta && vista[marcada]) entra(marcada, v); else obreLlista(true, v); }
+                else if (que === 'tria') { if (oberta && vista[marcada]) entra(marcada, v ?? lliure()); else obreLlista(true, v ?? -1); }
                 else mouLlista(que, v);
             },
         });
         const pintaOnesHW = Aspecte.creaOnes(), pintaEspectre = Aspecte.creaEspectre();
 
-        const grups = () => { const c = carpeta && carpeta.grup(); return c ? [...biblioteca(), c] : biblioteca(); };
-        const recordaGrup = () => { try { root.localStorage.setItem('radioDJcarpeta', grup === 'carpeta' ? '1' : ''); } catch {} };
+        const DESTI_CARPETA = 'dir:';
+        // ------------------------------------------------ el que hi ha, i el que s'ha triat
+        const guardat = clau => { try { const x = JSON.parse(root.localStorage.getItem(clau)); return new Set(Array.isArray(x) ? x : []); } catch { return new Set(); } };
+        const desaConjunt = (clau, x) => { try { root.localStorage.setItem(clau, JSON.stringify([...x])); } catch {} };
+        const triades = guardat('radioDJtria'), obertes = guardat('radioDJobertes'), oides = creaMemoria(root.localStorage, 'radioDJoida', 4000);
+        const bytes = (c, ambApp) => (carpeta && carpeta.te(c.id) ? carpeta.llegeix(c.id) : llegeixCanco(() => fetch(url(c.id)), ambApp && desperta && (() => { toast(t().djMotor, 6000); return desperta(); })));
+        let catalegFet = null, veuOrdre = false, plaFet = null, posadaSola = '', rellotgeOida = null, rellotgePinta = null;
+        const orella = Sessio.creaOida({
+            llegeix: c => bytes(c, false), memoria: oides,
+            alhora: (root.navigator && navigator.hardwareConcurrency >= 8 && !/Android|iPhone|iPad/i.test(navigator.userAgent)) ? 2 : 1,
+            onCanvi: () => { if (!rellotgePinta) rellotgePinta = setTimeout(() => { rellotgePinta = null; llistaBruta = true; }, orella.falten() ? 900 : 0); },
+        });
+
+        /**
+         * Les seccions de la llista: preferides, cada llista, les soltes i la carpeta amb les de dins.
+         * Cada secció: { id, nom, items (totes, també les de dins), seves (les que hi surten), dins }.
+         */
+        function cataleg() {
+            if (catalegFet) return catalegFet;
+            const g = biblioteca(), tot = g.find(x => x.id === 'totes') || { items: [] }, pref = g.find(x => x.id === 'preferides'), llistes = g.filter(x => x !== tot && x !== pref);
+            const enLlista = new Set(llistes.flatMap(x => x.items.map(c => c.id))), soltes = tot.items.filter(c => !enLlista.has(c.id));
+            const secs = [], sec = (id, nom, ico, items, mes = {}) => secs.push({ id, nom, ico, items, seves: items, dins: [], ...mes });
+            if (pref) sec('preferides', t().preferides, '♥', pref.items);
+            for (const x of llistes) sec(x.id, x.nom, '♫', x.items, { portada: x.portada });
+            if (soltes.length) sec('soltes', llistes.length ? t().soltes : t().totes, '♪', soltes);
+            const c = carpeta && carpeta.grup();
+            if (c) secs.push({ ...Sessio.arbre(c.items, c.nom || t().carpetaNom, DESTI_CARPETA), tancada: c.tancada });
+            const perId = new Map();
+            for (const x of [...tot.items, ...(c ? c.items : [])]) perId.set(x.id, x);
+            return (catalegFet = { secs, perId, tot: tot.items, carpeta: c ? c.items : [] });
+        }
+        const canviaCataleg = () => { catalegFet = null; llistaBruta = true; };
+
+        /** D'on tria AUTO: el que s'ha marcat; si no s'ha marcat res, tota la Biblioteca (o la carpeta). */
+        function perTriar() {
+            const c = cataleg();
+            const r = triades.size ? [...c.perId.values()].filter(x => triades.has(x.id)) : [];
+            return r.length ? r : c.tot.length ? c.tot : c.carpeta;
+        }
+        /** Quantes triades queden per escoltar. No és la cua: just després de marcar, la cua encara no ho sap. */
+        const perEscoltar = () => { const c = cataleg(); let n = 0; for (const id of triades) if (c.perId.has(id) && !oides.llegeix(id) && !orella.falla(id)) n++; return n; };
+        const quantes = () => { const c = cataleg(); let n = 0; for (const id of triades) if (c.perId.has(id)) n++; return n; };
+
+        /** El que queda per posar, en ordre: primer les escoltades, com ho faria un DJ; després la resta. */
+        function ordreSessio() {
+            const m = motor, alsPlats = m ? m.plats.map(p => p.canco && p.canco.id).filter(Boolean) : [];
+            // Se segueix a partir de l'últim disc posat: el que sona, o el que ja espera per entrar. Mai del que s'ha acabat
+            const ambCanco = m ? m.plats.filter(p => p.canco) : [], sona = m ? m.plats.find((p, d) => m.estat(d).toca) : null;
+            const de = ambCanco.find(p => p.canco.id === darrera) || sona || null;
+            const xs = perTriar().filter(c => !alsPlats.includes(c.id) && !posades.has(c.id));
+            const clau = [de && de.canco && de.canco.id, xs.length, xs.reduce((n, c) => n + (oides.llegeix(c.id) ? 1 : 0), 0), xs.map(c => c.id).join('|')].join();
+            if (plaFet && plaFet.clau === clau) return plaFet.ordre;
+            const des = de && de.canco ? { t: 0, m: 1, a: 0, k: 0, e: .6, b: de.bpm, c: de.confianca, ...oides.llegeix(de.canco.id), titol: de.canco.titol } : null;
+            const ordre = Sessio.sessio(xs, id => oides.llegeix(id), des, id => orella.falla(id));
+            plaFet = { clau, ordre };
+            return ordre;
+        }
+
+        /** La que ve, per a l'automix. Si encara s'escolten cançons i no hi ha pressa, val la pena esperar-se. */
+        function seguent(bpm, queda = 0) {
+            const alsPlats = motor.plats.map(p => p.canco && p.canco.id).filter(Boolean), llista = perTriar(), lliures = llista.filter(c => !alsPlats.includes(c.id));
+            if (!lliures.length) return null;
+            if (triades.size && queda > 90 && perEscoltar()) return null;
+            if (lliures.every(c => posades.has(c.id))) posades.clear();
+            const ordre = ordreSessio(), c = ordre.length && oides.llegeix(ordre[0].id) ? ordre[0] : triaSeguent(llista, darrera, alsPlats, posades, bpm, id => (mem.llegeix(id) || {}).vist);
+            if (c) { darrera = posadaSola = c.id; posades.add(c.id); llistaBruta = true; }
+            return c;
+        }
+
+        /** Escolta les triades que falten: de seguida, però no a cada clic. */
+        function escolta(espera = 700) {
+            clearTimeout(rellotgeOida);
+            rellotgeOida = setTimeout(() => {
+                const c = cataleg(), xs = triades.size ? perTriar().filter(x => triades.has(x.id)) : [];
+                if (!c.perId.size) return;                       // la Biblioteca encara no ha arribat
+                orella.demana(xs);
+                llistaBruta = true;
+            }, espera);
+        }
+
+        /** Marca o desmarca unes cançons: si ja hi eren totes, fora; si no, a dins. */
+        function marca(items, si = !items.every(c => triades.has(c.id))) {
+            for (const c of items) if (si) triades.add(c.id); else triades.delete(c.id);
+            desaConjunt('radioDJtria', triades);
+            // La que AUTO havia deixat a punt, si ja no hi és, que deixi lloc a una de les triades
+            if (motor && !motor.mesclant()) {
+                const pot = new Set(perTriar().map(c => c.id));
+                [0, 1].forEach(d => { const c = motor.plats[d].canco; if (c && c.id === posadaSola && !motor.estat(d).toca && !motor.plats[d].gastat && !motor.plats[d].carregant && !pot.has(c.id)) { posades.delete(c.id); motor.fes(LLETRA[d] + '.treu'); } });
+            }
+            orella.perdona();
+            escolta();
+            pintaLlista();
+        }
+
+        function plega(id) {
+            if (!obertes.delete(id)) obertes.add(id);
+            desaConjunt('radioDJobertes', obertes);
+            pintaLlista();
+        }
 
         /** Tria una carpeta, o torna a obrir la que es recordava, i n'ensenya les cançons. */
         async function obreCarpeta(com) {
             const r = await carpeta[com]().catch(() => 'buida');
             if (r === 'buida') toast(t().carpetaBuida);
             if (r !== 'be') return;
-            grup = 'carpeta'; cerca = ''; el.querySelector('.dj-cerca input').value = '';
-            recordaGrup();
+            cerca = ''; el.querySelector('.dj-cerca input').value = '';
+            obertes.add(DESTI_CARPETA); desaConjunt('radioDJobertes', obertes);
+            veuOrdre = false;
+            canviaCataleg();
             pintaLlista();
+            escolta();
+            const cap = el.querySelector(`[data-dj-plega="${DESTI_CARPETA}"]`);
+            if (cap) cap.scrollIntoView({ block: 'nearest' });
         }
 
         let despertant = false;
@@ -384,24 +509,16 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             if (despertant) return;
             despertant = true; pintaLlista();
             const be = await desperta().catch(() => false);
-            if (be) await recarrega().catch(() => {}); else toast(t().djMotorNo);
-            despertant = false; pintaLlista();
+            if (be) { await recarrega().catch(() => {}); orella.perdona(); escolta(); } else toast(t().djMotorNo);
+            despertant = false; canviaCataleg(); pintaLlista();
         }
-
-        const llistaGrup = () => { const g = grups(); return (g.find(x => x.id === grup) || g[0] || { items: [] }).items; };
 
         function faMotor() {
             if (motor) return motor;
             motor = Motor.creaMotor({
                 ctx: ctx(), memoria: mem,
-                llegeix: c => carpeta && carpeta.te(c.id) ? carpeta.llegeix(c.id) : llegeixCanco(() => fetch(url(c.id)), desperta && (() => { toast(t().djMotor, 6000); return desperta(); })),
-                seguent: bpm => {
-                    const alsPlats = motor.plats.map(p => p.canco && p.canco.id).filter(Boolean);
-                    const llista = llistaGrup(), primera = triaSeguent(llista, darrera, alsPlats, posades), c = triaSeguent(llista, darrera, alsPlats, posades, bpm, id => (mem.llegeix(id) || {}).vist);
-                    // Si n'ha passat una al davant, la que li tocava segueix sent la propera
-                    if (c) { if (c === primera) darrera = c.id; posades.add(c.id); }
-                    return c;
-                },
+                llegeix: c => bytes(c, true), auto: true, seguent,
+                xoc: (de, a, vel) => { const x = de && oides.llegeix(de.id), y = a && oides.llegeix(a.id); return x && y ? Sessio.xocDeTons(x, y, vel) : 0; },
                 onCanvi: () => { brut = true; sona(); },
             });
             return motor;
@@ -421,7 +538,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         async function posa(d, canco) {
             const m = faMotor();
             if (m.estat(d).toca) { toast(t().sona); return; }
-            darrera = canco.id; posades.add(canco.id);
+            darrera = canco.id; posadaSola = ''; posades.add(canco.id);
             llistaBruta = true;
             obreLlista(false);
             await m.carrega(d, canco);
@@ -458,17 +575,20 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             }).catch(e => { if (mesa) mesa.info.detall = String(e && e.message || e); });
         }
 
+        /** El que hi ha a la llista: una cançó va al plat; el nom d'una secció, la plega o la desplega. */
+        const entra = (i, d) => { const x = vista[i]; if (x.cap) plega(x.cap); else posa(d, x).catch(() => {}); };
+
         /** El giratori de la mesa tria a la llista; en prémer-lo, la cançó va al plat. */
         function mouLlista(que, v) {
             if (!el) return;
             const oberta = el.querySelector('.dj-llista').offsetWidth > 0;
             if (que === 'obre') { obreLlista(!el.querySelector('#dj').classList.contains('tria')); return; }
-            if (que === 'posa' && oberta && vista[marcada]) { posa(v, vista[marcada]).catch(() => {}); return; }
+            if (que === 'posa' && oberta && vista[marcada]) { entra(marcada, v); return; }
             if (!oberta) obreLlista(true);
             if (!vista.length) return;
             marcada = que === 'posa' ? Math.max(0, marcada) : lim(marcada + v, 0, vista.length - 1);
-            el.querySelectorAll('.dj-fila').forEach((f, i) => f.classList.toggle('ara', i === marcada));
-            const fila = el.querySelector('.dj-fila.ara');
+            el.querySelectorAll('.dj-files [data-i]').forEach((f, i) => f.classList.toggle('ara', i === marcada));
+            const fila = el.querySelector('.dj-files .ara');
             if (fila) fila.scrollIntoView({ block: 'nearest' });
         }
 
@@ -496,7 +616,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                         const p = motor.plats[d], e = motor.estat(d);
                         return { toca: e.toca, alCue: p.previ || (!e.toca && p.cue !== null && Math.abs(motor.pos(d) - p.cue) < .03), quadrat: motor.quadrat(d), slip: p.slip, reves: p.reves, punts: p.punts, bucle: e.bucle ? e.bucle.temps : 0, cascos: p.cascos, nivell: motor.nivell(d), carregada: Boolean(p.ondes) };
                     }),
-                    auto: Boolean(motor && motor.taula.auto), mescla: Boolean(motor && motor.mesclant()), quantitza: !motor || motor.taula.quantitza,
+                    auto: !motor || motor.taula.auto, mescla: Boolean(motor && motor.mesclant()), quantitza: !motor || motor.taula.quantitza,
                 }),
                 onEstat: () => { brut = true; pintaMesa(); revisaSo(); },
                 onEntra: si => { if (si) { mostra(); posaSkin('s2mk3'); tancaTaules(); toast(t().mesaOk + ': Traktor S2 MK3'); } },
@@ -542,31 +662,76 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         function obreLlista(si, d = -1) { desti = d; const x = el && el.querySelector('#dj'); if (!x) return; x.style.setProperty('--tria', `var(--${LLETRA[Math.max(0, d)]})`); x.classList.toggle('tria', si); if (motor) motor.plats.forEach((p, i) => { p.tria = si && i === d; }); if (si) pintaLlista(); }
 
         // ---------------------------------------------------------- pintar
-        function pintaLlista() {
-            llistaBruta = false;
-            const g = grups(), sel = el.querySelector('.dj-cerca select'), files = el.querySelector('.dj-files');
-            if (!g.some(x => x.id === grup)) grup = 'totes';
-            const noms = { totes: t().totes, preferides: '♥ ' + t().preferides, carpeta: '📁 ' + ((g.find(x => x.id === 'carpeta') || {}).nom || t().carpetaNom) };
-            sel.innerHTML = g.map(x => `<option value="${esc(x.id)}"${x.id === grup ? ' selected' : ''}>${esc(noms[x.id] || x.nom)}${x.tancada ? '' : ` (${x.items.length})`}</option>`).join('');
-            el.querySelector('.dj-cerca input').placeholder = t().cerca;
-            const tot = llistaGrup();
-            const trobades = filtra(tot, cerca), carp = grup === 'carpeta', bCarp = el.querySelector('.dj-carpeta');
-            vista = trobades.slice(0, 400);                 // pintar-ne milers encallaria la taula
-            bCarp.hidden = !carpeta; bCarp.classList.toggle('encen', carp);
-            marcada = Math.min(marcada, vista.length - 1);
-            files.innerHTML = vista.length ? vista.map((c, i) => {
-                const bpm = (mem.llegeix(c.id) || {}).vist;
-                return `<div class="dj-fila${posades.has(c.id) ? ' posada' : ''}${i === marcada ? ' ara' : ''}" data-i="${i}">${c.portada ? `<img src="${esc(c.portada)}" alt="" loading="lazy">` : '<s></s>'}<div data-dj-tria="${i}"><b>${esc(c.titol)}</b><small>${bpm ? Math.round(bpm) + ' BPM · ' : ''}${esc(c.sub)}</small></div>`
-                    + [0, 1].map(d => boto({ text: 'AB'[d], titol: t().plat + 'AB'[d], led: d ? 'taronja' : 'blau', dades: { 'dj-posa': d, i }, classe: 'led-m', inactiu: Boolean(motor && motor.estat(d).toca) })).join('') + '</div>';
-            }).join('') + (trobades.length > vista.length ? `<div class="dj-avis">${esc(t().mes.replace('{n}', trobades.length - vista.length))}</div>` : '')
-                : avisBuida(tot);
+        const FLETXA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg>';
+        const MAX_SECCIO = 400;                             // pintar-ne milers encallaria la taula
+
+        const htmlMarca = (dades, hiSon, totes) => boto({ ico: 'fet', titol: t().marca, led: 'verd', dades, premut: hiSon > 0 && hiSon === totes, classe: 'led-m dj-marca' + (hiSon && hiSon === totes ? ' encen' : hiSon ? ' mig' : ''), inactiu: !totes });
+
+        /** El que se sap d'una cançó: 140 BPM · 8A, i d'on ve. */
+        function dades(c) {
+            const o = oides.llegeix(c.id), bpm = (mem.llegeix(c.id) || {}).vist || (o && o.b);
+            return [bpm ? Math.round(bpm) + ' BPM' : '', o ? Sessio.camelot(o) : '', !o && orella.falla(c.id) ? t().mal : '', c.sub].filter(Boolean).map(esc).join(' · ');
         }
 
+        function htmlFila(c, num) {
+            const i = vista.push(c) - 1, si = triades.has(c.id);
+            return `<div class="dj-fila${posades.has(c.id) ? ' posada' : ''}${si && !num ? ' triada' : ''}${i === marcada ? ' ara' : ''}" data-i="${i}">${num ? `<em>${num}</em>` : htmlMarca({ 'dj-marca': i }, si ? 1 : 0, 1)}${c.portada ? `<img src="${esc(c.portada)}" alt="" loading="lazy">` : '<s></s>'}<div data-dj-tria="${i}"><b>${esc(c.titol)}</b><small>${dades(c)}</small></div>`
+                + [0, 1].map(d => boto({ text: 'AB'[d], titol: t().plat + 'AB'[d], led: d ? 'taronja' : 'blau', dades: { 'dj-posa': d, i }, classe: 'led-m', inactiu: Boolean(motor && motor.estat(d).toca) })).join('') + '</div>';
+        }
+
+        const mes = n => (n > 0 ? `<div class="dj-avis">${esc(t().mes.replace('{n}', n))}</div>` : '');
+
+        /** Una secció i, si és oberta, el que té a dins. Cercant, només el que coincideix, i sempre oberta. */
+        function htmlSeccio(s, fons, sola) {
+            const buscant = Boolean(cerca.trim()), items = trobades(s);
+            if (buscant && !items.length) return '';
+            const obert = buscant || sola || obertes.has(s.id), hiSon = items.reduce((n, c) => n + (triades.has(c.id) ? 1 : 0), 0), i = vista.push({ cap: s.id }) - 1;
+            const cap = `<div class="dj-cap${obert ? ' obert' : ''}${i === marcada ? ' ara' : ''}" data-i="${i}"${fons ? ` style="margin-left:${Math.min(fons, 6) * 14}px"` : ''}>${htmlMarca({ 'dj-seccio': s.id }, hiSon, items.length)}<button type="button" class="dj-plega" data-dj-plega="${esc(s.id)}" aria-expanded="${obert}">${s.portada ? `<img src="${esc(s.portada)}" alt="" loading="lazy">` : `<s>${esc(s.ico)}</s>`}<span><b>${esc(s.nom)}</b><small>${s.tancada ? esc(t().carpetaObre) : hiSon ? hiSon + ' / ' + items.length : items.length}</small></span>${FLETXA}</button></div>`;
+            if (!obert || s.tancada) return cap + (s.tancada && obert ? `<div class="dj-avis">${boto({ text: t().carpetaObre, led: 'or', dades: { 'dj-carpeta': 'obre' } })}</div>` : '');
+            const aqui = new Set(s.seves.map(c => c.id)), seves = s.dins.length ? items.filter(c => aqui.has(c.id)) : items;
+            return cap + s.dins.map(x => htmlSeccio(x, fons + 1, false)).join('') + seves.slice(0, MAX_SECCIO).map(c => htmlFila(c)).join('') + mes(seves.length - MAX_SECCIO);
+        }
+        /** Les cançons d'una secció que surten amb la cerca d'ara. Si el que es busca és el seu nom, totes. */
+        const trobades = s => (!cerca.trim() || filtra([{ titol: s.nom, sub: '' }], cerca).length ? s.items : filtra(s.items, cerca));
+
+        function pintaLlista() {
+            llistaBruta = false; catalegFet = null;
+            const files = el.querySelector('.dj-files'), c = cataleg();
+            el.querySelector('.dj-cerca input').placeholder = t().cerca;
+            el.querySelector('.dj-carpeta').hidden = !carpeta;
+            vista = [];
+            if (veuOrdre) {
+                const m = motor, ara = m ? [0, 1].filter(d => m.plats[d].canco && !m.plats[d].gastat).sort((x, y) => m.estat(y).toca - m.estat(x).toca).map(d => m.plats[d].canco) : [];
+                const ordre = filtra(ordreSessio(), cerca);
+                files.innerHTML = (cerca.trim() ? [] : ara).map(x => htmlFila(x, '▶')).join('') + ordre.slice(0, MAX_SECCIO).map((x, i) => htmlFila(x, i + 1)).join('') + mes(ordre.length - MAX_SECCIO) || avisBuida(c);
+            } else files.innerHTML = c.secs.map(s => htmlSeccio(s, 0, c.secs.length === 1)).join('') || avisBuida(c);
+            marcada = Math.min(marcada, vista.length - 1);
+            pintaTria(c);
+        }
+
+        /** La ratlla de dalt: quantes n'hi ha de triades, com va l'escolta i què se'n pot fer. */
+        function pintaTria(c) {
+            const n = quantes(), tot = c.perId.size, falten = perEscoltar(), diu = el.querySelector('.dj-diu'), tots = el.querySelector('.dj-tots'), ordre = el.querySelector('.dj-ordre'), comenca = el.querySelector('.dj-comenca');
+            const visibles = totVisible(c), hiSon = visibles.reduce((k, x) => k + (triades.has(x.id) ? 1 : 0), 0);
+            posaClasse(tots, 'encen', hiSon > 0 && hiSon === visibles.length); posaClasse(tots, 'mig', hiSon > 0 && hiSon < visibles.length);
+            tots.disabled = !visibles.length;
+            const llest = n - falten;
+            diu.firstChild.textContent = n ? t().triades.replace('{n}', n) : t().tria;
+            diu.children[1].textContent = falten ? t().escolta.replace('{n}', Math.max(1, Math.min(n, llest + 1))).replace('{m}', n) : n ? t().apunt : tot ? t().senseTriar : '';
+            diu.style.setProperty('--fet', n ? Math.max(0, llest / n) : 0); posaClasse(diu, 'escolta', Boolean(falten));
+            ordre.textContent = t().ordre; ordre.title = t().ordreTitol; ordre.setAttribute('aria-label', t().ordreTitol); posaClasse(ordre, 'encen', veuOrdre); ordre.disabled = !tot;
+            comenca.textContent = '▶ ' + t().comenca; comenca.title = t().auto; comenca.setAttribute('aria-label', t().comenca); comenca.disabled = !tot;
+            tots.title = t().tot; tots.setAttribute('aria-label', t().tot);
+        }
+        /** Tot el que es veu ara (cercant, el que s'ha trobat), sense repetir. */
+        const totVisible = c => { if (!cerca.trim()) return [...c.perId.values()]; const m = new Map(); for (const s of c.secs) for (const x of trobades(s)) m.set(x.id, x); return [...m.values()]; };
+        const seccio = (id, xs = cataleg().secs) => { for (const s of xs) { const r = s.id === id ? s : seccio(id, s.dins); if (r) return r; } return null; };
+
         /** Per què no hi ha res, i el botó que ho arregla. */
-        function avisBuida(tot) {
+        function avisBuida(c) {
             const avis = (text, b = '') => `<div class="dj-avis">${esc(text)}${b && `<p>${b}</p>`}</div>`;
-            if (tot.length || cerca) return avis(t().cap);
-            if (grup === 'carpeta') return avis('', boto({ text: t().carpetaObre, led: 'or', dades: { 'dj-carpeta': 'obre' } }));
+            if (c.perId.size && cerca.trim()) return avis(t().cap);
+            if (c.perId.size) return avis(t().djSenseMes);
             if (desperta && tancat()) return avis(t().tancada, boto({ text: despertant ? '…' : t().obreApp, titol: t().obreApp, led: 'or', dades: { 'dj-desperta': '1' }, inactiu: despertant }));
             return avis(t().buida);
         }
@@ -603,7 +768,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                 const v = valorDe(c.dataset.ctl).toFixed(3);
                 if (c.dataset.v !== v) { c.dataset.v = v; c.style.setProperty('--v', v); c.setAttribute('aria-valuenow', Math.round(v * 100)); }
             }
-            posaClasse(el.querySelector('.dj-auto'), 'encen', Boolean(motor && motor.taula.auto));
+            posaClasse(el.querySelector('.dj-auto'), 'encen', !motor || motor.taula.auto);
+            posaClasse(el.querySelector('.dj-comenca'), 'hidden', Boolean(motor && motor.sona()));
             posaClasse(el.querySelector('.dj-ara'), 'viu', Boolean(motor && motor.mesclant()));
             if (!motor) return;
             for (const d of [0, 1]) {
@@ -802,7 +968,6 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         function munta() {
             const oberta = el.querySelector('.dj-fitxa') && !el.querySelector('.dj-fitxa').hidden;
             if (hw()) { const x = Skins.taulaDe(skin); Aspecte.materials(); el.innerHTML = htmlHW(x); caresDe(el); } else el.innerHTML = html();
-            el.querySelector('.dj-cerca select').addEventListener('change', e => { grup = e.target.value; recordaGrup(); pintaLlista(); });
             const camp = el.querySelector('.dj-cerca input');
             camp.value = cerca;
             camp.addEventListener('input', e => { cerca = e.target.value; pintaLlista(); });
@@ -1043,7 +1208,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         function clica(e) {
             const tecla = e.detail === 0 && e.target.closest('[data-hw]');       // amb el teclat no hi ha dits
             if (tecla) { const d = tecla.dataset.d === undefined ? null : Number(tecla.dataset.d); premHW(tecla, d, true); premHW(tecla, d, false); return; }
-            const b = e.target.closest('[data-dj-fes],[data-dj-posa],[data-dj-tria],[data-dj-obre],[data-dj-llista],[data-dj-tanca],[data-dj-surt],[data-dj-mesa],[data-dj-invers],[data-dj-copia],[data-dj-taules],[data-dj-carpeta],[data-dj-desperta],.dj-disc.buit');
+            const b = e.target.closest('[data-dj-fes],[data-dj-posa],[data-dj-tria],[data-dj-obre],[data-dj-llista],[data-dj-tanca],[data-dj-surt],[data-dj-mesa],[data-dj-invers],[data-dj-copia],[data-dj-taules],[data-dj-carpeta],[data-dj-desperta],[data-dj-marca],[data-dj-seccio],[data-dj-plega],[data-dj-ordre],[data-dj-comenca],[data-dj-gran],.dj-tots,.dj-disc.buit');
             if (!b || b.disabled) return;
             const x = b.dataset;
             if (x.llarg) { delete x.llarg; return; }      // ha estat un toc llarg: ja s'ha esborrat
@@ -1053,6 +1218,13 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             else if (x.djTaules) obreTaules();
             else if (x.djCarpeta) obreCarpeta(x.djCarpeta);
             else if (x.djDesperta) obreMotor();
+            else if (x.djMarca !== undefined) marca([vista[x.djMarca]]);
+            else if (x.djSeccio !== undefined) marca(trobades(seccio(x.djSeccio)));
+            else if (x.djPlega !== undefined) plega(x.djPlega);
+            else if (b.classList.contains('dj-tots')) marca(totVisible(cataleg()));
+            else if (x.djOrdre) { veuOrdre = !veuOrdre; el.querySelector('.dj-files').scrollTop = 0; pintaLlista(); }
+            else if (x.djGran) posaClasse(b, 'encen', el.querySelector('#dj').classList.toggle('gran'));
+            else if (x.djComenca) { obreLlista(false); el.querySelector('#dj').classList.remove('gran'); el.querySelector('.dj-gran').classList.remove('encen'); const m = faMotor(); m.engega().catch(() => toast(t().djNoLlegeix)); m.fes('auto', undefined); }
             else if (x.djMesa) { const f = el.querySelector('.dj-fitxa'); f.hidden = !f.hidden; pintaMesa(); }
             else if (x.djInvers) { mesa.inverteix(inversa(!inversa())); brut = true; pintaMesa(); }
             else if (x.djCopia) copia();
@@ -1091,8 +1263,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                 buscaMidi();
                 if (carpeta) carpeta.recorda().then(hiEs => {
                     if (!hiEs) return;
-                    try { if (root.localStorage.getItem('radioDJcarpeta')) grup = 'carpeta'; } catch {}
-                    llistaBruta = true;
+                    canviaCataleg(); escolta();
                 }).catch(() => {});
             }
             encaixaTaula();
@@ -1100,14 +1271,14 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             brut = llistaBruta = true;
             engegaBucle();
             if (taula) { if (motor) motor.engega().catch(() => {}); pintaMesa(); revisaSo(); }
-            recarrega().then(() => { llistaBruta = true; }).catch(() => {});
+            recarrega().then(() => { canviaCataleg(); orella.perdona(); escolta(); }).catch(() => {});
         }
 
         function textos() {
             if (!el) return;
             const x = t(), titol = (s, v) => el.querySelectorAll(s).forEach(b => { b.title = v; b.setAttribute('aria-label', v); });
             el.querySelectorAll('.dj-posa').forEach(p => { p.textContent = x.posa; });
-            titol('.dj-surt', x.surt); titol('.dj-tanca', x.surt); titol('.dj-obre', x.cancons); titol('.dj-ara', x.ara); titol('.dj-skin', x.taules); titol('.dj-carpeta', x.carpeta); titol('.dj-auto', x.auto);
+            titol('.dj-surt', x.surt); titol('.dj-tanca', x.surt); titol('.dj-obre', x.cancons); titol('.dj-gran', x.cancons); titol('.dj-ara', x.ara); titol('.dj-skin', x.taules); titol('.dj-carpeta', x.carpeta); titol('.dj-auto', x.auto);
             titol('.dj-magic', x.magic); titol('.dj-bpm', x.tap); titol('.dj-punt', x.treu);
             el.querySelector('.dj-obre').innerHTML = '♫<span>&nbsp;' + esc(x.cancons) + '</span>';
             llistaBruta = true;

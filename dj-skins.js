@@ -468,7 +468,7 @@
             case 'aire': return m.aire[d] ? 1 : 0;
             case 'aire0': case 'aire1': case 'aire2': return m.aire[d] || (y && Math.abs(y.filtre - .5) * 6.5 > Number(que[4]) + .4) ? 1 : 0;
             case 'quant': return !x || x.taula.quantitza ? 1 : 0;
-            case 'auto': return x && x.taula.auto ? 1 : 0;
+            case 'auto': return !x || x.taula.auto ? 1 : 0;
             case 'guia': return m.guia ? 1 : 0;
             case 'vinil': return m.vinil ? 1 : 0;
             case 'basFiltre': return m.basFiltre ? 1 : 0;

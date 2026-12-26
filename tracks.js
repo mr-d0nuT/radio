@@ -1953,7 +1953,7 @@
                 const pref = state.library.filter(x => esPreferida(x.id));
                 return [{ id: 'totes', nom: '', items: totes.map(fitxa) }]
                     .concat(pref.length ? [{ id: 'preferides', nom: '', items: pref.map(fitxa) }] : [])
-                    .concat(groups.map(g => ({ id: g.playlist.id, nom: g.playlist.name, items: g.items.map(fitxa) })));
+                    .concat(groups.map(g => ({ id: g.playlist.id, nom: g.playlist.name, portada: g.playlist.cover || '', items: g.items.map(fitxa) })));
             },
             url: id => adrecaDe(state.library.find(x => x.id === id) || { id }),
             /**

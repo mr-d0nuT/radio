@@ -146,7 +146,7 @@ test('crossfader, equalitzador i filtre', () => {
 // ---------- La taula, amb un àudio de mentida ----------
 const param = () => ({ value: 0, setTargetAtTime(v) { this.value = v; } });
 const peca = () => new Proxy({ gain: param(), frequency: param(), Q: param(), delayTime: param(), port: {}, threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect: x => x, disconnect() {}, start() {} }, {});
-async function taula({ bpms = { x: 120, y: 125, z: 124 }, seguents = [], durada = 60, analisi = () => ({}) } = {}) {
+async function taula({ bpms = { x: 120, y: 125, z: 124 }, seguents = [], durada = 60, analisi = () => ({}), mes = {} } = {}) {
     const ctx = {
         currentTime: 0, sampleRate: 48000, state: 'running', resume: async () => {}, destination: {},
         audioWorklet: { addModule: async () => {} }, createGain: peca, createBiquadFilter: peca, createAnalyser: peca, createDelay: peca, createDynamicsCompressor: peca, createChannelMerger: peca, createChannelSplitter: peca, createConvolver: peca, createOscillator: peca, createBufferSource: peca,
@@ -158,7 +158,7 @@ async function taula({ bpms = { x: 120, y: 125, z: 124 }, seguents = [], durada 
     const mem = new Map();
     let cal = '';
     const dj = creaMotor({
-        ctx, seguent: () => seguents.shift() || null, memoria: { llegeix: k => mem.get(k), desa: (k, v) => mem.set(k, { ...mem.get(k), ...v }) },
+        ...mes, ctx, seguent: (...a) => { if (mes.escolta) mes.escolta(...a); return seguents.shift() || null; }, memoria: { llegeix: k => mem.get(k), desa: (k, v) => mem.set(k, { ...mem.get(k), ...v }) },
         llegeix: async c => { cal = c.id; if (c.id === 'trencada') throw new Error('no'); return new ArrayBuffer(8); },
         analitzaCanco: async () => ({ bpm: bpms[cal], primer: .5, confianca: 1, guany: 1, ondes: new Uint8Array(3), ...analisi(cal) }),
     });
@@ -247,6 +247,37 @@ test('AUTO encadena cançons fins que no en queden, i tocar un control agafa el 
     if (dj.mesclant()) { dj.fes('creuat', .3); assert.equal(dj.mesclant(), false); }
     dj.fes('calla');
     assert.equal(dj.sona(), false);
+});
+
+test('AUTO encès de bon principi: entrar-hi no fa soroll, i prémer-lo en silenci comença la sessió', async () => {
+    const queden = [], { dj, passa } = await taula({ seguents: [{ id: 'x' }, { id: 'y' }], mes: { auto: true, escolta: (bpm, queda) => queden.push(queda) } });
+    await passa(2);
+    assert.deepEqual([dj.taula.auto, dj.sona(), queden.length], [true, false, 0]);
+    dj.fes('auto');
+    await passa(2);
+    assert.deepEqual([dj.taula.auto, dj.sona(), dj.plats.map(p => p.canco && p.canco.id).sort().join()], [true, true, 'x,y']);
+    assert.ok(queden.at(-1) > 50 && queden.at(-1) <= 60, 'diu quant queda');
+    dj.fes('calla');
+    await passa(3);
+    assert.deepEqual([dj.sona(), dj.taula.auto], [false, true], 'callar és callar, i AUTO segueix a punt');
+    dj.fes('auto'); await passa(1);
+    assert.equal(dj.sona(), true);
+    dj.fes('auto');
+    assert.equal(dj.taula.auto, false, 'sonant, sí que s\'apaga');
+});
+
+test('si els tons no lliguen, les melodies s\'encavalquen menys', async () => {
+    const mig = async xoc => {
+        const { dj, passa } = await taula({ seguents: [{ id: 'y' }], mes: { xoc: () => xoc } });
+        await dj.carrega(0, { id: 'x' });
+        dj.fes('creuat', 0); dj.fes('a.play'); await passa(5); dj.fes('automix');
+        let entra = 0;
+        for (let i = 0; i < 60; i++) { await passa(.2); if (dj.mesclant() && dj.plats[1].baix < .05 && dj.estat(1).toca) entra = Math.max(entra, dj.plats[1].mig); }
+        assert.deepEqual([dj.plats[1].mig, dj.taula.creuat], [.5, 1], 'acaba com sempre');
+        return entra;
+    };
+    const be = await mig(0), mal = await mig(1);
+    assert.ok(mal < be * .6, `${mal} i ${be}`);
 });
 
 // ---------- El que demana una mesa de debò ----------

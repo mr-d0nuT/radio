@@ -1,0 +1,95 @@
+// DJ: escoltar les cançons triades (to, energia) i ordenar-les com una sessió.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const S = createRequire(import.meta.url)('../dj-sessio.js');
+const SR = 22050;
+
+/** Una roda d'acords (semitons des del do 4) amb harmònics. `fora`: desafinació, en semitons. */
+function acords(roda, segons = 24, fora = 0) {
+    const x = new Float32Array(segons * SR);
+    for (let i = 0; i < x.length; i++) {
+        const t = i / SR;
+        for (const n of roda[Math.floor(t / 2) % roda.length]) for (const h of [1, 2, 3]) x[i] += .08 / h * Math.sin(2 * Math.PI * 261.626 * 2 ** ((n + fora) / 12) * h * t);
+    }
+    return x;
+}
+const major = n => [n, n + 4, n + 7], menor = n => [n, n + 3, n + 7];
+
+test('sent el to: do major, la menor i fa sostingut menor, i si està desafinada', () => {
+    const o = r => { const x = S.oida(r, SR); return [x.to, Boolean(x.menor)]; };
+    assert.deepEqual(o(acords([major(0), major(5), major(7), major(0)])), [0, false]);
+    assert.deepEqual(o(acords([menor(-3), menor(2), major(-5), menor(-3)])), [9, true]);
+    assert.deepEqual(o(acords([menor(6), menor(-1), major(4), menor(6)])), [6, true]);
+    const x = S.oida(acords([major(0), major(5), major(7), major(0)], 24, .3), SR);
+    assert.ok(x.to === 0 && Math.abs(x.afina - .3) < .08, JSON.stringify(x));
+});
+
+const can = (id, b, t, m, e = .6, mes = {}) => ({ id, titol: 'Peça ' + id.repeat(4), b, c: 1, t, m, a: 0, k: .8, e, s: 300, ...mes });
+
+test('la roda dels tons: la menor és 8A, do major 8B, i els veïns lliguen', () => {
+    assert.deepEqual([S.camelot(can('x', 120, 9, 1)), S.camelot(can('x', 120, 0, 0)), S.camelot(can('x', 120, 4, 1)), S.camelot(can('x', 120, 9, 1, .6, { k: 0 }))], ['8A', '8B', '9A', '']);
+    const la = can('a', 120, 9, 1), xoc = (t, m, vel) => S.xocDeTons(la, can('b', 120, t, m), vel);
+    assert.ok(xoc(9, 1) <= xoc(4, 1) && xoc(4, 1) < .35 && xoc(0, 0) < .35 && xoc(3, 1) > .7);
+    assert.ok(xoc(8, 1, 2 ** (1 / 12)) < .1, 'accelerada un semitò, sol sostingut sona la');
+});
+
+test('la sessió: comença tranquil·la, puja de tempo i d\'un to al del costat', () => {
+    const xs = [can('d', 140, 4, 1, .8), can('b', 126, 4, 1, .6), can('a', 122, 9, 1, .5), can('e', 141, 11, 1, .8), can('c', 131, 4, 1, .7)];
+    assert.equal(S.ordena(xs).join(''), 'abcde');
+    assert.equal(S.ordena(xs, can('z', 142, 11, 1, .8))[0], 'e', 'amb una de sonant, segueix a partir d\'ella');
+    assert.deepEqual(S.ordena([]), []);
+});
+
+test('no es deixa cap cançó ni la repeteix, i de milers en fa trossos', () => {
+    for (const n of [1, 2, 7, 60, 950]) {
+        const xs = Array.from({ length: n }, (_, i) => can('q' + i, 90 + (i * 37) % 80, i % 12, i % 2, (i % 10) / 10, { titol: 'tema' + i + ' grup' + i })), t = Date.now();
+        assert.equal(new Set(S.ordena(xs)).size, n);
+        assert.ok(Date.now() - t < 4000, n + ' cançons');
+    }
+});
+
+test('dues versions del mateix tema no van seguides', () => {
+    const w = t => S.paraules(t);
+    assert.ok(S.mateixTema(w('01. Kay Cee - Millenium Stringz (Radio Edit)'), w('03 - Millenium Stringz - Vocal Mix')));
+    assert.ok(!S.mateixTema(w('Marco V - Indicator (Original Mix)'), w('Nick Sentience - Discotech (Original Mix)')));
+    const xs = Array.from({ length: 14 }, (_, i) => can('v' + i, 130 + i * .2, 9, 1, .6, { titol: i === 3 ? 'Infernal - Muzaik' : i === 4 ? 'Infernal - Muzaik (Extended)' : `titol${i} artista${i}` })), o = S.ordena(xs);
+    assert.ok(Math.abs(o.indexOf('v3') - o.indexOf('v4')) >= 6, o.join());
+});
+
+test('les escoltades van en ordre de sessió; les altres, al darrere i sense tocar', () => {
+    // La cançó porta coses pròpies que es diuen com les del resum: no s'hi han de barrejar
+    const sap = { a: can('a', 122, 9, 1, .5), b: can('b', 126, 4, 1, .6), c: can('c', 131, 4, 1, .7), d: can('d', 140, 4, 1, .8) }, L = ['mala', 'd', 'nova', 'b', 'a', 'c'].map(id => ({ id, titol: 'Peça ' + id.repeat(4), c: {}, b: 'x' }));
+    const o = S.sessio(L, id => sap[id], null, id => id === 'mala');
+    assert.deepEqual(o.map(x => x.id), ['a', 'b', 'c', 'd', 'nova', 'mala']);
+    assert.equal(o[0], L[4], 'torna les mateixes cançons');
+});
+
+test('una carpeta amb carpetes a dins', () => {
+    const r = S.arbre(['01.mp3', 'Trance/b.mp3', 'Trance/90s/a.mp3', 'Pop 10/x.mp3', 'Pop 2/y.mp3'].map(f => ({ id: 'carpeta:' + f })), 'Música', 'dir:');
+    assert.deepEqual([r.nom, r.items.length, r.seves.length, r.dins.map(x => x.nom)], ['Música', 5, 1, ['Pop 2', 'Pop 10', 'Trance']]);
+    const t = r.dins[2];
+    assert.deepEqual([t.id, t.items.length, t.seves.length, t.dins[0].id, t.dins[0].items[0].id], ['dir:Trance/', 2, 1, 'dir:Trance/90s/', 'carpeta:Trance/90s/a.mp3']);
+});
+
+test('escolta només les triades, un cop cadascuna, i les que fallen no encallen la cua', async () => {
+    const mem = new Map([['ja', {}]]), llegides = [];
+    const o = S.creaOida({
+        memoria: { llegeix: id => mem.get(id) || null, desa: (id, v) => mem.set(id, v) },
+        llegeix: async c => { llegides.push(c.id); if (c.id === 'mala') throw new Error('no'); return new ArrayBuffer(8); },
+        descodifica: async () => ({ duration: 200, sampleRate: SR, numberOfChannels: 1, getChannelData: () => new Float32Array(8) }),
+        treballa: async () => ({ b: 120 }),
+    });
+    const fins = async () => { for (let i = 0; i < 50 && o.falten(); i++) await new Promise(r => setImmediate(r)); };
+    o.demana(['ja', 'x', 'mala', 'y', 'x', 'z'].map(id => ({ id })));
+    assert.equal(o.falten(), 4);
+    o.demana(['ja', 'x', 'mala', 'y'].map(id => ({ id })));          // la z ja no
+    await fins();
+    assert.deepEqual([llegides.join(), o.falten(), o.falla('mala'), mem.has('y')], ['x,mala,y', 0, true, true]);
+    o.demana([{ id: 'mala' }]);
+    assert.equal(o.falten(), 0, 'no hi torna fins que se la perdona');
+    o.perdona(); o.demana([{ id: 'mala' }]);
+    assert.equal(o.falten(), 1);
+    await fins();
+});
