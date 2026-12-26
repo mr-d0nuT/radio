@@ -296,7 +296,6 @@ test('a Descàrregues no hi ha cap icona: el progrés i botons de text, i tocant
 
 test('«següent» al cotxe passa de cançó dins la llista, i fora de Spoty no hi fa res', async () => {
     const { p, ui } = await obre({ cancons: CANCONS, llistes: LLISTES });
-    assert.equal(ui.saltaCua(EN('a'), 1), false, 'sense llista en marxa');
     await p.prem('data-trk-lib-order', 'pl1');
     assert.equal(ui.saltaCua({ stationuuid: 'emissora' }, 1), false);
     assert.equal(ui.saltaCua(EN('a'), 1), true);
@@ -468,6 +467,59 @@ test('cancel·lar la que sona passa a la següent una sola vegada', async () => 
     motor.avisa('download', DL('x0', 'cancelled'));
     await pinta();
     assert.deepEqual(engegades, ['trk-x0', 'trk-x1']);
+});
+
+// Tal com es veu: la llista (a, b) i a sota la solta (c)
+test('a la Biblioteca, en acabar una cançó ve la de sota, fins a l\'última', async () => {
+    const { p, ui } = await obre({ cancons: CANCONS, llistes: LLISTES });
+    await p.prem('data-trk-lib-toggle', 'pl1');
+    await p.prem('data-trk-lib-play', 'a');
+    for (const id of ['a', 'b']) { assert.equal(ui.onTrackEnded(EN(id)), true); await espera(); }
+    assert.equal(ui.onTrackEnded(EN('c')), false, 'no n\'hi ha cap més');
+    assert.deepEqual(engegades, ['trk-a', 'trk-b', 'trk-c']);
+});
+
+test('el play de baix, a la Biblioteca: continua la cançó que hi ha, i si no n\'hi ha cap comença per la primera', async () => {
+    const { p, ui } = await obre({ cancons: CANCONS, llistes: LLISTES });
+    assert.equal(ui.playDeBaix(EN('b'), false), false, 'la que ja hi ha la continua el reproductor');
+    assert.equal(ui.onTrackEnded(EN('b')), true);
+    assert.deepEqual(engegades, ['trk-c']);
+    assert.equal(ui.playDeBaix({ stationuuid: 'emissora' }, true), false, 'si la ràdio sona, el botó l\'atura');
+    assert.equal(ui.playDeBaix({ stationuuid: 'emissora' }, false), true);
+    assert.equal(ui.playDeBaix(null, false), true);
+    assert.deepEqual(engegades, ['trk-c', 'trk-a', 'trk-a']);
+    await p.prem('data-trk-tab', 'search');
+    assert.equal(ui.playDeBaix({ stationuuid: 'emissora' }, false), false, 'fora de la Biblioteca, com sempre');
+});
+
+test('el play de baix no treu del mig la llista que sona, i en acabar-se la llista s\'atura', async () => {
+    const { p, ui } = await obre({ cancons: CANCONS, llistes: LLISTES.map(l => ({ ...l, tracks: l.tracks.slice(0, 2) })) });
+    await p.prem('data-trk-lib-order', 'pl1');
+    assert.equal(ui.playDeBaix(EN('a'), false), false);
+    ui.onTrackEnded(EN('a')); await espera();
+    assert.equal(ui.onTrackEnded(EN('b')), false);
+    assert.deepEqual(engegades, ['trk-a', 'trk-b']);
+});
+
+test('tocant una cançó de les preferides, segueixen les preferides', async () => {
+    const { p, ui } = await obre({ cancons: CANCONS, llistes: LLISTES });
+    ui.commutaPreferida({ stationuuid: 'trk-a', name: 'a' });
+    ui.commutaPreferida({ stationuuid: 'trk-c', name: 'c' });      // la darrera, a dalt
+    await p.prem('data-trk-tab', 'favs');
+    await p.prem('data-trk-lib-play', 'c');
+    assert.equal(ui.onTrackEnded(EN('c')), true); await espera();
+    assert.equal(ui.onTrackEnded(EN('a')), false);
+    assert.deepEqual(engegades, ['trk-c', 'trk-a']);
+});
+
+test('«següent» i «anterior» també passen de cançó sense cap llista en marxa, i no salten a la ràdio', async () => {
+    const { p, ui } = await obre({ cancons: CANCONS });
+    const ids = files(p);
+    await p.prem('data-trk-lib-play', ids[1]);
+    assert.equal(ui.saltaCua(EN(ids[1]), 1), true);
+    assert.equal(ui.saltaCua(EN(ids[2]), 1), true, 'al final es queda on és');
+    assert.equal(ui.saltaCua(EN(ids[2]), -1), true);
+    assert.deepEqual(engegades, [ids[1], ids[2], ids[1]].map(x => 'trk-' + x));
 });
 
 test('una cançó de la Biblioteca que falla en sonar NO s\'esborra; només es descarta si el fitxer no hi és', async () => {

@@ -157,6 +157,9 @@ function streamGrowingFile(req, res, info) {
     timer = setInterval(pump, 150);
 }
 
+/** Si el fitxer desapareix o no es deixa llegir, es talla la resposta i prou. */
+const aboca = (rs, res) => { rs.on('error', () => res.destroy()).pipe(res); };
+
 function serveAudioStream(req, res, info) {
     if (info.inProgress) {
         return streamGrowingFile(req, res, info);
@@ -186,12 +189,12 @@ function serveAudioStream(req, res, info) {
             'Content-Range': `bytes ${start}-${end}/${total}`,
             'Content-Length': end - start + 1,
         });
-        fs.createReadStream(info.path, { start, end }).pipe(res);
+        aboca(fs.createReadStream(info.path, { start, end }), res);
         return;
     }
 
     res.writeHead(200, { 'Content-Length': stat.size });
-    fs.createReadStream(info.path).pipe(res);
+    aboca(fs.createReadStream(info.path), res);
 }
 
 const STATIC_MIME = {
@@ -482,7 +485,7 @@ export function createTracksServer({ engine, store, staticDir = null }) {
                     page = page.includes('</head>') ? page.replace('</head>', tag) : `${tag}${page}`;
                     return res.end(page);
                 }
-                return fs.createReadStream(target).pipe(res);
+                return aboca(fs.createReadStream(target), res);
             }
         }
 

@@ -204,7 +204,7 @@
     /** Els botons de qui obre Spoty des d'un navegador, que no té motor: cap a l'app. */
     function bridgeButtons(platform) {
         const obre = { id: 'obre-mac', text: 'openMacBtn', ico: '💻', led: 'led-or encen', href: 'donutradio://obre' };
-        const mac = { id: 'baixa-mac', text: 'downloadMacBtn', ico: '⬇️', led: 'led-blau', href: 'https://github.com/mr-d0nuT/radio/releases/download/mac-v1.0/Radio-Mac.zip' };
+        const mac = { id: 'baixa-mac', text: 'downloadMacBtn', ico: '⬇️', led: 'led-blau', href: 'https://github.com/mr-d0nuT/radio/releases/download/mac-v1.1/Radio-Mac.zip' };
         const apk = { id: 'baixa-apk', text: 'downloadApkBtn', ico: '📱', led: 'led-verd', href: 'https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk' };
         return platform === 'mac' ? [obre, mac] : platform === 'android' ? [apk] : [mac, apk];
     }
@@ -1584,10 +1584,10 @@
         }
 
         /** El que fa el botó de play d'una cançó: pausa, continua o comença. */
-        function toggleItem(item) {
+        function toggleItem(item, on = null) {
             if (!item) return;
             if (state.playingId === item.id) pauseTrack(item.id);
-            else if (!resumeTrack(item.id)) { playItem(item); render(); }
+            else if (!resumeTrack(item.id)) { playItem(item, on); render(); }
         }
 
         function onPlaybackState(station, playing) {
@@ -1629,6 +1629,19 @@
                     .concat(groups.map(g => ({ id: g.playlist.id, nom: g.playlist.name, items: g.items.map(fitxa) })));
             },
             url: id => adrecaDe(state.library.find(x => x.id === id) || { id }),
+            /**
+             * Al Mac, les cançons les dona el motor de l'app Ràdio. Si no respon, s'obre l'app (des
+             * del navegador; dins l'app ja es refà ell sol) i s'espera. Diu si torna a respondre.
+             */
+            desperta: native ? null : async () => {
+                const base = normalizeBaseUrl(conn.url), aqui = /^https?:\/\/(127\.0\.0\.1|localhost)(:|$)/.test(base);
+                if (aqui && location.origin !== base && platformOf(navigator) === 'mac') location.href = 'donutradio://obre';
+                for (let i = 0; i < 40; i++) {
+                    await new Promise(r => setTimeout(r, 500));
+                    if (await fetch(base + '/', { mode: 'no-cors', cache: 'no-store' }).then(() => true, () => false)) return true;
+                }
+                return false;
+            },
             /** La imatge que hi ha desada; si no, la de la xarxa. */
             async portada(id) {
                 if (!portades[id]) await buscaPortada(id).catch(() => {});
@@ -1637,9 +1650,51 @@
             },
         };
 
-        function playItem(item) {
+        /**
+         * Sense cap llista en marxa, en acabar una cançó ve la de sota: a la Biblioteca o a les
+         * preferides, segons d'on s'hagi engegat. null: ve de la cerca, i sona sola.
+         */
+        let segueix = 'library';
+        function enOrdre(on = segueix) {
+            const hiEs = id => state.library.find(x => x.id === id);
+            if (on === 'favs') return prefs.tracks.map(x => hiEs(x.dlId)).filter(Boolean);
+            if (!on) return [];
+            const { groups, loose } = groupLibrary(state.library, state.playlists);
+            return [...new Set([...groups.flatMap(g => g.items), ...ordenaSoltes(loose)])];
+        }
+        /** Engega la de sota (o la de sobre) de la cançó `id`. Torna false si no n'hi ha cap més. */
+        function sonaVeina(id, delta = 1) {
+            const xs = enOrdre(), i = xs.findIndex(x => x.id === id), y = i < 0 ? null : xs[i + delta];
+            if (!y) return false;
+            playItem(y, segueix);
+            render();
+            return true;
+        }
+        const aVista = () => (['library', 'favs'].includes(state.subTab) ? state.subTab : null);
+
+        /**
+         * El play gran de baix, amb la Biblioteca a la pantalla: totes, una darrere l'altra. Si
+         * al reproductor ja hi ha una cançó, la continua ell (torna false) i després segueixen
+         * les altres; si no hi ha res, o una emissora parada, comença per la primera.
+         */
+        function playDeBaix(station, sona) {
+            const on = aVista(), id = String((station && station.stationuuid) || '');
+            if (!on || sona || state.queue.active) return false;
+            const xs = enOrdre(on);
+            if (!xs.length) return false;
+            if (id.startsWith('trk-') && sencera(id.slice(4))) {
+                segueix = xs.some(x => x.id === id.slice(4)) ? on : 'library';
+                return false;
+            }
+            playItem(xs[0], on);
+            render();
+            return true;
+        }
+
+        function playItem(item, on = null) {
             const url = adrecaDe(item);
             if (!url) return;
+            segueix = on;
             state.playingId = item.id;
             state.pausedId = null;
             if (sencera(item.id)) viues.delete(item.id); else viues.add(item.id);
@@ -2566,7 +2621,13 @@
 
         /** Passa de cançó si el que hi ha al reproductor és de la cua. Diu si ho ha fet. */
         function saltaCua(station, delta) {
-            if (!state.queue.active || !station || !String(station.stationuuid || '').startsWith('trk-')) return false;
+            if (!station || !String(station.stationuuid || '').startsWith('trk-')) return false;
+            if (!state.queue.active) {
+                const id = station.stationuuid.slice(4);
+                if (!enOrdre().some(x => x.id === id)) return false;
+                sonaVeina(id, delta);              // a la primera i a l'última es queda on és
+                return true;
+            }
             if (delta > 0) queueNext(); else queuePrev();
             return true;
         }
@@ -2610,9 +2671,9 @@
                 state.playingId = null;
                 scheduleRender();
             }
-            if (!state.queue.active || !station || !station.stationuuid) return false;
-            if (!String(station.stationuuid).startsWith('trk-')) return false;
+            if (!station || !String(station.stationuuid || '').startsWith('trk-')) return false;
             const dlId = String(station.stationuuid).slice(4);
+            if (!state.queue.active) return sonaVeina(dlId);
             if (state.queue.currentDlId && dlId !== state.queue.currentDlId) return false;
             const nextCursor = state.queue.cursor + 1;
             if (nextCursor < state.queue.order.length) {
@@ -3635,7 +3696,7 @@
             clic('data-trk-pl-treu', id => { if (armat.toca('pendents:' + id)) llista(id, pl => treuCancons(pl, pl.tracks.filter(x => !esDesada(x)))); });
             container.querySelectorAll('[data-trk-lib-play]').forEach(btn => {
                 btn.onclick = () => {
-                    toggleItem(state.library.find(x => x.id === btn.dataset.trkLibPlay));
+                    toggleItem(state.library.find(x => x.id === btn.dataset.trkLibPlay), aVista());
                 };
             });
             // En obrir l'app, aquesta pàgina també s'hi connecta sense haver-la de recarregar
@@ -3651,7 +3712,7 @@
                 btn.onclick = ev => {
                     ev.stopPropagation();
                     const id = btn.dataset.trkCont;
-                    toggleItem(state.library.find(x => x.id === id) || state.downloads.find(x => x.id === id));
+                    toggleItem(state.library.find(x => x.id === id) || state.downloads.find(x => x.id === id), aVista());
                 };
             });
             container.querySelectorAll('[data-trk-lib-del]').forEach(btn => {
@@ -3885,7 +3946,7 @@
             loadAll();
         }
 
-        return { mount, render, loadAll, hiHaDesades, perDJ, onTrackEnded, onTrackError, onPlaybackState, queuePrev, queueNext, queueStop, queueSetShuffle, saltaCua, mouCanco, esPreferida, commutaPreferida, estatFitxer, text: k => lang()[k] };
+        return { mount, render, loadAll, hiHaDesades, perDJ, onTrackEnded, onTrackError, onPlaybackState, queuePrev, queueNext, queueStop, queueSetShuffle, saltaCua, playDeBaix, mouCanco, esPreferida, commutaPreferida, estatFitxer, text: k => lang()[k] };
     }
 
     const Tracks = {

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-const { creaMemoria, triaSeguent, filtra, TEXTOS } = createRequire(import.meta.url)('../dj.js');
+const { creaMemoria, triaSeguent, filtra, TEXTOS, llegeixCanco } = createRequire(import.meta.url)('../dj.js');
 const llegeix = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const html = llegeix('index.html');
 const L = ['a', 'b', 'c', 'd'].map(id => ({ id, titol: 'Cançó ' + id, sub: 'Màquina' }));
@@ -51,4 +51,16 @@ test('la ràdio i els plats no sonen mai alhora', () => {
     assert.match(html, /onSona: sona => \{[^}]*if \(sona\) aturaTot\(\)/);
     assert.match(html, /addEventListener\('play', \(\) => \{ if \(djUI\) djUI\.calla\(\);/);
     assert.match(html, /queda <= 0\) \{\s*aturaTot\(\);\s*if \(djUI\) djUI\.calla\(\);/, 'el temporitzador per dormir també els para');
+});
+
+test('si el motor del Mac és tancat, el plat el desperta i carrega; si no torna, diu què passa', async () => {
+    let viu = false, cops = 0;
+    const demana = async () => { if (!viu) throw new TypeError('Failed to fetch'); return new Response('abc'); };
+    assert.equal((await llegeixCanco(demana, async () => { cops++; return (viu = true); })).byteLength, 3);
+    await llegeixCanco(demana, async () => { cops++; });
+    assert.equal(cops, 1, 'si respon, no es desperta res');
+    viu = false;
+    await assert.rejects(llegeixCanco(demana, async () => false), { codi: 'djMotorNo' });
+    await assert.rejects(llegeixCanco(demana, null), TypeError);          // a Android no hi ha app per obrir
+    await assert.rejects(llegeixCanco(async () => new Response('', { status: 404 }), async () => assert.fail('el motor hi és')), /404/);
 });

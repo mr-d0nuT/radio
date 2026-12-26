@@ -9,9 +9,9 @@ let base = URL(string: "http://127.0.0.1:\(port)/")!
 final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     var finestra: NSWindow!
     var web: WKWebView!
-    let motor = Process()
-    let vida = Pipe() // quan es tanca, el motor plega
-    var sortint = false
+    var motor = Process()
+    var vida = Pipe() // quan es tanca, el motor plega
+    var sortint = false, caigudes = 0
     var activitat: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -25,14 +25,39 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
 
     // MARK: motor
 
+    /// Si el motor cau mentre l'app és oberta, torna a arrencar tot sol: sense ell no sona cap cançó.
     func engegaMotor() {
-        let r = Bundle.main.resourceURL!
+        let r = Bundle.main.resourceURL!, inici = Date()
+        motor = Process(); vida = Pipe()
         motor.executableURL = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/node")
         motor.arguments = [r.appendingPathComponent("motor/motor.mjs").path]
         motor.standardInput = vida
         motor.standardOutput = FileHandle.nullDevice
-        motor.standardError = FileHandle.nullDevice
+        motor.standardError = registre() ?? FileHandle.nullDevice
+        motor.terminationHandler = { p in
+            DispatchQueue.main.async {
+                // El codi 3 vol dir que ja n'hi ha un altre en marxa
+                guard !self.sortint, p.terminationStatus != 3 else { return }
+                self.caigudes = Date().timeIntervalSince(inici) > 60 ? 0 : self.caigudes + 1
+                if self.caigudes > 5 { return self.avisa("El motor no s'aguanta engegat. Torna a obrir Ràdio.") }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { if !self.sortint { self.engegaMotor() } }
+            }
+        }
         do { try motor.run() } catch { avisa("No s'ha pogut engegar el motor: \(error.localizedDescription)") }
+    }
+
+    /// Per què ha caigut, si cau: ~/.tracks-engine/motor.log (comença de nou a cada mega).
+    func registre() -> FileHandle? {
+        let d = ProcessInfo.processInfo.environment["TRACKS_DATA_DIR"].map { URL(fileURLWithPath: $0) }
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tracks-engine")
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        let f = d.appendingPathComponent("motor.log")
+        let mida = (try? FileManager.default.attributesOfItem(atPath: f.path)[.size] as? Int) ?? nil
+        if mida == nil || mida! > 1_000_000 { FileManager.default.createFile(atPath: f.path, contents: nil) }
+        guard let h = try? FileHandle(forWritingTo: f) else { return nil }
+        _ = try? h.seekToEnd()
+        try? h.write(contentsOf: Data("--- \(Date())\n".utf8))
+        return h
     }
 
     /// Carrega la web així que el motor respon (o el que ja hi hagués en marxa).

@@ -3546,7 +3546,7 @@
                     taula: taulaUsb(),
                     dorm: () => { if (djCtx && djCtx.state === 'running') djCtx.suspend().catch(() => {}); },
                     mostra: () => setMode('dj'),
-                    grups: tr.perDJ.grups, recarrega: tr.perDJ.carrega, url: tr.perDJ.url, portada: tr.perDJ.portada,
+                    grups: tr.perDJ.grups, recarrega: tr.perDJ.carrega, url: tr.perDJ.url, portada: tr.perDJ.portada, desperta: tr.perDJ.desperta,
                     surt: () => setMode(abansDelDJ),
                     onSona: sona => { byId('mode-dj').classList.toggle('sona', sona); if (sona) aturaTot(); },
                     lang: () => currentLang,
@@ -7564,8 +7564,8 @@
         el.addEventListener('ended', () => {
             // Una emissora en directe no s'acaba: és el servidor que ha tallat.
             if (el === audio && reconnecta('final')) return;
-            // Si sona una cua de Tracks (playlist de Spotify), passa al següent tema.
-            if (tracksUI && tracksUI.onTrackEnded && tracksUI.onTrackEnded(currentStation)) return;
+            // De Spoty passa al tema següent, si no s'ha demanat parar en acabar aquest.
+            if (!(dormir && dormir.episodi) && tracksUI && tracksUI.onTrackEnded && tracksUI.onTrackEnded(currentStation)) return;
             // S'ha acabat: ja no hi ha res per recordar.
             if (currentStation && currentStation.episodi) {
                 delete onAnava[clauEpisodi(currentStation.url_resolved)];
@@ -7640,7 +7640,12 @@
             arrossegant = false;
         });
 
-        document.getElementById('btn-play').addEventListener('click', togglePlay);
+        document.getElementById('btn-play').addEventListener('click', () => {
+            // A la Biblioteca, el play de baix les fa sonar totes, una darrere l'altra
+            const sona = desti ? estatAlt === 'sona' || estatAlt === 'carregant' : externaSona() || !audio.paused;
+            if (mode === 'tracks' && tracksUI && tracksUI.playDeBaix(currentStation, sona)) return;
+            togglePlay();
+        });
         document.getElementById('btn-gadget-play').addEventListener('click', togglePlay);
         document.getElementById('btn-gadget-next').addEventListener('click', playNext);
         document.getElementById('btn-gadget-prev').addEventListener('click', playPrev);

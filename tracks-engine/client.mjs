@@ -249,7 +249,7 @@ export class TracksEngine extends EventEmitter {
                     fail(err);
                     return;
                 }
-                for (const frame of frames) {
+                for (const frame of frames) try {
                     const msg = decodeServerMessage(frame);
                     if (msg.type === 'LOGIN' && !settled) {
                         settled = true;
@@ -269,6 +269,9 @@ export class TracksEngine extends EventEmitter {
                     } else {
                         this._handleServerMessage(msg);
                     }
+                } catch (err) {
+                    // Un missatge que no s'entén se salta: sense això, es tancava el motor sencer
+                    if (!settled) { sock.destroy(); fail(err); return; }
                 }
             });
 
@@ -506,7 +509,8 @@ export class TracksEngine extends EventEmitter {
         const decoder = new FrameDecoder();
         let initialized = false;
 
-        const onFirstData = chunk => {
+        const onFirstData = chunk => { try { primeres(chunk); } catch { sock.destroy(); } };
+        const primeres = chunk => {
             let first;
             try {
                 first = decoder.popOne(chunk);
@@ -570,6 +574,11 @@ export class TracksEngine extends EventEmitter {
 
     async _handleConnectToPeer(msg) {
         if (this._isBlocked(msg.username)) {
+            this._sendServer(encodeCantConnectToPeer(msg.token, msg.username));
+            return;
+        }
+        // El port el diu l'altre: si no pot ser, net.createConnection llança
+        if (!(msg.port > 0 && msg.port < 65536)) {
             this._sendServer(encodeCantConnectToPeer(msg.token, msg.username));
             return;
         }
@@ -659,7 +668,7 @@ export class TracksEngine extends EventEmitter {
             for (const f of frames) {
                 let msg;
                 try { msg = decodePeerMessage(f); } catch { continue; }
-                this._handlePeerMessage(username, sock, msg);
+                try { this._handlePeerMessage(username, sock, msg); } catch { sock.destroy(); return; }
             }
         };
 
@@ -780,7 +789,7 @@ export class TracksEngine extends EventEmitter {
                 if (!dl) return;
                 if (msg.allowed) {
                     if (msg.size) dl.size = msg.size;
-                    this._openDownloadStream(dl, msg.token);
+                    this._openDownloadStream(dl, msg.token).catch(e => this._handleDownloadFailure(dl, e.message));
                 } else {
                     const reason = msg.reason || 'Denied';
                     if (/queued/i.test(reason)) {
@@ -1193,6 +1202,12 @@ export class TracksEngine extends EventEmitter {
         dl._lastBytes = resumeOffset;
         dl._lastTs = Date.now();
         let finalized = false;
+        stream.on('error', err => {             // disc ple, carpeta esborrada…
+            if (finalized || dl.state === 'cancelled') return;
+            finalized = true;
+            this._closeDownloadHandles(dl);
+            this._handleDownloadFailure(dl, err.message);
+        });
 
         // Stall watchdog: if a peer stops sending bytes for 25s, retry cleanly (resume) or fallback
         sock.setTimeout(25_000);
@@ -1208,8 +1223,9 @@ export class TracksEngine extends EventEmitter {
             finalized = true;
             sock.setTimeout(0);
             if (dl._sock) { try { dl._sock.destroy(); } catch {} dl._sock = null; }
-            stream.end(() => {
+            stream.end(err => {
                 dl._stream = null;
+                if (err) { this._handleDownloadFailure(dl, err.message); return; }
                 dl.size = Math.max(dl.size, dl.downloaded);
                 dl.speed = 0;
                 this._setDownloadState(dl, 'completed', { reason: '', queuePlace: 0 });
@@ -1415,6 +1431,7 @@ export class TracksEngine extends EventEmitter {
                 offsetBuf = Buffer.concat([offsetBuf, chunk]);
                 if (offsetBuf.length < 8) return;
                 const start = decodeTransferOffset(offsetBuf) || 0;
+                if (!(start <= shared.size)) { sock.destroy(new Error('offset')); return; }
                 entry.state = 'uploading';
                 entry.sent = start;
                 const rs = fs.createReadStream(shared.realPath, { start });

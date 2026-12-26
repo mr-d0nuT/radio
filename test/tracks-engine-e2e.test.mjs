@@ -28,6 +28,11 @@ import { TracksEngine } from '../tracks-engine/client.mjs';
 import { createTracksServer } from '../tracks-engine/server.mjs';
 import { computeAcceptKey, WsFrameParser, encodeWsFrame } from '../tracks-engine/ws.mjs';
 
+// La carpeta de descàrregues per defecte penja de HOME: que cap prova escrigui a la Música de debò
+const CASA = fs.mkdtempSync(path.join(os.tmpdir(), 'trk-casa-'));
+process.env.HOME = CASA;
+process.on('exit', () => fs.rmSync(CASA, { recursive: true, force: true }));
+
 test('ShareIndex indexes audio, matches include/exclude queries, and prevents traversal', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'trk-share-'));
     try {
@@ -406,6 +411,50 @@ test('progressive streaming tails growing downloads without early EOF and dedupl
         assert.equal(fs.existsSync(oldPartialPath), false);
     } finally {
         engine.shutdown();
+        await close();
+        fs.rmSync(tmp, { recursive: true, force: true });
+    }
+});
+
+// Un error que no agafa ningú tanca el motor, i amb ell totes les cançons del Mac
+test('el que arribi malament de fora no tomba el motor', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'trk-dur-'));
+    const store = new StateStore(tmp), engine = new TracksEngine(store);
+    const { server, close } = createTracksServer({ engine, store });
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const perduts = [], apunta = e => perduts.push(e.message);
+    process.on('uncaughtException', apunta); process.on('unhandledRejection', apunta);
+    // Un servidor de Soulseek que deixa entrar i després envia un missatge tallat
+    const slsk = net.createServer(s => s.on('error', () => {}).once('data', () => {
+        const ok = new ByteWriter().u32(SERVER_MSG.LOGIN).u8(1).str('hola').u32(ipToU32('127.0.0.1')).build();
+        const tallat = Buffer.alloc(8); tallat.writeUInt32LE(4, 0); tallat.writeUInt32LE(SERVER_MSG.CONNECT_TO_PEER, 4);
+        const llarg = Buffer.alloc(4); llarg.writeUInt32LE(ok.length, 0);
+        s.write(Buffer.concat([llarg, ok, tallat]));
+    }));
+    await new Promise(r => slsk.listen(0, '127.0.0.1', r));
+    try {
+        // Un port que no existeix
+        await engine._handleConnectToPeer({ username: 'x', connType: 'P', ip: '127.0.0.1', port: 70000, token: 1 });
+        // La cançó ja no es pot llegir quan es demana
+        fs.mkdirSync(path.join(tmp, 'no-es-un-fitxer'));
+        store.addLibraryItem({ id: 'mala', title: 'x', localPath: path.join(tmp, 'no-es-un-fitxer'), mime: 'audio/mpeg', size: 1 });
+        for (const headers of [{}, { Range: 'bytes=0-' }]) await fetch(`${base}/api/stream/mala?token=${store.data.apiToken}`, { headers }).then(r => r.arrayBuffer()).catch(() => {});
+        // El disc no deixa escriure la baixada
+        engine._kickDownload = () => {};
+        const dl = engine.downloads.get(engine.enqueueDownload({ username: 'a', filename: 'M\\T.mp3', size: 9 }).id);
+        dl.localPath = path.join(tmp, 'no', 'hi', 'es.mp3');
+        const falles = []; engine._handleDownloadFailure = (_, r) => falles.push(r);
+        engine._receiveFileOnSocket(dl, new net.Socket().on('error', () => {}), 1, Buffer.from('abc'), true);
+        Object.assign(store.data, { username: 'u', password: 'p', serverHost: '127.0.0.1', serverPort: slsk.address().port, listenPort: 0 });
+        await engine.connect();
+        await new Promise(r => setTimeout(r, 150));
+        assert.deepEqual(perduts, []);
+        assert.equal(falles.length, 1, 'la baixada diu que ha fallat');
+        assert.equal((await fetch(`${base}/api/library?token=${store.data.apiToken}`)).status, 200);
+    } finally {
+        process.off('uncaughtException', apunta); process.off('unhandledRejection', apunta);
+        engine.shutdown(); slsk.close();
         await close();
         fs.rmSync(tmp, { recursive: true, force: true });
     }
