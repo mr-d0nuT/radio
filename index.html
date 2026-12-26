@@ -280,9 +280,22 @@
             color: hsl(var(--h) 100% 80%); background: hsl(var(--h) 100% 55% / .2); border: 1px solid hsl(var(--h) 100% 65% / .45); }
         .fila-cerca { position: relative; overflow: hidden; animation: surt .3s ease-out; }
         .fila-cerca::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: hsl(var(--h) 100% 62%); }
+        /* La cançó que sona, a la Biblioteca: l'arc de Sant Martí li dona la volta. En pausa, quiet */
+        .fila-sona { position: relative; isolation: isolate; border-color: transparent; }
+        .arc-sona { position: absolute; inset: -1px; z-index: -1; border-radius: inherit; pointer-events: none; }
+        .arc-sona::before { content: ''; position: absolute; inset: -2px; border-radius: 10px; filter: blur(6px);
+            background: linear-gradient(90deg, #ff2d55, #ff9500, #ffe600, #2dff8c, #1ec8ff, #7a5cff, #ff2dd5); animation: prismaAura 2.4s ease-in-out infinite; }
+        .arc-sona i { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+        .arc-sona i::before { content: ''; position: absolute; left: 50%; top: 50%; width: 110%; aspect-ratio: 1; margin: -55% 0 0 -55%;
+            background: conic-gradient(#ff2d55, #ff9500, #ffe600, #2dff8c, #1ec8ff, #7a5cff, #ff2dd5, #ff2d55); animation: spin-slow 4s linear infinite; }
+        .arc-sona b { position: absolute; inset: 2px; border-radius: 6px; background: linear-gradient(100deg, #241b3d, #15121f); }
+        .arc-sona.quiet i::before { animation-play-state: paused; }
+        .arc-sona.quiet::before { opacity: 0; animation: none; }
+        .arc-sona.quiet i { opacity: .55; }
         @keyframes surt { from { opacity: 0; transform: translateY(8px); } }
         @media (prefers-reduced-motion: reduce) {
-            .prisma, .prisma-aura, .prisma-llum::before, .prisma-cos::after, .ones i, .targeta-enllac, .llista-trobada, .fila-cerca { animation: none; }
+            .prisma, .prisma-aura, .prisma-llum::before, .prisma-cos::after, .ones i, .targeta-enllac, .llista-trobada, .fila-cerca, .arc-sona::before, .arc-sona i::before { animation: none; }
+            .arc-sona:not(.quiet)::before { opacity: .5; }
             .prisma-aura { opacity: .45; }
             .ones i { transform: scaleY(.5); }
         }
@@ -586,9 +599,19 @@
             0%, 100% { transform: scale(1);    filter: drop-shadow(0 0 4px rgba(255,214,0,.45)); }
             50%      { transform: scale(1.14); filter: drop-shadow(0 0 10px rgba(255,214,0,.85)); }
         }
+        /* L'ocell de Soulseek: el contorn del cercle batega en blau */
+        .mode-on .mode-ico.ocell { overflow: visible; animation-name: ocell-batec; }
+        .mode-on .ocell-cercle { animation: ocell-contorn 1.5s ease-in-out infinite; }
+        @keyframes ocell-batec {
+            0%, 100% { transform: scale(1);    filter: drop-shadow(0 0 3px rgba(47,91,255,.55)); }
+            50%      { transform: scale(1.14); filter: drop-shadow(0 0 10px rgba(70,130,255,1)); }
+        }
+        @keyframes ocell-contorn { 0%, 100% { stroke: #2f5bff; stroke-width: 1.2; } 50% { stroke: #7db4ff; stroke-width: 2; } }
         @media (prefers-reduced-motion: reduce) {
+            .mode-on .ocell-cercle { animation: none; }
             .mode-on { animation: none; text-shadow: 0 0 9px rgba(255,214,0,.6); }
             .mode-on .mode-ico { animation: none; filter: drop-shadow(0 0 6px rgba(255,214,0,.6)); }
+            .mode-on .mode-ico.ocell { animation: none; filter: drop-shadow(0 0 6px rgba(70,130,255,.9)); }
         }
 
         /* ============================================================
@@ -856,7 +879,11 @@
                                 <circle cx="12" cy="12" r="10.5" fill="#1DB954"/>
                                 <path d="M17.1 10.6c-3-1.8-8-1.95-10.9-1.08-.46.14-.95-.12-1.09-.58-.14-.46.12-.95.58-1.09 3.33-1.01 8.87-.82 12.37 1.26.42.25.55.79.31 1.2-.25.41-.79.54-1.27.29zm-.1 2.75c-.22.35-.68.46-1.03.24-2.51-1.54-6.33-1.99-9.3-1.09-.39.12-.8-.1-.92-.49-.12-.39.1-.8.49-.92 3.39-1.03 7.61-.53 10.52 1.26.35.22.46.67.24 1.01zm-.98 2.66c-.18.29-.55.38-.84.2-2.2-1.34-4.96-1.65-8.21-.91-.33.08-.65-.13-.73-.45-.08-.33.13-.65.45-.73 3.57-.82 6.63-.47 9.13 1.06.29.18.38.55.2.83z" fill="#121212"/>
                             </svg>
-                            <span id="mode-tracks-text">Spoty</span>
+                            <span id="mode-tracks-text">Spotyseek</span>
+                            <svg class="mode-ico ocell" viewBox="0 0 24 24" aria-hidden="true">
+                                <circle class="ocell-cercle" cx="12" cy="12" r="10.7" fill="#000" stroke="#2f5bff" stroke-width="1.4"/>
+                                <g transform="translate(4.5 4.5) scale(0.6)"><path d="M10 1h1v1h-1zM10 2h3v1h-3zM8 3h6v1h-6zM9 4h6v1h-6zM10 5h3v1h-3zM14 5h1v1h-1zM10 6h6v1h-6zM0 7h1v1h-1zM10 7h6v1h-6zM23 7h2v1h-2zM0 8h2v1h-2zM11 8h3v1h-3zM15 8h2v1h-2zM21 8h4v1h-4zM0 9h4v1h-4zM11 9h3v1h-3zM19 9h5v1h-5zM1 10h7v1h-7zM11 10h5v1h-5zM17 10h6v1h-6zM1 11h21v1h-21zM2 12h19v1h-19zM3 13h17v1h-17zM4 14h15v1h-15zM6 15h12v1h-12zM9 16h7v1h-7zM10 17h5v1h-5zM10 18h4v1h-4zM9 19h4v1h-4zM8 20h4v1h-4zM6 21h4v1h-4zM5 22h5v1h-5zM8 23h1v1h-1z" fill="#2800ff"/><path d="M13 5h1v1h-1z" fill="#fff"/></g>
+                            </svg>
                         </button>
                     </div>
                 </div>
@@ -3452,6 +3479,16 @@
                         return true;
                     },
                     onPreferides: () => updateFavIcons(),
+                    // Ha arribat la portada de la que sona: cap al disc
+                    onPortada: (id, url) => {
+                        const st = currentStation;
+                        if (!st || st.stationuuid !== 'trk-' + id || st.favicon === url) return;
+                        st.favicon = url;
+                        localStorage.setItem('radioLast', JSON.stringify(st));
+                        portadaLocal(st);
+                        updateAmbient(st);
+                        pintaCanco();
+                    },
                     getLang: () => currentLang,
                     toast: msg => toast(msg),
                 });
@@ -6807,10 +6844,12 @@
             if (floatWin && !floatWin.closed) floatWin.document.title = station.name;
             setStatus(autoplay ? 'loading' : 'idle');
 
+            portadaLocal(station);
             const setupArtwork = (initialId, imgId) => {
                 const initial = byId(initialId), img = byId(imgId);
                 if (!initial || !img) return;
                 img.className = 'w-full h-full object-cover hidden';
+                img.onerror = () => portadaFallada(station);
                 if (station.favicon) {
                     initial.classList.add('hidden');
                     img.src = station.favicon;
@@ -7212,6 +7251,38 @@
             cancoGen++;
         }
 
+        // La portada d'una cançó de Spoty: primer la copia desada, que també hi és sense connexió.
+        const esDeSpoty = st => String((st && st.stationuuid) || '').startsWith('trk-');
+        let portadaCopia = { de: '', src: '' }, portadaMorta = '';
+        const imatgeDe = st => (portadaCopia.src && portadaCopia.de === st.favicon ? portadaCopia.src : portadaMorta && portadaMorta === st.favicon ? '' : st.favicon) || '';
+
+        function portadaLocal(st) {
+            portadaMorta = '';
+            if (!esDeSpoty(st) || !st.favicon || !window.Tracks || portadaCopia.de === st.favicon) return;
+            const de = st.favicon;
+            window.Tracks.portadaDesada(de).then(src => {
+                if (!src) return;
+                if (currentStation !== st || st.favicon !== de) { URL.revokeObjectURL(src); return; }
+                if (portadaCopia.src) URL.revokeObjectURL(portadaCopia.src);
+                portadaCopia = { de, src };
+                pintaCanco();
+            });
+        }
+
+        /** Sense connexió i sense còpia: la lletra, i no una imatge trencada. */
+        function portadaFallada(st) {
+            if (currentStation !== st || !esDeSpoty(st) || !st.favicon || portadaCopia.de === st.favicon || portadaMorta === st.favicon) return;
+            portadaMorta = st.favicon;
+            [['player-initial', isPlaying], ['gadget-initial', isPlaying]].forEach(([id, gira]) => {
+                const ini = byId(id);
+                if (!ini) return;
+                ini.innerText = st.name.charAt(0);
+                ini.classList.add('disc');
+                ini.classList.toggle('gira', !!gira);
+            });
+            pintaCanco();
+        }
+
         function pintaCanco() {
             const st = currentStation, c = cancoActual;
             if (!st) return;
@@ -7220,11 +7291,11 @@
             [['player-initial', 'player-img'], ['gadget-initial', 'gadget-img']].forEach(([iniId, imgId]) => {
                 const ini = byId(iniId), img = byId(imgId);
                 if (!ini || !img) return;
-                const src = portada || st.favicon || '';
+                const src = portada || imatgeDe(st);
                 if (!src) { img.classList.add('hidden'); ini.classList.remove('hidden'); return; }
                 if (img.getAttribute('src') !== src) {
                     // Si la portada no carrega, tornem a la de l'emissora.
-                    img.onerror = portada ? () => { img.onerror = null; if (cancoActual) cancoActual.portada = null; pintaCanco(); } : null;
+                    img.onerror = portada ? () => { img.onerror = null; if (cancoActual) cancoActual.portada = null; pintaCanco(); } : () => portadaFallada(st);
                     img.src = src;
                 }
                 img.classList.remove('hidden');

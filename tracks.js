@@ -131,6 +131,37 @@
             .slice(0, 12);
     }
 
+    // ---------- Portades ----------
+    // La de cada cançó baixada es desa aquí, i així també surt sense connexió.
+    const MEM_PORTADES = 'radio-portades';
+    const senseCua = s => String(s || '').replace(/\s*[([].*$/, '').trim();
+
+    /** La portada del primer resultat que és aquesta cançó: el títol i l'artista han de ser al text. */
+    function triaPortada(data, text) {
+        const diu = ' ' + senzill(text) + ' ';
+        const hiEs = s => { const ps = senzill(s).split(' ').filter(Boolean); return ps.length > 0 && ps.every(p => diu.includes(' ' + p + ' ')); };
+        const x = (data || []).find(y => y && y.album && /^https:/.test(y.album.cover_big || '') &&
+            hiEs(senseCua(y.title).replace(/\s+-\s.*$/, '')) && hiEs(y.artist && y.artist.name));
+        return x ? x.album.cover_big : '';
+    }
+
+    async function desaPortada(url) {
+        if (typeof caches === 'undefined') return;
+        const c = await caches.open(MEM_PORTADES);
+        if (await c.match(url)) return;
+        const r = await fetch(url);
+        if (!r.ok) throw new Error('portada ' + r.status);
+        await c.put(url, r);
+    }
+
+    /** La còpia desada, com a adreça per a un <img>; '' si no hi és. */
+    async function portadaDesada(url) {
+        try {
+            const r = await (await caches.open(MEM_PORTADES)).match(url);
+            return r ? URL.createObjectURL(await r.blob()) : '';
+        } catch { return ''; }
+    }
+
     function formatBadge(item) {
         if (!item) return '';
         const ext = String(item.ext || '').toUpperCase();
@@ -198,7 +229,7 @@
 
     const TRACKS_I18N = {
         ca: {
-            tab: 'Spoty', searchPh: 'Cançó, àlbum, llista o enllaç', cercaTitol: 'Què vols escoltar?', cercaCanco: 'Cançó, àlbum o artista', cercaEnllac: 'Enllaç de Spotify', cercaLlista: 'Nom d\'una llista',
+            tab: 'Spotyseek', searchPh: 'Cançó, àlbum, llista o enllaç', cercaTitol: 'Què vols escoltar?', cercaCanco: 'Cançó, àlbum o artista', cercaEnllac: 'Enllaç de Spotify', cercaLlista: 'Nom d\'una llista',
             enllacLlegint: 'Llegint l\'enllaç…', enllacNo: 'Aquest enllaç no és d\'una cançó, un àlbum ni una llista de Spotify.', enllacCancoNo: 'No s\'ha pogut llegir la cançó de l\'enllaç. Escriu-ne el nom i l\'artista.',
             enllacAfegeix: 'Afegir a la Biblioteca', enllacN: '{n} cançons', enllacMes: 'i {n} més', llistaNo: 'No s\'ha pogut llegir aquesta llista.', mesLlistes: 'llistes', mesAlbums: 'àlbums', etLlista: 'Llista', etAlbum: 'Àlbum', etCanco: 'Cançó', deQui: 'de {qui}',
             spPlayOrder: '▶ En ordre', spPlayShuffle: '🔀 Aleatori',
@@ -272,7 +303,7 @@
             queued: 'A la cua', downloading: 'Baixant', completed: 'Completat', failed: 'Error', cancelled: 'Cancel·lat',
         },
         es: {
-            tab: 'Spoty', searchPh: 'Canción, álbum, lista o enlace', cercaTitol: '¿Qué quieres escuchar?', cercaCanco: 'Canción, álbum o artista', cercaEnllac: 'Enlace de Spotify', cercaLlista: 'Nombre de una lista',
+            tab: 'Spotyseek', searchPh: 'Canción, álbum, lista o enlace', cercaTitol: '¿Qué quieres escuchar?', cercaCanco: 'Canción, álbum o artista', cercaEnllac: 'Enlace de Spotify', cercaLlista: 'Nombre de una lista',
             enllacLlegint: 'Leyendo el enlace…', enllacNo: 'Este enlace no es de una canción, un álbum ni una lista de Spotify.', enllacCancoNo: 'No se ha podido leer la canción del enlace. Escribe su nombre y el artista.',
             enllacAfegeix: 'Añadir a la Biblioteca', enllacN: '{n} canciones', enllacMes: 'y {n} más', llistaNo: 'No se ha podido leer esta lista.', mesLlistes: 'listas', mesAlbums: 'álbumes', etLlista: 'Lista', etAlbum: 'Álbum', etCanco: 'Canción', deQui: 'de {qui}',
             spPlayOrder: '▶ En orden', spPlayShuffle: '🔀 Aleatorio',
@@ -346,7 +377,7 @@
             queued: 'En cola', downloading: 'Descargando', completed: 'Completado', failed: 'Error', cancelled: 'Cancelado',
         },
         en: {
-            tab: 'Spoty', searchPh: 'Song, album, playlist or link', cercaTitol: 'What do you want to hear?', cercaCanco: 'Song, album or artist', cercaEnllac: 'Spotify link', cercaLlista: 'Name of a playlist',
+            tab: 'Spotyseek', searchPh: 'Song, album, playlist or link', cercaTitol: 'What do you want to hear?', cercaCanco: 'Song, album or artist', cercaEnllac: 'Spotify link', cercaLlista: 'Name of a playlist',
             enllacLlegint: 'Reading the link…', enllacNo: 'That link is not a Spotify song, album or playlist.', enllacCancoNo: 'Could not read the song from that link. Type its name and artist.',
             enllacAfegeix: 'Add to Library', enllacN: '{n} songs', enllacMes: 'and {n} more', llistaNo: 'Could not read this playlist.', mesLlistes: 'playlists', mesAlbums: 'albums', etLlista: 'Playlist', etAlbum: 'Album', etCanco: 'Song', deQui: 'by {qui}',
             spPlayOrder: '▶ In order', spPlayShuffle: '🔀 Shuffle',
@@ -605,7 +636,7 @@
 
     // ---------- Browser UI Controller ----------
 
-    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, onPreferides = () => {}, demanaDeezer = deezerAillat, getLang, toast }) {
+    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, onPreferides = () => {}, onPortada = () => {}, demanaDeezer = deezerAillat, tornaEnMs = 5000, portadesCadaMs = 400, getLang, toast }) {
         const native = getNativePlugin();
         const LS_KEY = 'radioTracksConn';
         const LS_PL_KEY = 'radioTracksPlaylist';
@@ -699,7 +730,7 @@
                     type: pl.type,
                     fav: pl.fav || undefined,
                     expanded: Boolean(pl.expanded),
-                    tracks: pl.tracks.map(t => ({ title: t.title, artist: t.artist, duration: t.duration, durationMs: t.durationMs, query: t.query, dlId: t.dlId || undefined })),
+                    tracks: pl.tracks.map(t => ({ title: t.title, artist: t.artist, duration: t.duration, durationMs: t.durationMs, query: t.query, cover: t.cover || undefined, dlId: t.dlId || undefined })),
                 }))));
             } catch {}
         }
@@ -747,6 +778,69 @@
             return !hiEra;
         }
 
+        // ---------- La portada de cada cançó ----------
+        const LS_PORTADES = 'radioTracksPortades';
+        let portades = {};                               // id → adreça; '' si no se n'ha trobat cap
+        try { portades = JSON.parse(localStorage.getItem(LS_PORTADES) || '{}') || {}; } catch {}
+        const desaPortades = () => { try { localStorage.setItem(LS_PORTADES, JSON.stringify(portades)); } catch {} };
+        let omplint = false, portadesNoAbans = 0;
+        const mirades = new Set();                       // d'una llista i sense portada: un cop per sessió
+
+        /** On surt una cançó: la seva fitxa i la llista que la té. */
+        function aLaLlista(id) {
+            for (const pl of state.playlists) {
+                const trk = pl.tracks.find(x => x.dlId === id);
+                if (trk) return { pl, trk };
+            }
+            return {};
+        }
+
+        /** La seva; mentre no se sap, o si no n'hi ha, la de la llista. */
+        const portadaDe = id => portades[id] || (aLaLlista(id).pl || {}).cover || '';
+
+        async function buscaPortada(id) {
+            const { pl, trk } = aLaLlista(id);
+            if (trk) mirades.add(id);
+            const item = state.library.find(x => x.id === id);
+            let url = (trk && trk.cover) || (pl && pl.type === 'album' && pl.cover) || '';
+            if (!url) {
+                const text = trk && trk.artist ? trk.artist + ' ' + trk.title : String((item && item.title) || '').replace(/^\d+[\s.-]+/, '');
+                const curt = trk && trk.artist ? trk.artist.split(',')[0] + ' ' + senseCua(trk.title) : senseCua(text);
+                if (curt) url = triaPortada((await demanaDeezer('search/track?limit=10&q=' + encodeURIComponent(curt))).data, text);
+            }
+            if (url) onPortada(id, url);
+            if (url || (pl && pl.cover)) await desaPortada(url || pl.cover);
+            portades[id] = url;
+            desaPortades();
+        }
+
+        /** D'una en una i sense pressa. Si falla (sense xarxa), es torna a provar més tard. */
+        async function omplePortades() {
+            if (omplint || Date.now() < portadesNoAbans) return;
+            omplint = true;
+            try {
+                for (;;) {
+                    await new Promise(r => setTimeout(r, portadesCadaMs));
+                    // Una solta no sempre diu de qui és; quan entra en una llista, es torna a mirar
+                    const falta = x => !(x.id in portades) || (!portades[x.id] && !mirades.has(x.id) && aLaLlista(x.id).trk);
+                    const x = state.library.find(y => falta(y) && y.id === state.playingId) || state.library.find(falta);
+                    if (!x) break;
+                    await buscaPortada(x.id);
+                }
+            } catch { portadesNoAbans = Date.now() + 60000; }
+            omplint = false;
+        }
+
+        /** Les de les cançons esborrades, fora; la imatge també, si no la fa servir ningú més. */
+        function oblidaPortades(ids) {
+            const eren = new Set([...ids].map(id => portades[id]).filter(Boolean));
+            for (const id of ids) delete portades[id];
+            desaPortades();
+            const queden = new Set([...Object.values(portades), ...state.playlists.map(pl => pl.cover)]);
+            if (typeof caches === 'undefined') return;
+            for (const url of eren) if (!queden.has(url)) caches.open(MEM_PORTADES).then(c => c.delete(url)).catch(() => {});
+        }
+
         function syncPlaylistWithLibrary() {
             for (const pl of state.playlists) {
                 if (!pl || !Array.isArray(pl.tracks)) continue;
@@ -764,6 +858,7 @@
             }
             refaPreferides();
             savePlaylistLocal();
+            omplePortades();
         }
 
         /** Esborra cançons de la Biblioteca, arxiu inclòs, i les treu de les llistes com a baixades. */
@@ -782,6 +877,7 @@
                 }
             }
             state.library = state.library.filter(x => !gone.has(x.id));
+            oblidaPortades(gone);
             refaPreferides();
             savePlaylistLocal();
             if (gone.size < ids.length) notify('⚠ ' + lang().libDelFail.replace('{n}', ids.length - gone.size));
@@ -1532,7 +1628,7 @@
                     name: item.title || item.filename || 'Track',
                     url_resolved: url,
                     country: subtitleBase + (item.bitrate ? ' · ' + item.bitrate + 'k' : ''),
-                    favicon: '',
+                    favicon: portadaDe(item.id),
                     episodi: true,
                 });
             }
@@ -1696,7 +1792,8 @@
                 const { data } = await demanaDeezer(x.type + '/' + x.id + '/tracks?limit=400');
                 x.tracks = data.map(y => {
                     const title = String((y && y.title) || '').trim(), artist = String((y && y.artist && y.artist.name) || '').trim(), duration = Number(y && y.duration) || 0;
-                    return { title, artist, duration, durationMs: duration * 1000, query: (artist + ' ' + title).trim() };
+                    const cover = (y && y.album && y.album.cover_big) || '';
+                    return { title, artist, duration, durationMs: duration * 1000, query: (artist + ' ' + title).trim(), ...(/^https:/.test(cover) ? { cover } : {}) };
                 }).filter(y => y.title);
             } catch { x.error = true; }
             render();
@@ -2807,9 +2904,9 @@
 
         /** La fila d'una cançó desada. A les preferides no hi ha paperera. */
         function filaCanco(item, t, preferida = false) {
-            const isPlayingRow = state.playingId === item.id;
+            const isPlayingRow = state.playingId === item.id, enPausa = state.pausedId === item.id;
             return '<div data-fila="' + esc(item.id) + '"' + (preferida ? '' : ' data-trk-mou="' + esc(item.id) + '"') + ' class="rounded-lg border px-2.5 py-1 leading-tight flex items-center gap-2 transition-colors ' +
-                (isPlayingRow ? 'bg-[#ffd600]/10 border-[#ffd600]/50' : 'bg-white/[0.04] border-white/10 hover:border-white/25') + '">' +
+                (isPlayingRow || enPausa ? 'fila-sona' : 'bg-white/[0.04] border-white/10 hover:border-white/25') + '">' +
                 '<div data-trk-lib-play="' + esc(item.id) + '" class="min-w-0 flex-1 cursor-pointer">' +
                 '<div class="text-[13px] font-semibold text-white truncate flex items-center gap-1.5">' +
                 (isPlayingRow ? '<span class="text-[#ffd600] text-xs shrink-0">♪</span>' : '') +
@@ -2820,7 +2917,7 @@
                 botoPlay(item.id, { 'trk-lib-play': item.id }, t, { classe: 'led-m' }) +
                 cor({ 'trk-fav': item.id }, esPreferida(item.id), t) +
                 (preferida ? '' : confirma('can:' + item.id, { 'trk-lib-del': item.id }, { titol: t.del, segur: t.sure, classe: 'led-m' })) +
-                '</div></div>';
+                '</div>' + (isPlayingRow || enPausa ? '<span class="arc-sona' + (enPausa ? ' quiet' : '') + '" aria-hidden="true"><i></i><b></b></span>' : '') + '</div>';
         }
 
         /** Una llista: portada, botons i, si és oberta, les seves cançons. */
@@ -3175,12 +3272,62 @@
 
             posaHtml(container, '<div class="max-w-5xl mx-auto pb-14">' + renderSubNav(t) + '<div data-fila="' + state.subTab + '">' + body + '</div></div>');
             bindEvents();
+            // Cançó nova (o pestanya nova): cap a ella, si no hi ha ningú remenant la llista
+            const sona = state.playingId ? state.subTab + '|' + state.playingId : '';
+            if (sona !== seguida && !remenant && (!sona || vesASona())) seguida = sona;
+        }
+
+        // ---------- La llista segueix la cançó que sona ----------
+        // Qui la remena mana; quan fa cinc segons que no toca res, hi torna.
+        let seguida = '', remenant = null, dit = false, llisca = null;
+
+        /** Porta a la vista la fila que sona. Diu si n'hi ha cap a la pantalla. */
+        function vesASona() {
+            const files = state.playingId ? [...container.querySelectorAll('.fila-sona')] : [];
+            if (!files.length || !container.clientHeight || mou) return false;
+            // Si surt en més d'una llista, la de la llista que s'escolta
+            const pl = state.playlists.find(sonaLlista);
+            const fila = (pl && files.find(f => f.parentNode && f.parentNode.dataset && f.parentNode.dataset.trkMouPl === pl.id)) || files[0];
+            const f = fila.getBoundingClientRect(), c = container.getBoundingClientRect();
+            if (f.top >= c.top + 8 && f.bottom <= c.bottom - 8) return true;
+            const suau = !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+            marcaLlisca();
+            container.scrollTo({ top: Math.max(0, container.scrollTop + f.top - c.top - (c.height - f.height) / 2), behavior: suau ? 'smooth' : 'auto' });
+            return true;
+        }
+
+        /** Mentre es mou sola, els «scroll» no són de ningú. */
+        function marcaLlisca() {
+            clearTimeout(llisca);
+            llisca = setTimeout(() => { llisca = null; }, 250);
+        }
+
+        function remena() {
+            clearTimeout(remenant);
+            remenant = setTimeout(() => {
+                remenant = null;
+                const camp = typeof document !== 'undefined' && document.activeElement;
+                if (dit || mou || (camp && camp.tagName === 'INPUT' && container.contains(camp))) return remena();   // encara hi és
+                vesASona();
+            }, tornaEnMs);
+        }
+
+        function escoltaRemenar(el) {
+            if (!el.addEventListener || el.__remena) return;
+            el.__remena = true;
+            const toca = avall => () => { dit = avall; clearTimeout(llisca); llisca = null; remena(); };
+            const passiu = { passive: true };
+            el.addEventListener('touchstart', toca(true), passiu);
+            for (const e of ['touchend', 'touchcancel', 'wheel', 'mousedown', 'keydown']) el.addEventListener(e, toca(false), passiu);
+            el.addEventListener('scroll', () => { if (llisca) marcaLlisca(); else remena(); }, passiu);
         }
 
         function bindEvents() {
             container.querySelectorAll('[data-trk-tab]').forEach(btn => {
                 btn.onclick = () => {
                     state.subTab = btn.dataset.trkTab;
+                    clearTimeout(remenant);
+                    remenant = null;   // en entrar a la Biblioteca, de dret a la que sona
                     tabTriada = true;
                     armat.desarma();
                     if (state.subTab === 'community' && state.status === 'connected') loadCommunity();
@@ -3710,6 +3857,7 @@
         function mount(el) {
             container = el;
             escoltaArrossega(el);
+            escoltaRemenar(el);
             render();
             loadAll();
         }
@@ -3739,6 +3887,8 @@
         fmtDur,
         formatBadge,
         etiquetaSo,
+        triaPortada,
+        portadaDesada,
         tr,
         createUI,
     };

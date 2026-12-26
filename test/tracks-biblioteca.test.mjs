@@ -64,6 +64,8 @@ let desat, tretes, esborrades, aturades, represes, engegades, rellotge = 1e6;
 Date.now = () => rellotge;
 beforeEach(() => {
     deezer = async () => ({ data: [] });
+    arribades = [];
+    logos = [];
     represes = [];
     engegades = [];
     desat = new Map();
@@ -76,7 +78,7 @@ beforeEach(() => {
     globalThis.location = { href: 'https://radio.example/', origin: 'https://radio.example', search: '' };
 });
 
-let deezer = async () => ({ data: [] });
+let deezer = async () => ({ data: [] }), arribades = [], logos = [];
 async function obre({ cancons, llistes, falla = new Set() }) {
     const motor = {
         items: [...cancons],
@@ -101,8 +103,8 @@ async function obre({ cancons, llistes, falla = new Set() }) {
     globalThis.window = { Capacitor: { isNativePlatform: () => true, Plugins: { Tracks: motor } } };
     if (llistes) desat.set('radioTracksPlaylist', JSON.stringify(llistes));
     const p = pantalla();
-    const ui = Tracks.createUI({ onPlayTrack(x) { engegades.push(x.stationuuid); }, onStopTrack() { aturades++; },
-        demanaDeezer: cami => deezer(cami),
+    const ui = Tracks.createUI({ onPlayTrack(x) { engegades.push(x.stationuuid); logos.push(x.favicon); }, onStopTrack() { aturades++; },
+        demanaDeezer: cami => deezer(cami), tornaEnMs: 300, portadesCadaMs: 5, onPortada: (id, url) => arribades.push([id, url]),
         onResumeTrack(id) { represes.push(id); return true; }, getLang: () => 'ca', toast() {} });
     ui.mount(p);
     await espera();
@@ -850,7 +852,7 @@ test('un enllaç d\'una altra cosa no es busca: es diu', async () => {
 const dz = (id, title, nb_tracks, extra = {}) => ({ id, title, nb_tracks, picture_medium: 'https://i.example/' + id, user: { name: 'Marta' }, ...extra });
 const ambDeezer = async (llistes, cancons = [{ title: 'Mar Endins', artist: { name: 'Banda Blava' }, duration: 200 }, { title: '' }], albums = []) => {
     const camins = [];
-    deezer = async cami => { camins.push(cami); return { data: cami.startsWith('search/album') ? albums : cami.startsWith('search') ? llistes : cancons }; };
+    deezer = async cami => { if (cami.startsWith('search/track')) return { data: [] }; camins.push(cami); return { data: cami.startsWith('search/album') ? albums : cami.startsWith('search') ? llistes : cancons }; };
     return camins;
 };
 
@@ -935,4 +937,108 @@ test('si el que s\'escriu és un artista, no li passa al davant un disc d\'un al
     await p.escriu('siloe');
     await p.retorn();
     assert.deepEqual([...p._html.matchAll(/data-trk-llista="([^"]*)"/g)].map(m => m[1]), ['a1', 'a2']);
+});
+
+test('la cançó que sona duu el contorn de colors; en pausa s\'atura, i les altres no en tenen', async () => {
+    const { ui, p } = await obre({ cancons: [can('a', 'U'), can('b', 'Dos'), can('solta', 'Solta')] });
+    const arcs = () => [...p._html.matchAll(/data-fila="([^"]*)"(?:(?!data-fila=).)*?class="arc-sona([^"]*)"/gs)].map(m => m[1] + m[2]);
+    assert.deepEqual(arcs(), []);
+    await p.prem('data-trk-lib-play', 'b');
+    ui.onPlaybackState(EN('b'), true);
+    await pausa(120);
+    assert.deepEqual(arcs(), ['b']);
+    ui.onPlaybackState(EN('b'), false);
+    await pausa(120);
+    assert.deepEqual(arcs(), ['b quiet']);
+    ui.onPlaybackState({ stationuuid: 'emissora' }, true);
+    await pausa(120);
+    assert.deepEqual(arcs(), []);
+});
+
+test('la llista segueix la que sona; si la remenen, hi torna quan fa estona que no toquen res', async () => {
+    const cancons = Array.from({ length: 40 }, (_, i) => can('c' + i, 'Tema ' + i));
+    const { ui, p } = await obre({ cancons });
+    // Una pantalla de 400 px amb files de 40
+    const oients = {}, base = p.querySelectorAll;
+    const salts = [];
+    Object.assign(p, {
+        __mou: true, clientHeight: 400, scrollTop: 0, contains: () => false,
+        addEventListener: (e, fn) => { (oients[e] ||= []).push(fn); },
+        getBoundingClientRect: () => ({ top: 0, bottom: 400, height: 400 }),
+        scrollTo({ top }) { p.scrollTop = top; salts.push(top); (oients.scroll || []).forEach(f => f()); },
+        querySelectorAll(sel) {
+            if (sel !== '.fila-sona') return base(sel);
+            const files = [...p._html.matchAll(/data-trk-mou="[^"]*" class="([^"]*)"/g)], i = files.findIndex(m => m[1].includes('fila-sona'));
+            return i < 0 ? [] : [{ getBoundingClientRect: () => ({ top: i * 40 - p.scrollTop, bottom: i * 40 + 40 - p.scrollTop, height: 40 }) }];
+        },
+    });
+    const toca = e => (oients[e] || []).forEach(f => f({ touches: [], target: { closest: () => null } }));
+    ui.mount(p);
+    await espera();
+    const sona = async id => { ui.onPlaybackState(EN(id), true); await pausa(130); };
+    const ordre = [...p._html.matchAll(/data-trk-mou="([^"]*)"/g)].map(m => m[1]);
+    await sona(ordre[2]);
+    assert.deepEqual(salts, [], 'si ja es veu, no es mou');
+    await sona(ordre[20]);
+    assert.deepEqual(salts, [620], 'i si no, al mig de la pantalla');
+    await pausa(300);
+    // Algú se\'n va a dalt de tot
+    toca('wheel'); p.scrollTop = 0; toca('scroll');
+    await sona(ordre[21]);
+    assert.equal(salts.length, 1, 'no l\'arrossega mentre mira');
+    await pausa(400);
+    assert.deepEqual(salts, [620, 660], 'hi torna sola');
+    // En pausa no estira ningú
+    await pausa(300);
+    ui.onPlaybackState(EN(ordre[21]), false);
+    toca('wheel'); p.scrollTop = 0; toca('scroll');
+    await pausa(450);
+    assert.equal(salts.length, 2);
+});
+
+// ---------- Portades ----------
+const pista = (title, artist, cover) => ({ title, artist: { name: artist }, album: { cover_big: cover } });
+
+test('la portada és la d\'aquesta cançó, i no la d\'una que s\'hi assembla', () => {
+    const data = [pista('Mar Endins (Karaoke)', 'Altres Veus', 'https://i.example/no.jpg'), pista('Mar Endins (Remasterizado)', 'Banda Blava', 'https://i.example/si.jpg')];
+    assert.equal(Tracks.triaPortada(data, 'Banda Blava, Convidada Mar Endins'), 'https://i.example/si.jpg');
+    assert.equal(Tracks.triaPortada(data, 'Banda Blava Nit Clara'), '');
+    assert.equal(Tracks.triaPortada([pista('Mar', 'Banda', 'http://i.example/x.jpg'), {}, null], 'Banda Mar'), '');
+});
+
+test('cada cançó baixada es queda la portada; sense la seva, la de la llista', async () => {
+    const pl = llista('pl1', 'Mix', [{ title: 'Mar Endins', artist: 'Banda Blava', dlId: 'a' }, { title: 'Rara', artist: 'Ningú', dlId: 'b' }]);
+    const demanades = [];
+    deezer = async cami => { demanades.push(cami); return { data: [pista('Mar Endins', 'Banda Blava', 'https://i.example/mar.jpg')] }; };
+    const { p, ui } = await obre({ cancons: [can('a', 'x'), can('b', 'y')], llistes: [pl] });
+    await pausa(80);
+    assert.deepEqual(JSON.parse(desat.get('radioTracksPortades')), { a: 'https://i.example/mar.jpg', b: '' });
+    assert.deepEqual(arribades, [['a', 'https://i.example/mar.jpg']]);
+    assert.equal(demanades.length, 2, 'una vegada per cançó');
+    await p.prem('data-trk-lib-toggle', 'pl1');
+    await p.prem('data-trk-lib-play', 'a');
+    ui.onPlaybackState({ stationuuid: 'emissora' }, true);
+    await pausa(120);
+    await p.prem('data-trk-lib-play', 'b');
+    assert.deepEqual(logos, ['https://i.example/mar.jpg', pl.cover]);
+    await p.esborra('data-trk-lib-del', 'a');
+    await pausa(60);
+    assert.ok(!('a' in JSON.parse(desat.get('radioTracksPortades'))));
+});
+
+test('sense xarxa la portada queda pendent, i les cançons d\'un àlbum duen la de l\'àlbum', async () => {
+    deezer = async () => { throw new Error('sense xarxa'); };
+    const pl = { ...llista('pl1', 'Disc', [{ title: 'U', artist: 'Banda', dlId: 'a' }]), type: 'album' };
+    await obre({ cancons: [can('a', 'x'), can('solta', 'Banda - Dos')], llistes: [pl] });
+    await pausa(80);
+    assert.deepEqual(JSON.parse(desat.get('radioTracksPortades')), { a: pl.cover });
+});
+
+test('una solta sense portada es torna a mirar quan entra en una llista, que ja diu de qui és', async () => {
+    deezer = async () => ({ data: [pista('Mar Endins', 'Banda Blava', 'https://i.example/mar.jpg')] });
+    const pl = llista('pl1', 'Mix', [{ title: 'Mar Endins', artist: 'Banda Blava', dlId: 'a' }]);
+    desat.set('radioTracksPortades', JSON.stringify({ a: '' }));
+    await obre({ cancons: [can('a', 'Mar Endins')], llistes: [pl] });
+    await pausa(80);
+    assert.deepEqual(JSON.parse(desat.get('radioTracksPortades')), { a: 'https://i.example/mar.jpg' });
 });
