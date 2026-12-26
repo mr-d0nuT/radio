@@ -350,6 +350,17 @@
         [data-trk-cau]:not(.soltes) { transition: box-shadow .15s ease, border-color .15s ease; }
         .movent [data-trk-cau].cau:not(.soltes) { border-color: rgba(255, 214, 0, .75); box-shadow: 0 0 18px rgba(255, 214, 0, .22); }
         .soltes.buida { display: none; }
+        .llista-sense { display: grid; place-items: center; color: rgba(255, 255, 255, .6); background: linear-gradient(145deg, rgba(52, 211, 153, .28), rgba(255, 255, 255, .06)); }
+        .llista-sense svg { width: 20px; height: 20px; }
+        .llista-titol { cursor: text; border-radius: 6px; max-width: 100%; }
+        @media (hover: hover) { .llista-titol:hover { background: rgba(255, 255, 255, .1); box-shadow: 0 0 0 4px rgba(255, 255, 255, .1); } }
+        .llista-foto { position: relative; border-radius: 10px; box-shadow: 0 0 0 1.5px rgba(255, 214, 0, .7); }
+        .llista-foto > i { position: absolute; right: -5px; bottom: -5px; width: 20px; height: 20px; padding: 3px; border-radius: 50%; color: #18181b; background: #ffd600; }
+        .llista-foto > i svg { display: block; width: 14px; height: 14px; }
+        .llista-nom { height: 40px; padding: 0 10px; font-size: 16px; font-weight: 700; color: #fff; border-radius: 10px; background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 214, 0, .5); outline: none; }
+        .llista-nom:focus { border-color: #ffd600; }
+        .trk-files:has(> .forat) > .llista-buida { display: none; }
+        .llista-buida { grid-column: 1 / -1; margin: 4px; padding: 16px 10px; text-align: center; font-size: 12px; color: rgba(255, 255, 255, .65); border: 1px dashed rgba(255, 255, 255, .3); border-radius: 10px; }
         .movent .soltes.buida { display: flex; min-height: 56px; padding: 6px 8px; border: 1px dashed rgba(255, 255, 255, .3); border-radius: 12px; }
         .movent .soltes.buida.cau { border-color: rgba(255, 214, 0, .85); }
         /* Amb :where les utilitats (hidden, absolute, w-…) sempre guanyen */

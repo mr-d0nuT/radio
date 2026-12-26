@@ -245,7 +245,7 @@
     }
 
     async function desaPortada(url) {
-        if (typeof caches === 'undefined') return;
+        if (typeof caches === 'undefined' || !/^https?:/.test(url)) return;
         const c = await caches.open(MEM_PORTADES);
         if (await c.match(url)) return;
         const r = await fetch(url);
@@ -328,6 +328,8 @@
 
     const TRACKS_I18N = {
         ca: {
+            novaLlista: 'Crear una llista', novaNom: 'Nom de la llista', novaCrea: 'Crear', novaBuida: 'Mantén premuda una cançó i arrossega-la fins aquí.', canviaNom: 'Canviar el nom i la imatge', triaFoto: 'Triar una imatge', fotoNo: 'Aquesta imatge no s\'ha pogut obrir. Prova-ho amb una altra.', noDesa: 'No s\'ha pogut desar: no queda espai.',
+            copiaEnllac: 'Copiar l\'enllaç de la llista', enllacCopiat: 'Enllaç copiat', enllacFalta: 'D\'aquesta llista no se\'n va desar l\'enllaç. Enganxa\'l un cop al cercador i ja el recordaré.', libDelPropia: 'Treure la llista', libAskPropia: 'Treure la llista? Les cançons es queden a la Biblioteca. Toca un altre cop el botó.',
             tab: 'Spotyseek', searchPh: 'Cançó, àlbum, llista o enllaç', cercaTitol: 'Què vols escoltar?', cercaCanco: 'Cançó, àlbum o artista', cercaEnllac: 'Enllaç de Spotify', cercaLlista: 'Nom d\'una llista',
             enllacLlegint: 'Llegint l\'enllaç…', enllacNo: 'Aquest enllaç no és d\'una cançó, un àlbum ni una llista de Spotify.', enllacCancoNo: 'No s\'ha pogut llegir la cançó de l\'enllaç. Escriu-ne el nom i l\'artista.',
             enllacAfegeix: 'Afegir a la Biblioteca', enllacN: '{n} cançons', enllacMes: 'i {n} més', llistaNo: 'No s\'ha pogut llegir aquesta llista.', mesLlistes: 'llistes', mesAlbums: 'àlbums', etLlista: 'Llista', etAlbum: 'Àlbum', etCanco: 'Cançó', deQui: 'de {qui}',
@@ -402,6 +404,8 @@
             queued: 'A la cua', downloading: 'Baixant', completed: 'Completat', failed: 'Error', cancelled: 'Cancel·lat',
         },
         es: {
+            novaLlista: 'Crear una lista', novaNom: 'Nombre de la lista', novaCrea: 'Crear', novaBuida: 'Mantén pulsada una canción y arrástrala hasta aquí.', canviaNom: 'Cambiar el nombre y la imagen', triaFoto: 'Elegir una imagen', fotoNo: 'No se ha podido abrir esta imagen. Prueba con otra.', noDesa: 'No se ha podido guardar: no queda espacio.',
+            copiaEnllac: 'Copiar el enlace de la lista', enllacCopiat: 'Enlace copiado', enllacFalta: 'De esta lista no se guardó el enlace. Pégalo una vez en el buscador y ya lo recordaré.', libDelPropia: 'Quitar la lista', libAskPropia: '¿Quitar la lista? Las canciones se quedan en la Biblioteca. Toca otra vez el botón.',
             tab: 'Spotyseek', searchPh: 'Canción, álbum, lista o enlace', cercaTitol: '¿Qué quieres escuchar?', cercaCanco: 'Canción, álbum o artista', cercaEnllac: 'Enlace de Spotify', cercaLlista: 'Nombre de una lista',
             enllacLlegint: 'Leyendo el enlace…', enllacNo: 'Este enlace no es de una canción, un álbum ni una lista de Spotify.', enllacCancoNo: 'No se ha podido leer la canción del enlace. Escribe su nombre y el artista.',
             enllacAfegeix: 'Añadir a la Biblioteca', enllacN: '{n} canciones', enllacMes: 'y {n} más', llistaNo: 'No se ha podido leer esta lista.', mesLlistes: 'listas', mesAlbums: 'álbumes', etLlista: 'Lista', etAlbum: 'Álbum', etCanco: 'Canción', deQui: 'de {qui}',
@@ -476,6 +480,8 @@
             queued: 'En cola', downloading: 'Descargando', completed: 'Completado', failed: 'Error', cancelled: 'Cancelado',
         },
         en: {
+            novaLlista: 'Create a playlist', novaNom: 'Playlist name', novaCrea: 'Create', novaBuida: 'Press and hold a song, then drag it here.', canviaNom: 'Change name and image', triaFoto: 'Choose an image', fotoNo: 'This image could not be opened. Try another one.', noDesa: 'Could not save: no space left.',
+            copiaEnllac: 'Copy playlist link', enllacCopiat: 'Link copied', enllacFalta: 'The link of this playlist was not saved. Paste it once in the search box and I will remember it.', libDelPropia: 'Remove playlist', libAskPropia: 'Remove the playlist? The songs stay in the Library. Tap the button again.',
             tab: 'Spotyseek', searchPh: 'Song, album, playlist or link', cercaTitol: 'What do you want to hear?', cercaCanco: 'Song, album or artist', cercaEnllac: 'Spotify link', cercaLlista: 'Name of a playlist',
             enllacLlegint: 'Reading the link…', enllacNo: 'That link is not a Spotify song, album or playlist.', enllacCancoNo: 'Could not read the song from that link. Type its name and artist.',
             enllacAfegeix: 'Add to Library', enllacN: '{n} songs', enllacMes: 'and {n} more', llistaNo: 'Could not read this playlist.', mesLlistes: 'playlists', mesAlbums: 'albums', etLlista: 'Playlist', etAlbum: 'Album', etCanco: 'Song', deQui: 'by {qui}',
@@ -1007,6 +1013,9 @@
             uploads: [],
             library: [],
             libFilter: '',
+            nova: null, // la llista que s'està creant: { nom, cover }
+            edita: null, // la que canvia de nom: { id, nom }
+            copiat: '', // la que s'acaba de copiar
             libOpen: new Set(), // llistes desplegades a la Biblioteca
             playingId: null,
             pausedId: null, // en pausa: el mateix botó la continua
@@ -1034,6 +1043,9 @@
                     id: p.id || ('pl-' + Date.now() + '-' + idx),
                     name: p.name || 'Spotify Playlist',
                     cover: p.cover || '',
+                    cover0: p.cover0 || '',
+                    nom0: p.nom0 || '',       // com es deia en importar-la
+                    url: /^https:\/\//.test(p.url || '') ? p.url : '',
                     type: p.type || 'playlist',
                     fav: Boolean(p.fav),
                     expanded: p.expanded !== false && idx === 0,
@@ -1048,12 +1060,16 @@
                     id: pl.id,
                     name: pl.name,
                     cover: pl.cover,
+                    cover0: pl.cover0 || undefined,
+                    nom0: pl.nom0 || undefined,
+                    url: pl.url || undefined,
                     type: pl.type,
                     fav: pl.fav || undefined,
                     expanded: Boolean(pl.expanded),
                     tracks: pl.tracks.map(t => ({ title: t.title, artist: t.artist, duration: t.duration, durationMs: t.durationMs, query: t.query, cover: t.cover || undefined, dlId: t.dlId || undefined })),
                 }))));
-            } catch {}
+                return true;
+            } catch { return false; }
         }
 
         // ---------- Preferides de Spoty ----------
@@ -1117,13 +1133,15 @@
         }
 
         /** La seva; mentre no se sap, o si no n'hi ha, la de la llista. */
-        const portadaDe = id => portades[id] || (aLaLlista(id).pl || {}).cover || '';
+        const portadaDe = id => portades[id] || portadaLlista(state.playlists.find(pl => portadaLlista(pl) && pl.tracks.some(x => x.dlId === id))) || '';
+        /** La que va venir amb la llista. La imatge que hi posa l'usuari és un `data:` i no es pot enviar a un altaveu. */
+        const portadaLlista = pl => (pl && [pl.cover0, pl.cover].find(x => /^https?:/.test(x || ''))) || '';
 
         async function buscaPortada(id) {
             const { pl, trk } = aLaLlista(id);
             if (trk) mirades.add(id);
             const item = state.library.find(x => x.id === id);
-            let url = (trk && trk.cover) || (pl && pl.type === 'album' && pl.cover) || '';
+            let url = (trk && trk.cover) || (pl && pl.type === 'album' && portadaLlista(pl)) || '';
             if (!url) {
                 const text = trk && trk.artist ? trk.artist + ' ' + trk.title : String((item && item.title) || '').replace(/^\d+[\s.-]+/, '');
                 const netTitol = trk ? (senseAfegits(trk.title) || trk.title) : (senseAfegits(text) || text);
@@ -1131,7 +1149,7 @@
                 if (curt) url = triaPortada((await demanaDeezer('search/track?limit=10&q=' + encodeURIComponent(curt))).data, text);
             }
             if (url) onPortada(id, url);
-            if (url || (pl && pl.cover)) await desaPortada(url || pl.cover);
+            if (url || portadaLlista(pl)) await desaPortada(url || portadaLlista(pl));
             portades[id] = url;
             desaPortades();
         }
@@ -1158,7 +1176,7 @@
             const eren = new Set([...ids].map(id => portades[id]).filter(Boolean));
             for (const id of ids) delete portades[id];
             desaPortades();
-            const queden = new Set([...Object.values(portades), ...state.playlists.map(pl => pl.cover)]);
+            const queden = new Set([...Object.values(portades), ...state.playlists.map(portadaLlista)]);
             if (typeof caches === 'undefined') return;
             for (const url of eren) if (!queden.has(url)) caches.open(MEM_PORTADES).then(c => c.delete(url)).catch(() => {});
         }
@@ -2209,7 +2227,7 @@
         async function obreEnllac({ tipus, url }, ja = false) {
             const hiEra = state.enllac;
             if (hiEra && hiEra.url === url && !(ja && hiEra.error)) {
-                if (ja && hiEra.dades && tipus !== 'track') return afegeixLlista(hiEra.dades);
+                if (ja && hiEra.dades && tipus !== 'track') return afegeixLlista({ ...hiEra.dades, url });
                 return render();
             }
             const text = state.searchQuery;
@@ -2224,7 +2242,7 @@
                     const d = r.ok ? await r.json() : null;
                     if (!d || !d.title) throw new Error();
                     e.dades = { name: String(d.title), cover: /^https:/.test(d.thumbnail_url || '') ? d.thumbnail_url : '' };
-                } else e.dades = await api('/api/spotify/parse', { method: 'POST', body: { url } });
+                } else recordaEnllac(e.dades = await api('/api/spotify/parse', { method: 'POST', body: { url } }), url);
             } catch (err) {
                 e.error = tipus === 'track' ? 'enllacCancoNo' : (err.message || String(err));
             }
@@ -2372,6 +2390,7 @@
                 id: 'pl-' + Date.now(),
                 name: data.name || 'Spotify Playlist',
                 cover: data.cover || '',
+                url: data.url || '',
                 type: data.type || 'playlist',
                 expanded: true,
                 tracks: (data.tracks || []).map(tr => ({ ...tr, status: 'pending', dlId: null, trackUuid: null, progress: 0, speed: 0, badge: '' })),
@@ -2384,6 +2403,126 @@
             netejaCerca();
             state.subTab = 'library'; // allà hi ha els botons; el progrés, a Descàrregues
             render();
+        }
+
+        const urlDeezer = x => 'https://www.deezer.com/' + x.type + '/' + x.id;
+
+        /** Les importades abans no duien l'enllaç: si se'n torna a llegir un amb les mateixes cançons, és el seu. */
+        function recordaEnllac(data, url) {
+            const titols = new Set(((data && data.tracks) || []).map(x => plega(x.title)));
+            for (const pl of state.playlists) {
+                if (pl.url || pl.type === 'propia' || !pl.tracks.length) continue;
+                if (pl.tracks.filter(x => titols.has(plega(x.title))).length >= .8 * Math.max(pl.tracks.length, titols.size)) pl.url = url;
+            }
+            savePlaylistLocal();
+        }
+
+        /** Les de Deezer es poden retrobar soles: el mateix nom i la mateixa portada. */
+        async function buscaEnllac(pl) {
+            const foto = /\/images\/\w+\/(\w{20,})\//.exec(portadaLlista(pl));
+            if (!foto || !/dzcdn|deezer/.test(portadaLlista(pl))) return '';
+            const album = pl.type === 'album';
+            const { data } = await demanaDeezer('search/' + (album ? 'album' : 'playlist') + '?limit=50&q=' + encodeURIComponent(pl.nom0 || pl.name));
+            const x = (data || []).find(y => String((album ? y.cover_medium : y.picture_medium) || '').includes(foto[1]));
+            return x ? urlDeezer({ type: album ? 'album' : 'playlist', id: x.id }) : '';
+        }
+
+        async function copiaText(text) {
+            try { await navigator.clipboard.writeText(text); return true; } catch {}
+            const a = document.createElement('textarea');
+            a.value = text; a.style.cssText = 'position:fixed;opacity:0';
+            document.body.appendChild(a); a.select();
+            let fet = false;
+            try { fet = document.execCommand('copy'); } catch {}
+            a.remove();
+            return fet;
+        }
+
+        async function copiaEnllac(pl) {
+            if (!pl.url) {
+                pl.url = await buscaEnllac(pl).catch(() => '');
+                if (pl.url) savePlaylistLocal();
+            }
+            if (!pl.url) return notify(lang().enllacFalta);
+            if (!await copiaText(pl.url)) return notify(pl.url);
+            notify('✓ ' + lang().enllacCopiat);
+            state.copiat = pl.id;
+            render();
+            setTimeout(() => { if (state.copiat === pl.id) { state.copiat = ''; render(); } }, 1400);
+        }
+
+        // ---------- Llistes pròpies: nom i imatge ----------
+        /** De la foto que sigui, un quadrat petit: es desa amb la llista, i hi han de cabre totes. */
+        async function fotoPetita(fitxer) {
+            const src = URL.createObjectURL(fitxer);
+            try {
+                const img = new Image();
+                await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = src; });
+                const w = img.naturalWidth, h = img.naturalHeight, c = Math.min(w, h), tela = document.createElement('canvas');
+                if (!c) throw new Error('foto');
+                tela.width = tela.height = 256;
+                const g = tela.getContext('2d');
+                g.fillStyle = '#18181b';
+                g.fillRect(0, 0, 256, 256);
+                g.drawImage(img, (w - c) / 2, (h - c) / 2, c, c, 0, 0, 256, 256);
+                return tela.toDataURL('image/jpeg', .85);
+            } finally { URL.revokeObjectURL(src); }
+        }
+
+        /** Tria una imatge del dispositiu per a la llista `id`, o per a la que s'està creant. */
+        function triaFoto(id) {
+            const camp = document.createElement('input');
+            Object.assign(camp, { type: 'file', accept: 'image/*' });
+            camp.style.display = 'none';
+            camp.oncancel = () => camp.remove();
+            camp.onchange = async () => {
+                const f = camp.files && camp.files[0];
+                camp.remove();
+                if (!f) return;
+                let foto;
+                try { foto = await fotoPetita(f); } catch { return notify('⚠ ' + lang().fotoNo); }
+                posaFoto(id, foto);
+            };
+            document.body.appendChild(camp);
+            camp.click();
+        }
+
+        function posaFoto(id, foto) {
+            const pl = state.playlists.find(x => x.id === id);
+            if (pl) {
+                const abans = { cover: pl.cover, cover0: pl.cover0 };
+                Object.assign(pl, { cover0: portadaLlista(pl), cover: foto });
+                if (!savePlaylistLocal()) { Object.assign(pl, abans); savePlaylistLocal(); notify('⚠ ' + lang().noDesa); }
+            } else if (state.nova) state.nova.cover = foto;
+            render();
+        }
+
+        const enfoca = (sel, tot) => { const c = container.querySelector(sel); if (c && c.focus) { c.focus(); if (tot && c.select) c.select(); } };
+
+        function creaLlista() {
+            const nom = state.nova ? state.nova.nom.trim() : '';
+            if (!nom) return enfoca('#trk-nova-nom');
+            const pl = { id: 'pl-' + Date.now(), name: nom, cover: state.nova.cover, url: '', type: 'propia', expanded: false, tracks: [] };
+            state.nova = null;
+            state.libFilter = '';
+            state.playlists.unshift(pl);
+            state.libOpen.add(pl.id);     // oberta: es veu on s'han de deixar les cançons
+            if (!savePlaylistLocal()) notify('⚠ ' + lang().noDesa);
+            render();
+        }
+
+        /** Acaba de canviar el nom. Sense nom, es queda el que tenia. */
+        function acabaNom(val) {
+            const e = state.edita, pl = e && state.playlists.find(x => x.id === e.id);
+            if (!e) return;
+            state.edita = null;
+            const nom = e.nom.trim();
+            if (val && pl && nom && nom !== pl.name) {
+                pl.nom0 = pl.nom0 || pl.name;
+                pl.name = nom;
+                savePlaylistLocal();
+            }
+            scheduleRender();
         }
 
         function removePlaylist(plId) {
@@ -2480,7 +2619,7 @@
                 q.order = cua.filter(x => !cancons.includes(x)).map(x => pl.tracks.indexOf(x));
                 q.cursor = abans;
             }
-            if (!pl.tracks.length) return removePlaylist(pl.id);
+            if (!pl.tracks.length && pl.type !== 'propia') return removePlaylist(pl.id);
             savePlaylistLocal();
             render();
         }
@@ -2518,6 +2657,7 @@
         /**
          * Mou la cançó `id` de la llista `deId` a la `aId`, just abans de `abansDe` (o al
          * final, si és null). Llista null: les soltes. No s'esborra mai cap fitxer.
+         * D'una llista importada a una de pròpia s'hi copia: la importada es queda sencera.
          */
         function mouCanco(deId, id, abansDe, aId = deId) {
             const de = state.playlists.find(x => x.id === deId), a = state.playlists.find(x => x.id === aId);
@@ -2532,7 +2672,8 @@
                 const posa = jaHiEs.length ? jaHiEs : [seves.length ? { ...seves[0], status: 'ready' } : comAPista(item)];
                 refaLlista(a, [...resta.slice(0, on), ...posa, ...resta.slice(on)]);
             }
-            if (de && de !== a) refaLlista(de, sense(de));
+            const copia = a && a.type === 'propia' && de && de.type !== 'propia';
+            if (de && de !== a && !copia) refaLlista(de, sense(de));
             if (!a) {
                 const ids = ordenaSoltes(groupLibrary(state.library, state.playlists).loose).map(x => x.id).filter(x => x !== id);
                 const on = abansDe == null ? -1 : ids.indexOf(abansDe);
@@ -3082,7 +3223,8 @@
                 ICO_SEARCH_NAV + '</button>' +
                 pill('library', t.subLibrary, ICO_LIB + badge(state.library.length), state.subTab === 'library') +
                 pill('favs', t.subFavs, Botons.ICO.cor + badge(prefs.tracks.length + state.playlists.filter(pl => pl.fav).length), state.subTab === 'favs', 'led-rosa encen') +
-                '<button type="button" data-trk-tab="transfers" title="' + esc(t.subTransfers) + '" aria-label="' + esc(t.subTransfers) + '" class="ml-auto btn-led led-text led-m' + (state.subTab === 'transfers' ? ' led-or encen' : dlCount ? ' led-blau carrega' : '') + '">' +
+                (state.subTab === 'library' ? boto({ ico: 'mes', led: state.nova ? 'or' : 'verd', titol: t.novaLlista, dades: { 'trk-nova': '1' }, premut: Boolean(state.nova), classe: 'led-m ml-auto' + (state.nova ? ' encen' : '') }) : '') +
+                '<button type="button" data-trk-tab="transfers" title="' + esc(t.subTransfers) + '" aria-label="' + esc(t.subTransfers) + '" class="' + (state.subTab === 'library' ? '' : 'ml-auto ') + 'btn-led led-text led-m' + (state.subTab === 'transfers' ? ' led-or encen' : dlCount ? ' led-blau carrega' : '') + '">' +
                 ICO_DOWN + (dlCount ? '<span class="text-[10px] font-bold">' + dlCount + '</span>' : '') + '</button>' +
                 '<button type="button" data-trk-tab="settings" title="' + esc(t.subSettings + ' · ' + statusTitle) + '" aria-label="' + esc(t.subSettings) + '" class="btn-led led-text led-m' + (state.subTab === 'settings' || state.subTab === 'community' ? ' led-or encen' : '') + '">' +
                 '<span class="w-2 h-2 rounded-full ' + dot + '"></span>' + ICO_GEAR + '</button></div>';
@@ -3333,8 +3475,8 @@
             const sona = sonaLlista(pl), barreja = sona && state.queue.shuffle;
             return (sona
                 ? botoPlay(state.queue.currentDlId, {}, t, { espera: preparaLlista(pl), atura: { 'trk-pl-stop': pl.id } })
-                : boto({ cristall: true, ico: 'play', titol: t.spPlayOrder, dades: { 'trk-lib-order': pl.id } })) +
-                boto({ led: barreja ? 'or' : '', ico: 'barreja', titol: t.spPlayShuffle, dades: { 'trk-lib-shuffle': pl.id }, premut: barreja, classe: barreja ? 'encen viu ple' : '' });
+                : boto({ cristall: true, ico: 'play', titol: t.spPlayOrder, dades: { 'trk-lib-order': pl.id }, inactiu: !pl.tracks.length })) +
+                boto({ led: barreja ? 'or' : '', ico: 'barreja', titol: t.spPlayShuffle, dades: { 'trk-lib-shuffle': pl.id }, inactiu: !pl.tracks.length, premut: barreja, classe: barreja ? 'encen viu ple' : '' });
         }
 
         const cor = (dades, posat, t, classe = 'led-m') => boto({ led: 'rosa', ico: 'cor', titol: posat ? t.favTreu : t.favPosa, dades, premut: posat, classe: classe + (posat ? ' encen' : '') });
@@ -3357,29 +3499,48 @@
                 '</div>' + (isPlayingRow || enPausa ? '<span class="arc-sona' + (enPausa ? ' quiet' : '') + '" aria-hidden="true"><i></i><b></b></span>' : '') + '</div>';
         }
 
+        /** La imatge d'una llista: la seva; en una de pròpia sense imatge, la de la primera cançó que en tingui. */
+        function quadre(pl, mes = '') {
+            const src = pl.cover || (pl.type === 'propia' && (pl.tracks || []).map(x => portades[x.dlId]).find(Boolean)) || '';
+            return src ? '<img src="' + esc(src) + '" alt="" class="w-11 h-11 rounded-lg object-cover shrink-0 bg-black/40' + mes + '">'
+                : '<span class="llista-sense w-11 h-11 rounded-lg shrink-0' + mes + '">' + ICO_NOTA + '</span>';
+        }
+
+        /** El quadre d'escriure el nom, amb la imatge al costat per canviar-la. Per crear i per editar. */
+        const campNom = (pl, camp, nom, t) => '<button type="button" data-trk-pl-foto="' + esc(pl.id) + '" title="' + esc(t.triaFoto) + '" aria-label="' + esc(t.triaFoto) + '" class="llista-foto shrink-0">' + quadre(pl) + '<i>' + Botons.ICO.foto + '</i></button>' +
+            '<input id="' + camp + '" type="text" maxlength="120" autocomplete="off" enterkeyhint="done" value="' + esc(nom) + '" placeholder="' + esc(t.novaNom) + '" aria-label="' + esc(t.novaNom) + '" class="llista-nom min-w-0 flex-1">';
+
+        const formNova = t => !state.nova ? '' : '<div data-fila="nova" class="rounded-xl bg-white/[0.04] border border-emerald-400/20 px-2.5 py-2 mb-2 flex items-center gap-2">' +
+            campNom({ id: 'nova', cover: state.nova.cover }, 'trk-nova-nom', state.nova.nom, t) +
+            boto({ led: 'verd', text: t.novaCrea, dades: { 'trk-nova-crea': '1' }, classe: 'led-m' }) + '</div>';
+
         /** Una llista: portada, botons i, si és oberta, les seves cançons. */
         function targetaLlista(pl, items, shown, open, t, groups) {
+            const propia = pl.type === 'propia', buida = propia && !items.length;
             let html = '<div data-fila="' + esc(pl.id) + '" data-trk-cau="' + esc(pl.id) + '" class="' + (open ? 'oberta ' : '') + 'rounded-xl bg-white/[0.04] border border-emerald-400/20 overflow-hidden">' +
                 '<div class="px-2.5 py-2 flex flex-col gap-1.5">' +
-                '<button type="button" data-trk-lib-toggle="' + esc(pl.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '" class="flex items-center gap-2 min-w-0 w-full text-left group">' +
-                '<span class="text-white/50 group-hover:text-white text-xs w-3 text-center shrink-0">' + (open ? '▾' : '▸') + '</span>' +
-                (pl.cover ? '<img src="' + esc(pl.cover) + '" alt="" class="w-11 h-11 rounded-lg object-cover shrink-0 bg-black/40">' : '') +
-                '<div class="min-w-0 flex-1">' +
-                '<div class="dues-linies text-sm font-bold leading-tight text-white break-words">' + esc(pl.name) + '</div>' +
-                '<div class="text-[11px] text-white/50 truncate">' + esc(t.libOf.replace('{n}', items.length).replace('{total}', pl.tracks.length)) + '</div>' +
-                '</div></button>' +
+                (state.edita && state.edita.id === pl.id
+                    ? '<div class="flex items-center gap-2 min-w-0 w-full">' + campNom(pl, 'trk-pl-nom', state.edita.nom, t) + '</div>'
+                    : '<div class="flex items-center gap-2 min-w-0 w-full group">' +
+                    '<button type="button" data-trk-lib-toggle="' + esc(pl.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-label="' + esc(pl.name) + '" class="flex items-center gap-2 shrink-0">' +
+                    '<span class="text-white/50 group-hover:text-white text-xs w-3 text-center shrink-0">' + (open ? '▾' : '▸') + '</span>' + quadre(pl) + '</button>' +
+                    '<div data-trk-lib-toggle="' + esc(pl.id) + '" class="min-w-0 flex-1 cursor-pointer">' +
+                    '<button type="button" data-trk-pl-nom="' + esc(pl.id) + '" title="' + esc(t.canviaNom) + '" class="llista-titol dues-linies text-sm font-bold leading-tight text-white break-words text-left">' + esc(pl.name) + '</button>' +
+                    '<div class="text-[11px] text-white/50 truncate">' + esc(propia && !pl.tracks.length ? t.enllacN.replace('{n}', 0) : t.libOf.replace('{n}', items.length).replace('{total}', pl.tracks.length)) + '</div>' +
+                    '</div></div>') +
                 '<div class="flex items-center justify-center gap-4">' + botonsLlista(pl, t) +
                 (pl.tracks.every(esDesada) || baixantLlista(pl) ? '' : boto({ led: 'blau', ico: 'baixa', titol: t.spDownloadAll, dades: { 'trk-pl-all': pl.id } })) +
+                (propia ? '' : boto({ led: state.copiat === pl.id ? 'verd' : '', ico: state.copiat === pl.id ? 'fet' : 'enllac', titol: t.copiaEnllac, dades: { 'trk-pl-enllac': pl.id }, classe: state.copiat === pl.id ? 'encen' : '' })) +
                 cor({ 'trk-pl-fav': pl.id }, Boolean(pl.fav), t, '') +
-                confirma('llista:' + pl.id, { 'trk-lib-del-list': pl.id }, { titol: t.libDelList, segur: items.length ? t.sure : t.sureList }) +
+                confirma('llista:' + pl.id, { 'trk-lib-del-list': pl.id }, { titol: propia ? t.libDelPropia : t.libDelList, segur: items.length && !propia ? t.sure : t.sureList }) +
                 '</div></div>';
             if (armat.es('llista:' + pl.id)) {
                 const shared = items.filter(x => groups.some(g => g.playlist !== pl && g.items.includes(x))).length;
                 html += '<div class="px-3 py-2.5 border-t border-rose-500/40 bg-rose-500/15 text-xs text-rose-100" role="status">' +
-                    esc(!items.length ? t.sureList : items.length === 1 ? t.libAskOne : t.libAsk.replace('{n}', items.length)) +
-                    (shared ? ' ' + esc(t.libShared.replace('{n}', shared)) : '') + '</div>';
+                    esc(propia ? t.libAskPropia : !items.length ? t.sureList : items.length === 1 ? t.libAskOne : t.libAsk.replace('{n}', items.length)) +
+                    (shared && !propia ? ' ' + esc(t.libShared.replace('{n}', shared)) : '') + '</div>';
             }
-            if (open) html += '<div data-trk-mou-pl="' + esc(pl.id) + '" class="trk-files px-2 py-1.5 border-t border-white/10 flex flex-col gap-1">' + shown.map(x => filaCanco(x, t)).join('') + '</div>';
+            if (open) html += '<div data-trk-mou-pl="' + esc(pl.id) + '" class="trk-files px-2 py-1.5 border-t border-white/10 flex flex-col gap-1">' + shown.map(x => filaCanco(x, t)).join('') + (buida ? '<p data-fila="buida" class="llista-buida">' + esc(t.novaBuida) + '</p>' : '') + '</div>';
             return html + '</div>';
         }
 
@@ -3392,7 +3553,7 @@
             for (const pl of llistes) {
                 html += '<div data-fila="' + esc(pl.id) + '" class="rounded-xl bg-white/[0.04] border border-rose-400/25 px-2.5 py-2 flex items-center gap-2.5">' +
                     '<button type="button" data-trk-fav-obre="' + esc(pl.id) + '" title="' + esc(t.favObre) + '" class="min-w-0 flex-1 flex items-center gap-2.5 text-left">' +
-                    (pl.cover ? '<img src="' + esc(pl.cover) + '" alt="" class="w-10 h-10 rounded-lg object-cover shrink-0 bg-black/40">' : '') +
+                    quadre(pl) +
                     '<div class="min-w-0"><div class="dues-linies text-sm font-bold leading-tight text-white break-words">' + esc(pl.name) + '</div>' +
                     '<div class="text-[11px] text-white/50">' + esc(t.favObre) + ' ›</div></div></button>' +
                     botonsLlista(pl, t) + cor({ 'trk-pl-fav': pl.id }, true, t, '') + '</div>';
@@ -3409,13 +3570,13 @@
 
         function renderLibrary(t) {
             if (state.library.length === 0 && state.playlists.length === 0) {
-                return '<p class="text-xs text-white/40 py-8 text-center">' + esc(t.noLibrary) + '</p>';
+                return formNova(t) + '<p class="text-xs text-white/40 py-8 text-center">' + esc(t.noLibrary) + '</p>';
             }
             const matches = x => teParaules(x, state.libFilter);
             const { groups: ambCancons, loose } = groupLibrary(state.library, state.playlists);
             // Les acabades d'importar també hi són, encara que no en tinguin cap de baixada
             const groups = state.playlists.map(pl => ambCancons.find(g => g.playlist === pl) || { playlist: pl, items: [] });
-            let html = '';
+            let html = formNova(t);
             if (state.library.length >= 6) {
                 html += '<div class="relative mb-2">' +
                     '<input id="trk-lib-filter" type="text" value="' + esc(state.libFilter) + '" placeholder="' + esc(t.subSearch + ' ' + t.subLibrary.toLowerCase() + '…') + '" class="w-full bg-black/30 border border-white/10 rounded-xl pl-3.5 pr-8 py-1.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#ffd600]/50">' +
@@ -3430,7 +3591,7 @@
                 const byName = teParaules({ title: pl.name }, state.libFilter);
                 const shown = byName ? items : items.filter(matches);
                 if (shown.length === 0 && !byName) continue;
-                const open = shown.length > 0 && (state.libOpen.has(pl.id) || !byName);
+                const open = shown.length > 0 ? state.libOpen.has(pl.id) || !byName : pl.type === 'propia' && state.libOpen.has(pl.id);
                 html += targetaLlista(pl, items, shown, open, t, groups);
             }
             const looseShown = ordenaSoltes(loose).filter(matches);
@@ -3871,14 +4032,14 @@
             container.querySelectorAll('[data-trk-llista-afegeix]').forEach(btn => {
                 btn.onclick = () => {
                     const x = state.llistes.find(y => y.clau === btn.dataset.trkLlistaAfegeix);
-                    if (x && x.tracks) afegeixLlista(x);
+                    if (x && x.tracks) afegeixLlista({ ...x, url: urlDeezer(x) });
                 };
             });
             container.querySelectorAll('[data-trk-llistes-totes]').forEach(btn => {
                 btn.onclick = () => { state.totesLlistes += btn.dataset.trkLlistesTotes; render(); };
             });
             container.querySelectorAll('[data-trk-enllac-afegeix]').forEach(el => {
-                el.onclick = () => { if (state.enllac && state.enllac.dades) afegeixLlista(state.enllac.dades); };
+                el.onclick = () => { if (state.enllac && state.enllac.dades) afegeixLlista({ ...state.enllac.dades, url: state.enllac.url }); };
             });
             container.querySelectorAll('[data-trk-pl-toggle]').forEach(btn => {
                 btn.onclick = () => {
@@ -4103,16 +4264,36 @@
                     render();
                 };
             });
+            clic('data-trk-pl-enllac', id => llista(id, copiaEnllac));
+            clic('data-trk-nova', () => { state.nova = state.nova ? null : { nom: '', cover: '' }; render(); enfoca('#trk-nova-nom'); });
+            clic('data-trk-nova-crea', creaLlista);
+            clic('data-trk-pl-nom', id => llista(id, pl => { state.edita = { id, nom: pl.name }; render(); enfoca('#trk-pl-nom', true); }));
+            clic('data-trk-pl-foto', triaFoto);
+            // Que en tocar la imatge el nom no perdi el focus: es tancaria l'edició
+            container.querySelectorAll('[data-trk-pl-foto]').forEach(btn => { btn.onmousedown = ev => ev.preventDefault(); });
+            const escriuNom = (sel, desa, acaba, deixaHo) => {
+                const c = container.querySelector(sel);
+                if (!c) return null;
+                c.oninput = () => desa(c.value);
+                c.onkeydown = ev => { if (ev.isComposing) return; if (ev.key === 'Enter') { ev.preventDefault(); acaba(); } else if (ev.key === 'Escape') deixaHo(); };
+                return c;
+            };
+            escriuNom('#trk-nova-nom', v => { if (state.nova) state.nova.nom = v; }, creaLlista, () => { state.nova = null; render(); });
+            const nomObert = escriuNom('#trk-pl-nom', v => { if (state.edita) state.edita.nom = v; }, () => acabaNom(true), () => acabaNom(false));
+            if (nomObert) nomObert.onblur = () => acabaNom(true);
             container.querySelectorAll('[data-trk-lib-del-list]').forEach(btn => {
                 btn.onclick = async () => {
                     const plId = btn.dataset.trkLibDelList;
                     if (!armat.toca('llista:' + plId)) return;
+                    // Una de pròpia només és una tria: les cançons no s'esborren
+                    const propia = (state.playlists.find(x => x.id === plId) || {}).type === 'propia';
                     const g = groupLibrary(state.library, state.playlists).groups.find(x => x.playlist.id === plId);
                     if (state.bulkPlId === plId) { state.bulkDownloading = false; state.bulkPlId = null; }
                     // El que encara estava baixant tampoc no ha d'arribar
                     for (const x of (state.playlists.find(q => q.id === plId) || { tracks: [] }).tracks) {
                         if (!esDesada(x)) { x.status = 'cancelled'; deixa(x); }
                     }
+                    if (propia) return removePlaylist(plId);
                     if (g) await deleteFromLibrary(g.items.map(x => x.id));
                     // Si alguna no s'ha pogut esborrar, la llista es queda amb ella
                     const pl = state.playlists.find(x => x.id === plId);

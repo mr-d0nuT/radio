@@ -10,8 +10,8 @@ const llegeix = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const html = llegeix('index.html'), tracks = llegeix('tracks.js'), sw = llegeix('sw.js');
 
 test('cap botó d\'acció es queda sense l\'estil comú', () => {
-    // Fora: les banderes, les pestanyes grans, i les capçaleres que despleguen o obren una llista
-    const exclos = /data-region=|class="mode-btn"|data-trk-pl-toggle|data-trk-lib-toggle|data-trk-fav-obre/;
+    // Fora: les banderes, les pestanyes grans, i les capçaleres que despleguen o obren una llista (i el seu títol i la seva imatge)
+    const exclos = /data-region=|class="mode-btn"|data-trk-pl-toggle|data-trk-lib-toggle|data-trk-fav-obre|data-trk-pl-nom|data-trk-pl-foto/;
     for (const [nom, codi] of [['index.html', html], ['tracks.js', tracks]]) {
         for (const l of codi.split('\n')) {
             for (const m of l.matchAll(/<button\b.*?(?=<button\b|$)/g)) {
