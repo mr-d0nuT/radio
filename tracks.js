@@ -1612,10 +1612,33 @@
             return { sencera: sencera(id), viu: viues.has(id) };
         }
 
+        const adrecaDe = item => (native
+            ? new URL('__tracks__/' + item.id, location.href).href
+            : streamUrlWithToken(conn.url, item.streamUrl || ('/api/stream/' + item.id), conn.token));
+
+        /** La Biblioteca, tal com la vol la pestanya DJ: tot junt, preferides i cada llista. */
+        const perDJ = {
+            carrega: carregaDesades,
+            grups() {
+                const fitxa = x => ({ id: x.id, titol: x.title || x.filename || '', sub: [x.album, formatBadge(x)].filter(Boolean).join(' · '), portada: portadaDe(x.id) });
+                const { groups, loose } = groupLibrary(state.library, state.playlists);
+                const vistes = new Set(), totes = groups.flatMap(g => g.items).concat(loose).filter(x => !vistes.has(x.id) && vistes.add(x.id));
+                const pref = state.library.filter(x => esPreferida(x.id));
+                return [{ id: 'totes', nom: '', items: totes.map(fitxa) }]
+                    .concat(pref.length ? [{ id: 'preferides', nom: '', items: pref.map(fitxa) }] : [])
+                    .concat(groups.map(g => ({ id: g.playlist.id, nom: g.playlist.name, items: g.items.map(fitxa) })));
+            },
+            url: id => adrecaDe(state.library.find(x => x.id === id) || { id }),
+            /** La imatge que hi ha desada; si no, la de la xarxa. */
+            async portada(id) {
+                if (!portades[id]) await buscaPortada(id).catch(() => {});
+                const u = portadaDe(id);
+                return u ? (await portadaDesada(u)) || u : '';
+            },
+        };
+
         function playItem(item) {
-            const url = native
-                ? new URL('__tracks__/' + item.id, location.href).href
-                : streamUrlWithToken(conn.url, item.streamUrl || ('/api/stream/' + item.id), conn.token);
+            const url = adrecaDe(item);
             if (!url) return;
             state.playingId = item.id;
             state.pausedId = null;
@@ -3862,7 +3885,7 @@
             loadAll();
         }
 
-        return { mount, render, loadAll, hiHaDesades, onTrackEnded, onTrackError, onPlaybackState, queuePrev, queueNext, queueStop, queueSetShuffle, saltaCua, mouCanco, esPreferida, commutaPreferida, estatFitxer, text: k => lang()[k] };
+        return { mount, render, loadAll, hiHaDesades, perDJ, onTrackEnded, onTrackError, onPlaybackState, queuePrev, queueNext, queueStop, queueSetShuffle, saltaCua, mouCanco, esPreferida, commutaPreferida, estatFitxer, text: k => lang()[k] };
     }
 
     const Tracks = {

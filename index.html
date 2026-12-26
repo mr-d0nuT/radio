@@ -24,6 +24,9 @@
     <script src="visuals.js"></script>
     <script src="sincro.js"></script>
     <script src="botons.js"></script>
+    <script src="dj-motor.js"></script>
+    <script src="mesa.js"></script>
+    <script src="dj.js"></script>
     <script src="tracks.js"></script>
     <style>
         @keyframes spin-slow { 100% { transform: rotate(360deg); } }
@@ -119,6 +122,19 @@
         }
 
         .hidden-app { display: none !important; }
+
+        /* DJ: tota la finestra per als plats */
+        body.al-dj :is(#player-bar, #seek-row, #viz-main, #fav-bar) { display: none !important; }
+        body.al-dj #main-view { max-width: none; max-height: none; }
+        #mode-dj.sona svg { animation: spin-slow 1.8s linear infinite; }
+        @media (orientation: landscape) and (max-height: 560px), (orientation: landscape) and (pointer: coarse) {
+            body.al-dj #header-bar { display: none !important; }
+            body.al-dj #content-area { display: flex !important; }
+        }
+        /* Tauletes: la finestra d'escriptori deixava un marc buit al voltant */
+        @media (pointer: coarse) {
+            #main-view { max-width: none; max-height: none; border-radius: 0; border: none; }
+        }
 
         body {
             margin: 0;
@@ -798,7 +814,12 @@
             /* menys interlletratge: així les banderes no se n'escapen a una tercera fila */
             .mode-btn { font-size: 13px; letter-spacing: .05em; gap: 5px; }
             #flags-row { gap: 4px; }
+            /* Amb la velocitat del podcast són cinc botons: més junts, que no trepitgin Spotyseek */
+            #header-utils:has(#btn-velocitat:not(.hidden)) { gap: 3px; }
+            #header-utils:has(#btn-velocitat:not(.hidden)) .btn-led { width: 27px; min-width: 27px; height: 27px; padding: 0; }
+            #header-utils #btn-velocitat.btn-led { width: 34px; }
         }
+        @media (max-width: 355px) { #header-bar:has(#btn-velocitat:not(.hidden)) .ocell { display: none; } }
 
         /* Mòbil dret: la barra fa dues files. A dalt la caràtula, el títol, el cor i el play;
            a sota la resta de botons, repartits. Tots en una fila deixaven el títol en una lletra.
@@ -912,6 +933,12 @@
                 <div id="header-utils" class="flex items-center gap-1.5 pr-0.5 pt-0.5">
                     <button id="btn-pantalla" onclick="tocaPantalla()" class="hidden-app btn-led led-m" title="Pantalla completa">
                         <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 9V5a1 1 0 011-1h4M20 9V5a1 1 0 00-1-1h-4M4 15v4a1 1 0 001 1h4M20 15v4a1 1 0 01-1 1h-4"/></svg>
+                    </button>
+                    <button id="mode-dj" onclick="setMode('dj')" class="btn-led led-m led-or" title="DJ" aria-label="DJ">
+                        <svg class="w-[21px] h-[21px] pointer-events-none" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="12" r="11" fill="#0b0b10"/><path d="M12 1a11 11 0 0 1 11 11H12z" fill="#ff7a5c"/><path d="M12 23A11 11 0 0 1 1 12h11z" fill="#56c4ff"/>
+                            <circle cx="12" cy="12" r="7.4" fill="#15151b" stroke="#3f3f46" stroke-width=".8"/><circle cx="12" cy="12" r="3" fill="#ffd600"/><circle cx="12" cy="12" r=".9" fill="#0b0b10"/>
+                        </svg>
                     </button>
                     <button id="btn-altaveus" onclick="obreAltaveus(event)" class="hidden-app btn-led led-m" title="Altaveus">
                         <svg class="w-[17px] h-[17px] pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><circle cx="12" cy="14.5" r="3.6"/><circle cx="12" cy="7" r="1" fill="currentColor"/></svg>
@@ -1030,6 +1057,7 @@
                 <div id="stations-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 hidden"></div>
             </div>
             <div id="tracks-panel" class="hidden flex-1 overflow-y-auto p-4"></div>
+            <div id="dj-panel" class="hidden flex-1 min-h-0"></div>
         </div>
 
         <div id="seek-row" class="hidden-app flex px-6 pt-2 items-center gap-2 bg-black/60 backdrop-blur-xl">
@@ -2087,6 +2115,7 @@
         function onKeyShortcut(e) {
             const tag = (e.target.tagName || '').toLowerCase();
             if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+            if (mode === 'dj' && djUI) { djUI.tecla(e); return; }
 
             switch (e.key) {
                 case ' ':          e.preventDefault(); togglePlay(); break;
@@ -2119,6 +2148,7 @@
             const etiq = byId('mode-radio-text');
             if (etiq) etiq.textContent = x.short;
             if (tracksUI && mode === 'tracks') tracksUI.render();
+            if (djUI) djUI.textos();
             byId('search-input').placeholder = mode === 'podcasts' ? x.searchPod : x.search;
             byId('lbl-detached-title').innerText = x.floatTitle;
             byId('lbl-detached-desc').innerHTML = x.floatDesc;
@@ -3458,7 +3488,7 @@
 
         let mode = (() => {
             const saved = localStorage.getItem('radioMode');
-            return saved === 'podcasts' || saved === 'tracks' ? saved : 'radio';
+            return ['podcasts', 'tracks', 'dj'].includes(saved) ? saved : 'radio';
         })();
         let tracksUI = null;
         let allPodcasts = [];
@@ -3481,6 +3511,7 @@
                     onPreferides: () => updateFavIcons(),
                     // Ha arribat la portada de la que sona: cap al disc
                     onPortada: (id, url) => {
+                        if (djUI) djUI.portada(id);
                         const st = currentStation;
                         if (!st || st.stationuuid !== 'trk-' + id || st.favicon === url) return;
                         st.favicon = url;
@@ -3496,6 +3527,33 @@
             return tracksUI;
         }
 
+        // Els dos plats. Quan en sona un, la ràdio calla; quan torna la ràdio, callen ells.
+        let djUI = null, abansDelDJ = 'tracks', djCtx = null;
+        /** La mesa de DJ per USB: només a l'app d'Android, i des de la 1.6. */
+        const taulaUsb = () => esAppNativa() && Capacitor.isPluginAvailable('Taula') ? Capacitor.Plugins.Taula : null;
+        function ensureDJ() {
+            const tr = ensureTracksUI();
+            if (!djUI && window.DJ && tr) {
+                djUI = window.DJ.createUI({
+                    // Amb una mesa, el so dels plats surt per un altre camí: que no s'hi endugui la ràdio
+                    ctx: () => {
+                        if (taulaUsb()) return (djCtx = new AudioContext({ latencyHint: 'interactive', sampleRate: 48000 }));
+                        despertaContext();
+                        return audioCtx;
+                    },
+                    taula: taulaUsb(),
+                    dorm: () => { if (djCtx && djCtx.state === 'running') djCtx.suspend().catch(() => {}); },
+                    mostra: () => setMode('dj'),
+                    grups: tr.perDJ.grups, recarrega: tr.perDJ.carrega, url: tr.perDJ.url, portada: tr.perDJ.portada,
+                    surt: () => setMode(abansDelDJ),
+                    onSona: sona => { byId('mode-dj').classList.toggle('sona', sona); if (sona) aturaTot(); },
+                    lang: () => currentLang,
+                    toast: msg => toast(msg),
+                });
+            }
+            return djUI;
+        }
+
         function paintMode() {
             const r = byId('mode-radio'), pc = byId('mode-podcasts'), tk = byId('mode-tracks');
             if (!r || !pc) return;
@@ -3503,12 +3561,18 @@
             pc.className = 'mode-btn ' + (mode === 'podcasts' ? 'mode-on' : 'mode-off');
             if (tk) tk.className = 'mode-btn ' + (mode === 'tracks' ? 'mode-on' : 'mode-off');
 
+            const dj = byId('mode-dj'), isDJ = mode === 'dj';
+            if (dj) dj.classList.toggle('viu', isDJ);
+            document.body.classList.toggle('al-dj', isDJ);
+            byId('dj-panel').classList.toggle('hidden', !isDJ);
+            if (isDJ && ensureDJ()) djUI.mount(byId('dj-panel')); else if (djUI) djUI.fora();
+
             const isTracks = mode === 'tracks';
             const sRow = byId('search-row'), fBar = byId('fav-bar'), grid = byId('stations-grid'), panel = byId('tracks-panel'), addForm = byId('add-form');
-            if (sRow) sRow.classList.toggle('hidden', isTracks);
-            if (fBar && isTracks) fBar.classList.add('hidden');
-            if (addForm && isTracks) addForm.classList.add('hidden');
-            if (grid) grid.classList.toggle('hidden', isTracks);
+            if (sRow) sRow.classList.toggle('hidden', isTracks || isDJ);
+            if (fBar && (isTracks || isDJ)) fBar.classList.add('hidden');
+            if (addForm && (isTracks || isDJ)) addForm.classList.add('hidden');
+            if (grid) grid.classList.toggle('hidden', isTracks || isDJ);
             if (panel) panel.classList.toggle('hidden', !isTracks);
             if (isTracks && panel) {
                 const ui = ensureTracksUI();
@@ -3518,11 +3582,12 @@
 
         function setMode(m) {
             if (mode === m) return;
+            if (m === 'dj') abansDelDJ = mode;
             mode = m;
             localStorage.setItem('radioMode', m);
             paintMode();
             pintaVelocitat();
-            if (m === 'tracks') return;
+            if (m === 'tracks' || m === 'dj') return;
             closeEpisodes(true);
             renderFavorites();   // cada mode té les seves preferides
             pintaBaixades();
@@ -3534,7 +3599,7 @@
         }
 
         function loadList(region) {
-            if (mode === 'tracks') return;
+            if (mode === 'tracks' || mode === 'dj') return;
             return mode === 'podcasts' ? fetchPodcasts(region) : fetchStations(region);
         }
 
@@ -4576,7 +4641,7 @@
             byId('fav-wrap').classList.toggle('hidden', !favs);
             byId('baix-bar').classList.toggle('hidden', !baix);
             // A Spoty no hi va: en donar play hi sortia i ho empenyia tot avall
-            bar.classList.toggle('hidden', mode === 'tracks' || (!favs && !baix));
+            bar.classList.toggle('hidden', mode === 'tracks' || mode === 'dj' || (!favs && !baix));
             if (!baix) toggleBaixPanel(true);
         }
 
@@ -6382,7 +6447,7 @@
         // l'APK de la darrera versió publicada a GitHub.
 
         // La darrera APK publicada (versionName d'app-android/android/app/build.gradle).
-        const APK_VERSIO = '1.5';
+        const APK_VERSIO = '1.6';
 
         /** A Android, fora de l'app, oferim l'APK; si ens han dit que ara no,
             no hi tornem fins d'aquí a un mes, o fins que n'hi hagi una de nova. */
@@ -6983,6 +7048,7 @@
             }
             if (queda <= 0) {
                 aturaTot();
+                if (djUI) djUI.calla();
                 restauraFosa();
                 dormir = null;
                 toast(t().dormirFet);
@@ -7506,7 +7572,7 @@
             }
         });
         // Mentre sona en un altaveu, el que faci l'àudio d'aquí no compta.
-        el.addEventListener('play', () => { if (desti) return; isPlaying = true; setPlayIcons(true); });
+        el.addEventListener('play', () => { if (djUI) djUI.calla(); if (desti) return; isPlaying = true; setPlayIcons(true); });
         el.addEventListener('waiting', () => { if (!desti) setStatus('loading'); });
         el.addEventListener('playing', () => {
             if (desti) return;
@@ -7639,13 +7705,14 @@
             if (mode === 'podcasts') byId('search-input').placeholder = t().searchPod;
             if (mode === 'tracks') {
                 if (tracksUI) tracksUI.render();
-            } else {
+            } else if (mode !== 'dj') {
                 loadList(currentLang === 'ca' ? 'Catalunya' : byId('country-select').value);
             }
             conciliaBaixades();
+            if (taulaUsb()) ensureDJ();                      // pot ser que ja estigui endollada
             // Sense connexió les emissores no sonen: el que hi ha és el baixat.
             // A Spoty s'hi queda: la Biblioteca hi és igualment.
-            if (navigator.onLine === false && mode === 'tracks') toast(t().senseConnexio, 6000);
+            if (navigator.onLine === false && (mode === 'tracks' || mode === 'dj')) toast(t().senseConnexio, 6000);
             else if (navigator.onLine === false && baixador && baixades.length) {
                 if (mode !== 'podcasts') setMode('podcasts');
                 toggleBaixPanel(false);

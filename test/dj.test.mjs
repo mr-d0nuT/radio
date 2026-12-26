@@ -1,0 +1,53 @@
+// DJ: la pantalla dels plats i com conviu amb la resta de l'app.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+const { creaMemoria, triaSeguent, filtra, TEXTOS } = createRequire(import.meta.url)('../dj.js');
+const llegeix = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+const html = llegeix('index.html');
+const L = ['a', 'b', 'c', 'd'].map(id => ({ id, titol: 'Cançó ' + id, sub: 'Màquina' }));
+
+test('la següent és la que ve a la llista, sense repetir ni posar la que ja sona', () => {
+    const posades = new Set(['a']);
+    assert.equal(triaSeguent(L, 'a', ['a'], posades).id, 'b');
+    assert.equal(triaSeguent(L, 'a', ['a', 'b'], posades).id, 'c');
+    posades.add('b').add('c').add('d');
+    assert.equal(triaSeguent(L, 'd', ['c', 'd'], posades).id, 'a', 'quan han sonat totes, torna a començar');
+    assert.equal(triaSeguent(L.slice(0, 1), 'a', ['a'], new Set()), null);
+    assert.equal(triaSeguent([], '', [], new Set()), null);
+});
+
+test('la cerca no mira accents ni l\'ordre de les paraules', () => {
+    assert.deepEqual(filtra(L, 'maquina CANCO b').map(c => c.id), ['b']);
+    assert.equal(filtra(L, '  ').length, 4);
+});
+
+test('de cada cançó recorda CUE i punts, i no creix sense fi', () => {
+    let desat = null;
+    const ls = { getItem: () => desat, setItem: (_, v) => { desat = v; } };
+    const m = creaMemoria(ls, 'k', 3);
+    m.desa('x', { cue: 4 }); m.desa('x', { vist: 120 });
+    assert.deepEqual(creaMemoria(ls, 'k', 3).llegeix('x'), { cue: 4, vist: 120 });
+    ['1', '2', '3'].forEach(i => m.desa('s' + i, { cue: 1 }));
+    assert.equal(m.llegeix('x'), null);
+    assert.equal(Object.keys(JSON.parse(desat)).length, 3);
+});
+
+test('tots els idiomes diuen el mateix', () => {
+    for (const [k, v] of Object.entries(TEXTOS)) assert.deepEqual(Object.keys(v).sort(), Object.keys(TEXTOS.ca).sort(), k);
+});
+
+test('es carrega abans que Spotyseek, i també sense connexió', () => {
+    const lloc = f => html.indexOf(`<script src="${f}"></script>`);
+    assert.ok(lloc('botons.js') < lloc('dj-motor.js') && lloc('dj-motor.js') < lloc('dj.js') && lloc('dj.js') < lloc('tracks.js') && lloc('dj-motor.js') > 0);
+    assert.ok(lloc('mesa.js') > 0 && lloc('mesa.js') < lloc('dj.js'));
+    for (const f of ['./dj-motor.js', './mesa.js', './dj.js']) assert.ok(llegeix('sw.js').includes(`'${f}'`), f);
+});
+
+test('la ràdio i els plats no sonen mai alhora', () => {
+    assert.match(html, /onSona: sona => \{[^}]*if \(sona\) aturaTot\(\)/);
+    assert.match(html, /addEventListener\('play', \(\) => \{ if \(djUI\) djUI\.calla\(\);/);
+    assert.match(html, /queda <= 0\) \{\s*aturaTot\(\);\s*if \(djUI\) djUI\.calla\(\);/, 'el temporitzador per dormir també els para');
+});

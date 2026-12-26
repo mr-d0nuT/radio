@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AltaveusPlugin.class);
         registerPlugin(BaixadesPlugin.class);
         registerPlugin(TracksPlugin.class);
+        registerPlugin(TaulaPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Els episodis baixats es serveixen des d'aquí, amb Range (ClientRadio).

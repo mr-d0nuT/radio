@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Native Instruments Traktor Kontrol S2 MK3 (17cc:1710) -->
+    <usb-device vendor-id="6092" product-id="5904" />
+</resources>
