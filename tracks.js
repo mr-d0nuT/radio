@@ -1431,12 +1431,14 @@
             }, 600);
         }
 
+        let senseMotor = false;   // al Mac: l'app Ràdio és tancada
         /** Sense res més que el dispositiu: ni xarxa, ni compte, ni la resta de dades. */
         async function carregaDesades() {
             try {
                 state.library = (await api('/api/library')).items || [];
+                senseMotor = false;
                 syncPlaylistWithLibrary();
-            } catch {}
+            } catch (e) { senseMotor = isEngineUnreachableError(e.message); }
         }
 
         const hiHaDesades = async () => { await carregaDesades(); return state.library.length > 0; };
@@ -1642,6 +1644,8 @@
                 }
                 return false;
             },
+            /** La Biblioteca és buida perquè no hi ha qui la doni, i no perquè no hi hagi cançons. */
+            tancat: () => !native && senseMotor && !state.library.length && platformOf(navigator) === 'mac',
             /** La imatge que hi ha desada; si no, la de la xarxa. */
             async portada(id) {
                 if (!portades[id]) await buscaPortada(id).catch(() => {});

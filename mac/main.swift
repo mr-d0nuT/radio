@@ -82,6 +82,8 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         c.preferences.isElementFullscreenEnabled = true
         c.preferences.javaScriptCanOpenWindowsAutomatically = true
         c.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15"
+        // La web sap així que aquí es poden triar carpetes (vegeu carpeta.js)
+        c.userContentController.addUserScript(WKUserScript(source: "window.__RADIO_MAC__ = true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web = WKWebView(frame: .zero, configuration: c)
         web.navigationDelegate = self
         web.uiDelegate = self
@@ -163,6 +165,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
 
     func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler fet: @escaping ([URL]?) -> Void) {
         let o = NSOpenPanel(); o.allowsMultipleSelection = p.allowsMultipleSelection
+        o.canChooseDirectories = p.allowsDirectories; o.canChooseFiles = !p.allowsDirectories
         fet(o.runModal() == .OK ? o.urls : nil)
     }
 

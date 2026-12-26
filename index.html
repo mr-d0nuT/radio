@@ -28,6 +28,7 @@
     <script src="dj-skins.js"></script>
     <script src="dj-aspecte.js"></script>
     <script src="mesa.js"></script>
+    <script src="carpeta.js"></script>
     <script src="dj.js"></script>
     <script src="tracks.js"></script>
     <style>
@@ -116,8 +117,7 @@
                 flex: 1 1 auto; height: auto !important; min-height: 0;
             }
             body.hi-ha-so #player-bar { height: 4.25rem; }
-            body.hi-ha-so #player-volume,
-            body.hi-ha-so #btn-copy-link { display: none !important; }
+            body.hi-ha-so #player-volume { display: none !important; }
             body.hi-ha-so #btn-pantalla:not(.hidden-app) { display: inline-flex !important; }
             body.hi-ha-so #player-info { width: auto; flex: 1 1 auto; }
             body.hi-ha-so #player-controls { flex: 0 0 auto; }
@@ -772,7 +772,7 @@
                Més alta perquè el dònut hi càpiga sencer, sense escapçar-lo. */
             #header-bar { min-height: 4.75rem; padding-top: 10px; padding-bottom: 10px;
                           padding-left: 8px; padding-right: 10px; }
-            #logo-donut { height: 3.25rem; width: auto; }
+            #logo-donut { height: 5.25rem; width: auto; }
             #flags-row { width: auto; flex: 0 1 auto; row-gap: 5px; }
             #flags-row > button { flex: 0 0 auto; }
 
@@ -788,9 +788,8 @@
             #player-controls .flex { gap: 18px; }
 
             /* Capçalera: les banderes es poden fer scroll en comptes d'esclafar-se */
-            /* Al mòbil les fem una mica més petites perquè quedin 8 + 7
-               i no se n'escapi cap a una tercera fila. */
-            #flags-row { flex-wrap: wrap; max-width: 180px; gap: 5px; }
+            /* Tres files de cinc; al mòbil, una mica més petites */
+            #flags-row { flex-wrap: wrap; max-width: 111px; gap: 5px; }
             #flags-row > button { width: 18px; height: 12px; }
 
             #detached-placeholder { width: 90%; }
@@ -813,15 +812,17 @@
         /* Pantalles molt estretes: retallem marges perquè hi càpiga tot */
         @media (max-width: 420px) {
             #player-bar, #add-form { padding-left: 12px; padding-right: 12px; }
-            /* menys interlletratge: així les banderes no se n'escapen a una tercera fila */
+            /* menys interlletratge, que Spotyseek no arribi als botons */
             .mode-btn { font-size: 13px; letter-spacing: .05em; gap: 5px; }
-            #flags-row { gap: 4px; }
+            #flags-row { gap: 4px; max-width: 107px; }
             /* Amb la velocitat del podcast són cinc botons: més junts, que no trepitgin Spotyseek */
             #header-utils:has(#btn-velocitat:not(.hidden)) { gap: 3px; }
             #header-utils:has(#btn-velocitat:not(.hidden)) .btn-led { width: 27px; min-width: 27px; height: 27px; padding: 0; }
             #header-utils #btn-velocitat.btn-led { width: 34px; }
         }
-        @media (max-width: 355px) { #header-bar:has(#btn-velocitat:not(.hidden)) .ocell { display: none; } }
+        /* Mòbils estrets: el dònut, tan gros com hi càpiga sense trepitjar les banderes */
+        @media (max-width: 385px) { #logo-donut { height: 4.9rem; } }
+        @media (max-width: 355px) { #logo-donut { height: 4.2rem; } .mode-btn .ocell { display: none; } }
 
         /* Mòbil dret: la barra fa dues files. A dalt la caràtula, el títol, el cor i el play;
            a sota la resta de botons, repartits. Tots en una fila deixaven el títol en una lletra.
@@ -860,8 +861,8 @@
                 </button>
 
                 <div class="flex items-center gap-2 min-w-0" id="main-title">
-                    <img src="donut.png" alt="" id="logo-donut" onclick="toggleAbout(true)" title="mr_d0nuT" class="h-10 w-auto object-contain shrink-0 cursor-pointer drop-shadow-[0_1px_3px_rgba(0,0,0,0.5)] transition-transform hover:scale-105 active:scale-95">
-                    <div class="flex flex-col leading-none gap-[3px] select-none">
+                    <img src="donut.png" alt="" id="logo-donut" onclick="toggleAbout(true)" title="mr_d0nuT" class="h-[5.75rem] w-auto object-contain shrink-0 cursor-pointer drop-shadow-[0_1px_3px_rgba(0,0,0,0.5)] transition-transform hover:scale-105 active:scale-95">
+                    <div class="flex flex-col items-start leading-none gap-[3px] select-none">
                         <button onclick="setMode('radio')" id="mode-radio" class="mode-btn">
                             <svg class="mode-ico" viewBox="0 0 24 24" fill="none">
                                 <defs>
@@ -908,12 +909,19 @@
                                 <g transform="translate(4.5 4.5) scale(0.6)"><path d="M10 1h1v1h-1zM10 2h3v1h-3zM8 3h6v1h-6zM9 4h6v1h-6zM10 5h3v1h-3zM14 5h1v1h-1zM10 6h6v1h-6zM0 7h1v1h-1zM10 7h6v1h-6zM23 7h2v1h-2zM0 8h2v1h-2zM11 8h3v1h-3zM15 8h2v1h-2zM21 8h4v1h-4zM0 9h4v1h-4zM11 9h3v1h-3zM19 9h5v1h-5zM1 10h7v1h-7zM11 10h5v1h-5zM17 10h6v1h-6zM1 11h21v1h-21zM2 12h19v1h-19zM3 13h17v1h-17zM4 14h15v1h-15zM6 15h12v1h-12zM9 16h7v1h-7zM10 17h5v1h-5zM10 18h4v1h-4zM9 19h4v1h-4zM8 20h4v1h-4zM6 21h4v1h-4zM5 22h5v1h-5zM8 23h1v1h-1z" fill="#2800ff"/><path d="M13 5h1v1h-1z" fill="#fff"/></g>
                             </svg>
                         </button>
+                        <button onclick="setMode('dj')" id="mode-dj" class="mode-btn">
+                            <svg class="mode-ico" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="12" r="11" fill="#0b0b10"/><path d="M12 1a11 11 0 0 1 11 11H12z" fill="#ff7a5c"/><path d="M12 23A11 11 0 0 1 1 12h11z" fill="#56c4ff"/>
+                            <circle cx="12" cy="12" r="7.4" fill="#15151b" stroke="#3f3f46" stroke-width=".8"/><circle cx="12" cy="12" r="3" fill="#ffd600"/><circle cx="12" cy="12" r=".9" fill="#0b0b10"/>
+                        </svg>
+                            <span>DJ</span>
+                        </button>
                     </div>
                 </div>
             </div>
 
             <div id="header-right" class="flex flex-col items-end gap-1.5 shrink-0">
-                <div id="flags-row" class="flex flex-wrap items-center gap-1.5 justify-end shrink-0 max-w-[206px] gap-y-1.5">
+                <div id="flags-row" class="flex flex-wrap items-center gap-1.5 justify-end shrink-0 max-w-[125px] gap-y-1.5">
                     <button data-region="Catalunya" onclick="changeLanguage('ca', 'Catalunya')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Catalunya">
                         <svg viewBox="0 0 900 600" class="w-full h-full object-cover"><rect width="900" height="600" fill="#fcd116"/><rect width="900" height="66.66" y="66.66" fill="#ce1126"/><rect width="900" height="66.66" y="200" fill="#ce1126"/><rect width="900" height="66.66" y="333.33" fill="#ce1126"/><rect width="900" height="66.66" y="466.66" fill="#ce1126"/></svg>
                     </button>
@@ -936,12 +944,6 @@
                     <button id="btn-pantalla" onclick="tocaPantalla()" class="hidden-app btn-led led-m" title="Pantalla completa">
                         <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 9V5a1 1 0 011-1h4M20 9V5a1 1 0 00-1-1h-4M4 15v4a1 1 0 001 1h4M20 15v4a1 1 0 01-1 1h-4"/></svg>
                     </button>
-                    <button id="mode-dj" onclick="setMode('dj')" class="btn-led led-m led-or" title="DJ" aria-label="DJ">
-                        <svg class="w-[21px] h-[21px] pointer-events-none" viewBox="0 0 24 24" aria-hidden="true">
-                            <circle cx="12" cy="12" r="11" fill="#0b0b10"/><path d="M12 1a11 11 0 0 1 11 11H12z" fill="#ff7a5c"/><path d="M12 23A11 11 0 0 1 1 12h11z" fill="#56c4ff"/>
-                            <circle cx="12" cy="12" r="7.4" fill="#15151b" stroke="#3f3f46" stroke-width=".8"/><circle cx="12" cy="12" r="3" fill="#ffd600"/><circle cx="12" cy="12" r=".9" fill="#0b0b10"/>
-                        </svg>
-                    </button>
                     <button id="btn-altaveus" onclick="obreAltaveus(event)" class="hidden-app btn-led led-m" title="Altaveus">
                         <svg class="w-[17px] h-[17px] pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><circle cx="12" cy="14.5" r="3.6"/><circle cx="12" cy="7" r="1" fill="currentColor"/></svg>
                     </button>
@@ -950,7 +952,6 @@
                         <svg class="w-[17px] h-[17px] pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 14.6A8.5 8.5 0 019.4 3.6a8.5 8.5 0 1011 11z"/></svg>
                         <span id="dormir-queden" class="hidden absolute -top-2 -right-3 min-w-[18px] px-1 rounded-full bg-[#ffd600] text-black text-[9px] font-bold leading-[14px] text-center pointer-events-none"></span>
                     </button>
-                    <button class="btn-led led-m" id="btn-copy-link" title="Copiar enllaç"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg></button>
                 </div>
             </div>
         </div>
@@ -1251,16 +1252,16 @@
     <script>
         // --- Diccionario de Traducciones ---
         const i18n = {
-            es: { title: 'Emisoras de radio', search: 'Buscar emisora (ex: Altafulla)...', fav: 'FAVORITAS', noFav: 'Añade hasta 10 favoritas.', noStation: 'Selecciona una emisora', subStation: 'Miles de opciones', connecting: 'Conectando…', offline: 'Emisora no disponible', live: 'En directo', noFavsShort: 'Sin favoritas', floatTitle: 'Gadget flotante activo', floatDesc: 'El reproductor está en una ventana pequeña sobre el escritorio.<br>No cierres esta pestaña: el audio sale de aquí.', backBtn: 'Volver a la ventana grande', popupBlocked: 'El navegador ha bloqueado la ventana flotante. Permite las ventanas emergentes para este sitio.', pipHint: 'Consejo: arrastra la esquina de la ventanita para hacerla más pequeña.', noStations: 'No se encontraron emisoras.', connError: 'Error de conexión.', favLimit: 'Has llegado al límite de 10 favoritas.', copied: 'Enlace del stream copiado' },
-            ca: { title: 'Emissores de ràdio', search: 'Cercar emissora (ex: Altafulla)...', fav: 'PREFERIDES', noFav: 'Afegeix fins a 10 preferides.', noStation: 'Selecciona una emissora', subStation: "Milers d'opcions", connecting: 'Connectant…', offline: 'Emissora no disponible', live: 'En directe', noFavsShort: 'Sense preferides', floatTitle: 'Gadget flotant actiu', floatDesc: "El reproductor està en una finestra petita per damunt de l'escriptori.<br>No tanquis aquesta pestanya: l'àudio surt d'aquí.", backBtn: 'Tornar a la finestra gran', popupBlocked: 'El navegador ha bloquejat la finestra flotant. Permet les finestres emergents per a aquest lloc.', pipHint: 'Consell: arrossega la cantonada de la finestreta per fer-la més petita.', noStations: 'No s\'han trobat emissores.', connError: 'Error de connexió.', favLimit: 'Has arribat al límit de 10 preferides.', copied: 'Enllaç del stream copiat' },
-            fr: { title: 'Stations de radio', search: 'Rechercher une station...', fav: 'FAVORIS', noFav: 'Ajoutez jusqu\'à 5 favoris.', noStation: 'Sélectionnez une station', subStation: 'Des milliers d\'options', connecting: 'Connexion…', offline: 'Station indisponible', live: 'En direct', noFavsShort: 'Aucun favori', floatTitle: 'Gadget flottant actif', floatDesc: 'Le lecteur est dans une petite fenêtre au-dessus du bureau.<br>Ne fermez pas cet onglet : le son vient d\'ici.', backBtn: 'Revenir à la grande fenêtre', popupBlocked: 'Le navigateur a bloqué la fenêtre flottante. Autorisez les pop-ups.', pipHint: 'Astuce : redimensionnez la fenêtre par son coin.', noStations: 'Aucune station trouvée.', connError: 'Erreur de connexion.', favLimit: 'Limite de 10 favoris atteinte.', copied: 'Lien du flux copié' },
-            it: { title: 'Stazioni radio', search: 'Cerca stazione...', fav: 'PREFERITE', noFav: 'Aggiungi fino a 5 preferiti.', noStation: 'Seleziona una stazione', subStation: 'Migliaia di opzioni', connecting: 'Connessione…', offline: 'Stazione non disponibile', live: 'In diretta', noFavsShort: 'Nessun preferito', floatTitle: 'Gadget flottante attivo', floatDesc: 'Il player è in una finestrella sopra il desktop.<br>Non chiudere questa scheda: l\'audio esce da qui.', backBtn: 'Torna alla finestra grande', popupBlocked: 'Il browser ha bloccato la finestra. Consenti i pop-up.', pipHint: 'Suggerimento: ridimensiona la finestrella dall\'angolo.', noStations: 'Nessuna stazione trovata.', connError: 'Errore di connessione.', favLimit: 'Limite di 10 preferiti raggiunto.', copied: 'Link dello stream copiato' },
-            de: { title: 'Radiosender', search: 'Sender suchen...', fav: 'FAVORITEN', noFav: 'Fügen Sie bis zu 5 Favoriten hinzu.', noStation: 'Wählen Sie einen Sender', subStation: 'Tausende von Optionen', connecting: 'Verbinden…', offline: 'Sender nicht verfügbar', live: 'Live', noFavsShort: 'Keine Favoriten', floatTitle: 'Schwebendes Gadget aktiv', floatDesc: 'Der Player läuft in einem kleinen Fenster über dem Desktop.<br>Diesen Tab nicht schließen: der Ton kommt von hier.', backBtn: 'Zurück zum großen Fenster', popupBlocked: 'Der Browser hat das Fenster blockiert. Pop-ups erlauben.', pipHint: 'Tipp: Fenstergröße an der Ecke ziehen.', noStations: 'Keine Sender gefunden.', connError: 'Verbindungsfehler.', favLimit: 'Grenze von 10 Favoriten erreicht.', copied: 'Stream-Link kopiert' },
-            zh: { title: '广播电台', search: '搜索电台...', fav: '收藏', noFav: '最多添加5个收藏夹', noStation: '选择一个电台', subStation: '数以千计的选择', connecting: '连接中…', offline: '电台不可用', live: '直播中', noFavsShort: '无收藏', floatTitle: '悬浮小工具已启用', floatDesc: '播放器在桌面上的小窗口中。<br>请勿关闭此标签页：声音来自这里。', backBtn: '返回大窗口', popupBlocked: '浏览器阻止了浮动窗口，请允许弹出窗口。', pipHint: '提示：拖动窗口角落可调整大小。', noStations: '未找到电台。', connError: '连接错误。', favLimit: '收藏已达10个上限。', copied: '已复制音频流链接' },
-            ja: { title: 'ラジオ局', search: '局を検索...', fav: 'お気に入り', noFav: 'お気に入りを最大5つ追加', noStation: '局を選択', subStation: '何千ものオプション', connecting: '接続中…', offline: '利用できません', live: '生放送', noFavsShort: 'お気に入りなし', floatTitle: 'フローティング表示中', floatDesc: 'プレーヤーはデスクトップ上の小窓で動作中です。<br>このタブは閉じないでください。音声はここから出ます。', backBtn: '大きな窓に戻る', popupBlocked: 'ブラウザが小窓をブロックしました。ポップアップを許可してください。', pipHint: 'ヒント：角をドラッグしてサイズ変更できます。', noStations: '局が見つかりません。', connError: '接続エラー。', favLimit: 'お気に入りは10件までです。', copied: 'ストリームのリンクをコピーしました' },
-            en: { title: 'Radio stations', search: 'Search a station (e.g. Altafulla)...', fav: 'FAVOURITES', noFav: 'Add up to 10 favourites.', noStation: 'Select a station', subStation: 'Thousands of options', connecting: 'Connecting…', offline: 'Station unavailable', live: 'Live', noFavsShort: 'No favourites', floatTitle: 'Floating gadget active', floatDesc: 'The player is in a small window above your desktop.<br>Don\'t close this tab: the sound comes from here.', backBtn: 'Back to the big window', popupBlocked: 'The browser blocked the floating window. Allow pop-ups for this site.', pipHint: 'Tip: drag the corner of the little window to shrink it.', noStations: 'No stations found.', connError: 'Connection error.', favLimit: 'You have reached the limit of 10 favourites.', copied: 'Stream link copied' },
-            pt: { title: 'Estações de rádio', search: 'Procurar estação...', fav: 'FAVORITAS', noFav: 'Adicione até 5 favoritas para acesso rápido.', noStation: 'Selecione uma estação', subStation: 'Milhares de opções', connecting: 'Conectando…', offline: 'Estação indisponível', live: 'Ao vivo', noFavsShort: 'Sem favoritas', floatTitle: 'Gadget flutuante ativo', floatDesc: 'O player está numa janela pequena sobre a área de trabalho.<br>Não feche esta aba: o som sai daqui.', backBtn: 'Voltar à janela grande', popupBlocked: 'O navegador bloqueou a janela flutuante. Permita pop-ups neste site.', pipHint: 'Dica: arraste o canto da janelinha para diminuí-la.', noStations: 'Nenhuma estação encontrada.', connError: 'Erro de conexão.', favLimit: 'Você atingiu o limite de 10 favoritas.', copied: 'Link do stream copiado' },
-            ar: { title: 'محطات الراديو', search: 'البحث عن محطة...', fav: 'المفضلة', noFav: 'أضف ما يصل إلى 5 مفضلات', noStation: 'اختر محطة', subStation: 'آلاف الخيارات', connecting: 'جارٍ الاتصال…', offline: 'المحطة غير متاحة', live: 'بث مباشر', noFavsShort: 'لا مفضلات', floatTitle: 'الأداة العائمة نشطة', floatDesc: 'المشغّل في نافذة صغيرة فوق سطح المكتب.<br>لا تغلق هذه العلامة: الصوت يخرج من هنا.', backBtn: 'العودة إلى النافذة الكبيرة', popupBlocked: 'حظر المتصفح النافذة العائمة. اسمح بالنوافذ المنبثقة.', pipHint: 'نصيحة: اسحب الزاوية لتغيير الحجم.', noStations: 'لم يتم العثور على محطات.', connError: 'خطأ في الاتصال.', favLimit: 'وصلت إلى حد 10 مفضلات.', copied: 'تم نسخ رابط البث' }
+            es: { title: 'Emisoras de radio', search: 'Buscar emisora (ex: Altafulla)...', fav: 'FAVORITAS', noFav: 'Añade hasta 10 favoritas.', noStation: 'Selecciona una emisora', subStation: 'Miles de opciones', connecting: 'Conectando…', offline: 'Emisora no disponible', live: 'En directo', noFavsShort: 'Sin favoritas', floatTitle: 'Gadget flotante activo', floatDesc: 'El reproductor está en una ventana pequeña sobre el escritorio.<br>No cierres esta pestaña: el audio sale de aquí.', backBtn: 'Volver a la ventana grande', popupBlocked: 'El navegador ha bloqueado la ventana flotante. Permite las ventanas emergentes para este sitio.', pipHint: 'Consejo: arrastra la esquina de la ventanita para hacerla más pequeña.', noStations: 'No se encontraron emisoras.', connError: 'Error de conexión.', favLimit: 'Has llegado al límite de 10 favoritas.' },
+            ca: { title: 'Emissores de ràdio', search: 'Cercar emissora (ex: Altafulla)...', fav: 'PREFERIDES', noFav: 'Afegeix fins a 10 preferides.', noStation: 'Selecciona una emissora', subStation: "Milers d'opcions", connecting: 'Connectant…', offline: 'Emissora no disponible', live: 'En directe', noFavsShort: 'Sense preferides', floatTitle: 'Gadget flotant actiu', floatDesc: "El reproductor està en una finestra petita per damunt de l'escriptori.<br>No tanquis aquesta pestanya: l'àudio surt d'aquí.", backBtn: 'Tornar a la finestra gran', popupBlocked: 'El navegador ha bloquejat la finestra flotant. Permet les finestres emergents per a aquest lloc.', pipHint: 'Consell: arrossega la cantonada de la finestreta per fer-la més petita.', noStations: 'No s\'han trobat emissores.', connError: 'Error de connexió.', favLimit: 'Has arribat al límit de 10 preferides.' },
+            fr: { title: 'Stations de radio', search: 'Rechercher une station...', fav: 'FAVORIS', noFav: 'Ajoutez jusqu\'à 5 favoris.', noStation: 'Sélectionnez une station', subStation: 'Des milliers d\'options', connecting: 'Connexion…', offline: 'Station indisponible', live: 'En direct', noFavsShort: 'Aucun favori', floatTitle: 'Gadget flottant actif', floatDesc: 'Le lecteur est dans une petite fenêtre au-dessus du bureau.<br>Ne fermez pas cet onglet : le son vient d\'ici.', backBtn: 'Revenir à la grande fenêtre', popupBlocked: 'Le navigateur a bloqué la fenêtre flottante. Autorisez les pop-ups.', pipHint: 'Astuce : redimensionnez la fenêtre par son coin.', noStations: 'Aucune station trouvée.', connError: 'Erreur de connexion.', favLimit: 'Limite de 10 favoris atteinte.' },
+            it: { title: 'Stazioni radio', search: 'Cerca stazione...', fav: 'PREFERITE', noFav: 'Aggiungi fino a 5 preferiti.', noStation: 'Seleziona una stazione', subStation: 'Migliaia di opzioni', connecting: 'Connessione…', offline: 'Stazione non disponibile', live: 'In diretta', noFavsShort: 'Nessun preferito', floatTitle: 'Gadget flottante attivo', floatDesc: 'Il player è in una finestrella sopra il desktop.<br>Non chiudere questa scheda: l\'audio esce da qui.', backBtn: 'Torna alla finestra grande', popupBlocked: 'Il browser ha bloccato la finestra. Consenti i pop-up.', pipHint: 'Suggerimento: ridimensiona la finestrella dall\'angolo.', noStations: 'Nessuna stazione trovata.', connError: 'Errore di connessione.', favLimit: 'Limite di 10 preferiti raggiunto.' },
+            de: { title: 'Radiosender', search: 'Sender suchen...', fav: 'FAVORITEN', noFav: 'Fügen Sie bis zu 5 Favoriten hinzu.', noStation: 'Wählen Sie einen Sender', subStation: 'Tausende von Optionen', connecting: 'Verbinden…', offline: 'Sender nicht verfügbar', live: 'Live', noFavsShort: 'Keine Favoriten', floatTitle: 'Schwebendes Gadget aktiv', floatDesc: 'Der Player läuft in einem kleinen Fenster über dem Desktop.<br>Diesen Tab nicht schließen: der Ton kommt von hier.', backBtn: 'Zurück zum großen Fenster', popupBlocked: 'Der Browser hat das Fenster blockiert. Pop-ups erlauben.', pipHint: 'Tipp: Fenstergröße an der Ecke ziehen.', noStations: 'Keine Sender gefunden.', connError: 'Verbindungsfehler.', favLimit: 'Grenze von 10 Favoriten erreicht.' },
+            zh: { title: '广播电台', search: '搜索电台...', fav: '收藏', noFav: '最多添加5个收藏夹', noStation: '选择一个电台', subStation: '数以千计的选择', connecting: '连接中…', offline: '电台不可用', live: '直播中', noFavsShort: '无收藏', floatTitle: '悬浮小工具已启用', floatDesc: '播放器在桌面上的小窗口中。<br>请勿关闭此标签页：声音来自这里。', backBtn: '返回大窗口', popupBlocked: '浏览器阻止了浮动窗口，请允许弹出窗口。', pipHint: '提示：拖动窗口角落可调整大小。', noStations: '未找到电台。', connError: '连接错误。', favLimit: '收藏已达10个上限。' },
+            ja: { title: 'ラジオ局', search: '局を検索...', fav: 'お気に入り', noFav: 'お気に入りを最大5つ追加', noStation: '局を選択', subStation: '何千ものオプション', connecting: '接続中…', offline: '利用できません', live: '生放送', noFavsShort: 'お気に入りなし', floatTitle: 'フローティング表示中', floatDesc: 'プレーヤーはデスクトップ上の小窓で動作中です。<br>このタブは閉じないでください。音声はここから出ます。', backBtn: '大きな窓に戻る', popupBlocked: 'ブラウザが小窓をブロックしました。ポップアップを許可してください。', pipHint: 'ヒント：角をドラッグしてサイズ変更できます。', noStations: '局が見つかりません。', connError: '接続エラー。', favLimit: 'お気に入りは10件までです。' },
+            en: { title: 'Radio stations', search: 'Search a station (e.g. Altafulla)...', fav: 'FAVOURITES', noFav: 'Add up to 10 favourites.', noStation: 'Select a station', subStation: 'Thousands of options', connecting: 'Connecting…', offline: 'Station unavailable', live: 'Live', noFavsShort: 'No favourites', floatTitle: 'Floating gadget active', floatDesc: 'The player is in a small window above your desktop.<br>Don\'t close this tab: the sound comes from here.', backBtn: 'Back to the big window', popupBlocked: 'The browser blocked the floating window. Allow pop-ups for this site.', pipHint: 'Tip: drag the corner of the little window to shrink it.', noStations: 'No stations found.', connError: 'Connection error.', favLimit: 'You have reached the limit of 10 favourites.' },
+            pt: { title: 'Estações de rádio', search: 'Procurar estação...', fav: 'FAVORITAS', noFav: 'Adicione até 5 favoritas para acesso rápido.', noStation: 'Selecione uma estação', subStation: 'Milhares de opções', connecting: 'Conectando…', offline: 'Estação indisponível', live: 'Ao vivo', noFavsShort: 'Sem favoritas', floatTitle: 'Gadget flutuante ativo', floatDesc: 'O player está numa janela pequena sobre a área de trabalho.<br>Não feche esta aba: o som sai daqui.', backBtn: 'Voltar à janela grande', popupBlocked: 'O navegador bloqueou a janela flutuante. Permita pop-ups neste site.', pipHint: 'Dica: arraste o canto da janelinha para diminuí-la.', noStations: 'Nenhuma estação encontrada.', connError: 'Erro de conexão.', favLimit: 'Você atingiu o limite de 10 favoritas.' },
+            ar: { title: 'محطات الراديو', search: 'البحث عن محطة...', fav: 'المفضلة', noFav: 'أضف ما يصل إلى 5 مفضلات', noStation: 'اختر محطة', subStation: 'آلاف الخيارات', connecting: 'جارٍ الاتصال…', offline: 'المحطة غير متاحة', live: 'بث مباشر', noFavsShort: 'لا مفضلات', floatTitle: 'الأداة العائمة نشطة', floatDesc: 'المشغّل في نافذة صغيرة فوق سطح المكتب.<br>لا تغلق هذه العلامة: الصوت يخرج من هنا.', backBtn: 'العودة إلى النافذة الكبيرة', popupBlocked: 'حظر المتصفح النافذة العائمة. اسمح بالنوافذ المنبثقة.', pipHint: 'نصيحة: اسحب الزاوية لتغيير الحجم.', noStations: 'لم يتم العثور على محطات.', connError: 'خطأ في الاتصال.', favLimit: 'وصلت إلى حد 10 مفضلات.' }
         };
         // Missatges per a emissores que només emeten per http (bloquejades en una pàgina https)
         // Els noms de les regions, en l'idioma de la bandera triada.
@@ -3546,7 +3547,7 @@
                     taula: taulaUsb(),
                     dorm: () => { if (djCtx && djCtx.state === 'running') djCtx.suspend().catch(() => {}); },
                     mostra: () => setMode('dj'),
-                    grups: tr.perDJ.grups, recarrega: tr.perDJ.carrega, url: tr.perDJ.url, portada: tr.perDJ.portada, desperta: tr.perDJ.desperta,
+                    grups: tr.perDJ.grups, recarrega: tr.perDJ.carrega, url: tr.perDJ.url, portada: tr.perDJ.portada, desperta: tr.perDJ.desperta, tancat: tr.perDJ.tancat, carpeta: window.Carpeta ? Carpeta.crea() : null,
                     surt: () => setMode(abansDelDJ),
                     onSona: sona => { byId('mode-dj').classList.toggle('sona', sona); if (sona) aturaTot(); },
                     lang: () => currentLang,
@@ -3564,7 +3565,7 @@
             if (tk) tk.className = 'mode-btn ' + (mode === 'tracks' ? 'mode-on' : 'mode-off');
 
             const dj = byId('mode-dj'), isDJ = mode === 'dj';
-            if (dj) dj.classList.toggle('viu', isDJ);
+            if (dj) { dj.classList.toggle('mode-on', isDJ); dj.classList.toggle('mode-off', !isDJ); }   // «sona» es queda
             document.body.classList.toggle('al-dj', isDJ);
             byId('dj-panel').classList.toggle('hidden', !isDJ);
             if (isDJ && ensureDJ()) djUI.mount(byId('dj-panel')); else if (djUI) djUI.fora();
@@ -7653,14 +7654,6 @@
         document.getElementById('btn-gadget-fav').addEventListener('click', () => { const x = itemPreferible(); if (x) toggleFavorite(x); });
         // Doble clic a la caràtula del gadget = tornar a la finestra gran
         document.getElementById('gadget-artwork-container').addEventListener('dblclick', exitGadgetMode);
-
-        document.getElementById('btn-copy-link').addEventListener('click', () => {
-            if (!currentStation) return;
-            navigator.clipboard.writeText(currentStation.url_resolved).then(() => {
-                Botons.fetUnMoment(byId('btn-copy-link'));
-                toast(t().copied);
-            });
-        });
 
         if ('mediaSession' in navigator) {
             navigator.mediaSession.setActionHandler('play', () => togglePlay());

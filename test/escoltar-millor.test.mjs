@@ -153,7 +153,7 @@ test('móvil en vertical: los botones secundarios viven bajo las banderas y el t
   const hu = html.indexOf('id="header-utils"');
   assert.ok(hu > 0, 'falta #header-utils bajo las banderas');
   const utilsBlock = html.slice(hu, html.indexOf('</div>', hu));
-  for (const id of ['btn-pantalla', 'btn-altaveus', 'btn-velocitat', 'btn-dormir', 'btn-copy-link'])
+  for (const id of ['btn-pantalla', 'btn-altaveus', 'btn-velocitat', 'btn-dormir'])
     assert.ok(utilsBlock.includes(`id="${id}"`), `${id} tiene que estar en #header-utils`);
 });
 
