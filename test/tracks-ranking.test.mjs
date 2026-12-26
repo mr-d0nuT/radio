@@ -6,12 +6,52 @@ import {
     nextFallbackPeer,
     normalizeTrackKey,
 } from '../tracks-engine/ranking.mjs';
+import { ShareIndex } from '../tracks-engine/shares.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
-test('normalizeTrackKey groups identical tracks across peers', () => {
+test('normalizeTrackKey groups identical tracks across peers, accents, apostrophes, and remaster tags', () => {
     assert.equal(
         normalizeTrackKey('Music\\Artist\\01 - Song Name [FLAC].flac'),
         normalizeTrackKey('Shared\\Artist\\Song Name (320).mp3')
     );
+    assert.equal(
+        normalizeTrackKey('Music\\Beyoncé\\01 - Déjà Vu - Remastered 2011.flac'),
+        normalizeTrackKey('Shared\\Beyonce\\2-01 - Deja Vu (Original Mix).mp3')
+    );
+    assert.equal(
+        normalizeTrackKey("Music\\Journey\\Don't Stop.flac"),
+        normalizeTrackKey('Shared\\Journey\\Dont_Stop.mp3')
+    );
+    assert.equal(normalizeTrackKey('Music\\Кино\\01 - Группа крови.flac'), 'группа крови');
+});
+
+test('scoreResult matches accented filenames with unaccented queries and prioritizes title-track filename over folder name', () => {
+    const introInSameAlbum = {
+        filename: 'Music\\Banda Blava\\Mar Endins\\01 - Intro.flac',
+        bitrate: 950,
+        slotFree: true,
+        queueLen: 0,
+        avgSpeed: 500000,
+        size: 15e6,
+    };
+    const actualTitleTrack = {
+        filename: 'Music\\Banda Blava\\Mar Endins\\03 - Mar Endins.flac',
+        bitrate: 950,
+        slotFree: true,
+        queueLen: 0,
+        avgSpeed: 500000,
+        size: 25e6,
+    };
+    assert.ok(
+        scoreResult(actualTitleTrack, 'banda blava mar endins') > scoreResult(introInSameAlbum, 'banda blava mar endins'),
+        'title track must score higher than another song inside an album folder of the same name'
+    );
+
+    const accented = { filename: "Music\\Beyoncé\\Don't Stop Déjà Vu.flac", bitrate: 950, slotFree: true, size: 25e6 };
+    const unrelated = { filename: 'Music\\Other\\Something Else.flac', bitrate: 950, slotFree: true, size: 25e6 };
+    assert.ok(scoreResult(accented, 'beyonce dont stop deja vu') > scoreResult(unrelated, 'beyonce dont stop deja vu') + 14);
 });
 
 test('scoreResult prioritizes FLAC and free slots over slow queued MP3s', () => {
@@ -90,4 +130,21 @@ test('browser-unplayable formats (wma/aiff) and tiny stubs rank below playable t
     assert.equal(dataSaver.length, 1);
     assert.equal(dataSaver[0].peerCount, 1);
     assert.equal(dataSaver[0].best.username, 'u_128');
+});
+
+test('ShareIndex.search matches across accents, apostrophes, and exclusions', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'trk-share-norm-'));
+    try {
+        const dir = path.join(tmp, 'Beyoncé');
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, "01 - Don't Stop Déjà Vu.flac"), Buffer.alloc(512, 1));
+        fs.writeFileSync(path.join(dir, '02 - Déjà Vu (Remix).mp3'), Buffer.alloc(512, 2));
+        const idx = new ShareIndex([tmp]);
+        idx.scan();
+        const hits = idx.search('beyonce dont deja -remix');
+        assert.equal(hits.length, 1);
+        assert.match(hits[0].filename, /Don't Stop/);
+    } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+    }
 });

@@ -1130,4 +1130,175 @@ test('el filtre de la Biblioteca troba les paraules en qualsevol ordre, sense ac
     for (const q of ['different altra', 'xyz']) assert.ok(!Tracks.teParaules(x, q), q);
     assert.ok(Tracks.teParaules({ title: "Don't Stop" }, 'dont stop'));
     assert.ok(Tracks.teParaules({ title: 'Dont Stop' }, 'don’t'));
+    assert.ok(Tracks.teParaules({ title: 'Don_t_Stop' }, "don't"));
+    assert.ok(Tracks.teParaules({ title: "Don't Stop" }, 'don t'));
+    assert.ok(Tracks.teParaules({ title: "Gigi D'Agostino - L'Amour Toujours" }, 'toujours amour gigi'));
+    assert.ok(Tracks.teParaules({ title: 'Gigi D Agostino - L Amour Toujours' }, "l'amour d'agostino"));
+    assert.ok(Tracks.teParaules({ title: 'Gigi - Amour Toujours' }, "l'amour"));
+    assert.ok(Tracks.teParaules({ title: 'Banda Blava - Il·lusió' }, 'illusio blava'));
+    assert.ok(Tracks.teParaules({ title: 'Trentemøller & Röyksopp - Straße' }, 'royksopp strasse and trentemoller'));
+    assert.ok(Tracks.teParaules({ title: 'AC/DC - T.N.T.' }, 'tnt acdc'));
+});
+
+test('el filtre de la Biblioteca també troba la cançó si s\'hi enganxa un títol amb «Remastered», «feat.» o «Radio Edit»', () => {
+    const neta = { title: 'Banda Blava - Mar Endins', filename: 'Mar Endins.mp3' };
+    const rem = { title: 'Banda Blava - Mar Endins (Remastered 2011)', filename: 'Mar Endins.flac' };
+    for (const q of [
+        'Mar Endins - Remastered 2011',
+        'Endins Blava (2009 - Remaster)',
+        'Mar Endins (Remasterizado 2015)',
+        'Mar Endins (feat. Algú Més)',
+        'Banda Blava - Mar Endins - Original Mix',
+        'Mar Endins [Radio Edit] (feat. Algú)',
+    ]) assert.ok(Tracks.teParaules(neta, q), q);
+    assert.ok(!Tracks.teParaules(neta, 'Remastered 2011'), 'buscar només «Remastered» no les ensenya totes');
+    assert.ok(Tracks.teParaules(rem, 'Remastered 2011'), 'però sí les que ho duen de debò');
+});
+
+test('findLibraryMatch reconeix variants amb guions, elisions, sigles, «Remasterizado», «with» i evita confondre grups per «The»', () => {
+    const lib = [
+        can('u', 'Cor_del_Poble - Don_t_Stop'),
+        can('l', 'Gigi D Agostino - L Amour Toujours'),
+        can('i', 'Banda Blava - Il·lusió'),
+        can('t', 'ACDC - TNT'),
+        can('m', 'Spoiled & Zigo - More & More'),
+        can('c', 'The Killers - Nit Clara'),
+        can('w', 'Banda Blava - Better (With You)'),
+    ];
+    const troba = (title, artist) => (Tracks.findLibraryMatch(lib, { title, artist }) || {}).id || null;
+    assert.equal(troba('Don’t Stop - 2009 - Remaster', 'Cor del Poble'), 'u');
+    assert.equal(troba("L'Amour Toujours (Radio Edit)", "Gigi D'Agostino"), 'l');
+    assert.equal(troba('Illusio (Remasterizado)', 'Banda Blava'), 'i');
+    assert.equal(troba('T.N.T. (with Bon Scott) - Live', 'AC/DC'), null, 'un directe que no tenim no és la d\'estudi');
+    assert.equal(troba('T.N.T. - Remastered', 'AC/DC'), 't');
+    assert.equal(troba('More and More - Single Version', 'Spoiled and Zigo'), 'm');
+    assert.equal(troba('Nit Clara', 'The Cure'), null, '«The» no fa que dos grups siguin el mateix');
+    assert.equal(troba('Better', 'Banda Blava'), 'w');
+    assert.equal(troba('Better (With You)', 'Banda Blava'), 'w');
+});
+
+// ---------- Cerca automàtica a Soulseek per a les llistes ----------
+
+test('consultesSoulseek neteja «Remastered», «feat.», cometes, guions i apòstrofs corbats, i prepara alternatives', () => {
+    const q1 = Tracks.consultesSoulseek({
+        artist: 'Daft Punk, Pharrell Williams',
+        title: 'Get Lucky (feat. Pharrell Williams & Nile Rodgers) - Radio Edit',
+    });
+    assert.equal(q1[0], 'Daft Punk Get Lucky');
+
+    const q2 = Tracks.consultesSoulseek({
+        artist: 'Imagine Dragons, JID',
+        title: 'Enemy (with JID) - from the series Arcane League of Legends',
+    });
+    assert.equal(q2[0], 'Imagine Dragons Enemy');
+
+    const q3 = Tracks.consultesSoulseek({
+        artist: 'Journey',
+        title: 'Don’t Stop Believin’ - 2022 Remaster',
+    });
+    assert.equal(q3[0], "Journey Don't Stop Believin");
+    assert.ok(q3.includes('Journey Dont Stop Believin'));
+
+    const q4 = Tracks.consultesSoulseek({
+        artist: 'Beyoncé',
+        title: 'Déjà Vu (feat. Jay-Z) - Remastered',
+    });
+    assert.equal(q4[0], 'Beyonce Deja Vu');
+    assert.ok(q4.includes('Beyoncé Déjà Vu'));
+
+    const q5 = Tracks.consultesSoulseek({
+        artist: 'Мумий Тролль',
+        title: 'Владивосток 2000 - Remastered',
+    });
+    assert.equal(q5[0], 'Мумий Тролль Владивосток 2000', 'el ciríl·lic «й» es conserva intacte');
+});
+
+test('pickFreshCandidate amb pista descarta altres cançons de la mateixa carpeta, karaokes i remescles no demanades', () => {
+    const mk = (username, filename, score, slotFree = true, duration = 210) => ({
+        username, filename, title: filename.split('\\').pop().replace(/\.\w+$/, ''),
+        album: 'Mar Endins', score, slotFree, playable: true, duration,
+    });
+    const groups = [
+        { best: mk('p_intro', 'Music\\Banda Blava\\Mar Endins\\01 - Intro.flac', 98), peers: [mk('p_intro', 'Music\\Banda Blava\\Mar Endins\\01 - Intro.flac', 98)] },
+        { best: mk('p_karaoke', 'Music\\Karaoke\\Banda Blava - Mar Endins (Karaoke Version).flac', 96), peers: [mk('p_karaoke', 'Music\\Karaoke\\Banda Blava - Mar Endins (Karaoke Version).flac', 96)] },
+        { best: mk('p_remix', 'Music\\DJ\\Banda Blava - Mar Endins (Hardstyle Remix).flac', 95), peers: [mk('p_remix', 'Music\\DJ\\Banda Blava - Mar Endins (Hardstyle Remix).flac', 95)] },
+        { best: mk('p_bona', 'Music\\Banda Blava\\Mar Endins\\03 - Mar Endins.mp3', 80), peers: [mk('p_bona', 'Music\\Banda Blava\\Mar Endins\\03 - Mar Endins.mp3', 80)] },
+    ];
+    const triat = Tracks.pickFreshCandidate(groups, new Set(), { title: 'Mar Endins - Remastered 2011', artist: 'Banda Blava', duration: 210 });
+    assert.equal(triat.best.username, 'p_bona');
+
+    // Títol curt d'una sola paraula: exigeix l'artista correcte
+    const curtes = [
+        { best: mk('p_met', 'Music\\Metallica\\04 - One.flac', 95), peers: [mk('p_met', 'Music\\Metallica\\04 - One.flac', 95)] },
+    ];
+    assert.equal(Tracks.pickFreshCandidate(curtes, new Set(), { title: 'One', artist: 'U2' }), null);
+});
+
+test('baixar una llista troba a Soulseek cançons amb «Remastered», «feat.», accents i apòstrofs que abans sortien «No trobada»', async () => {
+    // Simulem Soulseek real: cada paraula de la consulta ha de ser literalment al camí de l'arxiu compartit
+    const compartits = [
+        'Music\\Banda Blava\\Disc\\01 - Mar Endins.flac',
+        'Music\\Cor del Poble\\Singles\\Dont Stop.mp3',
+        'Music\\Beyonce\\BDay\\01 - Deja Vu.flac',
+    ];
+    const cerquesFetes = [];
+    const perToken = new Map();
+    const baixades = [];
+
+    const motor = {
+        items: [],
+        avisa: () => {},
+        status: async () => ({ status: 'connected' }),
+        config: async () => ({}),
+        downloads: async () => ({ downloads: [] }),
+        library: async () => ({ items: [] }),
+        wishlist: async () => ({ wishlist: [] }),
+        friends: async () => ({ friends: [] }),
+        addListener: (_, fn) => { motor.avisa = (event, data) => fn({ event, data }); },
+        search: async ({ query }) => {
+            cerquesFetes.push(query);
+            const token = cerquesFetes.length;
+            const mots = query.toLowerCase().split(/\s+/).filter(Boolean);
+            const hits = compartits.filter(f => mots.every(m => f.toLowerCase().includes(m)));
+            perToken.set(token, hits.map((f, i) => ({
+                key: 'g' + token + '_' + i,
+                title: f.split('\\').pop().replace(/\.\w+$/, ''),
+                album: 'Disc',
+                peerCount: 1,
+                best: { username: 'veina', filename: f, title: f.split('\\').pop().replace(/\.\w+$/, ''), size: 6e6, bitrate: 320, slotFree: true, playable: true, score: 85 },
+                peers: [{ username: 'veina', filename: f, title: f.split('\\').pop().replace(/\.\w+$/, ''), size: 6e6, bitrate: 320, slotFree: true, playable: true, score: 85 }],
+            })));
+            return { token };
+        },
+        searchResults: async ({ token }) => {
+            const groups = perToken.get(token) || [];
+            return { groups, totalRaw: groups.length };
+        },
+        enqueueDownload: async body => {
+            baixades.push(body.filename);
+            return { id: 'dl-' + baixades.length, ...body, state: 'downloading', downloaded: 0, progress: 0 };
+        },
+    };
+
+    globalThis.window = { Capacitor: { isNativePlatform: () => true, Plugins: { Tracks: motor } } };
+    desat.set('radioTracksPlaylist', JSON.stringify([llista('pl1', 'Llista Difícil', [
+        { title: 'Mar Endins - Remastered 2011', artist: 'Banda Blava', query: 'Banda Blava Mar Endins - Remastered 2011' },
+        { title: 'Don’t Stop (feat. Algú)', artist: 'Cor del Poble, Algú', query: 'Cor del Poble Don’t Stop (feat. Algú)' },
+        { title: 'Déjà Vu (feat. Jay-Z) - Radio Edit', artist: 'Beyoncé, Jay-Z', query: 'Beyoncé Déjà Vu (feat. Jay-Z) - Radio Edit' },
+    ])]));
+
+    const p = pantalla();
+    Tracks.createUI({
+        onPlayTrack() {}, onStopTrack() {}, demanaDeezer: cami => deezer(cami),
+        cercaCadaMs: 5, pollCercaMs: 5, portadesCadaMs: 5, getLang: () => 'es', toast() {},
+    }).mount(p);
+    await espera();
+    await p.prem('data-trk-tab', 'library');
+    await p.prem('data-trk-pl-all', 'pl1');
+    for (let i = 0; i < 40 && baixades.length < 3; i++) await pausa(15);
+
+    assert.equal(baixades.length, 3, 'totes tres s\'han trobat i posat a baixar: ' + JSON.stringify({ cerquesFetes, baixades }));
+    assert.deepEqual(new Set(baixades), new Set(compartits));
+    await p.prem('data-trk-tab', 'transfers');
+    assert.ok(!p.innerHTML.includes('No encontrada'), 'cap no queda com a «No encontrada»');
 });

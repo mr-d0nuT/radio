@@ -30,15 +30,37 @@ export function mimeForFile(filename) {
     return MIME_BY_EXT[fileExt(filename)] || 'application/octet-stream';
 }
 
+const APOSTROPHES_RE = /['’‘`´ʼ‛′＇]/g;
+const CONTRACTIONS_RE = /\b(?:(don|can|won|shan|ain|isn|aren|wasn|weren|hasn|haven|hadn|doesn|didn|wouldn|couldn|shouldn)\s+t|(i)\s+m|(it|that|what|there|here|where|who|how|he|she|let)\s+s|(you|we|they)\s+(re|ve|ll|d)|(i)\s+(ve|ll|d)|(y)\s+all)\b/g;
+
+export function foldSearchText(raw) {
+    const s = String(raw || '')
+        .replace(/(l)[·•∙⋅](l)/gi, '$1$2')
+        .replace(/[ŀĿ]/g, 'l')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/ß/g, 'ss')
+        .replace(/æ/g, 'ae')
+        .replace(/œ/g, 'oe')
+        .replace(/ø/g, 'o')
+        .replace(/ł/g, 'l')
+        .replace(/[đð]/g, 'd')
+        .replace(/þ/g, 'th');
+    const joined = s.replace(APOSTROPHES_RE, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+        .replace(CONTRACTIONS_RE, (_, nt, im, s1, ywt, ywt2, i1, i2, ya) =>
+            nt ? `${nt}t` : im ? 'im' : s1 ? `${s1}s` : ywt ? `${ywt}${ywt2}` : i1 ? `${i1}${i2}` : `${ya}all`);
+    return joined;
+}
+
 export function normalizeTrackKey(filename) {
     const { name } = splitVirtualPath(filename);
     const noExt = name.replace(/\.[a-z0-9]{2,5}$/i, '');
-    return noExt
-        .toLowerCase()
-        .replace(/^\d{1,3}\s*[-._)]\s*/, '') // strip leading track numbers
-        .replace(/\[[^\]]*\]|\([^)]*(?:flac|320|mp3|v0|remaster|web|cd)[^)]*\)/gi, ' ')
-        .replace(/[^a-z0-9]+/g, ' ')
-        .trim();
+    const stripped = noExt
+        .replace(/^(?:(?:cd|disc)\s*\d+\s*[-._]\s*|\d{1,2}\s*-\s*)?\d{1,3}\s*[-._)]\s*/i, '') // strip leading disc/track numbers
+        .replace(/\[[^\]]*\]|\([^)]*(?:flac|320|mp3|v0|remaster|original\s+mix|album\s+version|single\s+version|radio\s+edit|web|cd)[^)]*\)/gi, ' ')
+        .replace(/\s+[-–—]\s+(?:\d{4}\s*[-–—]?\s*)?(?:digital(?:ly)?\s+)?remaster(?:ed|izado|izada|itzat)?(?:\s+\d{4})?\s*$/i, ' ');
+    return foldSearchText(stripped);
 }
 
 export function extractAlbumName(filename) {
@@ -95,15 +117,22 @@ export function scoreResult(item, query = '') {
     const speedKB = (Number(item.avgSpeed) || 0) / 1024;
     if (speedKB > 0) score += Math.min(18, Math.log10(speedKB + 1) * 5);
 
-    // Query relevance
+    // Query relevance (accent- & apostrophe-insensitive, rewarding matches in the track's own filename over folder-only matches)
     if (query) {
-        const hay = String(item.filename || '').toLowerCase();
-        const terms = String(query).toLowerCase().split(/\s+/).filter(Boolean);
-        let hits = 0;
-        for (const term of terms) {
-            if (hay.includes(term)) hits++;
+        const fullRaw = String(item.filename || '');
+        const baseRaw = splitVirtualPath(fullRaw).name.replace(/\.[a-z0-9]{2,5}$/i, '');
+        const hayFull = `${foldSearchText(fullRaw)} ${foldSearchText(fullRaw.replace(APOSTROPHES_RE, ' '))}`;
+        const hayBase = `${foldSearchText(baseRaw)} ${foldSearchText(baseRaw.replace(APOSTROPHES_RE, ' '))}`;
+        const terms = foldSearchText(query).split(/\s+/).filter(Boolean);
+        if (terms.length > 0) {
+            let fullHits = 0;
+            let baseHits = 0;
+            for (const term of terms) {
+                if (hayFull.includes(term)) fullHits++;
+                if (hayBase.includes(term)) baseHits++;
+            }
+            score += (fullHits / terms.length) * 10 + (baseHits / terms.length) * 8;
         }
-        if (terms.length > 0) score += (hits / terms.length) * 14;
     }
 
     // Small boost for having duration metadata

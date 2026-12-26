@@ -57,8 +57,49 @@
         return sis.map((c, i) => ({ c, n: bpm ? nota(c, i) : i })).sort((x, y) => x.n - y.n)[0]?.c || null;
     }
 
-    const net = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    const filtra = (llista, q) => { const p = net(q).split(/\s+/).filter(Boolean); return p.length ? llista.filter(c => { const x = net(c.titol + ' ' + c.sub); return p.every(w => x.includes(w)); }) : llista; };
+    const APOSTROFS_DJ = /['’‘`´ʼ‛′＇]/g;
+    const CONTRACCIONS_DJ = /\b(?:(don|can|won|shan|ain|isn|aren|wasn|weren|hasn|haven|hadn|doesn|didn|wouldn|couldn|shouldn)\s+t|(i)\s+m|(it|that|what|there|here|where|who|how|he|she|let)\s+s|(you|we|they)\s+(re|ve|ll|d)|(i)\s+(ve|ll|d)|(y)\s+all)\b/g;
+    const plegaDj = s => String(s || '')
+        .replace(/(l)[·•∙⋅](l)/gi, '$1$2').replace(/[ŀĿ]/g, 'l')
+        .replace(/\b(?:(\p{L})\.){2,}(\p{L})?(?=$|[^\p{L}])/gu, m => m.replace(/\./g, ''))
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+        .replace(/ß/g, 'ss').replace(/æ/g, 'ae').replace(/œ/g, 'oe').replace(/ø/g, 'o').replace(/ł/g, 'l').replace(/[đð]/g, 'd').replace(/þ/g, 'th');
+    const paraulesDj = s => {
+        const pla = plegaDj(String(s || '').replace(APOSTROFS_DJ, '')).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+        return pla ? pla.replace(CONTRACCIONS_DJ, (_, nt, im, s1, ywt, ywt2, i1, i2, ya) =>
+            nt ? nt + 't' : im ? 'im' : s1 ? s1 + 's' : ywt ? ywt + ywt2 : i1 ? i1 + i2 : ya + 'all').split(/\s+/).filter(Boolean) : [];
+    };
+    const senseAfegitsDj = s => {
+        let cur = String(s || '').trim();
+        for (let i = 0; i < 4 && cur; i++) {
+            const next = cur
+                .replace(/[([]\s*(?:(?:feat|ft|featuring|prod\.?(?:\s+by)?)\b\.?[^)\]]*|with\s+(?!(?:you|me|him|her|us|them|it|my|your|our|love|a\s|the\s)\b)[^)\]]+)[)\]]/gi, ' ')
+                .replace(/[([]\s*(?:(?:\d{4}|\d{1,3}(?:st|nd|rd|th)\s+anniversary)\s*[-–—/]?\s*)?(?:newly\s+|digital(?:ly)?\s+)?(?:remaster(?:ed|izado|izada|itzat|itzada)?|versio[n]?\s+remasterizada)(?:\s+(?:version|edition|\d{4}))?\s*(?:[-–—/]\s*\d{4}\s*)?[)\]]/gi, ' ')
+                .replace(/[([]\s*(?:original\s+(?:mix|version)|album\s+version|single\s+version|radio\s+edit|bonus\s+track|explicit|clean|deluxe(?:\s+edition)?)\s*[)\]]/gi, ' ')
+                .replace(/(?:\s+[-–—/]\s+|\s+)(?:feat|ft|featuring)\b\.?\s+.*$/i, ' ')
+                .replace(/\s+[-–—/]\s+(?:(?:\d{4}|\d{1,3}(?:st|nd|rd|th)\s+anniversary)\s*[-–—/]?\s*)?(?:newly\s+|digital(?:ly)?\s+)?(?:remaster(?:ed|izado|izada|itzat|itzada)?|versio[n]?\s+remasterizada)(?:\s+(?:version|edition|\d{4}))?(?:\s*[-–—/]\s*\d{4})?\s*$/i, ' ')
+                .replace(/\s+[-–—]\s+(?:original\s+(?:mix|version)|album\s+version|single\s+version|radio\s+edit|bonus\s+track|explicit|clean)\s*$/i, ' ')
+                .replace(/\s+/g, ' ').trim();
+            if (next === cur) break;
+            cur = next;
+        }
+        return cur;
+    };
+    const filtra = (llista, q) => {
+        const cru = String(q || ''), p = paraulesDj(cru);
+        if (!p.length) return llista;
+        const treuEl = s => s.replace(/(?:^|([^\p{L}\p{N}]))(?:[ldcjnsmt]|qu)['’‘`´ʼ‛′＇](\p{L}{3,})/giu, '$1$2');
+        const pEl = paraulesDj(treuEl(cru));
+        const pNet = paraulesDj(senseAfegitsDj(treuEl(cru)));
+        return llista.filter(c => {
+            const raw = (c.titol || '') + ' ' + (c.sub || '');
+            const partit = plegaDj(raw.replace(APOSTROFS_DJ, ' ')).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+            const barres = [...raw.matchAll(/\b(\p{L}{1,3})\/(\p{L}{1,3})\b/gu)].map(m => plegaDj(m[1] + m[2])).join(' ');
+            const x = [paraulesDj(raw).join(' '), partit, partit.replace(/\b([ldcjnsmt]|qu)\s+(\p{L}{2,})\b/gu, '$1$2'), /[&+]/.test(raw) ? 'and' : '', barres].join(' ');
+            return p.every(w => x.includes(w)) || (pEl.length > 0 && pEl.every(w => x.includes(w)))
+                || (pNet.length > 0 && pNet.length < p.length && pNet.every(w => x.includes(w)));
+        });
+    };
 
     /** El que es recorda de cada cançó: CUE, punts i ritme. Les 600 darreres. */
     function creaMemoria(ls, clau = 'radioDJ', max = 600) {

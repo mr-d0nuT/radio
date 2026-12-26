@@ -107,24 +107,123 @@
         });
     }
 
-    const senzill = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const APOSTROFS = /['’‘`´ʼ‛′＇]/g;
+    const CONTRACCIONS_RE = /\b(?:(don|can|won|shan|ain|isn|aren|wasn|weren|hasn|haven|hadn|doesn|didn|wouldn|couldn|shouldn)\s+t|(i)\s+m|(it|that|what|there|here|where|who|how|he|she|let)\s+s|(you|we|they)\s+(re|ve|ll|d)|(i)\s+(ve|ll|d)|(y)\s+all)\b/g;
+
+    /** Lletres planes en qualsevol alfabet: sense accents, ela geminada, sigles amb punts («R.E.M.» = «rem») ni lligadures («Il·lusió» = «illusio», «Röyksopp» = «royksopp»). */
+    function plega(s) {
+        return String(s || '')
+            .replace(/(l)[·•∙⋅](l)/gi, '$1$2')
+            .replace(/[ŀĿ]/g, 'l')
+            .replace(/\b(?:(\p{L})\.){2,}(\p{L})?(?=$|[^\p{L}])/gu, m => m.replace(/\./g, ''))
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/ß/g, 'ss')
+            .replace(/æ/g, 'ae')
+            .replace(/œ/g, 'oe')
+            .replace(/ø/g, 'o')
+            .replace(/ł/g, 'l')
+            .replace(/[đð]/g, 'd')
+            .replace(/þ/g, 'th');
+    }
+
+    function uneixContraccions(s) {
+        return s.replace(CONTRACCIONS_RE, (_, nt, im, s1, ywt, ywt2, i1, i2, ya) =>
+            nt ? nt + 't' : im ? 'im' : s1 ? s1 + 's' : ywt ? ywt + ywt2 : i1 ? i1 + i2 : ya + 'all');
+    }
+
+    const senzill = s => plega(s).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+    /** El text en paraules planes: sense accents ni signes, i l'apòstrof no parteix («Don't» = «Dont» = «Don_t»). */
+    function paraulesDe(s) {
+        const pla = plega(String(s || '').replace(APOSTROFS, '')).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+        return pla ? uneixContraccions(pla).split(/\s+/).filter(Boolean) : [];
+    }
+
+    /** Totes les formes en què es pot haver escrit un títol o arxiu (amb apòstrof, sense, separat per espai/guió, «&» = «and», «AC/DC» = «acdc»). */
+    function paraulesAmpliades(raw) {
+        const s = String(raw || '');
+        const out = new Set(paraulesDe(s));
+        if (/[&+]/.test(s)) out.add('and');
+        for (const m of s.matchAll(/\b(\p{L}{1,3})\/(\p{L}{1,3})\b/gu)) {
+            for (const w of paraulesDe(m[1] + m[2])) out.add(w);
+        }
+        for (const m of s.matchAll(/(?:^|[^\p{L}\p{N}])(?:[ldcjnsmt]|qu)['’‘`´ʼ‛′＇](\p{L}{2,})/giu)) {
+            for (const w of paraulesDe(m[1])) out.add(w);
+        }
+        const partit = plega(s.replace(APOSTROFS, ' ')).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+        for (const m of partit.matchAll(/\b([ldcjnsmt]|qu)\s+(\p{L}{2,})\b/gu)) {
+            out.add(m[1] + m[2]);
+        }
+        return [...out];
+    }
+
+    function textPerCerca(raw) {
+        const s = String(raw || '');
+        const unit = paraulesDe(s).join(' ');
+        const partit = plega(s.replace(APOSTROFS, ' ')).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+        const elisions = partit.replace(/\b([ldcjnsmt]|qu)\s+(\p{L}{2,})\b/gu, '$1$2');
+        const extra = [...paraulesAmpliades(s)].join(' ');
+        return [unit, partit, elisions, extra].filter(Boolean).join(' ');
+    }
+
+    /**
+     * El títol sense els afegits que no canvien la cançó: «- Remastered 2011»,
+     * «(2009 - Remaster)», «(Remasterizado)», «(feat. Algú)», «- Original Mix»,
+     * «- Radio Edit», «- From "..."». Un remix o un directe sí que són una altra
+     * cosa, i es queden.
+     */
+    const FEAT_PAREN_RE = /[([]\s*(?:(?:feat|ft|featuring|prod\.?(?:\s+by)?)\b\.?[^)\]]*|with\s+(?!(?:you|me|him|her|us|them|it|my|your|our|love|a\s|the\s)\b)[^)\]]+)[)\]]/gi;
+    const FEAT_TAIL_RE = /(?:\s+[-–—/]\s+|\s+)(?:feat|ft|featuring|prod\.?\s+by)\b\.?\s+.*$/i;
+    const REMASTER_PAREN_RE = /[([]\s*(?:(?:\d{4}|\d{1,3}(?:st|nd|rd|th)\s+anniversary)\s*[-–—/]?\s*)?(?:newly\s+|digital(?:ly)?\s+)?(?:remaster(?:ed|izado|izada|itzat|itzada|isation|ization)?|versio[n]?\s+remasterizada)(?:\s+(?:version|edition|\d{4}))?\s*(?:[-–—/]\s*(?:\d{4}|audio)\s*)?[)\]]/gi;
+    const REMASTER_TAIL_RE = /\s+[-–—/]\s+(?:(?:\d{4}|\d{1,3}(?:st|nd|rd|th)\s+anniversary)\s*[-–—/]?\s*)?(?:newly\s+|digital(?:ly)?\s+)?(?:remaster(?:ed|izado|izada|itzat|itzada|isation|ization)?|versio[n]?\s+remasterizada)(?:\s+(?:version|edition|\d{4}))?(?:\s*[-–—/]\s*\d{4})?\s*$/i;
+    const EDITION_PAREN_RE = /[([]\s*(?:(?:\d{4}|\d{1,3}(?:st|nd|rd|th)\s+anniversary)\s+)?(?:deluxe|expanded|special|collector'?s|anniversary|super\s+deluxe|limited|bonus\s+track|explicit|clean|official\s+(?:audio|video|music\s+video)|hd|hq|flac|mp3|320(?:\s*kbps)?|v0|web|cd)(?:\s+(?:edition|version|release|issue|track))?\s*[)\]]/gi;
+    const VERSION_PAREN_RE = /[([]\s*(?:original\s+(?:mix|version|edit|radio\s+edit)|album\s+version|single\s+(?:version|edit)|radio\s+(?:edit|mix|version)|main\s+version)\s*[)\]]/gi;
+    const VERSION_TAIL_RE = /\s+[-–—]\s+(?:original\s+(?:mix|version|edit|radio\s+edit)|album\s+version|single\s+(?:version|edit)|radio\s+(?:edit|mix|version)|main\s+version|explicit(?:\s+version)?|clean(?:\s+version)?|bonus\s+track)\s*$/i;
+    const FROM_PAREN_RE = /[([]\s*from\s+(?:the\s+(?:motion\s+picture|original\s+soundtrack|series|film)\b[^)\]]*|["'«][^)\]]+)[)\]]/gi;
+    const FROM_TAIL_RE = /\s+[-–—]\s+from\s+(?:the\s+(?:motion\s+picture|original\s+soundtrack|series|film)\b.*|["'«].*)$/i;
+
+    function senseAfegits(s) {
+        let cur = String(s || '').trim();
+        for (let i = 0; i < 5 && cur; i++) {
+            const next = cur
+                .replace(FEAT_PAREN_RE, ' ')
+                .replace(REMASTER_PAREN_RE, ' ')
+                .replace(EDITION_PAREN_RE, ' ')
+                .replace(VERSION_PAREN_RE, ' ')
+                .replace(FROM_PAREN_RE, ' ')
+                .replace(FEAT_TAIL_RE, ' ')
+                .replace(REMASTER_TAIL_RE, ' ')
+                .replace(VERSION_TAIL_RE, ' ')
+                .replace(FROM_TAIL_RE, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+            if (next === cur) break;
+            cur = next;
+        }
+        return cur;
+    }
+
     /**
      * De tot el que torna Deezer, el que té totes les paraules; primer el que es diu igual.
      * D'un àlbum també compta l'artista. Sense repetits, senzills ni llistes gairebé buides.
      */
     function triaLlistes(data, query, album = false) {
-        const q = senzill(query), paraules = q.split(' '), vistes = new Set();
+        const q = paraulesDe(query).join(' '), paraules = paraulesDe(senseAfegits(query) || query), vistes = new Set();
         const te = (text, p) => (' ' + text + ' ').includes(' ' + p + ' ');
         const totes = (text, ps) => ps.every(p => te(text, p));
         const punts = x => (x.nom === q ? 3
-            : album && totes(q, (x.nom + ' ' + x.de).split(' ')) ? 3   // «títol artista»
+            : album && totes(q, (x.nom + ' ' + x.de).split(' ').filter(Boolean)) ? 3   // «títol artista»
             : album && x.de === q ? 3 : x.nom.startsWith(q) ? 1 : 0);   // igual que el títol: mana l'ordre de Deezer
         return (data || []).filter(Boolean).map(x => {
             const qui = String((album ? x.artist && x.artist.name : x.user && x.user.name) || ''), cover = (album ? x.cover_medium : x.picture_medium) || '';
-            return { id: Number(x.id), clau: (album ? 'a' : 'l') + Number(x.id), type: album ? 'album' : 'playlist', name: String(x.title || '').trim(), nom: senzill(x.title),
-                qui, de: senzill(qui), total: x.record_type === 'single' ? 0 : Number(x.nb_tracks) || 0, cover: /^https:/.test(cover) ? cover : '' };
+            return { id: Number(x.id), clau: (album ? 'a' : 'l') + Number(x.id), type: album ? 'album' : 'playlist', name: String(x.title || '').trim(),
+                nom: paraulesDe(x.title).join(' '), qui, de: paraulesDe(qui).join(' '),
+                cerca: paraulesAmpliades(album ? (x.title || '') + ' ' + qui : x.title).join(' '),
+                total: x.record_type === 'single' ? 0 : Number(x.nb_tracks) || 0, cover: /^https:/.test(cover) ? cover : '' };
         })
-            .filter(x => Number.isSafeInteger(x.id) && x.id > 0 && x.total > 2 && totes(album ? x.nom + ' ' + x.de : x.nom, paraules))
+            .filter(x => Number.isSafeInteger(x.id) && x.id > 0 && x.total > 2 && paraules.length > 0 && totes(x.cerca, paraules))
             // Els àlbums ja venen per importància; de llistes amb el mateix nom, la més plena
             .sort((a, b) => punts(b) - punts(a) || (album ? 0 : Math.min(b.total, 100) - Math.min(a.total, 100)))
             .filter(x => { const k = x.nom + '|' + (album ? x.de : x.total); return !vistes.has(k) && vistes.add(k); })
@@ -138,10 +237,10 @@
 
     /** La portada del primer resultat que és aquesta cançó: el títol i l'artista han de ser al text. */
     function triaPortada(data, text) {
-        const diu = ' ' + senzill(text) + ' ';
-        const hiEs = s => { const ps = senzill(s).split(' ').filter(Boolean); return ps.length > 0 && ps.every(p => diu.includes(' ' + p + ' ')); };
+        const disponibles = new Set(paraulesAmpliades(text));
+        const hiEs = s => { const ps = paraulesDe(s); return ps.length > 0 && ps.every(p => disponibles.has(p)); };
         const x = (data || []).find(y => y && y.album && /^https:/.test(y.album.cover_big || '') &&
-            hiEs(senseCua(y.title).replace(/\s+-\s.*$/, '')) && hiEs(y.artist && y.artist.name));
+            hiEs(senseCua(senseAfegits(y.title) || y.title).replace(/\s+-\s.*$/, '')) && hiEs(y.artist && y.artist.name));
         return x ? x.album.cover_big : '';
     }
 
@@ -501,59 +600,179 @@
         return null;
     }
 
-    /** El text en paraules planes: sense accents ni signes, i l'apòstrof no parteix («Don't» = «Dont»). */
-    const paraulesDe = s => senzill(String(s || '').replace(/['’‘`´]/g, '')).split(' ').filter(Boolean);
+    const MOTS_BUITS = new Set(['the', 'los', 'las', 'les', 'els', 'del', 'dels', 'des', 'and', 'und', 'con', 'amb', 'per', 'for']);
+    const ES_VERSIO_RE = /\b(remix|rmx|bootleg|mashup|rework|vip|karaoke|instrumental|acapella|a\s*cappella|tribute|cover|nightcore|sped\s*up|slowed|live|acoustic|unplugged|extended)\b/i;
+    const treuElisions = s => String(s || '').replace(/(?:^|([^\p{L}\p{N}]))(?:[ldcjnsmt]|qu)['’‘`´ʼ‛′＇](\p{L}{3,})/giu, '$1$2');
 
-    /** El que busca la Biblioteca: totes les paraules hi són, en qualsevol ordre i encara que estiguin a mitges. */
+    /** El que busca la Biblioteca: totes les paraules hi són, en qualsevol ordre, encara que estiguin a mitges o duguin «Remastered» / «feat.» / apòstrofs. */
     function teParaules(item, q) {
-        const ps = paraulesDe(q);
+        const cru = String(q || '');
+        const ps = paraulesDe(cru);
         if (!ps.length) return true;
-        const text = paraulesDe([item.title, item.album, item.filename].join(' ')).join(' ');
-        return ps.every(p => text.includes(p));
+        const text = textPerCerca([item.title, item.album, item.filename].join(' '));
+        const val = llista => llista.every(p => text.includes(p));
+        if (val(ps)) return true;
+        const senseElisio = paraulesDe(treuElisions(cru));
+        if (senseElisio.length > 0 && val(senseElisio)) return true;
+        const net = senseAfegits(treuElisions(cru));
+        const psNet = paraulesDe(net);
+        return psNet.length > 0 && psNet.length < ps.length && val(psNet);
     }
-
-    /**
-     * El títol sense els afegits que no canvien la cançó: «- Remastered 2011»,
-     * «(feat. Algú)», «- Original Mix». Un remix o una versió llarga sí que
-     * són una altra cosa, i es queden.
-     */
-    const senseAfegits = s => String(s || '')
-        .replace(/[([]\s*(?:feat|ft|featuring|with)\b[^)\]]*[)\]]/gi, ' ')
-        .replace(/\s(?:feat|ft|featuring)\b\.?\s.*$/i, ' ')
-        .replace(/(?:\s-\s|[([])\s*(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?remaster(?:ed)?(?:\s+version)?(?:\s+\d{4})?\s*(?:[)\]]|$)/gi, ' ')
-        .replace(/(?:\s-\s|[([])\s*(?:original\s+(?:mix|version)|album\s+version|single\s+version)\s*(?:[)\]]|$)/gi, ' ')
-        .trim();
 
     // Cada llista repassa tota la Biblioteca per cada cançó: les paraules de cada fitxa es fan un sol cop
     const memParaules = new WeakMap();
     function paraulesFitxa(item) {
         const text = (item.title || '') + ' ' + (item.filename || ''), ja = memParaules.get(item);
         if (ja && ja.text === text) return ja.paraules;
-        const paraules = new Set(paraulesDe(text));
+        const paraules = new Set(paraulesAmpliades(text));
         memParaules.set(item, { text, paraules });
         return paraules;
     }
 
+    function significativesArtista(art) {
+        const llargues = art.filter(w => w.length >= 3);
+        const senseBuits = llargues.filter(w => !MOTS_BUITS.has(w));
+        return senseBuits.length ? senseBuits : (llargues.length ? llargues : art);
+    }
+
+    function parteixArtistes(raw) {
+        return String(raw || '')
+            .split(/,|\s+(?:feat|ft|featuring|with|vs)\b\.?\s+/i)
+            .map(s => s.trim())
+            .filter(Boolean);
+    }
+
     function findLibraryMatch(library, trk) {
         if (!Array.isArray(library) || !trk) return null;
-        const artista = paraulesDe(String(trk.artist || '').split(',')[0]);
-        const llargues = artista.filter(w => w.length >= 3);
-        const deQui = llargues.length ? llargues : artista; // «U2» també compta
-        const fitxes = library.map(item => ({ item, paraules: paraulesFitxa(item) }));
-        // Primer el títol tal com és; si no hi és, sense els afegits
-        for (const titol of new Set([trk.title, senseAfegits(trk.title)])) {
-            const totes = paraulesDe(titol), bones = totes.filter(w => w.length >= 3);
+        const artistes = parteixArtistes(trk.artist).map(paraulesDe).filter(a => a.length > 0);
+        const primerArtista = artistes[0] || [];
+        const volVersio = ES_VERSIO_RE.test(trk.title || '');
+        const fitxes = library.map(item => {
+            const paraules = paraulesFitxa(item);
+            return { item, paraules, text: [...paraules].join(' '), esVersio: ES_VERSIO_RE.test((item.title || '') + ' ' + (item.filename || '')) };
+        });
+        // Primer el títol tal com és; si no hi és, sense els afegits (i amb arrel sense elisió si cal)
+        const baseNet = senseAfegits(trk.title);
+        const candidatsTitol = [...new Set([trk.title, baseNet, treuElisions(baseNet || trk.title)].filter(Boolean))];
+        for (const titol of candidatsTitol) {
+            const totes = paraulesDe(titol);
+            const llargues = totes.filter(w => w.length >= 3);
+            const senseAnd = llargues.filter(w => w !== 'and');
+            const bones = senseAnd.length ? senseAnd : llargues;
             // Un títol curt («Go») demana l'artista sencer: hi ha massa cançons que hi caurien
             const curt = !bones.length, demana = curt ? totes : bones;
-            if (!demana.length || (curt && !artista.length)) continue;
-            for (const { item, paraules } of fitxes) {
+            if (!demana.length || (curt && !primerArtista.length)) continue;
+            let reserva = null;
+            for (const { item, paraules, text, esVersio } of fitxes) {
                 // Paraules senceres: «One» no és «Everyone», i la Biblioteca esborra segons això
                 if (!demana.every(w => paraules.has(w))) continue;
-                const text = [...paraules].join(' ');
-                if (curt ? artista.every(w => paraules.has(w)) : !deQui.length || deQui.some(a => text.includes(a))) return item;
+                const artOk = curt
+                    ? artistes.some(a => a.every(w => paraules.has(w)))
+                    : !artistes.length || artistes.some(a => significativesArtista(a).some(w => text.includes(w)));
+                if (!artOk) continue;
+                if (volVersio || !esVersio) return item;
+                if (!reserva) reserva = item;
             }
+            if (reserva) return reserva;
         }
         return null;
+    }
+
+    /**
+     * Prepara una cadena per enviar-la a Soulseek (S_FILE_SEARCH): sense «-paraula»
+     * (que Soulseek interpreta com a exclusió!), sense símbols que trenquin els tokens,
+     * amb apòstrofs rectes només dins de paraula, i amb accents llatins plegats a ASCII
+     * sense tocar altres alfabets (com el ciríl·lic «й»).
+     */
+    function netejaSoulseek(raw, { ascii = true, senseApostrof = false } = {}) {
+        let s = String(raw || '')
+            .replace(/\u00a0/g, ' ')
+            .replace(/(l)[·•∙⋅](l)/gi, '$1$2')
+            .replace(/[ŀĿ]/g, 'l')
+            .replace(/\b(?:(\p{L})\.){2,}(\p{L})?(?=$|[^\p{L}])/gu, m => m.replace(/\./g, ''))
+            .replace(APOSTROFS, "'");
+        if (ascii) {
+            s = s.normalize('NFD')
+                .replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, '$1')
+                .normalize('NFC')
+                .replace(/ß/g, 'ss').replace(/ẞ/g, 'SS')
+                .replace(/æ/g, 'ae').replace(/Æ/g, 'AE')
+                .replace(/œ/g, 'oe').replace(/Œ/g, 'OE')
+                .replace(/ø/g, 'o').replace(/Ø/g, 'O')
+                .replace(/ł/g, 'l').replace(/Ł/g, 'L')
+                .replace(/[đð]/g, 'd').replace(/[ĐÐ]/g, 'D')
+                .replace(/þ/g, 'th').replace(/Þ/g, 'TH');
+        }
+        if (senseApostrof) {
+            s = s.replace(/'/g, '');
+        } else {
+            // Només l'apòstrof entre dues lletres («Don't», «L'Amour»); cometes externes com «'Heroes'» o «Believin'», fora
+            s = s.replace(/(^|[^\p{L}])'+|'+([^\p{L}]|$)/gu, '$1 $2');
+        }
+        const net = s.replace(senseApostrof ? /[^\p{L}\p{N}]+/gu : /[^\p{L}\p{N}']+/gu, ' ').replace(/\s+/g, ' ').trim();
+        const toks = net.split(' ').filter(Boolean);
+        const senseAnd = toks.filter(w => w.toLowerCase() !== 'and');
+        return (senseAnd.length >= 2 ? senseAnd : toks).join(' ');
+    }
+
+    /**
+     * Les consultes (d'1 a 3, de més precisa a més oberta) que es proven a Soulseek per a una
+     * cançó d'una llista: primer neta d'afegits («Remastered», «feat.», «Radio Edit», «From "..."»),
+     * i si no surt res, variants sense apòstrof/elisió, amb el títol base o amb l'accent original.
+     */
+    function consultesSoulseek(trk) {
+        if (!trk) return [];
+        const rawTitle = String(trk.title || '').trim();
+        const rawArtist = String(trk.artist || '').trim();
+        const rawQuery = String(trk.query || '').trim();
+        const artistes = parteixArtistes(rawArtist);
+        const art1 = artistes[0] || '';
+        const art1Curt = art1.split(/\s+(?:&|and|x|\+)\s+/i)[0].trim();
+        const titolNet = senseAfegits(rawTitle) || rawTitle;
+        const titolCurt = titolNet.replace(/\s*[([][^)\]]*[)\]]/g, ' ').replace(/\s+[-–—:]\s+.*$/, '').replace(/\s+/g, ' ').trim();
+        const titolBase = paraulesDe(titolCurt).some(w => w.length >= 2) ? titolCurt : titolNet;
+
+        const out = [], vistes = new Set();
+        const posa = q => {
+            const c = String(q || '').trim();
+            if (!c) return;
+            const k = c.toLowerCase();
+            if (!vistes.has(k)) { vistes.add(k); out.push(c); }
+        };
+
+        // Si la pista duia una consulta pròpia que no comença per l'artista, es respecta (netejada) al davant
+        const teConsultaPropia = Boolean(rawQuery && (!art1 || !plega(rawQuery).startsWith(plega(art1))));
+        if (teConsultaPropia) {
+            posa(netejaSoulseek(senseAfegits(rawQuery) || rawQuery, { ascii: true }));
+        }
+
+        const cap = art1 ? art1 + ' ' : '';
+        // 1. Consulta neta principal (sense «Remastered»/«feat.», apòstrof ASCII recte, accents llatins plegats)
+        posa(netejaSoulseek(cap + (titolNet || rawQuery), { ascii: true, senseApostrof: false }));
+
+        // 2. Variants habituals als arxius de Soulseek: sense apòstrof/elisió, «AC/DC» -> «ACDC», «Pt.» -> «Part», col·laboradors
+        const combinat = cap + (titolNet || rawQuery);
+        if (APOSTROFS.test(rawTitle + ' ' + rawArtist + ' ' + rawQuery) || combinat.includes("'")) {
+            const senseElisio = treuElisions(combinat);
+            posa(netejaSoulseek(senseElisio, { ascii: true, senseApostrof: true }));
+            posa(netejaSoulseek(combinat, { ascii: true, senseApostrof: true }));
+        }
+        if (/\b\p{L}{1,3}\/\p{L}{1,3}\b/u.test(art1)) {
+            posa(netejaSoulseek(art1.replace(/\//g, '') + ' ' + (titolBase || rawQuery), { ascii: true, senseApostrof: true }));
+        }
+        if (/\bpt\.?\s*(?:\d+|[ivx]+)\b/i.test(titolNet)) {
+            posa(netejaSoulseek(cap + titolNet.replace(/\bpt\.?\s*(\d+|[ivx]+)\b/gi, 'Part $1'), { ascii: true, senseApostrof: true }));
+        }
+        if (titolBase !== titolNet || (art1Curt && art1Curt !== art1)) {
+            posa(netejaSoulseek((art1Curt ? art1Curt + ' ' : '') + titolBase, { ascii: true, senseApostrof: true }));
+        }
+        if (artistes[1] && titolBase) {
+            posa(netejaSoulseek(artistes[1] + ' ' + titolBase, { ascii: true, senseApostrof: true }));
+        }
+        // 3. Variant amb accents originals per a clients antics que no pleguen UTF-8
+        posa(netejaSoulseek(cap + (titolNet || rawQuery), { ascii: false, senseApostrof: false }));
+
+        return out.slice(0, 3);
     }
 
     /**
@@ -577,26 +796,93 @@
 
     /**
      * Picks the best untried peer from search result groups, skipping users that
-     * already failed or stopped sharing this track.
+     * already failed or stopped sharing this track. When `trk` is provided, verifies
+     * that the file itself matches the requested track (avoiding wrong tracks from a
+     * same-named album folder, karaoke/nightcore covers, or unrequested remixes).
      */
-    function pickFreshCandidate(groups, excludedUsers = new Set()) {
+    function pickFreshCandidate(groups, excludedUsers = new Set(), trk = null) {
         if (!Array.isArray(groups)) return null;
+        const volCanco = Boolean(trk && (trk.title || trk.query));
+        let clausTitol = [], totesTitol = [], exactesTitol = [], artistes = [];
+        let volEscombraria = false, volRemix = false, volInstrumental = false, volDirecte = false;
+        let durada = 0;
+
+        if (volCanco) {
+            const titolNet = senseAfegits(trk.title) || String(trk.title || trk.query || '');
+            totesTitol = paraulesDe(treuElisions(titolNet));
+            exactesTitol = paraulesDe(trk.title || '');
+            const importants = totesTitol.filter(w => w.length >= 3 && !MOTS_BUITS.has(w));
+            const mitjanes = totesTitol.filter(w => w.length >= 2);
+            clausTitol = importants.length ? importants : (mitjanes.length ? mitjanes : totesTitol);
+            artistes = parteixArtistes(trk.artist).map(paraulesDe).filter(a => a.length > 0);
+            const demanat = String(trk.title || '') + ' ' + String(trk.query || '');
+            volEscombraria = /\b(karaoke|tribute|8d|nightcore|sped\s*up|slowed|acapella|a\s*cappella)\b/i.test(demanat);
+            volRemix = /\b(remix|rmx|bootleg|mashup|rework|vip)\b/i.test(demanat);
+            volInstrumental = /\b(instrumental)\b/i.test(demanat);
+            volDirecte = /\b(live|acoustic|unplugged)\b/i.test(demanat);
+            durada = Number(trk.duration) || 0;
+        }
+
         const pool = [];
         for (const g of groups) {
             const peers = Array.isArray(g.peers) && g.peers.length > 0 ? g.peers : (g.best ? [g.best] : []);
             for (const p of peers) {
                 if (!p || !p.username || excludedUsers.has(p.username)) continue;
                 if (p.playable === false) continue;
-                pool.push(p);
+                if (!volCanco) {
+                    pool.push({ p, rel: 0 });
+                    continue;
+                }
+                const nomArxiu = p.title || String(p.filename || '').split(/[\\/]/).pop().replace(/\.[a-z0-9]{2,5}$/i, '');
+                const camiComplet = [nomArxiu, p.album || g.album, p.filename].filter(Boolean).join(' ');
+                if (!volEscombraria && /\b(karaoke|tribute(?:\s+to)?|8d\s+audio|nightcore|sped\s*up|slowed(?:\s*[+&]\s*reverb)?|acapella|a\s*cappella)\b/i.test(camiComplet)) {
+                    continue;
+                }
+                const setArxiu = new Set(paraulesAmpliades(nomArxiu));
+                if (clausTitol.length > 0) {
+                    const curt = clausTitol.length === 1 && clausTitol[0].length <= 3;
+                    let encerts = 0;
+                    for (const w of clausTitol) {
+                        if (setArxiu.has(w) || (!curt && w.length >= 5 && [...setArxiu].some(x => x.length >= 5 && (x.startsWith(w) || w.startsWith(x))))) {
+                            encerts++;
+                        }
+                    }
+                    const minim = clausTitol.length <= 2 ? clausTitol.length : Math.ceil(clausTitol.length * 0.6);
+                    if (encerts < minim) continue;
+                }
+                let rel = 0;
+                if (artistes.length > 0) {
+                    const setCami = new Set(paraulesAmpliades(camiComplet));
+                    const textCami = [...setCami].join(' ');
+                    const curtTitol = totesTitol.length <= 1;
+                    const artOk = curtTitol
+                        ? artistes.some(a => a.every(w => setCami.has(w)))
+                        : artistes.some(a => significativesArtista(a).some(w => textCami.includes(w)));
+                    if (!artOk && curtTitol) continue;
+                    rel += artOk ? 250 : -300;
+                }
+                if (!volRemix && /\b(remix|rmx|bootleg|mashup|rework|vip)\b/i.test(nomArxiu)) rel -= 1300;
+                if (!volInstrumental && /\b(instrumental)\b/i.test(nomArxiu)) rel -= 1300;
+                if (!volDirecte && /\b(live|acoustic|unplugged)\b/i.test(nomArxiu)) rel -= 900;
+                if (exactesTitol.length > 0 && exactesTitol.every(w => setArxiu.has(w))) rel += 40;
+                const pDur = Number(p.duration || g.duration) || 0;
+                if (durada > 0 && pDur > 0) {
+                    const diff = Math.abs(pDur - durada);
+                    if (diff <= 8) rel += 35;
+                    else if (diff <= 20) rel += 15;
+                    else if (diff > 120) rel -= 800;
+                }
+                pool.push({ p, rel });
             }
         }
         if (pool.length === 0) return null;
         pool.sort((a, b) => {
-            const sa = (a.slotFree ? 1000 : 0) + (Number(a.score) || 0);
-            const sb = (b.slotFree ? 1000 : 0) + (Number(b.score) || 0);
+            const sa = (a.p.slotFree ? 1000 : 0) + (Number(a.p.score) || 0) + a.rel;
+            const sb = (b.p.slotFree ? 1000 : 0) + (Number(b.p.score) || 0) + b.rel;
             return sb - sa;
         });
-        return { best: pool[0], peers: pool.slice(0, 15) };
+        const ordenats = pool.map(x => x.p);
+        return { best: ordenats[0], peers: ordenats.slice(0, 15) };
     }
 
     function tr(lang) {
@@ -671,7 +957,7 @@
 
     // ---------- Browser UI Controller ----------
 
-    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, onPreferides = () => {}, onPortada = () => {}, demanaDeezer = deezerAillat, tornaEnMs = 5000, portadesCadaMs = 400, getLang, toast }) {
+    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, onPreferides = () => {}, onPortada = () => {}, demanaDeezer = deezerAillat, tornaEnMs = 5000, portadesCadaMs = 400, cercaCadaMs = 2400, pollCercaMs = 1100, getLang, toast }) {
         const native = getNativePlugin();
         const LS_KEY = 'radioTracksConn';
         const LS_PL_KEY = 'radioTracksPlaylist';
@@ -840,7 +1126,8 @@
             let url = (trk && trk.cover) || (pl && pl.type === 'album' && pl.cover) || '';
             if (!url) {
                 const text = trk && trk.artist ? trk.artist + ' ' + trk.title : String((item && item.title) || '').replace(/^\d+[\s.-]+/, '');
-                const curt = trk && trk.artist ? trk.artist.split(',')[0] + ' ' + senseCua(trk.title) : senseCua(text);
+                const netTitol = trk ? (senseAfegits(trk.title) || trk.title) : (senseAfegits(text) || text);
+                const curt = trk && trk.artist ? trk.artist.split(',')[0] + ' ' + senseCua(netTitol) : senseCua(netTitol);
                 if (curt) url = triaPortada((await demanaDeezer('search/track?limit=10&q=' + encodeURIComponent(curt))).data, text);
             }
             if (url) onPortada(id, url);
@@ -1025,11 +1312,14 @@
             }, 90);
         }
 
-        // Spaces automated playlist/prefetch searches by 2.4s so server.slsknet.org never rate-limits or drops Track #1!
-        function pacedSearch(query) {
+        // Spaces automated playlist/prefetch searches by 2.4s AND respects Soulseek's anti-flood window (TOPALL/FINESTRA)
+        // so server.slsknet.org never silently drops queries on 30-100 track playlists!
+        function pacedSearch(query, jaCancelada = null) {
             const job = slskSearchChain.then(async () => {
-                const wait = Math.max(0, 2400 - (Date.now() - lastSlskSearchAt));
+                if (jaCancelada && jaCancelada()) return null;
+                const wait = Math.max(0, cercaCadaMs - (Date.now() - lastSlskSearchAt), quantFalta());
                 if (wait > 0) await new Promise(r => setTimeout(r, wait));
+                if (jaCancelada && jaCancelada()) return null;
                 lastSlskSearchAt = Date.now();
                 comptaCerca();
                 return api('/api/search', { method: 'POST', body: { query } });
@@ -1964,13 +2254,25 @@
             try {
                 const res = await api('/api/search', { method: 'POST', body: { query: q } });
                 if (meva !== cercaNum) return;
-                const myToken = state.searchToken = res.token;
+                let myToken = state.searchToken = res.token;
+                const alt = consultesSoulseek({ title: q })[0] || '';
+                let provadaAlt = !alt || alt.toLowerCase() === q.toLowerCase();
                 const schedule = [500, 1200, 2200, 3800, 6500];
                 schedule.forEach((ms, i) => {
                     const tm = setTimeout(async () => {
-                        if (state.searchToken !== myToken) return;
-                        if (i === schedule.length - 1) state.searching = false;
+                        if (meva !== cercaNum || state.searchToken !== myToken) return;
                         await loadSearchResults();
+                        // Si s'ha enganxat un títol amb «Remastered», «feat.» o apòstrofs corbats i Soulseek no torna res, es prova net
+                        if (!provadaAlt && i >= 1 && state.totalRaw === 0 && state.searchGroups.length === 0 && quantFalta() === 0) {
+                            provadaAlt = true;
+                            try {
+                                comptaCerca();
+                                const r2 = await api('/api/search', { method: 'POST', body: { query: alt } });
+                                if (meva !== cercaNum) return;
+                                myToken = state.searchToken = r2.token;
+                            } catch {}
+                        }
+                        if (i === schedule.length - 1) state.searching = false;
                         render();
                     }, ms);
                     searchPollTimers.push(tm);
@@ -2514,15 +2816,22 @@
                 if (trk.status !== 'playing') trk.status = 'searching';
                 scheduleRender();
                 try {
-                    const { token } = await pacedSearch(trk.query);
+                    const aturat = () => trk.status === 'cancelled' || (runId !== state.queue.runId && !(state.bulkDownloading && state.bulkPlId === pl.id));
+                    const queries = consultesSoulseek(trk);
                     let picked = null;
-                    const maxAttempts = freshSearch ? 7 : 6;
-                    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-                        await new Promise(r => setTimeout(r, 1100));
-                        if (trk.status === 'cancelled' || (runId !== state.queue.runId && !state.bulkDownloading)) return null;
-                        const res = await api('/api/search/' + token + '?limit=20');
-                        picked = pickFreshCandidate(res.groups, trk.failedUsers);
-                        if (picked && picked.best && picked.best.slotFree && attempt >= 1) break;
+                    for (let qi = 0; qi < queries.length && !picked; qi++) {
+                        if (aturat()) return null;
+                        const srch = await pacedSearch(queries[qi], aturat);
+                        if (!srch || !srch.token || aturat()) return null;
+                        const maxAttempts = qi === 0 ? (freshSearch ? 7 : 6) : 4;
+                        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+                            await new Promise(r => setTimeout(r, pollCercaMs));
+                            if (aturat()) return null;
+                            const res = await api('/api/search/' + srch.token + '?limit=80');
+                            picked = pickFreshCandidate(res.groups, trk.failedUsers, trk);
+                            if (picked && picked.best && picked.best.slotFree && attempt >= 1) break;
+                            if (qi < queries.length - 1 && attempt >= 2 && (!res.totalRaw || (!picked && attempt >= 3))) break;
+                        }
                     }
                     if (trk.status === 'cancelled') return null;
                     if (!picked || !picked.best) {
@@ -4007,6 +4316,9 @@
         findLibraryMatchForFile,
         findLibraryMatch,
         teParaules,
+        senseAfegits,
+        netejaSoulseek,
+        consultesSoulseek,
         groupLibrary,
         bridgeButtons,
         pickFreshCandidate,

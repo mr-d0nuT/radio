@@ -1,5 +1,6 @@
 package cat.mrdonut.radio;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -100,13 +101,37 @@ final class SoulseekRanking {
         return "";
     }
 
+    static String foldSearchText(String raw) {
+        if (raw == null || raw.isEmpty()) return "";
+        String s = raw.replaceAll("(?i)(l)[·•∙⋅](l)", "$1$2")
+                .replace('ŀ', 'l').replace('Ŀ', 'l');
+        s = Normalizer.normalize(s, Normalizer.Form.NFD)
+                .replaceAll("\\p{InCombiningDiacriticalMarks}+", "")
+                .toLowerCase(Locale.ROOT)
+                .replace("ß", "ss")
+                .replace("æ", "ae")
+                .replace("œ", "oe")
+                .replace("ø", "o")
+                .replace("ł", "l")
+                .replace("đ", "d").replace("ð", "d")
+                .replace("þ", "th");
+        s = s.replaceAll("['’‘`´ʼ‛′＇]", "")
+                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .trim();
+        s = s.replaceAll("\\b(don|can|won|shan|ain|isn|aren|wasn|weren|hasn|haven|hadn|doesn|didn|wouldn|couldn|shouldn)\\s+t\\b", "$1t")
+                .replaceAll("\\bi\\s+m\\b", "im")
+                .replaceAll("\\b(it|that|what|there|here|where|who|how|he|she|let)\\s+s\\b", "$1s")
+                .replaceAll("\\b(you|we|they)\\s+(re|ve|ll|d)\\b", "$1$2")
+                .replaceAll("\\bi\\s+(ve|ll|d)\\b", "i$1");
+        return s;
+    }
+
     static String normalizeTrackKey(String filename) {
         String name = SoulseekProtocol.stripExt(SoulseekProtocol.splitVirtualPath(filename)[1]);
-        String s = name.toLowerCase(Locale.US);
-        s = s.replaceFirst("^\\d{1,3}\\s*[-._)]\\s*", "");
-        s = s.replaceAll("\\[[^\\]]*\\]|\\([^)]*(?:flac|320|mp3|v0|remaster|web|cd)[^)]*\\)", " ");
-        s = s.replaceAll("[^a-z0-9]+", " ").trim();
-        return s;
+        String s = name.replaceFirst("(?i)^(?:(?:cd|disc)\\s*\\d+\\s*[-._]\\s*|\\d{1,2}\\s*-\\s*)?\\d{1,3}\\s*[-._)]\\s*", "");
+        s = s.replaceAll("(?i)\\[[^\\]]*\\]|\\([^)]*(?:flac|320|mp3|v0|remaster|original\\s+mix|album\\s+version|single\\s+version|radio\\s+edit|web|cd)[^)]*\\)", " ");
+        s = s.replaceAll("(?i)\\s+[-–—]\\s+(?:\\d{4}\\s*[-–—]?\\s*)?(?:digital(?:ly)?\\s+)?remaster(?:ed|izado|izada|itzat)?(?:\\s+\\d{4})?\\s*$", " ");
+        return foldSearchText(s);
     }
 
     static double score(Candidate c, String query) {
@@ -145,11 +170,21 @@ final class SoulseekRanking {
         if (speedKB > 0) s += Math.min(18, Math.log10(speedKB + 1) * 5);
 
         if (query != null && !query.trim().isEmpty()) {
-            String hay = (c.filename == null ? "" : c.filename).toLowerCase(Locale.US);
-            String[] terms = query.toLowerCase(Locale.US).trim().split("\\s+");
-            int hits = 0;
-            for (String t : terms) if (hay.contains(t)) hits++;
-            if (terms.length > 0) s += ((double) hits / terms.length) * 14;
+            String fullRaw = c.filename == null ? "" : c.filename;
+            String baseRaw = c.title == null ? "" : c.title;
+            String hayFull = foldSearchText(fullRaw) + " " + foldSearchText(fullRaw.replaceAll("['’‘`´ʼ‛′＇]", " "));
+            String hayBase = foldSearchText(baseRaw) + " " + foldSearchText(baseRaw.replaceAll("['’‘`´ʼ‛′＇]", " "));
+            String foldedQ = foldSearchText(query);
+            String[] terms = foldedQ.isEmpty() ? new String[0] : foldedQ.split("\\s+");
+            if (terms.length > 0) {
+                int fullHits = 0;
+                int baseHits = 0;
+                for (String t : terms) {
+                    if (hayFull.contains(t)) fullHits++;
+                    if (hayBase.contains(t)) baseHits++;
+                }
+                s += ((double) fullHits / terms.length) * 10.0 + ((double) baseHits / terms.length) * 8.0;
+            }
         }
 
         if (c.duration > 0) s += 2;

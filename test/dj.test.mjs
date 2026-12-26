@@ -27,9 +27,21 @@ test('AUTO: entre les que vindrien, passa al davant la que lliga amb el tempo qu
     assert.equal(triaSeguent(L, 'a', ['a'], new Set(['a']), 140, id => ({ b: 70 })[id]).id, 'b', '70 i 140 van junts');
 });
 
-test('la cerca no mira accents ni l\'ordre de les paraules', () => {
+test('la cerca no mira accents, apòstrofs, l\'ordre de les paraules ni afegits com «Remastered» o «feat.»', () => {
     assert.deepEqual(filtra(L, 'maquina CANCO b').map(c => c.id), ['b']);
     assert.equal(filtra(L, '  ').length, 4);
+    const extra = [
+        { id: '1', titol: "Cor del Poble - Don't Stop", sub: 'FLAC' },
+        { id: '2', titol: 'Gigi D Agostino - L Amour Toujours', sub: '320k' },
+        { id: '3', titol: 'Banda Blava - Il·lusió', sub: 'Disc' },
+        { id: '4', titol: 'AC/DC - T.N.T.', sub: 'Rock' },
+    ];
+    assert.deepEqual(filtra(extra, 'stop dont poble').map(c => c.id), ['1']);
+    assert.deepEqual(filtra(extra, 'don’t stop - remastered 2011').map(c => c.id), ['1']);
+    assert.deepEqual(filtra(extra, "toujours l'amour (feat. algú)").map(c => c.id), ['2']);
+    assert.deepEqual(filtra(extra, 'illusio blava').map(c => c.id), ['3']);
+    assert.deepEqual(filtra(extra, 'tnt acdc').map(c => c.id), ['4']);
+    assert.deepEqual(filtra(extra, 'Remastered 2011').map(c => c.id), []);
 });
 
 test('de cada cançó recorda CUE i punts, i no creix sense fi', () => {

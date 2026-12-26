@@ -81,6 +81,19 @@ public class SoulseekEngineTest {
         SoulseekRanking.Candidate fb = SoulseekRanking.nextFallback(groups.get(0).peers, tried);
         assertNotNull(fb);
         assertEquals("slow", fb.username);
+
+        assertEquals(
+                SoulseekRanking.normalizeTrackKey("Music\\Beyoncé\\01 - Don't Stop Déjà Vu - Remastered 2011.flac"),
+                SoulseekRanking.normalizeTrackKey("Shared\\Beyonce\\2-01 - Dont_Stop Deja Vu (Original Mix).mp3")
+        );
+        assertEquals("группа крови", SoulseekRanking.normalizeTrackKey("Music\\Кино\\01 - Группа крови.flac"));
+
+        SoulseekRanking.Candidate albumIntro = new SoulseekRanking.Candidate(
+                "u1", "Music\\Banda Blava\\Mar Endins\\01 - Intro.flac", 20_000_000, 950, 60, false, 16, true, 500_000, 0);
+        SoulseekRanking.Candidate titleTrack = new SoulseekRanking.Candidate(
+                "u2", "Music\\Banda Blava\\Mar Endins\\03 - Mar Endins.flac", 25_000_000, 950, 210, false, 16, true, 500_000, 0);
+        assertTrue(SoulseekRanking.score(titleTrack, "banda blava mar endins")
+                > SoulseekRanking.score(albumIntro, "banda blava mar endins"));
     }
 
     @Test

@@ -5,7 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { AUDIO_EXTS } from './ranking.mjs';
+import { AUDIO_EXTS, foldSearchText } from './ranking.mjs';
 import { fileExt } from './protocol.mjs';
 
 export class ShareIndex {
@@ -89,22 +89,27 @@ export class ShareIndex {
         return { folders: this.totalFolders, files: this.totalFiles };
     }
 
-    /** Matches a Soulseek query against indexed virtual paths. */
+    /** Matches a Soulseek query against indexed virtual paths (accent- & apostrophe-insensitive). */
     search(query, maxResults = 50) {
-        const raw = String(query || '').trim().toLowerCase();
+        const raw = String(query || '').trim();
         if (!raw) return [];
         const tokens = raw.split(/\s+/).filter(Boolean);
         const include = [];
         const exclude = [];
         for (const t of tokens) {
-            if (t.startsWith('-') && t.length > 1) exclude.push(t.slice(1));
-            else include.push(t);
+            if (t.startsWith('-') && t.length > 1) {
+                const ex = foldSearchText(t.slice(1));
+                if (ex) exclude.push(...ex.split(/\s+/).filter(Boolean));
+            } else {
+                const inc = foldSearchText(t);
+                if (inc) include.push(...inc.split(/\s+/).filter(Boolean));
+            }
         }
         if (include.length === 0) return [];
 
         const matches = [];
         for (const f of this.filesByVirtual.values()) {
-            const hay = f.virtualPath.toLowerCase();
+            const hay = `${foldSearchText(f.virtualPath)} ${f.virtualPath.toLowerCase()}`;
             if (include.every(tok => hay.includes(tok)) && exclude.every(tok => !hay.includes(tok))) {
                 matches.push({
                     code: 1,
