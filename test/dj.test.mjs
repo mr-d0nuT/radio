@@ -19,6 +19,14 @@ test('la següent és la que ve a la llista, sense repetir ni posar la que ja so
     assert.equal(triaSeguent([], '', [], new Set()), null);
 });
 
+test('AUTO: entre les que vindrien, passa al davant la que lliga amb el tempo que sona', () => {
+    const vist = { b: 90, c: 139, d: 140 }, bpmDe = id => vist[id];
+    assert.equal(triaSeguent(L, 'a', ['a'], new Set(['a']), 140, bpmDe).id, 'c', 'la de 90 espera; entre 139 i 140, mana la llista');
+    assert.equal(triaSeguent(L, 'a', ['a'], new Set(['a', 'c', 'd']), 140, bpmDe).id, 'b', 'si només queda ella, li toca');
+    assert.equal(triaSeguent(L, 'a', ['a'], new Set(['a']), 140, () => 0).id, 'b', 'si no se\'n sap el tempo, l\'ordre de la llista');
+    assert.equal(triaSeguent(L, 'a', ['a'], new Set(['a']), 140, id => ({ b: 70 })[id]).id, 'b', '70 i 140 van junts');
+});
+
 test('la cerca no mira accents ni l\'ordre de les paraules', () => {
     assert.deepEqual(filtra(L, 'maquina CANCO b').map(c => c.id), ['b']);
     assert.equal(filtra(L, '  ').length, 4);
@@ -42,9 +50,10 @@ test('tots els idiomes diuen el mateix', () => {
 test('es carrega abans que Spotyseek, i també sense connexió', () => {
     const lloc = f => html.indexOf(`<script src="${f}"></script>`);
     assert.ok(lloc('botons.js') < lloc('dj-motor.js') && lloc('dj-motor.js') < lloc('dj.js') && lloc('dj.js') < lloc('tracks.js') && lloc('dj-motor.js') > 0);
+    assert.ok(lloc('dj-ritme.js') > 0 && lloc('dj-ritme.js') < lloc('dj-motor.js'));
     assert.ok(lloc('mesa.js') > 0 && lloc('mesa.js') < lloc('dj.js'));
     for (const f of ['dj-skins.js', 'dj-aspecte.js']) assert.ok(lloc(f) > 0 && lloc(f) < lloc('dj.js'), f);
-    for (const f of ['./dj-motor.js', './dj-skins.js', './dj-aspecte.js', './mesa.js', './dj.js']) assert.ok(llegeix('sw.js').includes(`'${f}'`), f);
+    for (const f of ['./dj-ritme.js', './dj-motor.js', './dj-skins.js', './dj-aspecte.js', './mesa.js', './dj.js']) assert.ok(llegeix('sw.js').includes(`'${f}'`), f);
 });
 
 test('la ràdio i els plats no sonen mai alhora', () => {

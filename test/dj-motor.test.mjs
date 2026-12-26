@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
-const { nucliPlats, analitza, creaMotor, guanyCreuat, eqDb, filtreDe, faMostra, MOSTRES } = createRequire(import.meta.url)('../dj-motor.js');
+const { nucliPlats, analitza, planifica, creaMotor, guanyCreuat, eqDb, filtreDe, faMostra, MOSTRES } = createRequire(import.meta.url)('../dj-motor.js');
 const Plats = nucliPlats();
 const SR = 22050;
 
@@ -146,7 +146,7 @@ test('crossfader, equalitzador i filtre', () => {
 // ---------- La taula, amb un àudio de mentida ----------
 const param = () => ({ value: 0, setTargetAtTime(v) { this.value = v; } });
 const peca = () => new Proxy({ gain: param(), frequency: param(), Q: param(), delayTime: param(), port: {}, threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect: x => x, disconnect() {}, start() {} }, {});
-async function taula({ bpms = { x: 120, y: 125, z: 124 }, seguents = [], durada = 60 } = {}) {
+async function taula({ bpms = { x: 120, y: 125, z: 124 }, seguents = [], durada = 60, analisi = () => ({}) } = {}) {
     const ctx = {
         currentTime: 0, sampleRate: 48000, state: 'running', resume: async () => {}, destination: {},
         audioWorklet: { addModule: async () => {} }, createGain: peca, createBiquadFilter: peca, createAnalyser: peca, createDelay: peca, createDynamicsCompressor: peca, createChannelMerger: peca, createChannelSplitter: peca, createConvolver: peca, createOscillator: peca, createBufferSource: peca,
@@ -160,7 +160,7 @@ async function taula({ bpms = { x: 120, y: 125, z: 124 }, seguents = [], durada 
     const dj = creaMotor({
         ctx, seguent: () => seguents.shift() || null, memoria: { llegeix: k => mem.get(k), desa: (k, v) => mem.set(k, { ...mem.get(k), ...v }) },
         llegeix: async c => { cal = c.id; if (c.id === 'trencada') throw new Error('no'); return new ArrayBuffer(8); },
-        analitzaCanco: async () => ({ bpm: bpms[cal], primer: .5, confianca: 1, guany: 1, ondes: new Uint8Array(3) }),
+        analitzaCanco: async () => ({ bpm: bpms[cal], primer: .5, confianca: 1, guany: 1, ondes: new Uint8Array(3), ...analisi(cal) }),
     });
     /** Fa passar el temps: el nucli toca i el rellotge de la taula batega. */
     const passa = async s => {
@@ -225,7 +225,7 @@ test('AUTOMIX NOW: quadra, creua, canvia els baixos, atura l\'antiga i torna al 
     assert.equal(dj.plats[1].canco.id, 'y', 'la carrega sola');
     assert.ok(dj.estat(1).toca && Math.abs(dj.estat(1).vel - .96) < 1e-6);
     assert.ok(dj.plats[1].baix < .05 && dj.plats[0].baix > .45);
-    await passa(8);
+    await passa(10);                                       // al compàs que ve, i setze cops
     assert.deepEqual([dj.taula.creuat, dj.estat(0).toca, dj.estat(1).toca, dj.plats[0].baix, dj.plats[1].baix], [1, false, true, .5, .5]);
     await passa(13);
     assert.ok(Math.abs(dj.estat(1).vel - 1) < .001);
@@ -405,4 +405,168 @@ test('els sons del sampler són curts, s\'hi senten i no petaran', () => {
         assert.ok(x.length < SR * 2.1 && max > .2 && max <= 1, `${nom} ${max}`);
         assert.ok(Math.abs(x[x.length - 1]) < .05, nom);
     });
+});
+
+// ---------- L'oïda: cançons que no van com un rellotge ----------
+const { copDe, segonsDe, posicio, copsEntre } = createRequire(import.meta.url)('../dj-ritme.js');
+
+/**
+ * Un tema de ball com els de debò. `lloc(k)`: segons on cau el cop k. `bombo(k)`: hi és? `extra`: el que
+ * sona a partir d'un cop. El baix, a contratemps, amb més clic que el bombo.
+ */
+function tema({ cops, lloc, bombo = () => true, baix = () => true, extra = () => 0, sr = SR }) {
+    const x = new Float32Array(Math.floor((lloc(cops) + 1) * sr));
+    let llavor = 11;
+    const soroll = () => { llavor = (llavor * 16807) % 2147483647; return llavor / 1073741823 - 1; };
+    const posa = (t, dur, f) => { const i0 = Math.round(t * sr); for (let i = 0; i < dur * sr && i0 + i < x.length; i++) if (i0 + i >= 0) x[i0 + i] += f(i / sr); };
+    for (let k = 0; k < cops; k++) {
+        const t = lloc(k), mig = (lloc(k) + lloc(k + 1)) / 2;
+        if (bombo(k)) posa(t, .2, s => .8 * Math.sin(2 * Math.PI * (48 * s + 3.2 * (1 - Math.exp(-s * 28)))) * Math.exp(-s * 13) + (s < .004 ? .2 * soroll() : 0));
+        if (baix(k)) posa(mig, .15, s => .25 * Math.sin(2 * Math.PI * 62 * s) * Math.exp(-s * 6) + (s < .006 ? .3 * soroll() : 0));
+        posa(mig, .05, s => .12 * soroll() * Math.exp(-s * 70));
+        const e = extra(k);
+        if (e) posa(t, mig * 2 - t * 2, s => e * (Math.sin(2 * Math.PI * 440 * s) + Math.sin(2 * Math.PI * 1320 * s) + .5 * soroll()));
+    }
+    return x;
+}
+/** El pitjor error de la graella contra on cau cada cop, en mil·lisegons, i si l'encerta de número. */
+const pitjor = (r, lloc, cops, des = 8) => { let m = 0; for (let k = des; k < cops - 8; k++) { const c = copDe(r.mapa, lloc(k)); m = Math.max(m, Math.abs(segonsDe(r.mapa, Math.round(c)) - lloc(k)) * 1000); } return m; };
+
+test('un vinil que balla: la graella el segueix cop a cop de cap a cap', () => {
+    // 138 BPM amb un vaivé d'un 0,4 %, com un plat de debò
+    const per = 60 / 138, lloc = k => .3 + k * per + .06 * Math.sin(k / 40);
+    const r = analitza(tema({ cops: 400, lloc }), SR);
+    assert.ok(Math.abs(r.bpm - 138) < .6, `${r.bpm}`);
+    assert.ok(pitjor(r, lloc, 400) < 12, `${pitjor(r, lloc, 400)} ms`);
+    // Amb un tempo sol, la mateixa cançó se n'aniria
+    assert.ok(r.mapa.length > 4);
+});
+
+test('una cançó de màquina té un sol tram i ni un mil·lisegon de deriva', () => {
+    const lloc = k => .2 + k * 60 / 141.3, r = analitza(tema({ cops: 420, lloc }), SR);
+    assert.equal(r.mapa.length, 1);
+    const desvia = k => segonsDe(r.mapa, Math.round(copDe(r.mapa, lloc(k)))) - lloc(k);
+    assert.ok(Math.abs(desvia(400) - desvia(10)) < .002, `${desvia(400) - desvia(10)}`);
+    assert.ok(r.confianca > .8);
+});
+
+test('el baix a contratemps, encara que ataqui més fort, no es pren pel bombo', () => {
+    const lloc = k => .25 + k * 60 / 136, r = analitza(tema({ cops: 300, lloc }), SR);
+    assert.ok(pitjor(r, lloc, 300) < 12, `${pitjor(r, lloc, 300)} ms`);
+});
+
+test('sap on comencen els compassos i les frases', () => {
+    // Trencament del 128 al 192, i melodia a partir del 64: tot de 32 en 32, començant al cop 4
+    const des = 4, k0 = k => k - des, lloc = k => .3 + k * 60 / 140;
+    const x = tema({ cops: 324, lloc, bombo: k => !(k0(k) >= 128 && k0(k) < 192), baix: k => k0(k) >= 32 && !(k0(k) >= 128 && k0(k) < 192), extra: k => (k0(k) >= 64 && k0(k) < 256 ? .06 : 0) });
+    const r = analitza(x, SR), c = Math.round(copDe(r.mapa, lloc(des + 192)));
+    assert.equal(posicio(r.frase, c), 0, 'el bombo torna al començament d\'una frase');
+    assert.equal(posicio(r.frase, c - 64), 0);
+    assert.deepEqual([c - 32, c + 8].map(k => r.forca[k - r.inici] >> 7), [0, 1], 'i on hi ha bombo');
+    const linies = copsEntre(r, lloc(des + 190), lloc(des + 193) + .01);
+    assert.deepEqual(linies.map(l => l[1]), [0, 0, 2, 0]);
+});
+
+test('MAGIC amb un vinil que balla: enganxats cop a cop, i la mà el deixa anar', () => {
+    const x = new Plats(48000), so = () => [new Float32Array(48000 * 200)];
+    const mapa = Array.from({ length: 50 }, (_, i) => [i * 8 * 24000 * 1, i * 8, 24000]).map(([t, i], k, v) => [t + 900 * Math.sin(k), i, 24000]);
+    for (let k = 0; k < mapa.length - 1; k++) mapa[k][2] = (mapa[k + 1][0] - mapa[k][0]) / 8;
+    x.ordre({ k: 'carrega', d: 0, canals: so(), bpm: 120, mapa });
+    x.ordre({ k: 'carrega', d: 1, canals: so(), bpm: 124, primer: 5000 });
+    x.ordre({ k: 'toca', d: 0, on: true });
+    corre(x, 48000 * 3.1);
+    x.ordre({ k: 'quadra', d: 1 });
+    const cop0 = () => { let t = mapa[0]; for (const m of mapa) if (m[0] <= x.p[0].pos) t = m; return t[1] + (x.p[0].pos - t[0]) / t[2]; }, cop1 = () => (x.p[1].pos - 5000) / (48000 * 60 / 124);
+    let m = 0;
+    for (let i = 0; i < 300; i++) { corre(x, 48000 * .2); if (i > 5) m = Math.max(m, lluny(cop0(), cop1()) * 500); }
+    assert.ok(m < 4, `${m} ms`);
+    assert.equal(+x.p[1].vel.toFixed(6), +(120 / 124).toFixed(6), 'la velocitat que es veu no tremola');
+    x.ordre({ k: 'vel', d: 0, v: 1.03 });                    // si l'altra es mou, la segueix
+    corre(x, 48000 * 4);
+    assert.ok(lluny(cop0(), cop1()) < .01 && Math.abs(x.p[1].vel - 1.03 * 120 / 124) < 1e-6);
+    x.ordre({ k: 'empeny', d: 1, mostres: 4800 });
+    corre(x, 48000 * 2);
+    assert.ok(lluny(cop0(), cop1()) > .1, 'un copet amb la mà mana més');
+});
+
+test('es pot dir a quin cop entra abans d\'hora: silenci fins llavors, i cau exacte', () => {
+    const x = plats([140, 135]);
+    x.ordre({ k: 'toca', d: 0, on: true });
+    corre(x, 48000 * 2);
+    x.ordre({ k: 'quadra', d: 1, meu: 0, seu: 16 });
+    assert.ok(x.p[1].pos < 0);
+    corre(x, 48000 * 8);
+    const cops = [0, 1].map(d => (x.p[d].pos - x.p[d].primer) / x.per(d));
+    assert.ok(Math.abs(cops[0] - 16 - cops[1]) < .005, `${cops}`);
+});
+
+// ---------- El pla: on es troben dues cançons ----------
+/** Una cançó feta de trams [cops, bombo, força]. */
+const peca2 = (trams, bpm = 140) => { const forca = trams.flatMap(([n, b, e]) => Array(n).fill((b ? 128 : 0) + Math.round(e * 100))), per = 60 / bpm; return { bpm, confianca: 1, mapa: [[0, 0, per]], frase: [[0, 0]], inici: 0, forca, escala: 1, durada: forca.length * per }; };
+const TEMA = [[32, 1, .5], [32, 1, .7], [128, 1, 1], [64, 0, .4], [128, 1, 1], [64, 1, .5]];
+
+test('el pla: frase amb frase, la sortida d\'una amb l\'entrada de l\'altra', () => {
+    const p = planifica(peca2(TEMA), peca2(TEMA, 138), { des: 100 });
+    assert.equal(p.seu, 384, 'on comença el final');
+    assert.deepEqual([p.meu % 32, p.baix % 16], [0, 0]);
+    assert.ok(p.llarg >= 48 && p.seu + p.llarg <= 448);
+    // Una introducció llarga sense bombo no deixa la pista buida: hi entra quan n'hi ha
+    const q = planifica(peca2(TEMA), peca2([[96, 0, .2], ...TEMA], 138), { des: 100 });
+    assert.ok(q.meu + q.baix >= 96, `${q.meu} ${q.baix}`);
+});
+
+test('el pla: si queda poc, el que hi càpiga; ara, al compàs que ve; amb CUE, per on s\'ha dit', () => {
+    const t = peca2(TEMA), tard = planifica(t, t, { des: 435 });
+    assert.ok(tard.seu >= 435 && tard.seu + tard.llarg <= 448 && tard.seu % 4 === 0, JSON.stringify(tard));
+    const ara = planifica(t, t, { des: 101.3, ara: true });
+    assert.deepEqual([ara.seu, ara.llarg, ara.baix], [104, 16, 8]);
+    assert.equal(planifica(t, t, { des: 101.3, ara: true, fix: 77 }).meu, 77);
+});
+
+test('AUTO de cap a cap: entra sola a la frase, els greus canvien allà mateix i no es perd ni un cop', async () => {
+    const T = { x: peca2(TEMA, 140), y: peca2(TEMA, 136) };
+    const { dj, passa, nucli } = await taula({ bpms: { x: 140, y: 136 }, seguents: [{ id: 'y' }], durada: 448 * 60 / 140, analisi: id => T[id] });
+    await dj.carrega(0, { id: 'x' });
+    dj.fes('creuat', 0); dj.fes('auto', true);
+    await passa(1);
+    dj.fes('a.play'); if (!dj.estat(0).toca) dj.fes('a.play');
+    dj.fes('a.ves', 370 * 60 / 140);
+    await passa(2);
+    assert.equal(dj.plats[1].canco.id, 'y');
+    const cop = d => nucli.p[d].pos / nucli.per(d), greus = [];
+    let m = 0, n = 0;
+    while (dj.cop(0) < 380 || dj.mesclant()) {
+        await passa(.2);
+        if (dj.mesclant() && nucli.p[1].pos > 0) { m = Math.max(m, lluny(cop(0), cop(1)) * 430); n++; greus.push([dj.cop(0), dj.plats[0].baix, dj.plats[1].baix]); }
+        if (greus.length > 400) break;
+    }
+    assert.ok(n > 60 && m < 3, `${n} mirades, ${m} ms`);
+    const canvi = greus.find(g => g[2] > .4)[0];
+    assert.ok(Math.abs(canvi % 16) < 1.2 || canvi % 16 > 15, `els greus canvien al cop ${canvi}`);
+    assert.ok(greus.every(g => g[1] + g[2] < .56), 'mai dos baixos alhora');
+    assert.deepEqual([dj.estat(0).toca, dj.estat(1).toca, dj.taula.creuat, dj.plats[1].baix, dj.plats[1].mig], [false, true, 1, .5, .5]);
+});
+
+test('AUTO amb tempos que no lliguen: canvi net amb eco, i cadascuna al seu tempo', async () => {
+    const T = { x: peca2(TEMA, 140), y: peca2(TEMA, 112) };
+    const { dj, passa } = await taula({ bpms: { x: 140, y: 112 }, seguents: [{ id: 'y' }], durada: 448 * 60 / 140, analisi: id => T[id] });
+    await dj.carrega(0, { id: 'x' });
+    dj.fes('creuat', 0); dj.fes('a.play');
+    await passa(4);
+    dj.fes('automix');
+    let eco = 0;
+    for (let i = 0; i < 40; i++) { await passa(.2); eco = Math.max(eco, dj.plats[0].eco); }
+    assert.ok(eco > .5, `${eco}`);
+    assert.deepEqual([dj.estat(0).toca, dj.estat(1).toca, dj.estat(1).vel, dj.plats[0].eco, dj.plats[0].vol, dj.taula.creuat], [false, true, 1, 0, 1, 1]);
+});
+
+test('×2 i ÷2 compten diferent sobre la mateixa graella, i es recorda', async () => {
+    const mapa = [[.5, 0, .5], [8.5, 16, .502]];
+    const { dj, mem } = await taula({ analisi: () => ({ mapa, frase: [[0, 0]], inici: 0, forca: new Uint8Array(100).fill(200) }) });
+    await dj.carrega(0, { id: 'x' });
+    dj.fes('a.meitat');
+    assert.deepEqual([dj.plats[0].bpm, dj.plats[0].mapa], [60, [[.5, 0, 1], [8.5, 8, 1.004]]]);
+    assert.equal(mem.get('x').bpm, undefined, 'la graella fina no es perd');
+    await dj.carrega(1, { id: 'x' });
+    assert.deepEqual([dj.plats[1].bpm, dj.plats[1].mapa.length], [60, 2]);
 });

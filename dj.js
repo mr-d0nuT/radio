@@ -11,6 +11,7 @@
     const Mesa = root.Mesa || (typeof require !== 'undefined' ? require('./mesa.js') : null);
     const Skins = root.DJSkins || (typeof require !== 'undefined' ? require('./dj-skins.js') : null);
     const Aspecte = root.DJAspecte || (typeof require !== 'undefined' ? require('./dj-aspecte.js') : null);
+    const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
     const Motor = root.DJMotor || (typeof require !== 'undefined' ? require('./dj-motor.js') : null);
 
     const TEXTOS = {
@@ -39,17 +40,21 @@
     /**
      * La cançó que ve: la següent de la llista on som, saltant les que ja han sonat i
      * les que hi ha als plats. Quan han sonat totes, torna a començar.
+     * Amb `bpm` (el que sona) i `bpmDe` (id → tempo, si ja s'ha vist), entre les sis que vindrien
+     * passa al davant la que hi lliga: la que caldria estirar massa espera el seu torn.
      */
-    function triaSeguent(llista, darrera, alsPlats, posades) {
+    function triaSeguent(llista, darrera, alsPlats, posades, bpm = 0, bpmDe = () => 0) {
         const lliures = llista.filter(c => !alsPlats.includes(c.id));
         if (!lliures.length) return null;
         if (lliures.every(c => posades.has(c.id))) posades.clear();
-        const des = llista.findIndex(c => c.id === darrera) + 1;
-        for (let i = 0; i < llista.length; i++) {
+        const des = llista.findIndex(c => c.id === darrera) + 1, sis = [];
+        for (let i = 0; i < llista.length && sis.length < (bpm ? 6 : 1); i++) {
             const c = llista[(des + i) % llista.length];
-            if (!alsPlats.includes(c.id) && !posades.has(c.id)) return c;
+            if (!alsPlats.includes(c.id) && !posades.has(c.id)) sis.push(c);
         }
-        return null;
+        // Fins a un 4 % no es nota; més enllà, cada 1 % pesa com un lloc i mig a la llista
+        const nota = (c, i) => { const b = bpmDe(c.id); return i + (b ? Math.max(0, Math.min(...[1, 2, .5].map(k => Math.abs(b * k / bpm - 1))) * 100 - 4) * 1.5 : 0); };
+        return sis.map((c, i) => ({ c, n: bpm ? nota(c, i) : i })).sort((x, y) => x.n - y.n)[0]?.c || null;
     }
 
     const net = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -349,10 +354,11 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             motor = Motor.creaMotor({
                 ctx: ctx(), memoria: mem,
                 llegeix: c => carpeta && carpeta.te(c.id) ? carpeta.llegeix(c.id) : llegeixCanco(() => fetch(url(c.id)), desperta && (() => { toast(t().djMotor, 6000); return desperta(); })),
-                seguent: () => {
+                seguent: bpm => {
                     const alsPlats = motor.plats.map(p => p.canco && p.canco.id).filter(Boolean);
-                    const c = triaSeguent(llistaGrup(), darrera, alsPlats, posades);
-                    if (c) { darrera = c.id; posades.add(c.id); }
+                    const llista = llistaGrup(), primera = triaSeguent(llista, darrera, alsPlats, posades), c = triaSeguent(llista, darrera, alsPlats, posades, bpm, id => (mem.llegeix(id) || {}).vist);
+                    // Si n'ha passat una al davant, la que li tocava segueix sent la propera
+                    if (c) { if (c === primera) darrera = c.id; posades.add(c.id); }
                     return c;
                 },
                 onCanvi: () => { brut = true; sona(); },
@@ -622,7 +628,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             if (hw()) {
                 pintaOnesHW(g, w, h, dpr, [0, 1].map(d => {
                     const p = motor.plats[d], e = motor.estat(d);
-                    return p.ondes && { ondes: p.ondes, ara: motor.pos(d), vel: e.vel || 1, bpm: p.bpm, primer: p.primer, cue: p.cue, punts: p.punts, bucle: e.bucle && { a: e.bucle.a / p.sr, b: e.bucle.b / p.sr } };
+                    return p.ondes && { ondes: p.ondes, ara: motor.pos(d), vel: e.vel || 1, bpm: p.bpm, mapa: p.mapa, frase: p.frase, cue: p.cue, punts: p.punts, bucle: e.bucle && { a: e.bucle.a / p.sr, b: e.bucle.b / p.sr } };
                 }), SEGONS, PUNTS);
                 return;
             }
@@ -635,15 +641,9 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                     const sr = p.sr, a = x0 + e.bucle.a / sr * pps, z = x0 + e.bucle.b / sr * pps;
                     g.fillStyle = `rgba(${r},${v},${b},.22)`; g.fillRect(a, dalt ? 0 : mig, z - a, mig);
                 }
-                if (p.bpm) {
-                    const per = 60 / p.bpm;
-                    for (let k = Math.ceil((-x0 / pps - p.primer) / per); ; k++) {
-                        const x = x0 + (p.primer + k * per) * pps;
-                        if (x > w) break;
-                        const u = ((k % 4) + 4) % 4 === 0;
-                        g.fillStyle = u ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.22)';
-                        g.fillRect(x, dalt ? 0 : mig, dpr, mig);
-                    }
+                for (const [s, q] of Ritme.copsEntre(p, -x0 / pps, (w - x0) / pps)) {
+                    g.fillStyle = q ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.22)';
+                    g.fillRect(x0 + s * pps, dalt ? 0 : mig, dpr, mig);
                 }
                 // Enganxades a la cançó, no a la pantalla: si no, les barres tremolen
                 const cols = Math.max(1, Math.round(pas / pps * 100)), ample = cols / 100 * pps;

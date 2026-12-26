@@ -6,6 +6,7 @@
  */
 (function (root) {
     'use strict';
+    const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
 
     // --------------------------------------------------------------- textures
     const fetes = {};
@@ -120,7 +121,7 @@
             return c;
         }
 
-        /** `plats`: [{ ondes, ara, vel, bpm, primer, cue, punts, bucle: { a, b } en segons }], o null si és buit. */
+        /** `plats`: [{ ondes, ara, vel, bpm, mapa, frase, cue, punts, bucle: { a, b } en segons }], o null si és buit. */
         return function pinta(g, w, h, dpr, plats, segons, colors) {
             const mig = Math.round(h / 2), fons = g.createLinearGradient(0, 0, 0, h);
             fons.addColorStop(0, '#04060d'); fons.addColorStop(.5, '#0b1020'); fons.addColorStop(1, '#0a0406');
@@ -133,14 +134,10 @@
                     g.fillStyle = `rgba(${C},.28)`; g.fillRect(a, y0, b - a, H);
                     g.fillStyle = '#fff'; g.fillRect(a, y0, 1.5 * dpr, H); g.fillRect(b - 1.5 * dpr, y0, 1.5 * dpr, H);
                 }
-                if (p.bpm) {
-                    const per = 60 / p.bpm;
-                    for (let k = Math.ceil((-x0 / pps - p.primer) / per); ; k++) {
-                        const x = x0 + (p.primer + k * per) * pps, u = ((k % 4) + 4) % 4 === 0, frase = ((k % 16) + 16) % 16 === 0;
-                        if (x > w) break;
-                        g.fillStyle = frase ? 'rgba(255,214,0,.6)' : u ? 'rgba(255,255,255,.34)' : 'rgba(255,255,255,.12)';
-                        g.fillRect(x, y0, dpr, H);
-                    }
+                const cops = Ritme.copsEntre(p, -x0 / pps, (w - x0) / pps);
+                for (const [s, q] of cops) {
+                    g.fillStyle = ['rgba(255,255,255,.12)', 'rgba(255,255,255,.34)', 'rgba(255,214,0,.6)'][q];
+                    g.fillRect(x0 + s * pps, y0, dpr, H);
                 }
                 g.save();
                 if (d) { g.translate(0, h); g.scale(1, -1); }
@@ -152,14 +149,9 @@
                 }
                 g.restore();
                 // El cop, marcat allà on les dues ones es toquen
-                if (p.bpm) {
-                    const per = 60 / p.bpm;
-                    for (let k = Math.ceil((-x0 / pps - p.primer) / per); ; k++) {
-                        const x = x0 + (p.primer + k * per) * pps, u = ((k % 4) + 4) % 4 === 0;
-                        if (x > w) break;
-                        g.fillStyle = u ? '#fff' : `rgba(${C},1)`;
-                        g.fillRect(x - (u ? dpr : 0), d ? mig : mig - (u ? 6 : 4) * dpr, (u ? 3 : 1.5) * dpr, (u ? 6 : 4) * dpr);
-                    }
+                for (const [s, u] of cops) {
+                    g.fillStyle = u ? '#fff' : `rgba(${C},1)`;
+                    g.fillRect(x0 + s * pps - (u ? dpr : 0), d ? mig : mig - (u ? 6 : 4) * dpr, (u ? 3 : 1.5) * dpr, (u ? 6 : 4) * dpr);
                 }
                 const bandera = (s, color, t) => {
                     if (s === null) return;

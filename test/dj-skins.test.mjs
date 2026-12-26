@@ -10,7 +10,7 @@ const dada = (tros, nom) => (new RegExp(`data-${nom}="([^"]*)"`).exec(tros) || [
 /** Un motor de mentida: ho apunta tot i respon com si hi hagués cançó. */
 function motorFals() {
     const plat = () => ({ ondes: [1], bpm: 120, primer: 0, cue: 0, punts: Array(8).fill(null), mates: [false, false, false], fxPosats: [], fxTria: 0, fxTemps: .5, filtre: .5, entrada: null });
-    return { plats: [plat(), plat()], taula: { fx: 0, volum: 1, cascosMescla: 0, quantitza: true }, estat: () => ({ toca: true, bucle: null }), pos: () => 1, bpmAra: () => 120, quadrat: () => true };
+    return { plats: [plat(), plat()], taula: { fx: 0, volum: 1, cascosMescla: 0, quantitza: true }, estat: () => ({ toca: true, bucle: null }), pos: () => 1, cop: () => 2, bpmAra: () => 120, quadrat: () => true };
 }
 function banc() {
     const fets = [], motor = motorFals();

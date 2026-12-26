@@ -430,7 +430,7 @@
             else fes(L(d) + '.' + que, passos);
         }
 
-        const fase = d => { const x = motor(), y = x.plats[d]; return ((x.pos(d) - y.primer) * y.bpm / 60 % 1 + 1) % 1; };
+        const fase = d => (motor().cop(d) % 1 + 1) % 1;
 
         /**
          * Com ha d'estar un llum: 0 apagat, 1 encès, 2 fent pampallugues, 3 a mitja llum.
@@ -475,7 +475,7 @@
             case 'carrega': return y && y.carregant ? 2 : 0;
             case 'pad': return llumPad(d, Number(i), x, y, e, ple);
             }
-            if (/^cop\d$/.test(que)) return ple && y.bpm && e.toca && Math.floor((((x.pos(d) - y.primer) * y.bpm / 60) % 4 + 4) % 4) === Number(que[3]) ? 1 : 0;
+            if (/^cop\d$/.test(que)) return ple && y.bpm && e.toca && Math.floor((x.cop(d) % 4 + 4) % 4) === Number(que[3]) ? 1 : 0;
             // La guia: què falta perquè els dos plats vagin junts
             if (!m.guia || !x || !ple || !x.plats[1 - d].bpm || !y.bpm || !x.estat(1 - d).toca) return 0;
             const dif = x.bpmAra(d) - x.bpmAra(1 - d);
