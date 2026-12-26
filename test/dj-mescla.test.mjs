@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 
 const req = createRequire(import.meta.url);
 const { nucliPlats, nucliSostre } = req('../dj-motor.js');
-const { prepara, talla } = req('../dj-rutines.js');
+const { prepara, talla, mena } = req('../dj-rutines.js');
 const { trossos, repetible, mira } = req('../dj-estructura.js');
 const Plats = nucliPlats(), Sostre = nucliSostre(), SR = 48000;
 
@@ -68,7 +68,7 @@ test('la línia mou els mandos a la mostra, i no fa cap clic', () => {
     const x = taula([[sinus(110, 40, .3), 120], [sinus(110, 40, .3), 120]]);
     engega(x);
     toca(x, 1);
-    const p = prepara(plat(TEMA, 120), plat(TEMA, 120), { des: 2, ara: true, repos: { A: REPOS, B: REPOS } });
+    const p = prepara(plat(TEMA, 120), plat(TEMA, 120), { des: 2, ara: true, nomes: 'blend', repos: { A: REPOS, B: REPOS } });
     x.ordre(linia(p, { seu: 4 }));
     const { sala } = toca(x, 12);
     assert.equal(x.fet, 1);
@@ -119,7 +119,7 @@ test('l\'eco va a temps i s\'acaba', () => {
 });
 
 // ---------- Trossos i rutines ----------
-const REPOS = { baix: .5, mig: .5, alt: .5, vol: 1, eco: 0, hp: 0, lp: 0, filtre: .5 };
+const REPOS = { baix: .5, mig: .5, alt: .5, vol: 1, eco: 0, hp: 0, lp: 0, filtre: .5, pong: 0, ecoT: 0, rev: 0, aire: 0 };
 function plat(trams, bpm = 140) { const forca = trams.flatMap(([n, b, e]) => Array(n).fill((b ? 128 : 0) + Math.round(e * 100))), per = 60 / bpm; return { bpm, primer: 0, confianca: 1, mapa: [[0, 0, per]], frase: [[0, 0]], inici: 0, forca, escala: 1, durada: forca.length * per }; }
 const linia = (p, mes = {}) => ({ k: 'linia', id: 1, ref: 0, seu: p.seu, fi: p.fi, linia: p.linia.map(e => ({ ...e, d: e.fes === 'creuat' ? -1 : 'AB'.indexOf(e.plat) })), ...mes });
 const TEMA = [[32, 1, .5], [32, 1, .7], [128, 1, 1], [64, 0, .4], [128, 1, 1], [64, 1, .5]];
@@ -134,34 +134,153 @@ test('els trossos: entrada, pista, respir, la que cau, i final', () => {
 });
 
 test('si la que surt no té final, se\'n repeteix un tros mentre entra l\'altra', () => {
-    const p = prepara(plat(DE_COP), plat(TEMA, 138), { des: 200, repos: { A: REPOS, B: REPOS } });
+    const p = prepara(plat(DE_COP), plat(TEMA, 138), { des: 200, nomes: 'blend', repos: { A: REPOS, B: REPOS } });
     assert.deepEqual([p.rutina, p.bucle, p.seu % 16], ['blend', 16, 0], JSON.stringify({ ...p, linia: 0 }));
     assert.ok(p.llarg >= 32 && p.seu === 224, 'més llarg que el tros que quedava');
-    assert.equal(prepara(plat(TEMA), plat(TEMA, 138), { des: 200, repos: { A: REPOS, B: REPOS } }).bucle, 0, 'amb un bon final no cal');
+    assert.equal(prepara(plat(TEMA), plat(TEMA, 138), { des: 200, nomes: 'blend', repos: { A: REPOS, B: REPOS } }).bucle, 0, 'amb un bon final no cal');
 });
 
 const GREU = sinus(50, 200, .3);
-test('tota mescla deixa els mandos on eren i mai no té dos greus oberts', () => {
-    const casos = { blend: 138, eco: 100, filtre: 100, fons: 100 };
-    for (const [quina, bpm] of Object.entries(casos)) for (const xoc of [0, 1]) {
-        const de = quina === 'fons' ? plat([[128, 1, 1], [128, 0, .5]]) : plat(TEMA), ultima = quina === 'eco' ? 'filtre' : '';
-        const p = prepara(de, plat(TEMA, bpm), { des: 100, xoc, ultima, repos: { A: REPOS, B: REPOS } });
+/** Una veu i una melodia inventades: [[cop, llarg, veu, mel]]. */
+const canta = (x, trams, per = 60 / x.bpm) => { const pas = .1, n = Math.ceil(x.durada / pas), v = { pas, veu: new Uint8Array(n), mel: new Uint8Array(n) }; for (const [c, l, a, b] of trams) for (let i = Math.round(c * per / pas); i < (c + l) * per / pas && i < n; i++) { v.veu[i] = a; v.mel[i] = b; } return { ...x, veu: v }; };
+/** B: melodia a sobre de la gota, i una frase cantada sola al respir (cop 224). */
+const nova = (bpm, genere = 'trance') => ({ ...canta(plat(TEMA, bpm), [[16, 112, 0, 80], [228, 8, 95, 10]]), genere });
+const vella = (genere = 'trance', forma = TEMA) => ({ ...canta(plat(forma), []), genere });
+
+test('cada rutina: els mandos on eren, mai dos greus oberts, i tot a temps', () => {
+    const casos = { blend: 138, doble: 138, tasta: 138, veu: 138, redoble: 138, talls: 138, eco: 100, filtre: 100, fons: 100, sala: 100, enrere: 100, frena: 100 };
+    for (const [quina, bpm] of Object.entries(casos)) for (const xoc of [0, .3, 1]) {
+        if (xoc === 1 && (quina === 'tasta' || quina === 'veu')) continue;       // amb els tons que xoquen, aquestes no es fan
+        const p = prepara(vella(), nova(bpm), { des: 100, xoc, nomes: quina, repos: { A: REPOS, B: REPOS } });
         assert.equal(p.rutina, quina);
+        assert.ok(p.linia.every(e => e.dura === undefined || e.dura > 0) && p.inici >= -17, `${quina} ${p.inici}`);
         const x = taula([[GREU, 140], [GREU, bpm]]);
-        x.ordre({ k: 'ves', d: 0, pos: (p.seu - 12) * 60 / 140 * SR });
+        x.ordre({ k: 'ves', d: 0, pos: (p.seu - 24) * 60 / 140 * SR });
         engega(x); x.ordre(linia(p));
-        let dos = 0;
-        toca(x, (p.fi + 14) * 60 / 140, () => { const g = [x.c[0].m, x.c[1].m].map((m, d) => m.vol ** 2 * (m.baix > .3) * (m.hp < .3) * [Math.min(1, 2 - 2 * x.creuat), Math.min(1, 2 * x.creuat)][d]); if (x.p[0].toca && x.p[1].toca && x.p[1].pos > 0) dos = Math.max(dos, Math.min(...g)); });
+        let dos = 0, fora = 0, t = 0, a = 0;
+        toca(x, (p.fi + 26) * 60 / 140, () => {
+            const g = [x.c[0].m, x.c[1].m].map((m, d) => m.vol ** 2 * (m.baix > .3) * (m.hp < .3) * [Math.min(1, 2 - 2 * x.creuat), Math.min(1, 2 * x.creuat)][d]);
+            if (x.p[0].toca && x.p[1].toca && x.p[1].pos > 0) dos = Math.max(dos, Math.min(...g));
+            if (x.linia) { t = x.linia.t; if (p.junts && x.p[0].toca && x.p[1].toca && t > p.inici + 1) { const c = x.compte(x.p[0]) - x.compte(x.p[1]); fora = Math.max(fora, Math.abs(c - Math.round(c)) * 430); } }
+            if (x.p[1].toca && !a && t >= .5) a = x.p[1].pos / (60 / bpm * SR) - (t - x.linia.off * 0) * (p.junts ? 1 : bpm / 140);
+        });
         assert.ok(dos < .05, `${quina}: ${dos}`);
-        assert.deepEqual([x.fet, x.p[0].toca, x.p[1].toca, x.creuat], [1, false, true, 1], quina);
+        assert.ok(fora < 2, `${quina}: ${fora} ms`);
+        assert.ok(p.rutina === 'doble' || p.rutina === 'blend' || Math.abs(a - p.meu) < .02, `${quina}: B cau al cop ${a}, i no al ${p.meu}`);
+        assert.deepEqual([x.fet, x.p[0].toca, x.p[1].toca, x.creuat, x.p[1].bucle], [1, false, true, 1, null], quina);
         const B = x.c[1].m;
-        assert.deepEqual([B.baix, B.mig, B.alt, B.hp, B.lp, B.eco].map(v => +v.toFixed(6)), [.5, .5, .5, 0, 0, 0], quina);
-        assert.ok(p.linia.every(e => e.dura === undefined || e.dura > 0) && p.linia.every(e => e.t >= -10));
+        assert.deepEqual(['baix', 'mig', 'alt', 'vol', 'hp', 'lp', 'eco', 'rev', 'aire'].map(k => +B[k].toFixed(6)), [.5, .5, .5, 1, 0, 0, 0, 0, 0], quina);
     }
+});
+
+test('talls de fader: mai no sonen totes dues alhora', () => {
+    const p = prepara(vella(), nova(138), { des: 100, nomes: 'talls', repos: { A: REPOS, B: REPOS } }), x = taula([[GREU, 140], [GREU, 138]]);
+    x.ordre({ k: 'ves', d: 0, pos: (p.seu - 12) * 60 / 140 * SR }); engega(x); x.ordre(linia(p));
+    let cap = 0, totes = 0;
+    toca(x, 12, () => { if (!x.linia || x.linia.t < -7.9 || x.linia.t > -.001) return; const [a, b] = x.c.map(c => c.m.vol); totes = Math.max(totes, a * b); cap = Math.max(cap, 1 - a - b); });
+    assert.ok(totes === 0 && cap < 1e-9, `${totes} ${cap}`);
+});
+
+test('la veu mana: no es barregen dues persones cantant, ni es talla una paraula', () => {
+    const B = nova(138), callada = vella(), xerra = { ...canta(vella(), [[0, 500, 95, 40]]), genere: 'trance' }, op = { des: 100, repos: { A: REPOS, B: REPOS } };
+    const nota = (de, a, r) => (prepara(de, a, { ...op, atzar: () => 0 }).candidats.find(c => c.rutina === r) || { punts: 0 }).punts;
+    const cantaB = canta(plat(TEMA, 138), [[0, 500, 95, 40]]);
+    assert.ok(nota(xerra, { ...cantaB, genere: 'trance' }, 'blend') < .5 * nota(callada, { ...cantaB, genere: 'trance' }, 'blend'));
+    assert.equal(nota(xerra, B, 'veu'), 0, 'a sobre d\'algú que canta no s\'hi posa cap altra frase');
+    assert.ok(nota(callada, B, 'veu') > 0);
+});
+
+test('es tria pel gènere, no es repeteix, i entre dos mons hi ha un pont', () => {
+    const op = { des: 100, repos: { A: REPOS, B: REPOS } }, compta = (g, h, bpm = 138) => { const n = {}; for (let i = 0; i < 60; i++) { const p = prepara(vella(g), nova(bpm, h), { ...op, atzar: () => (i + .5) / 60 }), k = mena(p.rutina); n[k] = (n[k] || 0) + 1; } return n; };
+    const house = compta('house', 'house'), rock = compta('rock', 'rock'), makina = compta('makina', 'makina');
+    assert.ok(house.blend + house.doble > 45, JSON.stringify(house));
+    assert.ok(rock.rescat > 40, JSON.stringify(rock));
+    assert.ok(makina.redoble > (makina.blend || 0), JSON.stringify(makina));
+    const pont = compta('house', 'pop');
+    assert.ok(!pont.doble && prepara(vella('house'), nova(138, 'pop'), op).pont);
+    // Una nit sencera: mai dos cops seguits la mateixa
+    let passat = [], q = 7;
+    for (let i = 0; i < 80; i++) { q = (q * 7919 + 13) % 1009; const p = prepara(vella(), nova(i % 9 ? 138 : 100), { ...op, passat, atzar: () => q / 1009 }); assert.notEqual(p.rutina, passat[0], `${i}`); passat = [p.rutina, ...passat]; }
+    assert.ok(new Set(passat.map(mena)).size >= 5, [...new Set(passat)].join());
+});
+
+test('una gravació que ensopega no s\'hi va gaire estona junts', () => {
+    const op = { des: 100, atzar: () => 0, repos: { A: REPOS, B: REPOS } }, nota = b => prepara(vella(), b, op).candidats.find(c => c.rutina === 'blend').punts;
+    const B = nova(138), per = 60 / 138, tall = salt => ({ ...B, mapa: [0, 24, 48, 72, 96, 120].map((c, i) => [c * per + i * salt, c, per]) });
+    assert.ok(nota(tall(0)) === nota(B) && nota(tall(.05)) < nota(B) * .5);
+});
+
+test('una mica lluny de tempo: A s\'hi acosta abans, i B s\'estira menys', () => {
+    const p = prepara(vella('house'), nova(128, 'house'), { des: 100, nomes: 'blend', repos: { A: REPOS, B: REPOS } }), r = p.linia.find(e => e.fes === 'rampa');
+    assert.ok(r && r.v < 1 && Math.abs(140 * r.v / 128 - 1.06) < 1e-9, JSON.stringify(r));
+    assert.ok(r.t + r.dura <= -4 && p.inici === r.t);
+    assert.ok(!prepara(vella('house'), nova(134, 'house'), { des: 100, nomes: 'blend', repos: { A: REPOS, B: REPOS } }).linia.some(e => e.fes === 'rampa'));
+    assert.equal(prepara(vella('rock'), nova(128, 'rock'), { des: 100, repos: { A: REPOS, B: REPOS } }).junts, false, 'el rock no s\'estira tant');
 });
 
 test('un canvi net: al final d\'una frase, i la nova ja amb bombo', () => {
     const p = talla(plat(TEMA), plat([[64, 0, .2], ...TEMA], 100), { des: 100 });
     assert.deepEqual([p.seu % 32, p.meu], [0, 64], JSON.stringify(p));
     assert.ok(p.seu >= 384);
+});
+
+// ---- Els efectes
+const uns = (x, d, v) => x.ordre({ k: 'mandos', d, v, creuat: x.creuat, fix: {} });
+const rms = (x, a, b) => { let s = 0; a = Math.round(a); b = Math.round(b); for (let i = a; i < b; i++) s += x[i] ** 2; return Math.sqrt(s / (b - a)); };
+
+test('l\'eco va d\'un costat a l\'altre, cada mig cop', () => {
+    const so = new Float32Array(SR * 6); for (let i = 0; i < 400; i++) so[SR + i] = .5 * Math.sin(i / 400 * Math.PI) * Math.sin(i * .3);
+    const x = taula([[so, 120]]), o = Array.from({ length: 5 }, () => [new Float32Array(128), new Float32Array(128)]), E = [], D = [];
+    uns(x, 0, { eco: .8, pong: 1, ecoT: .5 });
+    engega(x);
+    for (let i = 0; i < SR * 3 / 128; i++) { x.omple(o, 128); E.push(...o[4][0]); D.push(...o[4][1]); }
+    const a = k => { const i = SR + Math.round(k * SR / 4); return [rms(E, i, i + 500), rms(D, i, i + 500)]; };      // mig cop a 120 = un quart de segon
+    const [e1, d1] = a(1), [e2, d2] = a(2);
+    assert.ok(e1 > .02 && d1 < e1 / 20, `primer, a l'esquerra: ${e1} ${d1}`);
+    assert.ok(d2 > .01 && e2 < d2 / 20, `segon, a la dreta: ${e2} ${d2}`);
+});
+
+test('la sala: la cançó es talla i en queda la cua, que s\'apaga sola i no porta greus', () => {
+    const cua = hz => {
+        const x = taula([[sinus(hz, 12), 120]]);
+        uns(x, 0, { rev: .9 }); engega(x); toca(x, 2);
+        uns(x, 0, { rev: 0, vol: 0 }); toca(x, .1);
+        const { sala } = toca(x, 5);
+        return [rms(sala, 0, SR * .3), rms(sala, SR * 2, SR * 2.3), rms(sala, SR * 4.6, SR * 4.9)];
+    };
+    const [a, b, c] = cua(700), [greu] = cua(50);
+    assert.ok(a > .02 && b < a / 4 && c < a / 60, `${a} ${b} ${c}`);
+    assert.ok(greu < a / 5, `${greu}`);
+});
+
+test('el vent puja i no fa res quan és a zero', () => {
+    const x = taula([[new Float32Array(SR * 20), 120]]);
+    engega(x); assert.equal(pic(toca(x, 1).sala), 0);
+    const n = [.3, .6, 1].map(v => { uns(x, 0, { aire: v }); toca(x, .3); return rms(toca(x, .5).sala, 0, SR * .4); });
+    assert.ok(n[0] > 0 && n[1] > 2 * n[0] && n[2] > 2 * n[1] && n[2] < .2, n.join(' '));
+    uns(x, 0, { aire: 0 }); toca(x, .5);
+    assert.equal(pic(toca(x, .5).sala), 0);
+});
+
+test('el disc enrere: fa marxa enrere, s\'atura, i l\'altra ni se n\'adona', () => {
+    const x = taula([[clics(120, 60), 120], [clics(126, 60), 126]]);
+    engega(x, .5); toca(x, 4);
+    x.ordre({ k: 'linia', id: 3, ref: 0, seu: 16, fi: 12, linia: [{ t: -4, d: 1, fes: 'entra', cop: 0, junts: true }, { t: 0, d: 0, fes: 'enrere', dura: 1.5 }] });
+    let min = 0, abans = null, fora = 0;
+    toca(x, 11, () => { min = Math.min(min, x.p[0].v); if (x.linia && x.linia.t > .1) { const c = x.compte(x.p[1]) - x.linia.t; if (abans !== null) fora = Math.max(fora, Math.abs(c - abans)); abans = c; } });
+    assert.ok(min < -3, `${min}`);
+    assert.ok(!x.p[0].toca && x.p[1].toca && x.fet === 3);
+    assert.ok(fora < .002, `el pols segueix amb B: ${fora} cops`);
+});
+
+test('una rampa de tempo: arriba on ha d\'arribar, no canvia de to i B hi va enganxada', () => {
+    const x = taula([[sinus(440, 60), 120], [clics(128, 60), 128]]);
+    engega(x, 0); toca(x, 1);
+    x.ordre({ k: 'linia', id: 4, ref: 0, seu: 40, fi: 8, linia: [{ t: -32, d: 0, fes: 'rampa', v: 1.04, dura: 24 }, { t: -4, d: 1, fes: 'entra', cop: 0, junts: true, clau: true }] });
+    const { A } = toca(x, 16);
+    assert.ok(Math.abs(x.p[0].vel - 1.04) < 1e-6);
+    assert.ok(Math.abs(nota(A.subarray(SR * 13, SR * 15)) - 440) < 1.5, `${nota(A.subarray(SR * 13, SR * 15))}`);
+    toca(x, 5);
+    const c = x.compte(x.p[0]) - x.compte(x.p[1]);
+    assert.ok(Math.abs(c - Math.round(c)) < .003, `${c}`);
 });

@@ -159,7 +159,7 @@ async function taula({ bpms = { x: 120, y: 125, z: 124 }, seguents = [], durada 
     const mem = new Map();
     let cal = '';
     const dj = creaMotor({
-        ...mes, ctx, seguent: (...a) => { if (mes.escolta) mes.escolta(...a); return seguents.shift() || null; }, memoria: { llegeix: k => mem.get(k), desa: (k, v) => mem.set(k, { ...mem.get(k), ...v }) },
+        mana: { nomes: 'blend' }, ...mes, ctx, seguent: (...a) => { if (mes.escolta) mes.escolta(...a); return seguents.shift() || null; }, memoria: { llegeix: k => mem.get(k), desa: (k, v) => mem.set(k, { ...mem.get(k), ...v }) },
         llegeix: async c => { cal = c.id; if (c.id === 'trencada') throw new Error('no'); return new ArrayBuffer(8); },
         analitzaCanco: async () => ({ bpm: bpms[cal], primer: .5, confianca: 1, guany: 1, ondes: new Uint8Array(3), ...analisi(cal) }),
     });
@@ -671,4 +671,41 @@ test('la que entra es posa al tempo de l\'altra sense canviar de to, i després 
     assert.deepEqual([dj.estat(1).clau, Math.abs(dj.estat(1).vel - 140 / 136) < 1e-4], [true, true]);
     await passa(45);
     assert.equal(dj.estat(1).vel, 1);
+});
+
+test('deixar un redoble a mitges: cap volta curta ni cap vent no es queden enganxats', async () => {
+    const T = { x: peca2(TEMA, 140), y: peca2(TEMA, 136) };
+    const t = await taula({ bpms: { x: 140, y: 136 }, seguents: [{ id: 'y' }], durada: 448 * 60 / 140, analisi: id => T[id], mes: { mana: { nomes: 'redoble' } } });
+    await t.dj.carrega(0, { id: 'x' });
+    t.dj.fes('creuat', 0); t.dj.fes('auto', true); await t.passa(1);
+    t.dj.fes('a.ves', 372 * 60 / 140); await t.passa(1);
+    for (let i = 0; i < 600 && !(t.dj.mesclant() && t.dj.mescla().t > -3); i++) await t.passa(.1);
+    assert.ok(t.dj.mesclant() && t.dj.estat(0).bucle && t.dj.plats[0].aire > .2, 'redobla');
+    t.dj.fes('automix'); await t.passa(.3);
+    assert.deepEqual([t.dj.mesclant(), t.dj.estat(0).bucle, t.dj.plats[0].aire, t.dj.plats[0].rev, t.dj.estat(0).toca], [false, null, 0, 0, true]);
+});
+
+test('el gènere: el troba, es corregeix a mà i es recorda', async () => {
+    const T = { x: peca2(TEMA, 140), y: peca2(TEMA, 136) };
+    const t = await taula({ bpms: { x: 140, y: 136 }, durada: 448 * 60 / 140, analisi: id => T[id], mes: { onCanvi() {} } });
+    await t.dj.carrega(0, { id: 'x' });
+    assert.deepEqual([t.dj.plats[0].genere, t.dj.plats[0].quiGenere], ['trance', 'oïda']);
+    t.dj.fes('a.genere', 'house');
+    assert.deepEqual([t.dj.plats[0].genere, t.dj.plats[0].quiGenere], ['house', 'mà']);
+    await t.dj.carrega(0, { id: 'x' });
+    assert.equal(t.dj.plats[0].genere, 'house');
+    t.dj.fes('a.genere', null);
+    assert.equal(t.dj.plats[0].genere, 'trance');
+});
+
+test('AUTOMIX mentre la següent encara s\'obre: s\'espera, no se la salta', async () => {
+    let demanades = 0;
+    const { dj, passa } = await taula({ mes: { escolta: () => demanades++, mana: { nomes: 'blend' } }, seguents: [{ id: 'z' }] });
+    await dj.carrega(0, { id: 'x' }); dj.fes('creuat', 0); dj.fes('a.play'); await passa(3);
+    const y = dj.carrega(1, { id: 'y' });      // encara s'obre
+    dj.fes('automix');
+    await y; await passa(3);
+    assert.equal(dj.plats[1].canco.id, 'y');
+    assert.equal(demanades, 0, 'no n\'ha demanat cap altra');
+    assert.ok(dj.mesclant() && dj.estat(1).toca);
 });
