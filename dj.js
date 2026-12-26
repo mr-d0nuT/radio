@@ -9,18 +9,20 @@
     'use strict';
     const Botons = root.Botons || (typeof require !== 'undefined' ? require('./botons.js') : null);
     const Mesa = root.Mesa || (typeof require !== 'undefined' ? require('./mesa.js') : null);
+    const Skins = root.DJSkins || (typeof require !== 'undefined' ? require('./dj-skins.js') : null);
+    const Aspecte = root.DJAspecte || (typeof require !== 'undefined' ? require('./dj-aspecte.js') : null);
     const Motor = root.DJMotor || (typeof require !== 'undefined' ? require('./dj-motor.js') : null);
 
     const TEXTOS = {
-        ca: { posa: 'Tria una cançó', cancons: 'Cançons', cerca: 'Cerca a la Biblioteca…', totes: 'Tota la Biblioteca', preferides: 'Preferides', buida: 'Encara no hi ha cap cançó baixada. Baixa\'n a Spotyseek i les tindràs aquí.', cap: 'Cap cançó amb aquest nom.', surt: 'Surt', auto: 'Encadena les cançons sola', ara: 'Mescla ara mateix amb la següent', sona: 'Aquest plat està sonant: atura\'l abans de canviar-li la cançó.', djNoLlegeix: 'No s\'ha pogut obrir aquesta cançó.', djLlarga: 'Massa llarga per a un plat (màxim, 20 minuts).', djSenseMes: 'No queden cançons per posar.', magic: 'Quadra la velocitat i el ritme amb l\'altre plat', tap: 'Pica el ritme amb el dit per corregir el BPM', treu: 'Mantén premut per esborrar', plat: 'Al plat ', mesaOk: 'Mesa connectada', mesaPermis: 'Digues que sí al permís que demana el telèfon.', mesaError: 'La mesa hi és, però no s\'ha pogut obrir. Desendolla-la i torna-la a endollar.', cascosSi: 'Als cascos sents el plat que triïs amb el botó dels cascos.', cascosNo: 'Aquest aparell només treu el so per la sala: els cascos de la mesa no podran preescoltar.', invers: 'Velocitat al revés', copia: 'Copia el diagnòstic', copiat: 'Copiat. Enganxa\'l on vulguis.' },
-        es: { posa: 'Elige una canción', cancons: 'Canciones', cerca: 'Buscar en la Biblioteca…', totes: 'Toda la Biblioteca', preferides: 'Favoritas', buida: 'Aún no hay canciones descargadas. Descárgalas en Spotyseek y las tendrás aquí.', cap: 'Ninguna canción con ese nombre.', surt: 'Salir', auto: 'Encadena las canciones sola', ara: 'Mezcla ahora mismo con la siguiente', sona: 'Este plato está sonando: páralo antes de cambiarle la canción.', djNoLlegeix: 'No se ha podido abrir esta canción.', djLlarga: 'Demasiado larga para un plato (máximo, 20 minutos).', djSenseMes: 'No quedan canciones por poner.', magic: 'Cuadra la velocidad y el ritmo con el otro plato', tap: 'Marca el ritmo con el dedo para corregir el BPM', treu: 'Mantén pulsado para borrar', plat: 'Al plato ', mesaOk: 'Mesa conectada', mesaPermis: 'Di que sí al permiso que pide el teléfono.', mesaError: 'La mesa está, pero no se ha podido abrir. Desenchúfala y vuelve a enchufarla.', cascosSi: 'En los cascos oyes el plato que elijas con el botón de los cascos.', cascosNo: 'Este aparato solo saca el sonido por la sala: los cascos de la mesa no podrán preescuchar.', invers: 'Velocidad al revés', copia: 'Copiar el diagnóstico', copiat: 'Copiado. Pégalo donde quieras.' },
-        en: { posa: 'Pick a song', cancons: 'Songs', cerca: 'Search the Library…', totes: 'Whole Library', preferides: 'Favourites', buida: 'No downloaded songs yet. Get some in Spotyseek and they will show up here.', cap: 'No song by that name.', surt: 'Exit', auto: 'Chain songs automatically', ara: 'Mix into the next song now', sona: 'This deck is playing: stop it before changing its song.', djNoLlegeix: 'This song could not be opened.', djLlarga: 'Too long for a deck (20 minutes at most).', djSenseMes: 'No songs left to play.', magic: 'Match speed and beat with the other deck', tap: 'Tap the beat to correct the BPM', treu: 'Hold to delete', plat: 'To deck ', mesaOk: 'Mixer connected', mesaPermis: 'Say yes to the permission your phone asks for.', mesaError: 'The mixer is there but could not be opened. Unplug it and plug it back in.', cascosSi: 'Your headphones play the deck you pick with the headphone button.', cascosNo: 'This device only sends sound to the main output: the mixer headphones cannot preview.', invers: 'Reverse tempo fader', copia: 'Copy diagnostics', copiat: 'Copied. Paste it anywhere.' },
-        fr: { posa: 'Choisis un titre', cancons: 'Titres', cerca: 'Chercher dans la Bibliothèque…', totes: 'Toute la Bibliothèque', preferides: 'Favoris', buida: 'Aucun titre téléchargé. Télécharge-les dans Spotyseek et ils seront ici.', cap: 'Aucun titre à ce nom.', surt: 'Sortir', auto: 'Enchaîne les titres toute seule', ara: 'Mixer tout de suite avec le suivant', sona: 'Cette platine joue : arrête-la avant de changer de titre.', djNoLlegeix: 'Impossible d\'ouvrir ce titre.', djLlarga: 'Trop long pour une platine (20 minutes maximum).', djSenseMes: 'Plus aucun titre à jouer.', magic: 'Cale la vitesse et le rythme sur l\'autre platine', tap: 'Tape le rythme pour corriger le BPM', treu: 'Maintiens pour effacer', plat: 'Platine ', mesaOk: 'Table connectée', mesaPermis: 'Accepte l\'autorisation demandée par le téléphone.', mesaError: 'La table est là, mais impossible de l\'ouvrir. Débranche-la puis rebranche-la.', cascosSi: 'Au casque, tu entends la platine choisie avec le bouton casque.', cascosNo: 'Cet appareil n\'envoie le son que vers la salle : pas de préécoute au casque.', invers: 'Tempo inversé', copia: 'Copier le diagnostic', copiat: 'Copié. Colle-le où tu veux.' },
-        it: { posa: 'Scegli un brano', cancons: 'Brani', cerca: 'Cerca nella Libreria…', totes: 'Tutta la Libreria', preferides: 'Preferiti', buida: 'Nessun brano scaricato. Scaricali in Spotyseek e li troverai qui.', cap: 'Nessun brano con questo nome.', surt: 'Esci', auto: 'Concatena i brani da sola', ara: 'Mixa subito con il prossimo', sona: 'Questo piatto sta suonando: fermalo prima di cambiare brano.', djNoLlegeix: 'Impossibile aprire questo brano.', djLlarga: 'Troppo lungo per un piatto (massimo 20 minuti).', djSenseMes: 'Non ci sono altri brani.', magic: 'Allinea velocità e ritmo con l\'altro piatto', tap: 'Batti il ritmo per correggere il BPM', treu: 'Tieni premuto per cancellare', plat: 'Sul piatto ', mesaOk: 'Console collegata', mesaPermis: 'Accetta il permesso richiesto dal telefono.', mesaError: 'La console c\'è, ma non si apre. Scollegala e ricollegala.', cascosSi: 'In cuffia senti il piatto che scegli con il tasto cuffia.', cascosNo: 'Questo dispositivo manda il suono solo alla sala: niente preascolto in cuffia.', invers: 'Tempo invertito', copia: 'Copia la diagnostica', copiat: 'Copiato. Incollalo dove vuoi.' },
-        de: { posa: 'Titel wählen', cancons: 'Titel', cerca: 'In der Bibliothek suchen…', totes: 'Ganze Bibliothek', preferides: 'Favoriten', buida: 'Noch keine Titel geladen. Lade sie in Spotyseek, dann sind sie hier.', cap: 'Kein Titel mit diesem Namen.', surt: 'Beenden', auto: 'Titel automatisch aneinanderreihen', ara: 'Jetzt in den nächsten Titel mixen', sona: 'Dieses Deck spielt: erst stoppen, dann Titel wechseln.', djNoLlegeix: 'Dieser Titel lässt sich nicht öffnen.', djLlarga: 'Zu lang für ein Deck (höchstens 20 Minuten).', djSenseMes: 'Keine weiteren Titel.', magic: 'Tempo und Takt an das andere Deck anpassen', tap: 'Takt tippen, um den BPM zu korrigieren', treu: 'Zum Löschen gedrückt halten', plat: 'Auf Deck ', mesaOk: 'Mixer verbunden', mesaPermis: 'Erlaube den Zugriff, nach dem das Telefon fragt.', mesaError: 'Der Mixer ist da, lässt sich aber nicht öffnen. Zieh ihn ab und steck ihn wieder an.', cascosSi: 'Im Kopfhörer hörst du das Deck, das du mit der Kopfhörertaste wählst.', cascosNo: 'Dieses Gerät gibt nur den Hauptausgang aus: Vorhören im Kopfhörer geht nicht.', invers: 'Tempo umkehren', copia: 'Diagnose kopieren', copiat: 'Kopiert. Füge sie ein, wo du willst.' },
-        zh: { posa: '选择歌曲', cancons: '歌曲', cerca: '搜索音乐库…', totes: '全部音乐库', preferides: '收藏', buida: '还没有已下载的歌曲。请在 Spotyseek 下载，之后会显示在这里。', cap: '没有这个名字的歌曲。', surt: '退出', auto: '自动连续混音', ara: '立即混入下一首', sona: '此唱盘正在播放：请先停止再换歌。', djNoLlegeix: '无法打开这首歌曲。', djLlarga: '歌曲太长（最长 20 分钟）。', djSenseMes: '没有更多歌曲了。', magic: '与另一唱盘同步速度和节拍', tap: '敲击节拍以修正 BPM', treu: '长按删除', plat: '唱盘 ', mesaOk: '控制器已连接', mesaPermis: '请允许手机请求的权限。', mesaError: '检测到控制器，但无法打开。请拔下后重新插入。', cascosSi: '耳机播放你用耳机按钮选择的唱盘。', cascosNo: '此设备只能输出主声道：控制器耳机无法预听。', invers: '速度推子反向', copia: '复制诊断信息', copiat: '已复制，可粘贴到任意位置。' },
-        ja: { posa: '曲を選ぶ', cancons: '曲', cerca: 'ライブラリを検索…', totes: 'ライブラリ全体', preferides: 'お気に入り', buida: 'ダウンロード済みの曲がありません。Spotyseek でダウンロードするとここに表示されます。', cap: 'その名前の曲はありません。', surt: '終了', auto: '自動で曲をつなぐ', ara: '今すぐ次の曲へミックス', sona: 'このデッキは再生中です。停止してから曲を変えてください。', djNoLlegeix: 'この曲を開けませんでした。', djLlarga: '長すぎます（最大 20 分）。', djSenseMes: '次の曲がありません。', magic: 'もう一方のデッキにテンポと拍を合わせる', tap: '拍をタップして BPM を直す', treu: '長押しで削除', plat: 'デッキ ', mesaOk: 'ミキサー接続済み', mesaPermis: 'スマホが求める許可を承認してください。', mesaError: 'ミキサーを開けませんでした。抜いてからもう一度つないでください。', cascosSi: 'ヘッドホンボタンで選んだデッキがヘッドホンから聞こえます。', cascosNo: 'この端末はメイン出力のみです。ヘッドホンでの試聴はできません。', invers: 'テンポを逆にする', copia: '診断情報をコピー', copiat: 'コピーしました。好きな場所に貼り付けてください。' },
-        ar: { posa: 'اختر أغنية', cancons: 'الأغاني', cerca: 'ابحث في المكتبة…', totes: 'كل المكتبة', preferides: 'المفضلة', buida: 'لا توجد أغانٍ محمّلة بعد. حمّلها من Spotyseek لتظهر هنا.', cap: 'لا توجد أغنية بهذا الاسم.', surt: 'خروج', auto: 'تشغيل الأغاني تباعًا تلقائيًا', ara: 'امزج الآن مع الأغنية التالية', sona: 'هذا القرص يعمل: أوقفه قبل تغيير الأغنية.', djNoLlegeix: 'تعذّر فتح هذه الأغنية.', djLlarga: 'طويلة جدًا (20 دقيقة كحد أقصى).', djSenseMes: 'لا توجد أغانٍ أخرى.', magic: 'طابق السرعة والإيقاع مع القرص الآخر', tap: 'انقر الإيقاع لتصحيح BPM', treu: 'اضغط مطولاً للحذف', plat: 'إلى القرص ', mesaOk: 'الطاولة متصلة', mesaPermis: 'وافق على الإذن الذي يطلبه الهاتف.', mesaError: 'الطاولة موجودة لكن تعذّر فتحها. افصلها ثم أعد توصيلها.', cascosSi: 'تسمع في السماعات القرص الذي تختاره بزر السماعات.', cascosNo: 'هذا الجهاز يخرج الصوت الرئيسي فقط: لا يمكن الاستماع المسبق بالسماعات.', invers: 'عكس السرعة', copia: 'نسخ التشخيص', copiat: 'تم النسخ. الصقه حيث تشاء.' },
+        ca: { taules: 'Tria la teva taula', original: 'La de sempre', senseFeina: 'Aquesta peça és de la taula de debò: a la pantalla no hi té feina.', detecta: 'Busca la meva taula', capTaula: 'Cap taula connectada.', posa: 'Tria una cançó', cancons: 'Cançons', cerca: 'Cerca a la Biblioteca…', totes: 'Tota la Biblioteca', preferides: 'Preferides', buida: 'Encara no hi ha cap cançó baixada. Baixa\'n a Spotyseek i les tindràs aquí.', cap: 'Cap cançó amb aquest nom.', surt: 'Surt', auto: 'Encadena les cançons sola', ara: 'Mescla ara mateix amb la següent', sona: 'Aquest plat està sonant: atura\'l abans de canviar-li la cançó.', djNoLlegeix: 'No s\'ha pogut obrir aquesta cançó.', djLlarga: 'Massa llarga per a un plat (màxim, 20 minuts).', djSenseMes: 'No queden cançons per posar.', magic: 'Quadra la velocitat i el ritme amb l\'altre plat', tap: 'Pica el ritme amb el dit per corregir el BPM', treu: 'Mantén premut per esborrar', plat: 'Al plat ', mesaOk: 'Mesa connectada', mesaPermis: 'Digues que sí al permís que demana el telèfon.', mesaError: 'La mesa hi és, però no s\'ha pogut obrir. Desendolla-la i torna-la a endollar.', cascosSi: 'Als cascos sents el plat que triïs amb el botó dels cascos.', cascosNo: 'Aquest aparell només treu el so per la sala: els cascos de la mesa no podran preescoltar.', invers: 'Velocitat al revés', copia: 'Copia el diagnòstic', copiat: 'Copiat. Enganxa\'l on vulguis.' },
+        es: { taules: 'Elige tu mesa', original: 'La de siempre', senseFeina: 'Esta pieza es de la mesa real: en pantalla no tiene función.', detecta: 'Buscar mi mesa', capTaula: 'Ninguna mesa conectada.', posa: 'Elige una canción', cancons: 'Canciones', cerca: 'Buscar en la Biblioteca…', totes: 'Toda la Biblioteca', preferides: 'Favoritas', buida: 'Aún no hay canciones descargadas. Descárgalas en Spotyseek y las tendrás aquí.', cap: 'Ninguna canción con ese nombre.', surt: 'Salir', auto: 'Encadena las canciones sola', ara: 'Mezcla ahora mismo con la siguiente', sona: 'Este plato está sonando: páralo antes de cambiarle la canción.', djNoLlegeix: 'No se ha podido abrir esta canción.', djLlarga: 'Demasiado larga para un plato (máximo, 20 minutos).', djSenseMes: 'No quedan canciones por poner.', magic: 'Cuadra la velocidad y el ritmo con el otro plato', tap: 'Marca el ritmo con el dedo para corregir el BPM', treu: 'Mantén pulsado para borrar', plat: 'Al plato ', mesaOk: 'Mesa conectada', mesaPermis: 'Di que sí al permiso que pide el teléfono.', mesaError: 'La mesa está, pero no se ha podido abrir. Desenchúfala y vuelve a enchufarla.', cascosSi: 'En los cascos oyes el plato que elijas con el botón de los cascos.', cascosNo: 'Este aparato solo saca el sonido por la sala: los cascos de la mesa no podrán preescuchar.', invers: 'Velocidad al revés', copia: 'Copiar el diagnóstico', copiat: 'Copiado. Pégalo donde quieras.' },
+        en: { taules: 'Choose your controller', original: 'The original', senseFeina: 'This part belongs to the real controller: it does nothing on screen.', detecta: 'Find my controller', capTaula: 'No controller connected.', posa: 'Pick a song', cancons: 'Songs', cerca: 'Search the Library…', totes: 'Whole Library', preferides: 'Favourites', buida: 'No downloaded songs yet. Get some in Spotyseek and they will show up here.', cap: 'No song by that name.', surt: 'Exit', auto: 'Chain songs automatically', ara: 'Mix into the next song now', sona: 'This deck is playing: stop it before changing its song.', djNoLlegeix: 'This song could not be opened.', djLlarga: 'Too long for a deck (20 minutes at most).', djSenseMes: 'No songs left to play.', magic: 'Match speed and beat with the other deck', tap: 'Tap the beat to correct the BPM', treu: 'Hold to delete', plat: 'To deck ', mesaOk: 'Mixer connected', mesaPermis: 'Say yes to the permission your phone asks for.', mesaError: 'The mixer is there but could not be opened. Unplug it and plug it back in.', cascosSi: 'Your headphones play the deck you pick with the headphone button.', cascosNo: 'This device only sends sound to the main output: the mixer headphones cannot preview.', invers: 'Reverse tempo fader', copia: 'Copy diagnostics', copiat: 'Copied. Paste it anywhere.' },
+        fr: { taules: 'Choisis ta table', original: 'L\'originale', senseFeina: 'Cette pièce appartient à la vraie table : elle ne fait rien à l\'écran.', detecta: 'Chercher ma table', capTaula: 'Aucune table connectée.', posa: 'Choisis un titre', cancons: 'Titres', cerca: 'Chercher dans la Bibliothèque…', totes: 'Toute la Bibliothèque', preferides: 'Favoris', buida: 'Aucun titre téléchargé. Télécharge-les dans Spotyseek et ils seront ici.', cap: 'Aucun titre à ce nom.', surt: 'Sortir', auto: 'Enchaîne les titres toute seule', ara: 'Mixer tout de suite avec le suivant', sona: 'Cette platine joue : arrête-la avant de changer de titre.', djNoLlegeix: 'Impossible d\'ouvrir ce titre.', djLlarga: 'Trop long pour une platine (20 minutes maximum).', djSenseMes: 'Plus aucun titre à jouer.', magic: 'Cale la vitesse et le rythme sur l\'autre platine', tap: 'Tape le rythme pour corriger le BPM', treu: 'Maintiens pour effacer', plat: 'Platine ', mesaOk: 'Table connectée', mesaPermis: 'Accepte l\'autorisation demandée par le téléphone.', mesaError: 'La table est là, mais impossible de l\'ouvrir. Débranche-la puis rebranche-la.', cascosSi: 'Au casque, tu entends la platine choisie avec le bouton casque.', cascosNo: 'Cet appareil n\'envoie le son que vers la salle : pas de préécoute au casque.', invers: 'Tempo inversé', copia: 'Copier le diagnostic', copiat: 'Copié. Colle-le où tu veux.' },
+        it: { taules: 'Scegli la tua console', original: 'L\'originale', senseFeina: 'Questo pezzo è della console vera: sullo schermo non fa nulla.', detecta: 'Cerca la mia console', capTaula: 'Nessuna console collegata.', posa: 'Scegli un brano', cancons: 'Brani', cerca: 'Cerca nella Libreria…', totes: 'Tutta la Libreria', preferides: 'Preferiti', buida: 'Nessun brano scaricato. Scaricali in Spotyseek e li troverai qui.', cap: 'Nessun brano con questo nome.', surt: 'Esci', auto: 'Concatena i brani da sola', ara: 'Mixa subito con il prossimo', sona: 'Questo piatto sta suonando: fermalo prima di cambiare brano.', djNoLlegeix: 'Impossibile aprire questo brano.', djLlarga: 'Troppo lungo per un piatto (massimo 20 minuti).', djSenseMes: 'Non ci sono altri brani.', magic: 'Allinea velocità e ritmo con l\'altro piatto', tap: 'Batti il ritmo per correggere il BPM', treu: 'Tieni premuto per cancellare', plat: 'Sul piatto ', mesaOk: 'Console collegata', mesaPermis: 'Accetta il permesso richiesto dal telefono.', mesaError: 'La console c\'è, ma non si apre. Scollegala e ricollegala.', cascosSi: 'In cuffia senti il piatto che scegli con il tasto cuffia.', cascosNo: 'Questo dispositivo manda il suono solo alla sala: niente preascolto in cuffia.', invers: 'Tempo invertito', copia: 'Copia la diagnostica', copiat: 'Copiato. Incollalo dove vuoi.' },
+        de: { taules: 'Wähle deinen Controller', original: 'Das Original', senseFeina: 'Dieses Teil gehört zum echten Controller: auf dem Bildschirm hat es keine Funktion.', detecta: 'Meinen Controller suchen', capTaula: 'Kein Controller verbunden.', posa: 'Titel wählen', cancons: 'Titel', cerca: 'In der Bibliothek suchen…', totes: 'Ganze Bibliothek', preferides: 'Favoriten', buida: 'Noch keine Titel geladen. Lade sie in Spotyseek, dann sind sie hier.', cap: 'Kein Titel mit diesem Namen.', surt: 'Beenden', auto: 'Titel automatisch aneinanderreihen', ara: 'Jetzt in den nächsten Titel mixen', sona: 'Dieses Deck spielt: erst stoppen, dann Titel wechseln.', djNoLlegeix: 'Dieser Titel lässt sich nicht öffnen.', djLlarga: 'Zu lang für ein Deck (höchstens 20 Minuten).', djSenseMes: 'Keine weiteren Titel.', magic: 'Tempo und Takt an das andere Deck anpassen', tap: 'Takt tippen, um den BPM zu korrigieren', treu: 'Zum Löschen gedrückt halten', plat: 'Auf Deck ', mesaOk: 'Mixer verbunden', mesaPermis: 'Erlaube den Zugriff, nach dem das Telefon fragt.', mesaError: 'Der Mixer ist da, lässt sich aber nicht öffnen. Zieh ihn ab und steck ihn wieder an.', cascosSi: 'Im Kopfhörer hörst du das Deck, das du mit der Kopfhörertaste wählst.', cascosNo: 'Dieses Gerät gibt nur den Hauptausgang aus: Vorhören im Kopfhörer geht nicht.', invers: 'Tempo umkehren', copia: 'Diagnose kopieren', copiat: 'Kopiert. Füge sie ein, wo du willst.' },
+        zh: { taules: '选择你的控制器', original: '原版', senseFeina: '这是实体控制器上的部件，在屏幕上没有作用。', detecta: '查找我的控制器', capTaula: '未连接控制器。', posa: '选择歌曲', cancons: '歌曲', cerca: '搜索音乐库…', totes: '全部音乐库', preferides: '收藏', buida: '还没有已下载的歌曲。请在 Spotyseek 下载，之后会显示在这里。', cap: '没有这个名字的歌曲。', surt: '退出', auto: '自动连续混音', ara: '立即混入下一首', sona: '此唱盘正在播放：请先停止再换歌。', djNoLlegeix: '无法打开这首歌曲。', djLlarga: '歌曲太长（最长 20 分钟）。', djSenseMes: '没有更多歌曲了。', magic: '与另一唱盘同步速度和节拍', tap: '敲击节拍以修正 BPM', treu: '长按删除', plat: '唱盘 ', mesaOk: '控制器已连接', mesaPermis: '请允许手机请求的权限。', mesaError: '检测到控制器，但无法打开。请拔下后重新插入。', cascosSi: '耳机播放你用耳机按钮选择的唱盘。', cascosNo: '此设备只能输出主声道：控制器耳机无法预听。', invers: '速度推子反向', copia: '复制诊断信息', copiat: '已复制，可粘贴到任意位置。' },
+        ja: { taules: 'コントローラーを選ぶ', original: 'オリジナル', senseFeina: 'これは実機の部品です。画面上では機能しません。', detecta: 'コントローラーを探す', capTaula: 'コントローラーが接続されていません。', posa: '曲を選ぶ', cancons: '曲', cerca: 'ライブラリを検索…', totes: 'ライブラリ全体', preferides: 'お気に入り', buida: 'ダウンロード済みの曲がありません。Spotyseek でダウンロードするとここに表示されます。', cap: 'その名前の曲はありません。', surt: '終了', auto: '自動で曲をつなぐ', ara: '今すぐ次の曲へミックス', sona: 'このデッキは再生中です。停止してから曲を変えてください。', djNoLlegeix: 'この曲を開けませんでした。', djLlarga: '長すぎます（最大 20 分）。', djSenseMes: '次の曲がありません。', magic: 'もう一方のデッキにテンポと拍を合わせる', tap: '拍をタップして BPM を直す', treu: '長押しで削除', plat: 'デッキ ', mesaOk: 'ミキサー接続済み', mesaPermis: 'スマホが求める許可を承認してください。', mesaError: 'ミキサーを開けませんでした。抜いてからもう一度つないでください。', cascosSi: 'ヘッドホンボタンで選んだデッキがヘッドホンから聞こえます。', cascosNo: 'この端末はメイン出力のみです。ヘッドホンでの試聴はできません。', invers: 'テンポを逆にする', copia: '診断情報をコピー', copiat: 'コピーしました。好きな場所に貼り付けてください。' },
+        ar: { taules: 'اختر طاولتك', original: 'الأصلية', senseFeina: 'هذه القطعة من الطاولة الحقيقية: لا وظيفة لها على الشاشة.', detecta: 'ابحث عن طاولتي', capTaula: 'لا توجد طاولة متصلة.', posa: 'اختر أغنية', cancons: 'الأغاني', cerca: 'ابحث في المكتبة…', totes: 'كل المكتبة', preferides: 'المفضلة', buida: 'لا توجد أغانٍ محمّلة بعد. حمّلها من Spotyseek لتظهر هنا.', cap: 'لا توجد أغنية بهذا الاسم.', surt: 'خروج', auto: 'تشغيل الأغاني تباعًا تلقائيًا', ara: 'امزج الآن مع الأغنية التالية', sona: 'هذا القرص يعمل: أوقفه قبل تغيير الأغنية.', djNoLlegeix: 'تعذّر فتح هذه الأغنية.', djLlarga: 'طويلة جدًا (20 دقيقة كحد أقصى).', djSenseMes: 'لا توجد أغانٍ أخرى.', magic: 'طابق السرعة والإيقاع مع القرص الآخر', tap: 'انقر الإيقاع لتصحيح BPM', treu: 'اضغط مطولاً للحذف', plat: 'إلى القرص ', mesaOk: 'الطاولة متصلة', mesaPermis: 'وافق على الإذن الذي يطلبه الهاتف.', mesaError: 'الطاولة موجودة لكن تعذّر فتحها. افصلها ثم أعد توصيلها.', cascosSi: 'تسمع في السماعات القرص الذي تختاره بزر السماعات.', cascosNo: 'هذا الجهاز يخرج الصوت الرئيسي فقط: لا يمكن الاستماع المسبق بالسماعات.', invers: 'عكس السرعة', copia: 'نسخ التشخيص', copiat: 'تم النسخ. الصقه حيث تشاء.' },
     };
 
     const VOLTA = 1.8;                      // segons que dura una volta: 33⅓ rpm
@@ -32,7 +34,7 @@
     const temps = s => { const x = Math.max(0, Math.floor(s)); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
 
     /** Què val cada control en repòs, i cap on va quan es talla de cop (botó dret). */
-    const REPOS = { vol: 1, baix: .5, mig: .5, alt: .5, filtre: .5, eco: 0, pitch: 0, creuat: .5 };
+    const REPOS = { vol: 1, baix: .5, mig: .5, alt: .5, filtre: .5, eco: 0, pitch: 0, creuat: .5, pre: .5, fx0: .5, fx1: .4, fx2: .5, fxFons: .5, fxTemps: .5, volum: 1, cascosMescla: 0, cascosVol: .7, volMostres: .7 };
 
     /**
      * La cançó que ve: la següent de la llista on som, saltant les que ja han sonat i
@@ -90,21 +92,38 @@
 
     const htmlCanal = d => { const p = LLETRA[d]; return `<div class="dj-canal dj-${p}"><div class="dj-rodes">${roda(p + '.alt', 'HIGH')}${roda(p + '.mig', 'MID')}${roda(p + '.baix', 'LOW')}${roda(p + '.filtre', 'FILTER')}${roda(p + '.eco', 'ECHO')}</div>${fader(p + '.vol', 'vert', 'VOLUME', '<em></em>')}</div>`; };
 
-    const html = () => `<div id="dj" dir="ltr">
-        <div class="dj-barra">
+    const htmlBarra = () => `<div class="dj-barra">
             ${boto({ ico: 'creu', titol: '', dades: { 'dj-surt': '1' }, classe: 'led-m dj-surt' })}
             ${boto({ text: '♫', led: 'or', dades: { 'dj-llista': '1' }, classe: 'led-m dj-obre' })}
             ${boto({ text: 'AUTOMIX NOW!', led: 'verd', dades: { 'dj-fes': 'automix' }, classe: 'led-m dj-ara' })}
             ${boto({ text: 'AUTO', led: 'verd', dades: { 'dj-fes': 'auto' }, classe: 'led-m dj-auto' })}
             ${boto({ text: 'S2', titol: 'Traktor Kontrol S2 MK3', led: 'blau', dades: { 'dj-mesa': '1' }, classe: 'led-m dj-mesa' })}
-        </div>
+            ${boto({ ico: 'taula', titol: '', led: 'blau', dades: { 'dj-taules': '1' }, classe: 'led-m dj-skin' })}
+        </div>`;
+    const htmlLlista = () => `<div class="dj-llista"><div class="dj-cerca"><select></select><input type="search" autocomplete="off" spellcheck="false">${boto({ ico: 'creu', titol: '', dades: { 'dj-tanca': '1' }, classe: 'led-m dj-tanca' })}</div><div class="dj-files"></div></div>
+        <div class="dj-fitxa" hidden></div>`;
+
+    const html = () => `<div id="dj" dir="ltr">
+        ${htmlBarra()}
         <div class="dj-ones"><canvas></canvas></div>
         ${htmlPlat(0)}
         <section class="dj-mescla"><div class="dj-canals">${htmlCanal(0)}${htmlCanal(1)}</div>${fader('creuat', 'horitz', 'CROSSFADER')}</section>
         ${htmlPlat(1)}
-        <div class="dj-llista"><div class="dj-cerca"><select></select><input type="search" autocomplete="off" spellcheck="false">${boto({ ico: 'creu', titol: '', dades: { 'dj-tanca': '1' }, classe: 'led-m dj-tanca' })}</div><div class="dj-files"></div></div>
-        <div class="dj-fitxa" hidden></div>
+        ${htmlLlista()}
     </div>`;
+
+    /** Amb una taula de debò: a dalt, la pantalla amb les ones; a sota, la taula sencera. */
+    function htmlHW(t) {
+        const info = d => `<div class="hw-info" data-plat="${d}">${t.sensePlat ? `<div class="dj-disc hw-mini" data-dj-disc="${d}"><div class="dj-vinil"><img alt="" hidden><b></b></div><span class="dj-posa"></span></div>` : ''}<button type="button" class="dj-nom" data-dj-obre="${d}"><b></b><small></small></button></div>
+            <div class="hw-ritme" data-plat="${d}"><canvas class="hw-esp"></canvas><button type="button" class="dj-bpm" data-dj-fes="${LLETRA[d]}.tap"><b>–</b><small></small></button></div>`;
+        const tot = d => `<div data-plat="${d}"><div class="dj-tot" data-dj-tot="${d}"><canvas></canvas><i></i></div></div>`;
+        return `<div id="dj" class="hw" dir="ltr">
+        ${htmlBarra()}
+        <div class="hw-pantalla">${info(0)}<div class="hw-ona">${tot(0)}<div class="dj-ones"><canvas></canvas></div>${tot(1)}</div>${info(1)}</div>
+        <div class="hw-lloc">${Skins.htmlTaula(t)}</div>
+        ${htmlLlista()}
+    </div>`;
+    }
 
     const ESTIL = `
 #dj-panel{overflow:hidden}
@@ -253,6 +272,21 @@
         const posades = new Set();
         let el = null, motor = null, darrera = '', grup = 'totes', cerca = '', vista = [], brut = true, sonava = false, llistaBruta = true, bloqueig = null, desti = -1;
         const estatPlats = [{}, {}];                      // el que ja hi ha pintat
+        let skin = Skins.ORIGINAL, llums = [], agulles = [0, 0, 0], passada = 0, aparellVist = '', midi = null;
+        try { if (Skins.taulaDe(root.localStorage.getItem('radioDJtaula'))) skin = root.localStorage.getItem('radioDJtaula'); } catch {}
+        const hw = () => skin !== Skins.ORIGINAL;
+        const mans = Skins.creaMans({
+            fes: (ordre, v) => { const m = faMotor(); if (ordre.endsWith('.cascos') && !m.taula.quatre && !m.plats[LLETRA.indexOf(ordre[0])].cascos) toast(t().cascosNo); return m.fes(ordre, v); },
+            motor: () => motor, canvi: () => { brut = true; },
+            sense: () => toast(t().senseFeina),
+            llista(que, v) {
+                const oberta = el.querySelector('.dj-llista').offsetWidth > 0;
+                if (que === 'carrega') { if (oberta && vista[marcada]) posa(v, vista[marcada]).catch(() => {}); else obreLlista(true, v); }
+                else if (que === 'tria') { if (oberta && vista[marcada]) posa(v ?? lliure(), vista[marcada]).catch(() => {}); else obreLlista(true, v ?? -1); }
+                else mouLlista(que, v);
+            },
+        });
+        const pintaOnesHW = Aspecte.creaOnes(), pintaEspectre = Aspecte.creaEspectre();
 
         const llistaGrup = () => { const g = grups(); return (g.find(x => x.id === grup) || g[0] || { items: [] }).items; };
 
@@ -295,8 +329,8 @@
         // ------------------------------------------------------------- mesa
         let mesa = null, marcada = -1, feina = Promise.resolve(), quatre = false;
         const inversa = si => { try { if (si === undefined) return root.localStorage.getItem('radioDJinvers') === '1'; root.localStorage.setItem('radioDJinvers', si ? '1' : '0'); } catch {} return Boolean(si); };
-        /** Amb la mesa endollada, el PITCH de la pantalla puja i baixa com el seu: amunt, més lent. */
-        const sentit = () => (connectada() && !inversa() ? -1 : 1);
+        /** El TEMPO de les taules de debò va així: amunt, més lent. A la pantalla de sempre, amunt és més ràpid. */
+        const sentit = () => ((hw() || connectada()) && !inversa() ? -1 : 1);
         const connectada = () => Boolean(mesa && mesa.info.estat === 'connectada');
 
         /**
@@ -364,9 +398,11 @@
                     auto: Boolean(motor && motor.taula.auto), mescla: Boolean(motor && motor.mesclant()), quantitza: !motor || motor.taula.quantitza,
                 }),
                 onEstat: () => { brut = true; pintaMesa(); revisaSo(); },
-                onEntra: si => { if (si) { mostra(); toast(t().mesaOk + ': Traktor S2 MK3'); } },
+                onEntra: si => { if (si) { mostra(); posaSkin('s2mk3'); tancaTaules(); toast(t().mesaOk + ': Traktor S2 MK3'); } },
             });
             mesa.inverteix(inversa());
+            // Les altres taules USB: de moment només se sap quina és
+            taula.addListener('aparell', e => { if (aparell(e)) mostra(); });
         }
 
         function pintaMesa() {
@@ -397,7 +433,11 @@
             toast(t().copiat);
         }
 
-        const plat = d => el.querySelector(`[data-plat="${d}"]`);
+        /** Una peça d'un plat. Amb les taules, el plat i la seva pantalla són en llocs diferents. */
+        const peca = (d, s) => el.querySelector(`[data-plat="${d}"] ${s}`);
+        const totes = (d, s) => el.querySelectorAll(`[data-plat="${d}"] ${s}`);
+        /** El plat que està lliure: buit i aturat, o si més no aturat. */
+        const lliure = () => { const buit = d => !motor || !motor.plats[d].canco, para = d => !motor || !motor.estat(d).toca; return [0, 1].find(d => buit(d) && para(d)) ?? [0, 1].find(para) ?? 0; };
         function obreLlista(si, d = -1) { desti = d; const x = el && el.querySelector('#dj'); if (!x) return; x.style.setProperty('--tria', `var(--${LLETRA[Math.max(0, d)]})`); x.classList.toggle('tria', si); if (motor) motor.plats.forEach((p, i) => { p.tria = si && i === d; }); if (si) pintaLlista(); }
 
         // ---------------------------------------------------------- pintar
@@ -419,7 +459,7 @@
         }
 
         async function pintaPortada(d, canco) {
-            const img = plat(d).querySelector('.dj-vinil img'), lletra = plat(d).querySelector('.dj-vinil b');
+            const img = peca(d, '.dj-vinil img'), lletra = peca(d, '.dj-vinil b');
             if (img.dataset.blob) URL.revokeObjectURL(img.dataset.blob);
             img.dataset.blob = ''; img.hidden = true;
             lletra.textContent = canco ? (canco.titol.trim()[0] || '♪').toUpperCase() : '';
@@ -435,10 +475,13 @@
         const posaClasse = (e, c, si) => { if (e.classList.contains(c) !== si) e.classList.toggle(c, si); };
         const valorDe = ordre => {
             const [q, k] = ordre.split('.');
-            if (q === 'creuat') return motor ? motor.taula.creuat : .5;
+            if (q === 'fxFons') return motor ? motor.plats[0].fx[0] : REPOS.fxFons;
+            if (!k) return motor ? motor.taula[q] : REPOS[q];
             const d = LLETRA.indexOf(q);
             if (k === 'pitch') return motor ? lim(.5 + sentit() * (motor.estat(d).vel - 1) / Motor.MAX_PITCH / 2, 0, 1) : .5;
-            return motor ? motor.plats[d][k] : REPOS[k];
+            if (!motor) return REPOS[k];
+            const fx = /^fx(\d|Fons)$/.exec(k);
+            return fx ? motor.plats[d].fx[Number(fx[1]) || 0] : motor.plats[d][k];
         };
 
         function pintaControls() {
@@ -451,29 +494,31 @@
             posaClasse(el.querySelector('.dj-ara'), 'viu', Boolean(motor && motor.mesclant()));
             if (!motor) return;
             for (const d of [0, 1]) {
-                const p = motor.plats[d], e = motor.estat(d), x = plat(d), abans = estatPlats[d];
-                const disc = x.querySelector('.dj-disc');
+                const p = motor.plats[d], e = motor.estat(d), abans = estatPlats[d];
+                const disc = peca(d, '.dj-disc');
                 posaClasse(disc, 'buit', !p.canco); posaClasse(disc, 'carrega', p.carregant); posaClasse(disc, 'sona', e.toca); posaClasse(disc, 'ma', e.ma);
                 if (abans.canco !== p.canco) {
                     abans.canco = p.canco; abans.ondes = undefined; llistaBruta = true;
-                    x.querySelector('.dj-nom b').textContent = p.canco ? p.canco.titol : '';
+                    peca(d, '.dj-nom b').textContent = p.canco ? p.canco.titol : '';
                     pintaPortada(d, p.canco);
                     disc.classList.remove('fora');
-                    if (!p.canco) { x.querySelector('.dj-nom small').textContent = ''; x.querySelector('.dj-tot i').style.opacity = 0; x.querySelector('.dj-vinil').style.transform = ''; }
+                    if (!p.canco) { peca(d, '.dj-nom small').textContent = ''; peca(d, '.dj-tot i').style.opacity = 0; peca(d, '.dj-vinil').style.transform = ''; }
                 }
                 if (p.error) { toast(t()[p.error] || t().djNoLlegeix); p.error = ''; }
                 if (abans.toca !== e.toca) {
                     abans.toca = e.toca; llistaBruta = true;
-                    x.querySelector('[data-dj-fes$=".play"]').outerHTML = boto({ cristall: true, ico: e.toca ? 'pausa' : 'play', titol: e.toca ? 'Pause' : 'Play', dades: { 'dj-fes': LLETRA[d] + '.play' }, classe: e.toca ? 'viu' : '' });
+                    if (!hw()) peca(d, '[data-dj-fes$=".play"]').outerHTML = boto({ cristall: true, ico: e.toca ? 'pausa' : 'play', titol: e.toca ? 'Pause' : 'Play', dades: { 'dj-fes': LLETRA[d] + '.play' }, classe: e.toca ? 'viu' : '' });
                 }
-                posaClasse(x.querySelector('[data-dj-fes$=".cue"]'), 'encen', p.cue !== null);
-                const altre = motor.estat(1 - d);
-                posaClasse(x.querySelector('.dj-magic'), 'viu', e.toca && altre.toca && Math.abs(motor.bpmAra(d) - motor.bpmAra(1 - d)) < .05);
-                for (const b of x.querySelectorAll('.dj-bucle')) posaClasse(b, 'viu', Boolean(e.bucle && e.bucle.temps === Number(b.dataset.val)));
-                x.querySelectorAll('.dj-punt').forEach((b, i) => posaClasse(b, 'encen', p.punts[i] !== null));
-                x.querySelector('.dj-bpm b').textContent = p.bpm ? motor.bpmAra(d).toFixed(1) : '–';
+                if (!hw()) {
+                    posaClasse(peca(d, '[data-dj-fes$=".cue"]'), 'encen', p.cue !== null);
+                    const altre = motor.estat(1 - d);
+                    posaClasse(peca(d, '.dj-magic'), 'viu', e.toca && altre.toca && Math.abs(motor.bpmAra(d) - motor.bpmAra(1 - d)) < .05);
+                    for (const b of totes(d, '.dj-bucle')) posaClasse(b, 'viu', Boolean(e.bucle && e.bucle.temps === Number(b.dataset.val)));
+                    totes(d, '.dj-punt').forEach((b, i) => posaClasse(b, 'encen', p.punts[i] !== null));
+                }
+                peca(d, '.dj-bpm b').textContent = p.bpm ? motor.bpmAra(d).toFixed(1) : '–';
                 const pct = (e.vel - 1) * 100;
-                x.querySelector('.dj-bpm small').textContent = p.bpm ? (pct >= 0 ? '+' : '−') + Math.abs(pct).toFixed(1) + '%' : 'BPM';
+                peca(d, '.dj-bpm small').textContent = p.bpm ? (pct >= 0 ? '+' : '−') + Math.abs(pct).toFixed(1) + '%' : 'BPM';
                 const clau = [p.cue, ...p.punts].join();
                 if (abans.ondes !== p.ondes || abans.punts !== clau) { abans.ondes = p.ondes; abans.punts = clau; pintaSencera(d); }
             }
@@ -487,7 +532,7 @@
 
         /** La cançó sencera, amb els seus punts. */
         function pintaSencera(d) {
-            const p = motor.plats[d], { g, w, h, dpr } = llenc(plat(d).querySelector('.dj-tot canvas')), n = p.ondes ? p.ondes.length / 3 : 0;
+            const p = motor.plats[d], { g, w, h, dpr } = llenc(peca(d, '.dj-tot canvas')), n = p.ondes ? p.ondes.length / 3 : 0;
             g.clearRect(0, 0, w, h);
             if (!n) return;
             const pas = 2 * dpr, [r, v, b] = COLORS[d];
@@ -508,6 +553,13 @@
         /** Les dues ondes l'una contra l'altra: si els cops es toquen, van a temps. */
         function pintaOnes() {
             const { g, w, h, dpr } = llenc(el.querySelector('.dj-ones canvas')), mig = h / 2;
+            if (hw()) {
+                pintaOnesHW(g, w, h, dpr, [0, 1].map(d => {
+                    const p = motor.plats[d], e = motor.estat(d);
+                    return p.ondes && { ondes: p.ondes, ara: motor.pos(d), vel: e.vel || 1, bpm: p.bpm, primer: p.primer, cue: p.cue, punts: p.punts, bucle: e.bucle && { a: e.bucle.a / p.sr, b: e.bucle.b / p.sr } };
+                }), SEGONS, PUNTS);
+                return;
+            }
             g.clearRect(0, 0, w, h);
             for (const d of [0, 1]) {
                 const p = motor.plats[d], e = motor.estat(d), dalt = d === 0, [r, v, b] = COLORS[d];
@@ -558,15 +610,17 @@
             if (motor) {
                 let s = root.innerWidth + 'x' + root.innerHeight;
                 for (const d of [0, 1]) {
-                    const p = motor.plats[d], ara = p.ondes ? motor.pos(d) : 0, e = motor.estat(d), x = plat(d);
+                    const p = motor.plats[d], ara = p.ondes ? motor.pos(d) : 0, e = motor.estat(d);
                     s += '|' + ara.toFixed(4) + (e.bucle ? e.bucle.temps : '') + e.vel + (p.canco || {}).id + p.cue + p.punts + p.bpm;
                     const n = e.toca ? motor.nivell(d) : 0, canal = el.querySelector(`[data-ctl="${LLETRA[d]}.vol"]`);
-                    canal.style.setProperty('--n', n.toFixed(2));
+                    if (hw()) agulles[d] = Math.max(n, agulles[d] - .03); else canal.style.setProperty('--n', n.toFixed(2));
                     if (!p.ondes) continue;
-                    x.querySelector('.dj-vinil').style.transform = `rotate(${(ara / VOLTA * 360 % 360).toFixed(2)}deg)`;
-                    const agulla = x.querySelector('.dj-tot i');
+                    const gir = `rotate(${(ara / VOLTA * 360 % 360).toFixed(2)}deg)`, anell = hw() && peca(d, '.hw-anell');
+                    peca(d, '.dj-vinil').style.transform = gir;
+                    if (anell) anell.style.transform = gir;
+                    const agulla = peca(d, '.dj-tot i');
                     agulla.style.opacity = 1; agulla.style.left = (ara / p.durada * 100).toFixed(2) + '%';
-                    const text = temps(ara) + '  −' + temps((p.durada - ara) / (e.vel || 1)) + (p.canco.sub ? ' · ' + p.canco.sub : ''), small = x.querySelector('.dj-nom small');
+                    const text = temps(ara) + '  −' + temps((p.durada - ara) / (e.vel || 1)) + (p.canco.sub && !(hw() && root.innerWidth < 1000) ? ' · ' + p.canco.sub : ''), small = peca(d, '.dj-nom small');
                     if (small.textContent !== text) small.textContent = text;
                 }
                 if (s !== signe) {
@@ -574,7 +628,139 @@
                     signe = s; pintaOnes();
                 }
             }
+            if (hw()) pintaLlums();
             fotograma = requestAnimationFrame(bucle);
+        }
+
+        // ---------------------------------------------------------- les taules
+        /** Els llums, un fotograma sí i un no: amb trenta per segon n'hi ha de sobres. */
+        function pintaLlums() {
+            if (++passada % 2) return;
+            for (const l of llums) {
+                const v = mans.llum(l.que, l.d, l.i, l.alt);
+                if (v !== l.v) { l.v = v; l.e.classList.toggle('on', v === 1); l.e.classList.toggle('puls', v === 2); l.e.classList.toggle('mig', v === 3); }
+            }
+            const g = Motor.guanyCreuat(motor ? motor.taula.creuat : .5), sala = motor ? Math.max(agulles[0] * g[0], agulles[1] * g[1]) * motor.taula.volum : 0;
+            for (const v of vus) {
+                const n = v.q === 'm' ? sala : agulles[v.q], k = n < .015 ? 0 : Math.round(lim(1 + 20 * Math.log10(n) / 34, 0, 1) * v.leds.length);
+                if (k === v.k) continue;
+                v.k = k;
+                v.leds.forEach((u, i) => u.classList.toggle('on', i >= v.leds.length - k));
+            }
+            if (motor) for (const d of [0, 1]) pintaEspectre(peca(d, '.hw-esp'), d, b => motor.estat(d).toca ? motor.espectre(d, b) : b.fill(0));
+            for (const p of el.querySelectorAll('[data-mida]')) {
+                const v = motor ? motor.plats[Number(p.dataset.mida)].midaBucle : 4, text = v < 1 ? '1' + ({ .5: '2', .25: '4', .125: '8' })[v] : String(v).padStart(2, ' ');
+                if (p.dataset.text === text) continue;
+                p.dataset.text = text;
+                [...text].forEach((c, x) => { for (const r of p.querySelectorAll(`g[data-x="${x}"] rect`)) r.classList.toggle('on', (SEGMENTS[c] || '').includes(r.dataset.s)); });
+            }
+        }
+        const SEGMENTS = { 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 6: 'afgedc', 8: 'abcdefg' };
+        let vus = [];
+
+        /** La taula, a tota l'amplada. Si a sota hi cap la llista, hi és sempre; si no, s'obre a sobre. */
+        function encaixaTaula() {
+            const dj = el && el.querySelector('#dj.hw');
+            if (!dj || !dj.offsetWidth) return;
+            const W = dj.clientWidth - 16, H = dj.clientHeight, dret = W < H, mobil = !dret && root.innerHeight <= 560, t = Skins.taulaDe(skin);
+            let ambLlista = false;
+            if (!mobil && !(dret && W < 684)) {
+                const hp = Math.round(lim(H * .16, 92, 158)), lliure = H - hp - 38 - 40, vol = W / Skins.proporcio(t);
+                ambLlista = !dret && lliure - vol > 120;
+                dj.style.setProperty('--hp', hp + 'px'); dj.style.setProperty('--ht', Math.round(vol) + 'px');
+            } else dj.style.removeProperty('--hp');
+            dj.classList.toggle('amb-llista', ambLlista);
+            const lloc = dj.querySelector('.hw-lloc');
+            const { raco } = Skins.encaixa(lloc.firstElementChild, lloc.clientWidth, lloc.clientHeight, dret, 290);
+            dj.classList.toggle('costat', Boolean(raco));
+            if (raco) { dj.style.setProperty('--rw', raco.w + 'px'); dj.style.setProperty('--rh', raco.h + 'px'); }
+            signe = '';
+            if (motor) [0, 1].forEach(pintaSencera);
+        }
+        const mida = root.ResizeObserver ? new ResizeObserver(() => encaixaTaula()) : null;
+
+        /** Canvia el que es veu; el que sona no se n'assabenta. */
+        function posaSkin(id, { desa = true } = {}) {
+            const nou = Skins.taulaDe(id) ? id : Skins.ORIGINAL;
+            if (desa) try { root.localStorage.setItem('radioDJtaula', nou); } catch {}
+            if (nou === skin) return;
+            mans.deixa();
+            if (motor) { for (const [k, x] of dits) { if (x.d !== undefined && x.tipus !== 'hw') motor.fes(LLETRA[x.d] + '.ma', false); dits.delete(k); } motor.fes('senseFx'); }
+            skin = nou;
+            if (el) munta();
+        }
+
+        function munta() {
+            const oberta = el.querySelector('.dj-fitxa') && !el.querySelector('.dj-fitxa').hidden;
+            if (hw()) { const x = Skins.taulaDe(skin); Aspecte.materials(); el.innerHTML = htmlHW(x); caresDe(el); } else el.innerHTML = html();
+            el.querySelector('.dj-cerca select').addEventListener('change', e => { grup = e.target.value; pintaLlista(); });
+            const camp = el.querySelector('.dj-cerca input');
+            camp.value = cerca;
+            camp.addEventListener('input', e => { cerca = e.target.value; pintaLlista(); });
+            for (const d of [0, 1]) { peca(d, '.dj-disc').classList.add('buit'); estatPlats[d] = {}; }
+            const n = x => (x === undefined ? null : Number(x));
+            llums = hw() ? [...el.querySelectorAll('.hw-cos [data-hw],.hw-cos [data-llum]')].map(e => ({ e, que: e.dataset.llum || e.dataset.hw, d: n(e.dataset.d), i: e.dataset.i, alt: e.dataset.alt || '', v: 0 })) : [];
+            vus = hw() ? [...el.querySelectorAll('.hw-vu')].map(e => ({ q: e.dataset.vu === 'm' ? 'm' : Number(e.dataset.vu), leds: [...e.children], k: 0 })) : [];
+            signe = '';
+            if (mida) { mida.disconnect(); if (hw()) mida.observe(el.querySelector('#dj')); }
+            encaixaTaula();
+            textos();
+            if (oberta) el.querySelector('.dj-fitxa').hidden = false;
+            brut = llistaBruta = true;
+            pintaMesa();
+            engegaBucle();
+        }
+        const caresDe = on => on.querySelectorAll('.hw-jog').forEach(j => Aspecte.cara([...j.classList].find(c => c.startsWith('t-')).slice(2)));
+
+        /** Les onze, amb la seva cara de debò en petit. */
+        function obreTaules() {
+            tancaTaules();
+            Aspecte.materials();
+            const x = document.createElement('div');
+            x.className = 'dj-taules'; x.dir = 'ltr';
+            const targeta = (id, nom, sota, dins) => `<div role="button" tabindex="0" class="dj-taula${id === skin ? ' ara' : ''}" data-tria="${id}"><div class="mostra">${dins}</div><b>${esc(nom)}</b><small>${esc(sota)}</small></div>`;
+            const pot = root.navigator && navigator.requestMIDIAccess && !taula && !midi;
+            x.innerHTML = `<header><b>${esc(t().taules)}</b>${pot ? boto({ text: t().detecta, led: 'blau', dades: { detecta: '1' }, classe: 'led-m' }) : ''}${boto({ ico: 'creu', titol: t().surt, dades: { tanca: '1' }, classe: 'led-m' })}</header><div class="graella">${Skins.TAULES.map((s, i) => targeta(s.id, s.nom, (i + 1) + ' · ' + s.marca, Skins.htmlTaula(s))).join('')}${targeta(Skins.ORIGINAL, t().original, '11 · DJ', '<span class="primera"><s style="--c:86,196,255"></s><u></u><s style="--c:255,122,92"></s></span>')}</div>`;
+            // De mostra: ni es toquen ni es llegeixen (i porten botons, que no poden anar dins d'un altre)
+            x.querySelectorAll('.hw-cos').forEach(c => { c.setAttribute('aria-hidden', 'true'); c.inert = true; });
+            document.body.appendChild(x);
+            caresDe(x);
+            x.querySelectorAll('.hw-cos').forEach(c => { const m = c.parentElement; Skins.encaixa(c, m.clientWidth - 14, m.clientHeight - 14, false); });
+            x.addEventListener('click', e => {
+                const b = e.target.closest('.dj-taula,header button');
+                if (!b) return;
+                if (b.dataset.tria) { posaSkin(b.dataset.tria); tancaTaules(); } else if (b.dataset.detecta) buscaMidi(true); else tancaTaules();
+            });
+            x.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.dj-taula')) { e.preventDefault(); e.target.click(); } });
+            const ara = x.querySelector('.ara');
+            if (ara) ara.scrollIntoView({ block: 'nearest' });
+        }
+        const tancaTaules = () => { const x = document.querySelector('.dj-taules'); if (x) x.remove(); return Boolean(x); };
+
+        /** S'ha endollat un aparell: si és una taula de les dibuixades, la pantalla es torna ella. */
+        function aparell({ nom = '', fabricant = 0, hi = true }) {
+            if (!hi) { aparellVist = ''; return false; }
+            if (!Skins.esTaula({ nom, fabricant }) || aparellVist === nom) return false;
+            aparellVist = nom;
+            const id = Skins.idDe(nom), x = Skins.taulaDe(id);
+            toast(t().mesaOk + ': ' + (x ? x.nom : nom));
+            if (x) { posaSkin(id); tancaTaules(); }
+            return Boolean(x);
+        }
+
+        /** A l'ordinador, els noms els diu el navegador; el primer cop demana permís, i només si es busca. */
+        async function buscaMidi(demanat = false) {
+            if (!root.navigator || !navigator.requestMIDIAccess || taula) return;
+            try {
+                if (!demanat) { const p = await navigator.permissions.query({ name: 'midi' }); if (p.state !== 'granted') return; }
+                if (!midi) {
+                    midi = await navigator.requestMIDIAccess();
+                    midi.onstatechange = e => { if (e.port.type === 'input') aparell({ nom: e.port.name || '', hi: e.port.state === 'connected' }); };
+                }
+                aparellVist = demanat ? '' : aparellVist;
+                const trobada = [...midi.inputs.values()].filter(p => p.state === 'connected').some(p => aparell({ nom: p.name || '' }));
+                if (demanat && !trobada) toast(t().capTaula);
+            } catch { if (demanat) toast(t().capTaula); }
         }
         const visible = () => el.isConnected && el.offsetWidth > 0;
         const engegaBucle = () => { if (!fotograma) fotograma = requestAnimationFrame(bucle); };
@@ -583,13 +769,27 @@
         const dits = new Map();                           // cada dit, el seu control: se'n poden moure uns quants alhora
         const mana = (ordre, v) => {
             const k = ordre.split('.').pop();
-            return faMotor().fes(ordre, k === 'pitch' ? sentit() * (v * 2 - 1) : v);
+            return faMotor().fes(ordre, k === 'pitch' && ordre.includes('.') ? sentit() * (v * 2 - 1) : v);
         };
         const repos = ordre => { const k = ordre.split('.').pop(); return k === 'pitch' ? .5 : REPOS[k]; };
         let ultimToc = { ordre: '', quan: 0 };
 
         function baixa(e) {
             const ctl = e.target.closest('[data-ctl]'), disc = e.target.closest('[data-dj-disc]'), tot = e.target.closest('[data-dj-tot]'), ones = e.target.closest('.dj-ones'), punt = e.target.closest('.dj-punt');
+            const b = e.target.closest('[data-hw]'), gira = e.target.closest('[data-hw-gira]'), mut = e.target.closest('[data-hw-mut]');
+            if (b || gira || mut) {
+                e.preventDefault();
+                if (e.button) return;
+                const x = b || gira || mut, d = x.dataset.d === undefined ? null : Number(x.dataset.d);
+                x.setPointerCapture(e.pointerId);
+                if (mut) { dits.set(e.pointerId, { tipus: 'mut', e: mut, v: Number(mut.dataset.v ?? .5), y: e.clientY, mogut: false }); return; }
+                faMotor().engega().catch(() => toast(t().djNoLlegeix));
+                if (gira) { dits.set(e.pointerId, { tipus: 'gira', e: gira, d, x: e.clientX, y: e.clientY, passos: 0 }); return; }
+                x.classList.add('prem');
+                dits.set(e.pointerId, { tipus: 'hw', e: b, d });
+                premHW(b, d, true);
+                return;
+            }
             if (ctl) {
                 const ordre = ctl.dataset.ctl, tipus = ctl.dataset.tipus, r = ctl.getBoundingClientRect(), ara = valorDe(ordre);
                 e.preventDefault();
@@ -601,10 +801,10 @@
                 }
                 if (ultimToc.ordre === ordre && e.timeStamp - ultimToc.quan < 320) { ultimToc = { ordre: '', quan: 0 }; mana(ordre, repos(ordre)); return; }
                 ultimToc = { ordre, quan: e.timeStamp };
-                const llarg = tipus === 'roda' ? 150 : tipus === 'horitz' ? r.width - 26 : r.height - 20;
+                const cap = tipus === 'roda' ? 0 : ctl.querySelector('i')[tipus === 'horitz' ? 'offsetWidth' : 'offsetHeight'], llarg = tipus === 'roda' ? 150 : (tipus === 'horitz' ? r.width : r.height) - cap;
                 let v0 = ara;
                 if (tipus !== 'roda') {                   // tocar lluny del mànec hi va; a sobre, no salta
-                    const aqui = lim(tipus === 'horitz' ? (e.clientX - r.left - 13) / llarg : 1 - (e.clientY - r.top - 10) / llarg, 0, 1);
+                    const aqui = lim(tipus === 'horitz' ? (e.clientX - r.left - cap / 2) / llarg : 1 - (e.clientY - r.top - cap / 2) / llarg, 0, 1);
                     if (Math.abs(aqui - ara) * llarg > 22) { v0 = aqui; mana(ordre, aqui); }
                 }
                 dits.set(e.pointerId, { tipus, ordre, v0, llarg, x: e.clientX, y: e.clientY });
@@ -612,10 +812,12 @@
                 const d = Number(disc.dataset.djDisc);
                 if (!motor || !motor.plats[d].canco) return;
                 e.preventDefault();
-                if (!motor.fes(LLETRA[d] + '.ma', true)) return;
+                // Amb VINYL apagat, la mà a la roda no atura la cançó: només li dona un copet
+                const copet = hw() && !mans.estat.vinil && motor.estat(d).toca;
+                if (!copet && !motor.fes(LLETRA[d] + '.ma', true)) return;
                 disc.setPointerCapture(e.pointerId);
                 const r = disc.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-                dits.set(e.pointerId, { tipus: 'disc', d, disc, cx, cy, R: r.width / 2, a: Math.atan2(e.clientY - cy, e.clientX - cx), rastre: [] });
+                dits.set(e.pointerId, { tipus: 'disc', copet, d, disc, cx, cy, R: r.width / 2, a: Math.atan2(e.clientY - cy, e.clientX - cx), rastre: [] });
             } else if (tot) {
                 e.preventDefault();
                 tot.setPointerCapture(e.pointerId);
@@ -643,6 +845,7 @@
                 if (lluny < x.R + 26) return false;
                 const v = (x.vol = x.disc.cloneNode(true)), lletra = v.querySelector('.dj-vinil b');
                 v.className = 'dj-disc dj-vol';
+                v.querySelectorAll('[class^="hw-"]').forEach(n => n.remove());
                 v.removeAttribute('data-dj-disc');
                 lletra.style.fontSize = x.R * .6 + 'px';
                 v.style.cssText = `--c:${COLORS[x.d].join()};left:${x.cx - x.R}px;top:${x.cy - x.R}px;width:${x.R * 2}px;height:${x.R * 2}px`;
@@ -681,7 +884,11 @@
         function mou(e) {
             const x = dits.get(e.pointerId);
             if (!x) return;
-            if (x.tipus === 'roda' || x.tipus === 'vert') mana(x.ordre, lim(x.v0 + (x.y - e.clientY) / x.llarg, 0, 1));
+            if (x.tipus === 'gira') {                     // amunt o a la dreta, endavant: una passa cada tretze píxels
+                const lluny = (e.clientX - x.x) + (x.y - e.clientY), n = Math.trunc(lluny / 13);
+                if (n !== x.passos) { mans.gira(x.e.dataset.hwGira, x.d, n - x.passos); giraE(x.e, n - x.passos); x.passos = n; x.mogut = true; }
+            } else if (x.tipus === 'mut') { x.mogut = x.mogut || Math.abs(x.y - e.clientY) > 5; const v = lim(x.v + (x.y - e.clientY) / 150, 0, 1); x.e.dataset.v = v; x.e.style.setProperty('--v', v.toFixed(3)); }
+            else if (x.tipus === 'roda' || x.tipus === 'vert') mana(x.ordre, lim(x.v0 + (x.y - e.clientY) / x.llarg, 0, 1));
             else if (x.tipus === 'horitz') mana(x.ordre, lim(x.v0 + (e.clientX - x.x) / x.llarg, 0, 1));
             else if (x.tipus === 'disc') {
                 if (alaMa(x, e)) return;
@@ -689,7 +896,7 @@
                 let g = a - x.a;
                 if (g > Math.PI) g -= 2 * Math.PI; else if (g < -Math.PI) g += 2 * Math.PI;
                 x.a = a;
-                motor.fes(LLETRA[x.d] + '.gir', g / (2 * Math.PI) * VOLTA);
+                if (x.copet) motor.fes(LLETRA[x.d] + '.empeny', g / (2 * Math.PI) * VOLTA * .12); else motor.fes(LLETRA[x.d] + '.gir', g / (2 * Math.PI) * VOLTA);
             } else if (x.tipus === 'ones') { motor.fes(LLETRA[x.d] + '.gir', (x.x - e.clientX) / x.pps); x.x = e.clientX; }
             else if (x.tipus === 'tot' && motor) motor.fes(LLETRA[x.d] + '.ves', lim((e.clientX - x.r.left) / x.r.width, 0, .999) * motor.plats[x.d].durada);
         }
@@ -698,6 +905,9 @@
             const x = dits.get(e.pointerId);
             if (!x) return;
             dits.delete(e.pointerId);
+            if (x.tipus === 'hw') { x.e.classList.remove('prem'); premHW(x.e, x.d, false); return; }
+            if (x.tipus === 'gira') { if (!x.mogut && e.type === 'pointerup') mans.prem(x.e.dataset.hwPrem, x.d, undefined, true), mans.prem(x.e.dataset.hwPrem, x.d, undefined, false); return; }
+            if (x.tipus === 'mut') { if (!x.mogut) toast(t().senseFeina); return; }
             if (x.vol && e.type === 'pointerup') { llanca(x, e); return; }
             if (x.vol) torna(x);
             if (x.tipus === 'disc' || x.tipus === 'ones') motor.fes(LLETRA[x.d] + '.ma', false);
@@ -705,22 +915,40 @@
             else if (x.tipus === 'punt') clearTimeout(x.temps);
         }
 
+        /** Un botó de la taula. PLAY, CUE i SYNC en un plat buit obren la llista per posar-hi un disc. */
+        function premHW(b, d, on) {
+            const que = b.dataset.hw, res = mans.prem(que, d, b.dataset.i, on, b.dataset.alt || '');
+            if (on && res === false && ['play', 'cue', 'sync'].includes(que) && !motor.plats[d].canco) obreLlista(true, d);
+        }
+        const giraE = (e, passos) => { const g = Number(e.dataset.g || 0) + passos * 18; e.dataset.g = g; e.style.setProperty('--g', g); };
+
+        /** La rodeta del ratolí mou el que hi ha a sota. */
+        function rodeta(e) {
+            if (!hw()) return;
+            const ctl = e.target.closest('[data-ctl]'), g = e.target.closest('[data-hw-gira]'), v = -Math.sign(e.deltaY || 0);
+            if (!v || (!ctl && !g)) return;
+            e.preventDefault();
+            if (g) { mans.gira(g.dataset.hwGira, g.dataset.d === undefined ? null : Number(g.dataset.d), v); giraE(g, v); } else mana(ctl.dataset.ctl, lim(valorDe(ctl.dataset.ctl) + v * .02, 0, 1));
+        }
+
         function clica(e) {
-            const b = e.target.closest('[data-dj-fes],[data-dj-posa],[data-dj-tria],[data-dj-obre],[data-dj-llista],[data-dj-tanca],[data-dj-surt],[data-dj-mesa],[data-dj-invers],[data-dj-copia],.dj-disc.buit');
+            const tecla = e.detail === 0 && e.target.closest('[data-hw]');       // amb el teclat no hi ha dits
+            if (tecla) { const d = tecla.dataset.d === undefined ? null : Number(tecla.dataset.d); premHW(tecla, d, true); premHW(tecla, d, false); return; }
+            const b = e.target.closest('[data-dj-fes],[data-dj-posa],[data-dj-tria],[data-dj-obre],[data-dj-llista],[data-dj-tanca],[data-dj-surt],[data-dj-mesa],[data-dj-invers],[data-dj-copia],[data-dj-taules],.dj-disc.buit');
             if (!b || b.disabled) return;
             const x = b.dataset;
             if (x.llarg) { delete x.llarg; return; }      // ha estat un toc llarg: ja s'ha esborrat
             if (x.djSurt) surt();
             else if (x.djLlista) obreLlista(!el.querySelector('#dj').classList.contains('tria'));
             else if (x.djTanca) obreLlista(false);
+            else if (x.djTaules) obreTaules();
             else if (x.djMesa) { const f = el.querySelector('.dj-fitxa'); f.hidden = !f.hidden; pintaMesa(); }
             else if (x.djInvers) { mesa.inverteix(inversa(!inversa())); brut = true; pintaMesa(); }
             else if (x.djCopia) copia();
             else if (x.djPosa !== undefined) posa(Number(x.djPosa), vista[x.i]);
             else if (x.djTria !== undefined) {
                 // Al plat des d'on s'ha obert la llista; si no, al que està lliure
-                const buit = d => !motor || !motor.plats[d].canco, para = d => !motor || !motor.estat(d).toca;
-                posa(desti >= 0 ? desti : [0, 1].find(d => buit(d) && para(d)) ?? [0, 1].find(para) ?? 0, vista[x.djTria]);
+                posa(desti >= 0 ? desti : lliure(), vista[x.djTria]);
             } else if (x.djObre !== undefined || x.djDisc !== undefined) obreLlista(true, Number(x.djObre ?? x.djDisc));
             else { const m = faMotor(); m.engega().catch(() => toast(t().djNoLlegeix)); m.fes(x.djFes, x.val === undefined ? undefined : Number(x.val)); }
         }
@@ -731,7 +959,7 @@
             if (e.metaKey || e.ctrlKey || e.altKey) return;
             const ordre = TECLES[e.key.toLowerCase()];
             const passa = { ArrowLeft: -.05, ArrowRight: .05 }[e.key];
-            if (e.key === 'Escape') obreLlista(false);
+            if (e.key === 'Escape') { if (!tancaTaules()) obreLlista(false); }
             else if (passa) mana('creuat', lim(valorDe('creuat') + passa, 0, 1));
             else if (ordre && !e.repeat) faMotor().fes(ordre);
             else return;
@@ -741,17 +969,17 @@
         function mount(on) {
             if (el !== on) {
                 el = on;
-                if (!document.getElementById('dj-estil')) { const s = document.createElement('style'); s.id = 'dj-estil'; s.textContent = ESTIL; document.head.appendChild(s); }
-                el.innerHTML = html();
+                if (!document.getElementById('dj-estil')) { const s = document.createElement('style'); s.id = 'dj-estil'; s.textContent = ESTIL + Aspecte.ESTIL; document.head.appendChild(s); }
                 el.addEventListener('pointerdown', baixa);
                 el.addEventListener('pointermove', mou);
                 for (const k of ['pointerup', 'pointercancel']) el.addEventListener(k, puja);
                 el.addEventListener('click', clica);
+                el.addEventListener('wheel', rodeta, { passive: false });
                 el.addEventListener('contextmenu', e => { if (!e.target.closest('input')) e.preventDefault(); });
-                el.querySelector('.dj-cerca select').addEventListener('change', e => { grup = e.target.value; pintaLlista(); });
-                el.querySelector('.dj-cerca input').addEventListener('input', e => { cerca = e.target.value; pintaLlista(); });
-                for (const d of [0, 1]) plat(d).querySelector('.dj-disc').classList.add('buit');
+                munta();
+                buscaMidi();
             }
+            encaixaTaula();
             textos();
             brut = llistaBruta = true;
             engegaBucle();
@@ -763,9 +991,9 @@
             if (!el) return;
             const x = t(), titol = (s, v) => el.querySelectorAll(s).forEach(b => { b.title = v; b.setAttribute('aria-label', v); });
             el.querySelectorAll('.dj-posa').forEach(p => { p.textContent = x.posa; });
-            titol('.dj-surt', x.surt); titol('.dj-tanca', x.surt); titol('.dj-obre', x.cancons); titol('.dj-ara', x.ara); titol('.dj-auto', x.auto);
+            titol('.dj-surt', x.surt); titol('.dj-tanca', x.surt); titol('.dj-obre', x.cancons); titol('.dj-ara', x.ara); titol('.dj-skin', x.taules); titol('.dj-auto', x.auto);
             titol('.dj-magic', x.magic); titol('.dj-bpm', x.tap); titol('.dj-punt', x.treu);
-            el.querySelector('.dj-obre').textContent = '♫ ' + x.cancons;
+            el.querySelector('.dj-obre').innerHTML = '♫<span>&nbsp;' + esc(x.cancons) + '</span>';
             llistaBruta = true;
         }
 
@@ -774,7 +1002,7 @@
         return {
             mount, textos, tecla,
             /** S'ha canviat de pestanya. */
-            fora: revisaSo,
+            fora() { tancaTaules(); revisaSo(); },
             /** Ha arribat la portada d'una cançó que ja era al plat. */
             portada(id) { if (el && motor) [0, 1].forEach(d => { const c = motor.plats[d].canco; if (c && c.id === id) pintaPortada(d, c); }); llistaBruta = true; },
             sona: () => sonava,
@@ -782,6 +1010,8 @@
             /** La porta de la mesa: les mateixes ordres que la pantalla. */
             fes: (ordre, v) => faMotor().fes(ordre, v),
             motor: () => motor,
+            /** Quina taula es veu, i canviar-la. */
+            skin: () => skin, posaSkin, aparell,
         };
     }
 

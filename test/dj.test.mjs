@@ -43,7 +43,8 @@ test('es carrega abans que Spotyseek, i també sense connexió', () => {
     const lloc = f => html.indexOf(`<script src="${f}"></script>`);
     assert.ok(lloc('botons.js') < lloc('dj-motor.js') && lloc('dj-motor.js') < lloc('dj.js') && lloc('dj.js') < lloc('tracks.js') && lloc('dj-motor.js') > 0);
     assert.ok(lloc('mesa.js') > 0 && lloc('mesa.js') < lloc('dj.js'));
-    for (const f of ['./dj-motor.js', './mesa.js', './dj.js']) assert.ok(llegeix('sw.js').includes(`'${f}'`), f);
+    for (const f of ['dj-skins.js', 'dj-aspecte.js']) assert.ok(lloc(f) > 0 && lloc(f) < lloc('dj.js'), f);
+    for (const f of ['./dj-motor.js', './dj-skins.js', './dj-aspecte.js', './mesa.js', './dj.js']) assert.ok(llegeix('sw.js').includes(`'${f}'`), f);
 });
 
 test('la ràdio i els plats no sonen mai alhora', () => {

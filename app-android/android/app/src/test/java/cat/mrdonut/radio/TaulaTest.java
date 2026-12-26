@@ -2,12 +2,21 @@ package cat.mrdonut.radio;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
 public class TaulaTest {
     private static byte[] b(int... v) { byte[] o = new byte[v.length]; for (int i = 0; i < v.length; i++) o[i] = (byte) v[i]; return o; }
+
+    @Test public void unaHerculesEsUnaTaula() {
+        assertTrue(InformeHid.esAltraTaula(0x06F8, 0xB120, null));
+        assertTrue(InformeHid.esAltraTaula(0x1234, 1, "DJControl Inpulse 300"));
+        assertFalse(InformeHid.esAltraTaula(0x17CC, 0x1710, "Traktor Kontrol S2 MK3"));   // aquesta ja té el seu cable
+        assertFalse(InformeHid.esAltraTaula(0x046D, 0xC52B, "USB Receiver"));
+        assertFalse(InformeHid.esAltraTaula(0x046D, 1, null));
+    }
 
     @Test public void llargadaDelsLlums() {
         byte[] d = b(0x06, 0x01, 0xFF, 0x09, 0x01, 0xA1, 0x01,

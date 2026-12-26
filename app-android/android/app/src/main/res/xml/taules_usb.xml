@@ -2,4 +2,6 @@
 <resources>
     <!-- Native Instruments Traktor Kontrol S2 MK3 (17cc:1710) -->
     <usb-device vendor-id="6092" product-id="5904" />
+    <!-- Hercules DJ (Guillemot): qualsevol model -->
+    <usb-device vendor-id="1784" />
 </resources>

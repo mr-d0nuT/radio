@@ -92,6 +92,7 @@ public class TaulaPlugin extends Plugin {
                 call.resolve();
                 demanat = false;
                 busca();
+                for (UsbDevice d : usb().getDeviceList().values()) presenta(d, true);
             } catch (RuntimeException e) {
                 call.reject(String.valueOf(e.getMessage()));
             }
@@ -128,6 +129,17 @@ public class TaulaPlugin extends Plugin {
         notifyListeners("taula", o, true);
     }
 
+    /** Una taula d'una altra casa: de moment només se'n diu el nom, perquè la pantalla s'hi assembli. */
+    private void presenta(@Nullable UsbDevice d, boolean hi) {
+        if (d == null || !InformeHid.esAltraTaula(d.getVendorId(), d.getProductId(), d.getProductName())) return;
+        JSObject o = new JSObject();
+        o.put("nom", d.getProductName() == null ? "" : d.getProductName().trim());
+        o.put("fabricant", d.getVendorId());
+        o.put("producte", d.getProductId());
+        o.put("hi", hi);
+        notifyListeners("aparell", o, true);
+    }
+
     /** Mentre es punxa, la pantalla no s'apaga. */
     @PluginMethod
     public void desperta(PluginCall call) {
@@ -148,12 +160,13 @@ public class TaulaPlugin extends Plugin {
                 UsbDevice d = IntentCompat.getParcelableExtra(i, UsbManager.EXTRA_DEVICE, UsbDevice.class);
                 String que = String.valueOf(i.getAction());
                 if (que.equals(UsbManager.ACTION_USB_DEVICE_DETACHED)) {
+                    presenta(d, false);
                     Cable k = cable;
                     if (k != null && (d == null || k.aparell.getDeviceName().equals(d.getDeviceName()))) desconnecta("");
                 } else if (que.equals(PERMIS)) {
                     if (i.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) busca();
                     else avisa("senseperm", "");
-                } else { demanat = false; busca(); }
+                } else { demanat = false; busca(); presenta(d, true); }
             }
         };
         IntentFilter f = new IntentFilter(PERMIS);

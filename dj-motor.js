@@ -51,7 +51,7 @@
                 case 'reves': d.signe = m.on ? -1 : 1; break;
                 case 'slip': d.slip = m.on; break;
                 case 'salt': if (d.canals) this.salt(d, m.temps * (this.per(m.d) || this.sr / 2)); break;
-                case 'bucle': this.bucle(m.d, m.temps); break;
+                case 'bucle': this.bucle(m.d, m.temps, m.a, m.hi); break;
                 case 'quadra': if (d.canals) this.quadra(m.d, d, altre, m.max || .16); break;
                 }
             }
@@ -66,15 +66,19 @@
             /** Salta sense clic: el tros d'abans s'apaga mentre entra el nou. */
             salta(d, pos) { d.ant = d.pos; d.fos = Math.abs(d.v) > .01 ? FOS : 0; d.pos = pos; }
 
-            bucle(i, temps) {
+            /** `des`: on comença, si no és al cop on som. `hi`: hi salta ara mateix, sense perdre el pols. */
+            bucle(i, temps, des, hi) {
                 const d = this.p[i];
                 if (!temps) { d.bucle = null; return; }
                 if (!d.canals) return;
                 const per = this.per(i) || this.sr / 2, llarg = temps * per;
                 // Comença al cop on som; si ja n'hi ha un, només canvia de mida
-                const a = d.bucle ? d.bucle.a : d.primer + Math.floor((d.pos - d.primer) / per + .02) * per;
+                const a = des !== undefined ? des : d.bucle ? d.bucle.a : d.primer + Math.floor((d.pos - d.primer) / per + .02) * per;
                 d.bucle = { a, b: a + llarg, temps };
-                if (d.pos >= d.bucle.b) this.salta(d, a + (d.pos - a) % llarg);
+                if (hi) {
+                    if (d.slip && d.toca && d.ombra === null) d.ombra = d.pos;
+                    this.salta(d, a + frac((d.pos - d.primer) / per) * per % llarg);
+                } else if (d.pos >= d.bucle.b) this.salta(d, a + (d.pos - a) % llarg);
             }
 
             /** MAGIC: la velocitat de l'altre i el cop a sobre del seu. */
@@ -322,7 +326,36 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
     const nouPlat = () => ({
         canco: null, carregant: false, error: '', bpm: 0, primer: 0, confianca: 0, durada: 0, ondes: null, cue: null, punts: Array(8).fill(null),
         cascos: false, slip: false, reves: false, previ: false, midaBucle: 4, pre: .5, vol: 1, baix: .5, mig: .5, alt: .5, filtre: .5, eco: 0, guany: 1, toc: [],
+        fx: [.5, .4, .5], fxPosats: [false, false, false], fxTria: 0, fxTemps: .5, fxPads: [], mates: [false, false, false], entrada: null, rodant: false,
     });
+
+    /** Els temps de l'eco, en cops. */
+    const TEMPS_ECO = [.25, .5, .75, 1, 2];
+    /** El que fa el botó FILTER de cada canal: 0 filtra; la resta, l'efecte que toqui. */
+    const FX_TAULA = ['FILTER', 'ECHO', 'REVERB', 'FLANGER', 'NOISE'];
+
+    const MOSTRES = ['KICK', 'CLAP', 'HAT', 'CRASH', 'HORN', 'LASER', 'SIREN', 'RISER'];
+    /** Els vuit sons del sampler, fets aquí mateix: no cal baixar res. */
+    function faMostra(i, sr) {
+        const seg = [.45, .35, .12, 1.8, .9, .45, 1.6, 2][i], x = new Float32Array(Math.floor(seg * sr)), T = 2 * Math.PI;
+        let fase = 0, bx = 0;
+        const gira = hz => { fase += hz / sr; return fase; }, soroll = () => Math.random() * 2 - 1, serra = f => 2 * (f - Math.floor(f + .5));
+        for (let n = 0; n < x.length; n++) {
+            const s = n / sr, cua = Math.min(1, (seg - s) / .02), r = soroll();
+            bx += (r - bx) * .35;                         // soroll sense els aguts, i el que en queda
+            let v = 0;
+            if (i === 0) v = Math.sin(T * gira(48 + 170 * Math.exp(-s * 32))) * Math.exp(-s * 7) * 1.1;
+            else if (i === 1) v = (r - bx) * (s < .03 ? Math.exp(-(s % .011) * 260) : Math.exp(-(s - .03) * 16)) * .9;
+            else if (i === 2) v = (r - bx) * Math.exp(-s * 48) * .7;
+            else if (i === 3) v = (r - bx) * Math.exp(-s * 2.6) * .6;
+            else if (i === 4) { const f = gira(311 * (s < .05 ? .8 + s * 4 : 1) * (s > .6 ? 1 - (s - .6) * .5 : 1)); v = (serra(f) + serra(f * 1.26) + serra(f * 1.5)) * .28; }
+            else if (i === 5) v = serra(gira(2600 * Math.exp(-s * 9) + 90)) * Math.exp(-s * 4) * .55;
+            else if (i === 6) v = Math.sin(T * gira(850 + 420 * Math.sin(T * 2.5 * s))) * .45;
+            else v = (r * .5 + serra(gira(110 * Math.pow(12, s / seg))) * .25) * Math.pow(s / seg, 1.6);
+            x[n] = Math.max(-1, Math.min(1, v * cua));
+        }
+        return x;
+    }
 
     /**
      * `ctx`: AudioContext. `llegeix(canco)` torna l'ArrayBuffer. `seguent()` dona la
@@ -330,7 +363,7 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
      */
     function creaMotor({ ctx, llegeix, seguent = () => null, memoria = { llegeix: () => null, desa() {} }, onCanvi = () => {}, analitzaCanco = analitzaApart }) {
         const plats = [nouPlat(), nouPlat()];
-        const taula = { creuat: .5, auto: false, volum: 1, quantitza: true, cascosMescla: 0, cascosVol: .7, quatre: false };
+        const taula = { creuat: .5, auto: false, volum: 1, quantitza: true, cascosMescla: 0, cascosVol: .7, quatre: false, fx: 0, volMostres: .7 };
         let node = null, peces = [], mestre = null, sostre = null, cascos = null, ultim = { t: 0, p: [0, 1].map(() => ({ pos: 0, v: 0, vel: 1, toca: false, ma: false, fi: false, bucle: null })) };
         let mescla = null, torna = null, provat = -9, rellotge = null, encesa = null;
         const canvi = () => onCanvi();
@@ -374,17 +407,55 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             rellotge = setInterval(batec, 40);
         }
 
+        /** Els efectes que no hi són sempre: es munten el primer cop que es demanen. */
+        const EFECTES = {
+            reverb(p) {
+                const sr = ctx.sampleRate, n = Math.floor(sr * 2.2), b = ctx.createBuffer(2, n, sr), c = ctx.createConvolver();
+                for (const k of [0, 1]) { const x = b.getChannelData(k); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.6); }
+                c.buffer = b;
+                const g = ctx.createGain(); g.gain.value = 0;
+                p.filtre.connect(g).connect(c).connect(p.creuat);
+                return g.gain;
+            },
+            flanger(p) {
+                const g = ctx.createGain(), r = ctx.createDelay(.05), o = ctx.createOscillator(), fons = ctx.createGain(), torna = ctx.createGain();
+                g.gain.value = 0; r.delayTime.value = .004; o.frequency.value = .22; fons.gain.value = .003; torna.gain.value = .6;
+                o.connect(fons).connect(r.delayTime); o.start();
+                p.filtre.connect(g).connect(r).connect(p.creuat);
+                r.connect(torna).connect(r);
+                return g.gain;
+            },
+            soroll(p) {
+                const n = ctx.sampleRate * 2, b = ctx.createBuffer(1, n, ctx.sampleRate), x = b.getChannelData(0), s = ctx.createBufferSource(), g = ctx.createGain();
+                for (let i = 0; i < n; i++) x[i] = Math.random() * 2 - 1;
+                p.sorollFiltre = ctx.createBiquadFilter(); p.sorollFiltre.type = 'bandpass'; p.sorollFiltre.Q.value = 1.4;
+                s.buffer = b; s.loop = true; s.start(); g.gain.value = 0;
+                s.connect(p.sorollFiltre).connect(g).connect(p.creuat);
+                return g.gain;
+            },
+        };
+        function efecte(p, nom, v) {
+            p.fx = p.fx || {};
+            if (!p.fx[nom]) { if (v <= 0) return; p.fx[nom] = EFECTES[nom](p); }
+            suau(p.fx[nom], v, .03);
+        }
+
         function aplica(d) {
             const p = peces[d], x = plats[d];
             if (!p) return;
-            const f = filtreDe(x.filtre);
+            // El botó FILTER de cada canal pot moure un altre efecte: el que s'hagi triat a la taula
+            const puja = taula.fx ? Math.abs(x.filtre - .5) * 2 : 0, posat = i => Math.max(x.fxPosats[i] ? x.fx[i] : 0, taula.fx === i + 1 ? puja : 0, x.fxPads.includes(i) ? .8 : 0);
+            const f = filtreDe(x.fxPads.includes(3) ? .22 : x.fxPads.includes(4) ? .74 : taula.fx ? .5 : x.filtre), eco = Math.max(x.eco, posat(0));
             suau(p.guany.gain, x.guany * Math.pow(10, (x.pre - .5) * 24 / 20)); suau(p.cascos.gain, x.cascos ? 1 : 0); suau(p.vol.gain, x.vol * x.vol);
-            for (const b of ['baix', 'mig', 'alt']) suau(p[b].gain, eqDb(x[b]));
+            ['baix', 'mig', 'alt'].forEach((b, i) => suau(p[b].gain, x.mates[i] ? -60 : eqDb(x[b])));
             if (p.filtre.type !== f.tipus) p.filtre.type = f.tipus;
             suau(p.filtre.frequency, f.hz, .02);
-            suau(p.eco.gain, x.eco * .8);
+            suau(p.eco.gain, eco * .8);
+            efecte(p, 'reverb', posat(1) * .5); efecte(p, 'flanger', posat(2) * .8);
+            efecte(p, 'soroll', taula.fx === 4 && puja > .04 ? puja * puja * .5 : 0);
+            if (p.sorollFiltre) suau(p.sorollFiltre.frequency, 300 * Math.pow(30, x.filtre), .03);
             const beat = 60 / ((x.bpm || 120) * (ultim.p[d].vel || 1));
-            suau(p.retard.delayTime, Math.min(1.9, beat * .75), .05);
+            suau(p.retard.delayTime, Math.min(1.9, beat * TEMPS_ECO[Math.round(x.fxTemps * (TEMPS_ECO.length - 1))]), .05);
             suau(p.creuat.gain, guanyCreuat(taula.creuat)[d]);
             suau(mestre.gain, taula.volum);
             suau(cascos.previ.gain, Math.cos(taula.cascosMescla * Math.PI / 2)); suau(cascos.sala.gain, Math.sin(taula.cascosMescla * Math.PI / 2));
@@ -447,7 +518,7 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
                 const desat = memoria.llegeix(canco.id) || {};
                 const bpm = desat.bpm || a.bpm, primer = desat.primer ?? a.primer;
                 const cue = desat.cue ?? null, inici = des ?? cue ?? 0;
-                Object.assign(x, { carregant: false, sr: ctx.sampleRate, durada: so.duration, gastat: false, ondes: a.ondes, confianca: a.confianca, guany: a.guany, bpm, primer, aMa: Boolean(desat.bpm), cue, punts: Array.from({ length: 8 }, (_, i) => (desat.punts || [])[i] ?? null), toc: [], previ: false, reves: false });
+                Object.assign(x, { carregant: false, sr: ctx.sampleRate, durada: so.duration, gastat: false, ondes: a.ondes, confianca: a.confianca, guany: a.guany, bpm, primer, aMa: Boolean(desat.bpm), cue, punts: Array.from({ length: 8 }, (_, i) => (desat.punts || [])[i] ?? null), toc: [], previ: false, reves: false, entrada: null, rodant: false });
                 envia({ k: 'slip', d, on: false }); x.slip = false;
                 const canals = so.numberOfChannels > 1 ? [new Float32Array(E), new Float32Array(D)] : [new Float32Array(E)];
                 envia({ k: 'carrega', d, canals, bpm, primer: primer * ctx.sampleRate, pos: inici * ctx.sampleRate }, canals.map(c => c.buffer));
@@ -498,6 +569,41 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
                 if (ultim.p[d].bucle) envia({ k: 'bucle', d, temps: x.midaBucle });
             },
             bucleOn(d) { envia({ k: 'bucle', d, temps: ultim.p[d].bucle ? 0 : plats[d].midaBucle }); },
+            /** IN i OUT: el bucle va d'on s'ha premut l'un fins on es prem l'altre, a cops sencers si passa d'un. */
+            entrada(d) { plats[d].entrada = alCop(plats[d], pos(d)); if (ultim.p[d].bucle) envia({ k: 'bucle', d, temps: 0 }); },
+            sortida(d) {
+                const x = plats[d], b = ultim.p[d].bucle;
+                if (b) { envia({ k: 'bucle', d, temps: 0 }); x.entrada = null; return; }
+                if (x.entrada === null) return;
+                const cops = (pos(d) - x.entrada) * (x.bpm || 120) / 60, temps = taula.quantitza && cops > .75 ? Math.round(cops) : Math.round(cops * 4) / 4;
+                if (temps >= .25) envia({ k: 'bucle', d, temps, a: x.entrada * ctx.sampleRate });
+            },
+            /** Mentre s'aguanta, el tros es repeteix; en deixar-lo, la cançó és on hauria estat. `v`: cops, o 0. */
+            roda(d, v) { ACCIONS.tros(d, v ? { temps: v } : null); },
+            /** Un dels vuit cops d'aquesta frase, repetit mentre s'aguanta. */
+            tall(d, i) {
+                const x = plats[d], cop = 60 / (x.bpm || 120);
+                if (i === null || i === undefined || i < 0) { ACCIONS.tros(d, null); return; }
+                const b = x.fraseInici ?? x.primer + Math.floor((pos(d) - x.primer) / cop / 8 + .01) * 8 * cop;
+                x.fraseInici = b;
+                ACCIONS.tros(d, { temps: 1, a: Math.max(0, b + i * cop) * ctx.sampleRate, hi: true });
+            },
+            tros(d, m) {
+                const x = plats[d];
+                if (m) { x.rodant = true; envia({ k: 'slip', d, on: true }); envia({ k: 'bucle', d, ...m }); return; }
+                if (!x.rodant) return;
+                x.rodant = false; x.fraseInici = undefined;
+                envia({ k: 'bucle', d, temps: 0 }); envia({ k: 'slip', d, on: x.slip });
+            },
+            // ---- Efectes: 0 eco, 1 reverb, 2 flanger
+            fxTria(d, i) { const x = plats[d], on = x.fxPosats[x.fxTria]; x.fxPosats = [0, 1, 2].map(k => on && k === i); x.fxTria = i; aplica(d); },
+            fxOn(d, on) { const x = plats[d], i = x.fxTria; x.fxPosats[i] = on === undefined ? !x.fxPosats[i] : Boolean(on); aplica(d); },
+            fxPosa(d, i) { plats[d].fxPosats[i] = !plats[d].fxPosats[i]; aplica(d); },
+            fxFons(d, v) { plats[d].fx = [0, 1, 2].map(() => lim(v, 0, 1)); aplica(d); },
+            /** Un pad d'efecte, mentre s'aguanta: [quin, si o no]. 3 i 4 són els dos filtres. */
+            fxPad(d, [i, on]) { const x = plats[d]; x.fxPads = x.fxPads.filter(k => k !== i).concat(on ? [i] : []); aplica(d); },
+            /** Sense greus, sense veu, sense aguts: [greus, mitjos, aguts]. Un segon toc ho torna. */
+            mata(d, quins) { const x = plats[d], ja = quins.every((q, i) => Boolean(q) === x.mates[i]); x.mates = quins.map(q => Boolean(q) && !ja); aplica(d); },
             magic(d) { envia({ k: 'quadra', d, max: MAX_PITCH }); torna = torna && torna.d === d ? null : torna; },
             /** Un toc atura; parat, va al punt CUE; un altre, al principi; i un altre, al primer cop. */
             stop(d) {
@@ -516,7 +622,7 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             treuPunt(d, i) { plats[d].punts[i] = null; desa(d); },
             /** Fora el disc: el plat queda buit, i els mandos on eren. */
             treu(d) {
-                Object.assign(plats[d], { canco: null, ondes: null, durada: 0, bpm: 0, primer: 0, cue: null, punts: Array(8).fill(null), guany: 1, toc: [], gastat: false, previ: false, reves: false, slip: false });
+                Object.assign(plats[d], { canco: null, ondes: null, durada: 0, bpm: 0, primer: 0, cue: null, punts: Array(8).fill(null), guany: 1, toc: [], gastat: false, previ: false, reves: false, slip: false, entrada: null, rodant: false });
                 if (torna && torna.d === d) torna = null;
                 envia({ k: 'treu', d });
                 ultim.p[d] = { pos: 0, v: 0, vel: 1, toca: false, ma: false, fi: false, bucle: null };
@@ -540,13 +646,15 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             doble(d) { const x = plats[d]; if (x.bpm && x.bpm < 130) { x.bpm *= 2; graella(d); } },
             meitat(d) { const x = plats[d]; if (x.bpm > 80) { x.bpm /= 2; graella(d); } },
         };
-        for (const k of ['pre', 'vol', 'baix', 'mig', 'alt', 'filtre', 'eco']) ACCIONS[k] = (d, v) => { plats[d][k] = lim(v, 0, 1); aplica(d); };
+        [0, 1, 2].forEach(i => { ACCIONS['fx' + i] = (d, v) => { plats[d].fx[i] = lim(v, 0, 1); aplica(d); }; });
+        for (const k of ['pre', 'vol', 'baix', 'mig', 'alt', 'filtre', 'eco', 'fxTemps']) ACCIONS[k] = (d, v) => { plats[d][k] = lim(v, 0, 1); aplica(d); };
 
         function ves(d, s) { const m = lim(s, 0, plats[d].durada) * ctx.sampleRate; envia({ k: 'ves', d, pos: m }); ultim.p[d].pos = m; ultim.t = ctx.currentTime; }
 
         /** El que no toca la mescla: es pot fer sense prendre el control a l'automix. */
-        const APART = new Set(['punt', 'treuPunt', 'cue', 'cascos', 'midaBucle', 'pre']);
-        const SENSE_CANCO = new Set(['pre', 'vol', 'baix', 'mig', 'alt', 'filtre', 'eco', 'cascos']);
+        const DE_FX = ['fx0', 'fx1', 'fx2', 'fxTria', 'fxOn', 'fxPosa', 'fxFons', 'fxPad', 'fxTemps', 'mata'];
+        const APART = new Set(['punt', 'treuPunt', 'cue', 'cascos', 'midaBucle', 'pre', ...DE_FX]);
+        const SENSE_CANCO = new Set(['pre', 'vol', 'baix', 'mig', 'alt', 'filtre', 'eco', 'cascos', ...DE_FX]);
         /** Una ordre: 'a.play', 'b.bucle' amb 4, 'creuat' amb .5… La mateixa per a la pantalla i la mesa. */
         function fes(ordre, valor) {
             const [qui, que] = ordre.split('.');
@@ -560,6 +668,11 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             } else if (qui === 'creuat') { if (mescla) aturaMescla(); taula.creuat = lim(valor, 0, 1); [0, 1].forEach(aplica); }
             else if (qui === 'volum') { taula.volum = lim(valor, 0, 1); [0, 1].forEach(aplica); }
             else if (qui === 'cascosMescla' || qui === 'cascosVol') { taula[qui] = lim(valor, 0, 1); [0, 1].forEach(aplica); }
+            else if (qui === 'volMostres') taula.volMostres = lim(valor, 0, 1);
+            else if (qui === 'mostra') { mostra(valor); return true; }
+            else if (qui === 'fxTaula') { taula.fx = lim(valor | 0, 0, FX_TAULA.length - 1); [0, 1].forEach(aplica); }
+            else if (qui === 'fxFons') { for (const x of plats) x.fx = [0, 1, 2].map(() => lim(valor, 0, 1)); [0, 1].forEach(aplica); }
+            else if (qui === 'senseFx') { taula.fx = 0; for (const x of plats) Object.assign(x, { fxPosats: [false, false, false], fxPads: [], mates: [false, false, false] }); [0, 1].forEach(aplica); }
             else if (qui === 'quantitza') taula.quantitza = !taula.quantitza;
             else if (qui === 'automix') mesclaAra();
             else if (qui === 'auto') {
@@ -570,6 +683,21 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             else return false;
             canvi();
             return true;
+        }
+
+        // ---- Sampler
+        const sons = [];
+        /** Un dels vuit sons, per damunt de tot el que sona. */
+        function mostra(i) {
+            if (!(i >= 0 && i < MOSTRES.length)) return;
+            engega().then(() => {
+                if (!sons[i]) { const m = faMostra(i, ctx.sampleRate); sons[i] = ctx.createBuffer(1, m.length, ctx.sampleRate); sons[i].getChannelData(0).set(m); }
+                const s = ctx.createBufferSource(), g = ctx.createGain();
+                s.buffer = sons[i]; g.gain.value = taula.volMostres;
+                s.connect(g).connect(mestre);
+                s.onended = () => g.disconnect();
+                s.start();
+            }).catch(() => {});
         }
 
         // ---- Automix
@@ -674,7 +802,23 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             return Math.min(1, m);
         }
 
+        const bandes = new Uint8Array(256);
+        /** L'espectre del que sona a cada canal, en tantes barres com calgui, 0…1. Els greus, a l'esquerra. */
+        function espectre(d, barres) {
+            if (!peces[d]) { barres.fill(0); return barres; }
+            peces[d].agulla.getByteFrequencyData(bandes);
+            const n = barres.length, max = Math.min(bandes.length, Math.floor(16000 / (ctx.sampleRate / 2) * bandes.length));
+            for (let i = 0; i < n; i++) {
+                const a = Math.floor(Math.pow(max, i / n)), b = Math.max(a + 1, Math.floor(Math.pow(max, (i + 1) / n)));
+                let m = 0;
+                for (let k = a; k < b; k++) if (bandes[k] > m) m = bandes[k];
+                barres[i] = lim((m / 255 - .25) / .7, 0, 1);
+            }
+            return barres;
+        }
+
         return {
+            espectre,
             fes, carrega, pos, nivell, plats, taula, engega, quatreCanals, hz: ctx.sampleRate,
             /** Tots dos sonen, a la mateixa velocitat. */
             quadrat: d => ultim.p.every(p => p.toca) && Math.abs(plats[0].bpm * ultim.p[0].vel - plats[1].bpm * ultim.p[1].vel) < .05 && Boolean(plats[d].bpm),
@@ -684,7 +828,7 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
         };
     }
 
-    const api = { nucliPlats, analitza, creaMotor, guanyCreuat, eqDb, filtreDe, MAX_PITCH };
+    const api = { nucliPlats, analitza, creaMotor, guanyCreuat, eqDb, filtreDe, faMostra, MOSTRES, FX_TAULA, MAX_PITCH };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJMotor = api;
 })(typeof window !== 'undefined' ? window : globalThis);

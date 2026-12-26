@@ -33,4 +33,12 @@ final class InformeHid {
         Integer b = suma.get(id);
         return b == null || b <= 0 ? sino : 1 + (b + 7) / 8;
     }
+
+    /** Una taula de DJ que no és la S2 MK3 (aquesta té el seu propi cable). 0x06F8 és Guillemot, la casa de Hercules. */
+    static boolean esAltraTaula(int fabricant, int producte, String nom) {
+        if (fabricant == 0x17CC && producte == 0x1710) return false;
+        if (fabricant == 0x06F8) return true;
+        String n = nom == null ? "" : nom.toLowerCase(java.util.Locale.ROOT);
+        return n.contains("hercules") || n.contains("djcontrol") || n.contains("dj control");
+    }
 }

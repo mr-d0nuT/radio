@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
-const { nucliPlats, analitza, creaMotor, guanyCreuat, eqDb, filtreDe } = createRequire(import.meta.url)('../dj-motor.js');
+const { nucliPlats, analitza, creaMotor, guanyCreuat, eqDb, filtreDe, faMostra, MOSTRES } = createRequire(import.meta.url)('../dj-motor.js');
 const Plats = nucliPlats();
 const SR = 22050;
 
@@ -145,11 +145,12 @@ test('crossfader, equalitzador i filtre', () => {
 
 // ---------- La taula, amb un àudio de mentida ----------
 const param = () => ({ value: 0, setTargetAtTime(v) { this.value = v; } });
-const peca = () => new Proxy({ gain: param(), frequency: param(), Q: param(), delayTime: param(), port: {}, threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect: x => x, disconnect() {} }, {});
+const peca = () => new Proxy({ gain: param(), frequency: param(), Q: param(), delayTime: param(), port: {}, threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect: x => x, disconnect() {}, start() {} }, {});
 async function taula({ bpms = { x: 120, y: 125, z: 124 }, seguents = [], durada = 60 } = {}) {
     const ctx = {
         currentTime: 0, sampleRate: 48000, state: 'running', resume: async () => {}, destination: {},
-        audioWorklet: { addModule: async () => {} }, createGain: peca, createBiquadFilter: peca, createAnalyser: peca, createDelay: peca, createDynamicsCompressor: peca, createChannelMerger: peca, createChannelSplitter: peca,
+        audioWorklet: { addModule: async () => {} }, createGain: peca, createBiquadFilter: peca, createAnalyser: peca, createDelay: peca, createDynamicsCompressor: peca, createChannelMerger: peca, createChannelSplitter: peca, createConvolver: peca, createOscillator: peca, createBufferSource: peca,
+        createBuffer: (c, n) => ({ getChannelData: () => new Float32Array(n) }),
         decodeAudioData: async () => ({ duration: durada, sampleRate: 48000, length: 48000 * durada, numberOfChannels: 1, getChannelData: () => new Float32Array(48000 * durada) }),
     };
     const nucli = new Plats(48000), port = { onmessage: null, postMessage(m) { nucli.ordre(m); } };
@@ -339,4 +340,69 @@ test('treure el disc: el plat calla i queda buit, els mandos on eren i l\'altre 
     dj.plats[0].tria = false;
     await passa(3);
     assert.equal(dj.plats[0].canco.id, 'z');
+});
+
+test('IN i OUT: el bucle va d\'un a l\'altre, i OUT un altre cop en surt', async () => {
+    const { dj, passa } = await taula();
+    await dj.carrega(0, { id: 'x' });
+    dj.fes('a.play');
+    await passa(2);
+    dj.fes('a.sortida'); await passa(.1);
+    assert.equal(dj.estat(0).bucle, null, 'sense IN no hi ha bucle');
+    dj.fes('a.entrada');
+    const des = dj.plats[0].entrada;
+    await passa(1);
+    dj.fes('a.sortida'); await passa(.1);
+    const b = dj.estat(0).bucle;
+    assert.equal(b.temps, 2);
+    assert.ok(Math.abs(b.a / 48000 - des) < 1e-6);
+    await passa(3);
+    assert.ok(dj.pos(0) < des + 1.05);
+    dj.fes('a.sortida'); await passa(.1);
+    assert.equal(dj.estat(0).bucle, null);
+});
+
+test('ROLL i SLICER: en deixar el pad, la cançó és on hauria estat', async () => {
+    const { dj, passa } = await taula();
+    await dj.carrega(0, { id: 'x' });
+    dj.fes('a.play');
+    await passa(6);
+    const ara = () => dj.pos(0);
+    let p = ara();
+    dj.fes('a.roda', .5); await passa(2);
+    assert.ok(ara() < p + .6, 'dona voltes');
+    dj.fes('a.roda', 0); await passa(.2);
+    assert.ok(Math.abs(ara() - p - 2.2) < .1, `${ara() - p}`);
+    p = ara();                                            // 8,2 s: la frase de vuit cops va de 4,5 a 8,5
+    dj.fes('a.tall', 2); await passa(.6);
+    assert.ok(ara() >= 5.45 && ara() < 6.05, `${ara()}`);
+    dj.fes('a.tall', 0); await passa(.6);
+    assert.ok(ara() >= 4.45 && ara() < 5.05, 'un altre tros de la mateixa frase');
+    dj.fes('a.tall', -1); await passa(.2);
+    assert.ok(Math.abs(ara() - p - 1.4) < .1, `${ara() - p}`);
+    assert.equal(dj.plats[0].slip, false);
+});
+
+test('efectes: es posen, es treuen i el FILTER pot moure\'n un altre', async () => {
+    const { dj } = await taula();
+    const x = dj.plats[0];
+    assert.equal(dj.fes('a.fxOn'), true, 'sense cançó també es poden preparar');
+    assert.deepEqual(x.fxPosats, [true, false, false]);
+    dj.fes('a.fxTria', 2);
+    assert.deepEqual(x.fxPosats, [false, false, true], 'encès, passa al nou');
+    dj.fes('a.fxOn', false);
+    dj.fes('a.fxPad', [3, true]); assert.deepEqual(x.fxPads, [3]);
+    dj.fes('a.fxPad', [3, false]); assert.deepEqual(x.fxPads, []);
+    dj.fes('a.mata', [1, 0, 0]); assert.deepEqual(x.mates, [true, false, false]);
+    dj.fes('a.mata', [1, 0, 0]); assert.deepEqual(x.mates, [false, false, false]);
+    for (const i of [1, 2, 3, 4, 0]) { dj.fes('fxTaula', i); dj.fes('a.filtre', .9); assert.equal(dj.taula.fx, i); }
+});
+
+test('els sons del sampler són curts, s\'hi senten i no petaran', () => {
+    assert.equal(MOSTRES.length, 8);
+    MOSTRES.forEach((nom, i) => {
+        const x = faMostra(i, SR), max = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+        assert.ok(x.length < SR * 2.1 && max > .2 && max <= 1, `${nom} ${max}`);
+        assert.ok(Math.abs(x[x.length - 1]) < .05, nom);
+    });
 });
