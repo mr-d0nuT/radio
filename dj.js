@@ -132,9 +132,25 @@
 #dj .dj-a{--c:var(--a)}#dj .dj-b{--c:var(--b)}
 #dj .led-taronja{--led:255,122,92}
 #dj button{touch-action:manipulation}
+/* Premut o encès: el cristall s'omple de color i s'il·lumina per dins, amb les capes del botó de play */
+#dj .btn-led{--clar:240,244,255;--ple:112,122,150;--fosc:30,34,48}
+#dj .led-verd{--clar:150,255,190;--ple:14,170,72;--fosc:2,74,32}
+#dj .led-or{--clar:255,244,170;--ple:226,164,0;--fosc:104,62,0}
+#dj .led-ambre{--clar:255,232,160;--ple:226,140,0;--fosc:104,52,0}
+#dj .led-blau{--clar:190,236,255;--ple:10,122,206;--fosc:2,42,92}
+#dj .led-taronja{--clar:255,206,180;--ple:232,78,34;--fosc:106,22,4}
+#dj .led-vermell{--clar:255,190,200;--ple:222,28,62;--fosc:98,0,22}
+#dj .btn-led:not(.btn-3d):is(.encen,.viu,:active:not(:disabled)){color:#fff;text-shadow:0 0 6px rgba(var(--clar),.95),0 1px 1px rgba(0,0,0,.45);border-color:#07080c;
+background:radial-gradient(75% 62% at 50% 106%,rgba(var(--clar),.95),rgba(var(--led),.55) 45%,transparent 78%),linear-gradient(180deg,rgba(var(--ple),.94),rgba(var(--fosc),.94));
+box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),inset 0 0 0 3.5px rgba(var(--clar),.4),inset 0 4px 3px -1px rgba(255,255,255,.5),inset 0 -6px 7px -3px rgba(0,0,0,.4),0 1px 0 rgba(255,255,255,.14),0 4px 9px rgba(0,0,0,.5)}
+#dj .btn-led:not(.btn-3d):is(.encen,.viu,:active:not(:disabled)) svg{filter:drop-shadow(0 0 4px rgba(var(--clar),.9))}
+#dj .btn-led:not(.btn-3d):is(.encen,.viu,:active:not(:disabled))::before{z-index:-1;left:7%;right:7%;top:4.5px;bottom:auto;width:auto;height:40%;margin:0;opacity:1;border-radius:6px 6px 50% 50%/6px 6px 34% 34%;background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,255,255,.06));box-shadow:none}
+#dj .btn-led:not(.btn-3d):is(.encen,.viu,:active:not(:disabled))::after{box-shadow:0 0 8px 1px rgba(var(--led),.9),0 0 22px 4px rgba(var(--led),.5)}
+#dj .btn-led:not(.btn-3d):is(.encen,:active:not(:disabled)):not(.viu)::after{opacity:.75}
 .dj-barra{grid-area:barra;display:flex;align-items:center;justify-content:center;gap:10px}
 .dj-barra .dj-surt{margin-right:auto;display:none}
 .dj-barra .dj-ara{min-width:150px;letter-spacing:.06em}
+@media (max-width:350px){.dj-barra{gap:6px}.dj-barra .dj-ara{min-width:0;letter-spacing:0}}
 .dj-ones{grid-area:ones;position:relative;min-height:0;border-radius:10px;overflow:hidden;background:#06060c;border:1px solid rgba(255,255,255,.1);touch-action:none;cursor:ew-resize}
 #dj canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .dj-plat{min-width:0;min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:5px;padding:6px;border-radius:12px;background:linear-gradient(180deg,rgba(var(--c),.13),rgba(255,255,255,.03) 45%);border:1px solid rgba(var(--c),.3)}
@@ -149,7 +165,7 @@
 .dj-mig{display:none;width:24px;height:28px;border-radius:7px;font-size:11px;color:rgba(255,255,255,.6)}
 .dj-avis p{margin-top:12px;display:flex;justify-content:center}
 .dj-tot{position:relative;height:22px;border-radius:6px;overflow:hidden;background:rgba(0,0,0,.45);touch-action:none;cursor:pointer}
-.dj-tot>i{position:absolute;top:0;bottom:0;left:0;width:2px;background:#fff;box-shadow:0 0 6px #fff;opacity:0}
+.dj-tot>i{position:absolute;inset:0;opacity:0;pointer-events:none;will-change:transform}.dj-tot>i::before{content:'';position:absolute;top:0;bottom:0;left:0;width:2px;background:#fff;box-shadow:0 0 6px #fff}
 .dj-cos{display:grid;grid-template-columns:auto minmax(0,1fr) 26px;gap:8px;min-height:0}
 .dj-b .dj-cos{grid-template-columns:26px minmax(0,1fr) auto}
 .dj-b .dj-tr{order:3}.dj-b .dj-lloc{order:2}.dj-b .dj-cos .dj-fader{order:1}
@@ -669,7 +685,7 @@
                     peca(d, '.dj-vinil').style.transform = gir;
                     if (anell) anell.style.transform = gir;
                     const agulla = peca(d, '.dj-tot i');
-                    agulla.style.opacity = 1; agulla.style.left = (ara / p.durada * 100).toFixed(2) + '%';
+                    agulla.style.opacity = 1; agulla.style.transform = `translateX(${(ara / p.durada * 100).toFixed(2)}%)`;
                     const text = temps(ara) + '  −' + temps((p.durada - ara) / (e.vel || 1)) + (p.canco.sub && !(hw() && root.innerWidth < 1000) ? ' · ' + p.canco.sub : ''), small = peca(d, '.dj-nom small');
                     if (small.textContent !== text) small.textContent = text;
                 }
@@ -686,9 +702,10 @@
         /** Els llums, un fotograma sí i un no: amb trenta per segon n'hi ha de sobres. */
         function pintaLlums() {
             if (++passada % 2) return;
+            const ences = performance.now() % 1000 < 500;      // els que fan pampallugues, tots alhora
             for (const l of llums) {
-                const v = mans.llum(l.que, l.d, l.i, l.alt);
-                if (v !== l.v) { l.v = v; l.e.classList.toggle('on', v === 1); l.e.classList.toggle('puls', v === 2); l.e.classList.toggle('mig', v === 3); }
+                const q = mans.llum(l.que, l.d, l.i, l.alt), v = q === 2 ? (ences ? 1 : 4) : q;
+                if (v !== l.v) { l.v = v; l.e.classList.toggle('on', v === 1); l.e.classList.toggle('mig', v === 3); }
             }
             const g = Motor.guanyCreuat(motor ? motor.taula.creuat : .5), sala = motor ? Math.max(agulles[0] * g[0], agulles[1] * g[1]) * motor.taula.volum : 0;
             for (const v of vus) {
@@ -722,6 +739,7 @@
             dj.classList.toggle('amb-llista', ambLlista);
             const lloc = dj.querySelector('.hw-lloc');
             const { raco } = Skins.encaixa(lloc.firstElementChild, lloc.clientWidth, lloc.clientHeight, dret, 290);
+            Skins.rotula(lloc.firstElementChild);
             dj.classList.toggle('costat', Boolean(raco));
             if (raco) { dj.style.setProperty('--rw', raco.w + 'px'); dj.style.setProperty('--rh', raco.h + 'px'); }
             signe = '';

@@ -505,7 +505,154 @@
         return { prem, gira, llum, mode, estat: m, /** S'ha canviat de taula: res no es queda premut. */ deixa() { for (const k of [...premuts]) { const [q, d, i] = k.split(','); prem(q, d === '' ? null : Number(d), i === '' ? undefined : i, false); } shift[0] = shift[1] = false; if (m.aire.some(Boolean)) { ['a', 'b'].forEach(p => fes(p + '.fxPad', [3, false])); m.aire = [false, false]; } } };
     }
 
-    const api = { TAULES, ORIGINAL, taulaDe, idDe, esTaula, htmlTaula, encaixa, proporcio, creaMans };
+    // --------------------------------------------------------------- rètols
+    const BO = 7, JUST = 6;                               // px: la mida que es busca, i la més petita que encara es llegeix
+    const xoca = (a, b) => Math.min(Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+
+    /**
+     * Col·loca els rètols com en un mapa. `grups`: del més important al que menys, cadascun amb
+     * `ids` que van junts (tots o cap: una columna amb mitja retolació fa pena). De cada rètol:
+     * x, y (px), k (amplada a 1 px de lletra), mida (la de la taula de debò), ancora (0 esquerra,
+     * .5 centre, 1 dreta), gir. `peces`: rectangles que no es poden trepitjar més del que ja ho
+     * fan a la taula de debò. Torna, per a cada rètol, { fs, dx, dy } o null si no hi cap.
+     */
+    function colloca(rets, grups, peces, w, h) {
+        const surt = new Array(rets.length).fill(null), posats = [];
+        const caixa = (r, fs, dx, dy) => {
+            let W = r.k * fs, H = fs * (r.alt || .78 + ((r.linies || 1) - 1) * 1.12);
+            if (r.gir) { const c = Math.abs(Math.cos(r.gir)), s = Math.abs(Math.sin(r.gir)); [W, H] = [W * c + H * s, W * s + H * c]; }
+            const x0 = r.x + dx - W * r.ancora, y0 = r.y + dy - H / 2;
+            return { x0, x1: x0 + W, y0, y1: y0 + H };
+        };
+        const dins = (b, m) => b.x0 >= m.x0 && b.x1 <= m.x1 && b.y0 >= m.y0 && b.y1 <= m.y1, tot = { x0: 1, y0: 1, x1: w - 1, y1: h - 1 };
+        /** El grup sencer a la mida `m`: `q` diu cap on es mou, o 'costat' (al costat de la seva roda). */
+        const prova = (ids, base, m, q) => {
+            const nous = [];
+            let pena = 0;
+            for (const i of ids) {
+                const r = rets[i], fs = Math.max(m * r.mida / base, Math.min(m, JUST)), ara = caixa(r, r.mida, 0, 0), marc = r.marc || tot;
+                let dx = 0, dy = 0;
+                if (q === 'costat') {
+                    if (!r.roda) return null;
+                    const cap = r.x < w / 2 ? 1 : -1, x = cap > 0 ? r.roda.x1 + 3 : r.roda.x0 - 3;
+                    dx = x - (r.x - r.k * fs * r.ancora + (cap > 0 ? 0 : r.k * fs)); dy = (r.roda.y0 + r.roda.y1) / 2 - r.y;
+                } else dy = q * Math.max(1.5, fs - r.mida);
+                let b = caixa(r, fs, dx, dy);
+                if (q !== 'costat') {                     // si surt de la peça, cap endins
+                    const cap = b.x0 < marc.x0 + 1 ? marc.x0 + 1 - b.x0 : b.x1 > marc.x1 - 1 ? marc.x1 - 1 - b.x1 : 0;
+                    if (Math.abs(cap) > fs * 1.6) return null;
+                    dx += cap; b = caixa(r, fs, dx, dy);
+                }
+                if (!dins(b, marc)) return null;
+                for (const p of [...posats, ...nous.map(n => n.b)]) if (xoca(b, { x0: p.x0 - 2, x1: p.x1 + 2, y0: p.y0 - .6, y1: p.y1 + .6 }) > 0) return null;
+                for (const p of peces) {
+                    const x = xoca(b, p);
+                    // Una etiqueta amb fons o un text fosc sobre plata, trepitjats, es veuen trencats
+                    if (r.net !== undefined && x > r.net) return null;
+                    if (x <= 0) continue;
+                    if (q === 'costat' || x > Math.max(.6, xoca(ara, p) + .6)) return null;
+                    pena += x;
+                }
+                nous.push({ i, b, fs, dx, dy });
+            }
+            return { nous, pena };
+        };
+        const tria = ids => {
+            const base = Math.max(...ids.map(i => rets[i].mida));
+            if (base >= BO + 1) return (prova(ids, base, base, 0) || { nous: ids.map(i => ({ i, b: caixa(rets[i], rets[i].mida, 0, 0), fs: rets[i].mida, dx: 0, dy: 0 })) }).nous;
+            for (const m of base >= BO ? [base] : base >= JUST ? [BO, base] : [BO, 6.5, JUST]) {
+                let millor = null;
+                for (const q of [0, .5, 1, -.5, -1]) { const p = prova(ids, base, m, q); if (p && (!millor || p.pena < millor.pena - .4)) millor = p; }
+                millor = millor || prova(ids, base, m, 'costat');
+                if (millor) return millor.nous;
+            }
+            return null;
+        };
+        for (const ids of grups) {
+            const r = tria(ids);
+            if (r) for (const n of r) { posats.push(n.b); surt[n.i] = { fs: n.fs, dx: n.dx, dy: n.dy }; }
+        }
+        return surt;
+    }
+
+    /** Qui va junt: mateixa mida i estil, i a la mateixa columna o a la mateixa fila. Primer els més grossos. */
+    function agrupa(rets) {
+        const grups = [], fets = new Set();
+        const pes = r => (r.num ? 1000 : 0) + (r.pom ? 100 : 0) + (r.fort ? 50 : 0) - (r.adorn ? 200 : 0) + r.m;
+        const per = new Map();
+        for (const eix of ['x0', 'y0']) rets.forEach((r, i) => { const c = [eix, r.clau, r.m, Math.round(r[eix] / 3)].join('|'); per.set(c, [...(per.get(c) || []), i]); });
+        for (const tot of [...per.values()].sort((a, b) => b.length - a.length)) {
+            const g = tot.filter(i => !fets.has(i));
+            if (g.length > 1) { grups.push(g); g.forEach(i => fets.add(i)); }
+        }
+        rets.forEach((r, i) => { if (!fets.has(i)) grups.push([i]); });
+        return grups.sort((a, b) => pes(rets[b[0]]) - pes(rets[a[0]]));
+    }
+
+    /**
+     * Els rètols de la taula, a la mida que es puguin llegir. En una pantalla gran es queden com
+     * a la de debò; en una de petita creixen fins on hi caben i, els que no hi caben, no hi són.
+     */
+    function rotula(cos) {
+        const v = (e, n) => parseFloat(e.style.getPropertyValue(n)) || 0, num = 4;
+        if (!cos._mesurat) {
+            // Quant ocupa cada text a 10 px de lletra. Si el mòbil engreixa les lletres, també es descompta aquí
+            const p = document.createElement('i');
+            p.style.cssText = 'position:absolute;visibility:hidden;font:100px/1 sans-serif;white-space:nowrap';
+            p.textContent = 'H'; cos.appendChild(p);
+            const engreix = Math.max(.5, p.offsetHeight / 100 || 1);
+            p.remove();
+            cos.style.setProperty('--kt', (num / engreix).toFixed(4));
+            const tots = [...cos.querySelectorAll('.hw-t,.hw-b span')];
+            tots.forEach(e => { e.classList.remove('amagat'); e.style.setProperty('--fs', '10px'); if (e.parentElement.classList.contains('mut')) e.parentElement.classList.remove('mut'); });
+            tots.forEach(e => { e._k = e.offsetWidth / num / 10 * (e.classList.contains('marca') ? .72 : 1); e._h = e.offsetHeight / num / 10; });
+            cos._mesurat = true;
+        }
+        for (const tros of cos.children) {
+            const o = tros.getBoundingClientRect(), u = v(tros, '--u'), ux = v(tros, '--ux'), uy = v(tros, '--uy');
+            const peces = [...tros.querySelectorAll('.hw-b,.hw-pad,.hw-roda,.hw-fad,.hw-vu,.hw-led,.hw-fletxa,.hw-pala,.hw-buit,.hw-linia,.hw-commuta,.hw-malla,.hw-pantalleta,.hw-jog')].map(e => {
+                const r = e.getBoundingClientRect(), k = e.matches('.hw-jog') ? r.width * .1 : 0;
+                return { x0: r.left - o.left + k, x1: r.right - o.left - k, y0: r.top - o.top + k, y1: r.bottom - o.top - k };
+            });
+            const caixes = q => [...tros.querySelectorAll(q)].map(e => { const r = e.getBoundingClientRect(); return { x0: r.left - o.left, x1: r.right - o.left, y0: r.top - o.top, y1: r.bottom - o.top }; });
+            const rodes = caixes('.hw-roda'), plates = caixes('.hw-placa').sort((a, b) => (a.x1 - a.x0) * (a.y1 - a.y0) - (b.x1 - b.x0) * (b.y1 - b.y0));
+            // Els marcs dibuixats no són peces, però una ratlla per sota d'un text l'embruta
+            for (const p of caixes('.hw-placa.marc')) peces.push({ ...p, x1: p.x0 + 1 }, { ...p, x0: p.x1 - 1 });
+            const es = [...tros.querySelectorAll('.hw-t')], rets = es.map(e => {
+                const c = e.classList, m = v(e, '--m'), x0 = v(e, '--x'), y0 = v(e, '--y');
+                const x = x0 * ux, y = y0 * uy, r = rodes.find(r => Math.abs((r.x0 + r.x1) / 2 - x) < 3 && Math.abs((r.y0 + r.y1) / 2 - y) < (r.y1 - r.y0) * 1.1);
+                return { x0, y0, m, x, y, roda: r, marc: plates.find(p => x > p.x0 && x < p.x1 && y - m * u * .39 > p.y0 && y + m * u * .39 < p.y1), k: e._k, linies: Math.max(1, Math.round(e._h / 1.12)), alt: c.contains('negatiu') || c.contains('etiqueta') || c.contains('caixeta') ? e._h : 0,
+                    net: c.contains('negatiu') || c.contains('etiqueta') ? 1 : c.contains('negra') && !r ? -.5 : undefined, mida: m * u, ancora: c.contains('esq') ? 0 : c.contains('dreta') ? 1 : .5, gir: c.contains('puja') || c.contains('baixa') ? .663 : 0,
+                    clau: e.className.replace(/amagat/g, '').trim(), num: c.contains('num'), fort: c.contains('fort'), adorn: c.contains('marca') || c.contains('negatiu') || c.contains('etiqueta') || e.textContent.startsWith('┌'), pom: Boolean(e.previousElementSibling && e.previousElementSibling.matches('.hw-roda')) };
+            });
+            colloca(rets, agrupa(rets), peces, o.width, o.height).forEach((r, i) => {
+                const s = es[i].style;
+                es[i].classList.toggle('amagat', !r);
+                if (!r) return;
+                s.setProperty('--fs', r.fs.toFixed(2) + 'px'); s.setProperty('--dx', r.dx.toFixed(1) + 'px'); s.setProperty('--dy', r.dy.toFixed(1) + 'px');
+            });
+            // El text de dins dels botons: tots els d'una mateixa mena, igual de grossos
+            const mena = new Map();
+            for (const b of tros.querySelectorAll('.hw-b')) {
+                const s = b.firstElementChild;
+                if (!s || !s._k) continue;
+                const W = v(b, '--w') * (b.classList.contains('hw-r') ? u * .92 : ux), H = (b.classList.contains('hw-r') ? W : v(b, '--h') * uy), m = v(b, '--m') || 8;
+                const cap = Math.min((b.classList.contains('esq') ? W - 7 * u : W * .92) / s._k, H * .9 / s._h), clau = [b.className.replace(/\b(on|mig|prem|mut)\b/g, '').trim(), m, b.style.getPropertyValue('--w'), b.style.getPropertyValue('--h'), s.querySelector('svg') ? 1 : 0].join('|');
+                const g = mena.get(clau) || { cap: 1e9, mida: m * u, es: [] };
+                g.cap = Math.min(g.cap, cap); g.es.push(b); mena.set(clau, g);
+            }
+            for (const g of mena.values()) {
+                const fs = Math.min(Math.max(g.mida, BO), g.cap);
+                for (const b of g.es) { b.classList.toggle('mut', fs < 5.4 && fs < g.mida * .98); b.firstElementChild.style.setProperty('--fs', fs.toFixed(2) + 'px'); }
+            }
+            for (const p of tros.querySelectorAll('.hw-pad>span')) {
+                const H = v(p.parentElement, '--h') * uy, mida = (p.parentElement.classList.contains('contorn') ? 11 : 6.5) * u;
+                p.style.setProperty('--fs', Math.max(mida, Math.min(BO, H * .4)).toFixed(2) + 'px');
+            }
+        }
+    }
+
+    const api = { TAULES, ORIGINAL, taulaDe, idDe, esTaula, htmlTaula, encaixa, colloca, agrupa, rotula, proporcio, creaMans };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJSkins = api;
 })(typeof window !== 'undefined' ? window : globalThis);

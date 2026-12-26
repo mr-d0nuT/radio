@@ -2220,7 +2220,7 @@
         function escoltaArrossega(el) {
             if (!el.addEventListener || el.__mou) return;
             el.__mou = true;
-            let espera = null, x0 = 0, y0 = 0, y = 0, acabada = false, bucle = 0;
+            let espera = null, x0 = 0, y0 = 0, x = 0, y = 0, acabada = false, bucle = 0;
 
             const deixaEsperar = () => { clearTimeout(espera); espera = null; };
             const files = caixa => [...caixa.children].filter(f => f.dataset.trkMou);
@@ -2232,7 +2232,8 @@
                 copia.classList.add('agafada', 'copia');
                 Object.assign(copia.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
                 document.body.appendChild(copia);
-                mou = { fila, copia, y0: y, mig: r.top + r.height / 2, de: fila.parentNode, seguent: fila.nextSibling, sobre: null, plegada: null, des: 0 };
+                mou = { fila, copia, y0: y, mig: r.top + r.height / 2, de: fila.parentNode, seguent: fila.nextSibling, sobre: null, plegada: null, des: 0, x0: x,
+                    columnes: el.clientWidth >= 700 };      // en una pantalla ampla hi ha llistes i cançons de costat
                 fila.classList.add('forat');
                 el.classList.add('movent');
                 try { if (navigator.vibrate) navigator.vibrate(18); } catch {}
@@ -2243,11 +2244,11 @@
             function posaForat(caixa, abans) {
                 const { fila } = mou;
                 const tocades = [...new Set([...files(fila.parentNode), ...files(caixa)])].filter(f => f !== fila);
-                const eren = tocades.map(f => f.getBoundingClientRect().top);
+                const eren = tocades.map(f => f.getBoundingClientRect());
                 caixa.insertBefore(fila, abans);
                 tocades.forEach((f, k) => {
-                    const d = eren[k] - f.getBoundingClientRect().top;
-                    if (d && f.animate) f.animate([{ transform: 'translateY(' + d + 'px)' }, { transform: 'none' }], { duration: 150, easing: 'ease-out' });
+                    const r = f.getBoundingClientRect(), dx = mou.columnes ? eren[k].left - r.left : 0, dy = eren[k].top - r.top;
+                    if ((dx || dy) && f.animate) f.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }], { duration: 150, easing: 'ease-out' });
                 });
             }
 
@@ -2266,10 +2267,11 @@
 
             function situa(potObrir = true) {
                 const { fila, copia } = mou, baixa = y - mou.y0, mig = mou.mig + baixa;
-                copia.style.transform = 'translateY(' + baixa + 'px) scale(1.03)';
+                copia.style.transform = 'translate(' + (mou.columnes ? x - mou.x0 : 0) + 'px,' + baixa + 'px) scale(1.03)';
                 let sobre = null, prop = Infinity;
                 for (const cau of el.querySelectorAll('[data-trk-cau]')) {
-                    const r = cau.getBoundingClientRect(), d = !r.height ? Infinity : Math.max(r.top - mig, mig - r.bottom, 0);
+                    const r = cau.getBoundingClientRect(), dx = mou.columnes ? Math.max(r.left - x, x - r.right, 0) : 0;
+                    const d = !r.height ? Infinity : Math.hypot(Math.max(r.top - mig, mig - r.bottom, 0), dx);
                     if (d < prop) { prop = d; sobre = cau; }
                 }
                 if (!sobre) return;
@@ -2284,8 +2286,11 @@
                 }
                 mou.plegada = null;
                 // offsetTop no compta el que encara llisca
-                const dalt = caixa.getBoundingClientRect().top - caixa.offsetTop;
-                const abans = files(caixa).find(f => f !== fila && dalt + f.offsetTop + f.offsetHeight / 2 > mig) || null;
+                const c = caixa.getBoundingClientRect(), dalt = c.top - caixa.offsetTop, esq = c.left - caixa.offsetLeft;
+                // Amb columnes, l'ordre és el de lectura: d'esquerra a dreta i cap avall
+                const abans = files(caixa).find(f => f !== fila && (mou.columnes
+                    ? dalt + f.offsetTop > mig || (dalt + f.offsetTop + f.offsetHeight > mig && esq + f.offsetLeft + f.offsetWidth / 2 > x)
+                    : dalt + f.offsetTop + f.offsetHeight / 2 > mig)) || null;
                 const seguent = files(caixa)[files(caixa).indexOf(fila) + 1] || null;
                 if (fila.parentNode !== caixa || seguent !== abans) posaForat(caixa, abans);
             }
@@ -2332,11 +2337,11 @@
                 deixaAnar(false);
                 const fila = ev.target.closest && ev.target.closest('[data-trk-mou]');
                 if (!fila || ev.target.closest('button')) return;
-                x0 = px; y0 = y = py;
+                x0 = x = px; y0 = y = py;
                 espera = setTimeout(() => comenca(fila), PREMUDA);
             }
             function segueix(ev, px, py) {
-                y = py;
+                x = px; y = py;
                 if (mou) { if (ev.cancelable) ev.preventDefault(); return; }
                 if (espera && Math.hypot(px - x0, py - y0) > TREMOLOR) deixaEsperar();
             }
@@ -2839,7 +2844,7 @@
                 '</div></form>' + renderEnllac(t) + renderLlistes(t);
             if (buit) {
                 const pista = (ico, text, to) => '<label for="trk-q" class="pista" style="--h:' + to + '">' + ico + '<span>' + esc(text) + '</span></label>';
-                return html + '<div data-fila="cerca-pistes">' + ones('') + '<div class="flex flex-col gap-2 max-w-xs mx-auto">' +
+                return html + '<div data-fila="cerca-pistes">' + ones('') + '<div class="trk-pistes flex flex-col gap-2 max-w-xs mx-auto">' +
                     pista(ICO_NOTA, t.cercaCanco, 48) + pista(ICO_LIB, t.cercaLlista, 285) + pista(ICO_CADENA, t.cercaEnllac, 190) + '</div></div>';
             }
             if (state.enllac && state.enllac.tipus !== 'track') return html;
@@ -2870,7 +2875,7 @@
                 return html + '<p class="py-8 text-center text-xs text-white/45">' + esc(t.noFilterMatches) + '</p>';
             }
 
-            html += '<div class="flex flex-col gap-2">';
+            html += '<div class="trk-graella flex flex-col gap-2">';
             let n = 0;
             for (const g of state.searchGroups) {
                 const b = g.best;
@@ -2942,7 +2947,7 @@
             if (!llistes && activeDownloads.length === 0 && state.uploads.length === 0) {
                 return '<p class="text-xs text-white/40 py-8 text-center">' + esc(t.noTransfers) + '</p>';
             }
-            let html = '<div class="flex flex-col gap-2">' + llistes;
+            let html = '<div class="trk-graella flex flex-col gap-2">' + llistes;
             for (const d of activeDownloads) {
                 const pct = Math.round((d.progress || 0) * 100);
                 const stateLabel = t[d.state] || d.state;
@@ -3010,7 +3015,7 @@
 
         /** Una llista: portada, botons i, si és oberta, les seves cançons. */
         function targetaLlista(pl, items, shown, open, t, groups) {
-            let html = '<div data-fila="' + esc(pl.id) + '" data-trk-cau="' + esc(pl.id) + '" class="rounded-xl bg-white/[0.04] border border-emerald-400/20 overflow-hidden">' +
+            let html = '<div data-fila="' + esc(pl.id) + '" data-trk-cau="' + esc(pl.id) + '" class="' + (open ? 'oberta ' : '') + 'rounded-xl bg-white/[0.04] border border-emerald-400/20 overflow-hidden">' +
                 '<div class="px-2.5 py-2 flex flex-col gap-1.5">' +
                 '<button type="button" data-trk-lib-toggle="' + esc(pl.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '" class="flex items-center gap-2 min-w-0 w-full text-left group">' +
                 '<span class="text-white/50 group-hover:text-white text-xs w-3 text-center shrink-0">' + (open ? '▾' : '▸') + '</span>' +
@@ -3030,7 +3035,7 @@
                     esc(!items.length ? t.sureList : items.length === 1 ? t.libAskOne : t.libAsk.replace('{n}', items.length)) +
                     (shared ? ' ' + esc(t.libShared.replace('{n}', shared)) : '') + '</div>';
             }
-            if (open) html += '<div data-trk-mou-pl="' + esc(pl.id) + '" class="px-2 py-1.5 border-t border-white/10 flex flex-col gap-1">' + shown.map(x => filaCanco(x, t)).join('') + '</div>';
+            if (open) html += '<div data-trk-mou-pl="' + esc(pl.id) + '" class="trk-files px-2 py-1.5 border-t border-white/10 flex flex-col gap-1">' + shown.map(x => filaCanco(x, t)).join('') + '</div>';
             return html + '</div>';
         }
 
@@ -3038,7 +3043,7 @@
             const cans = prefs.tracks.map(x => state.library.find(y => y.id === x.dlId)).filter(Boolean);
             const llistes = state.playlists.filter(pl => pl.fav);
             if (!cans.length && !llistes.length) return '<p class="text-xs text-white/50 py-8 px-4 text-center">' + esc(t.noFavs) + '</p>';
-            let html = '<div class="flex flex-col gap-2">';
+            let html = '<div class="trk-graella flex flex-col gap-2">';
             // Les cançons d'una llista només són a la Biblioteca: aquí hi ha la drecera, i no es repeteix res
             for (const pl of llistes) {
                 html += '<div data-fila="' + esc(pl.id) + '" class="rounded-xl bg-white/[0.04] border border-rose-400/25 px-2.5 py-2 flex items-center gap-2.5">' +
@@ -3049,11 +3054,11 @@
                     botonsLlista(pl, t) + cor({ 'trk-pl-fav': pl.id }, true, t, '') + '</div>';
             }
             if (cans.length) {
-                html += '<div data-fila="' + PREFERIDES + '" class="rounded-xl bg-white/[0.04] border border-rose-400/25 overflow-hidden">' +
+                html += '<div data-fila="' + PREFERIDES + '" class="oberta rounded-xl bg-white/[0.04] border border-rose-400/25 overflow-hidden">' +
                     '<div class="px-2.5 py-2 flex items-center gap-2.5">' +
                     '<div class="min-w-0 flex-1 text-sm font-bold leading-tight text-white">' + esc(t.favCancons) + ' <span class="text-white/50 font-semibold">' + cans.length + '</span></div>' +
                     botonsLlista(prefs, t) + '</div>' +
-                    '<div class="px-2 py-1.5 border-t border-white/10 flex flex-col gap-1">' + cans.map(x => filaCanco(x, t, true)).join('') + '</div></div>';
+                    '<div class="trk-files px-2 py-1.5 border-t border-white/10 flex flex-col gap-1">' + cans.map(x => filaCanco(x, t, true)).join('') + '</div></div>';
             }
             return html + '</div>';
         }
@@ -3076,7 +3081,7 @@
             }
             const row = item => filaCanco(item, t);
 
-            html += '<div class="flex flex-col gap-2">';
+            html += '<div class="trk-graella flex flex-col gap-2">';
             for (const { playlist: pl, items } of groups) {
                 // Si el que es busca és el nom de la llista, hi surten totes
                 const byName = pl.name.toLowerCase().includes(needle);
@@ -3090,7 +3095,7 @@
             // Sense cap de solta no es veu fins que se n'arrossega una: és on es treuen de la llista
             return html + '<div data-fila="soltes" data-trk-cau="" class="soltes flex flex-col gap-1' + (looseShown.length ? '' : ' buida') + '">' +
                 (groups.length ? '<div class="text-[11px] font-semibold text-white/50 px-1 pt-1">' + esc(looseShown.length ? t.libLoose : t.libTreu) + '</div>' : '') +
-                '<div data-trk-mou-pl="" class="flex flex-col gap-1">' + looseShown.map(row).join('') + '</div></div></div>';
+                '<div data-trk-mou-pl="" class="trk-files flex flex-col gap-1">' + looseShown.map(row).join('') + '</div></div></div>';
         }
 
         function renderBrowse(t) {
@@ -3107,7 +3112,7 @@
             if (br.loading) return html + '<p class="text-xs text-white/50 py-6 text-center">Loading shares…</p>';
             if (br.error) return html + '<p class="text-xs text-rose-400 py-4">' + esc(br.error) + '</p>';
             if (!br.dirs.length) return html + '<p class="text-xs text-white/40 py-6 text-center">Empty share list.</p>';
-            return html + '<div class="flex flex-col gap-2">' + br.dirs.slice(0, 80).map((d, di) =>
+            return html + '<div class="trk-graella flex flex-col gap-2">' + br.dirs.slice(0, 80).map((d, di) =>
                 '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-3">' +
                 '<div class="flex items-center justify-between gap-2 mb-2">' +
                 '<div class="text-xs font-semibold text-[#ffd600] truncate">' + esc(d.name) + '</div>' +
@@ -3358,7 +3363,7 @@
             else if (state.subTab === 'community') body = renderCommunity(t);
             else body = renderSettings(t);
 
-            posaHtml(container, '<div class="max-w-5xl mx-auto pb-14">' + renderSubNav(t) + '<div data-fila="' + state.subTab + '">' + body + '</div></div>');
+            posaHtml(container, '<div class="pb-14">' + renderSubNav(t) + '<div data-fila="' + state.subTab + '">' + body + '</div></div>');
             bindEvents();
             // Cançó nova (o pestanya nova): cap a ella, si no hi ha ningú remenant la llista
             const sona = state.playingId ? state.subTab + '|' + state.playingId : '';

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
-const { TAULES, ORIGINAL, taulaDe, idDe, esTaula, htmlTaula, encaixa, creaMans } = createRequire(import.meta.url)('../dj-skins.js');
+const { TAULES, ORIGINAL, taulaDe, idDe, esTaula, htmlTaula, encaixa, creaMans, colloca, agrupa } = createRequire(import.meta.url)('../dj-skins.js');
 const atributs = (h, re) => [...h.matchAll(re)].map(m => m[0]);
 const dada = (tros, nom) => (new RegExp(`data-${nom}="([^"]*)"`).exec(tros) || [])[1];
 
@@ -84,4 +84,32 @@ test('la taula sempre hi cap, a qualsevol pantalla', () => {
         const costat = a[0] * 2 <= w;
         assert.ok(m[0] <= w + 1 && a[0] <= w + 1 && (costat ? a[1] : a[1] * 2) + m[1] <= h + 1, `${t.id} ${w}x${h}`);
     }
+});
+
+const retol = (x, y, mida, mes = {}) => ({ x, y, k: 3, mida, ancora: .5, gir: 0, ...mes });
+
+test('en una pantalla gran els rètols es queden com a la taula de debò', () => {
+    const r = colloca([retol(100, 50, 11), retol(100, 100, 11)], [[0], [1]], [{ x0: 90, x1: 110, y0: 40, y1: 48 }], 400, 300);
+    assert.deepEqual(r.map(x => [x.fs, x.dx, x.dy]), [[11, 0, 0], [11, 0, 0]]);
+});
+
+test('en una de petita creixen fins que es llegeixen, i mai no en queda cap d\'il·legible ni dos de muntats', () => {
+    const rets = Array.from({ length: 12 }, (_, i) => retol(20 + i * 9, 50, 3.4)), r = colloca(rets, rets.map((_, i) => [i]), [], 200, 100);
+    const vists = r.flatMap((x, i) => x ? [{ de: rets[i].x + x.dx - 1.5 * x.fs, fins: rets[i].x + x.dx + 1.5 * x.fs, dalt: 50 + x.dy, fs: x.fs }] : []);
+    assert.ok(vists.length > 2 && vists.length < 12);
+    assert.ok(vists.every(v => v.fs >= 6));
+    for (const a of vists) for (const b of vists) if (a !== b) assert.ok(a.fins <= b.de || b.fins <= a.de || Math.abs(a.dalt - b.dalt) >= .78 * a.fs);
+});
+
+test('una columna de rètols surt sencera o no surt', () => {
+    const rets = [retol(50, 20, 4), retol(50, 60, 4), retol(50, 100, 4)], tapa = { x0: 0, x1: 100, y0: 95, y1: 105 };
+    assert.deepEqual(agrupa(rets.map(r => ({ ...r, x0: 50, y0: r.y, m: 7, clau: 'hw-t' }))), [[0, 1, 2]]);
+    assert.ok(colloca(rets, [[0, 1, 2]], [], 100, 120).every(Boolean));
+    assert.ok(colloca(rets.map(r => ({ ...r, net: 1 })), [[0, 1, 2]], [tapa], 100, 120).every(x => x === null));
+});
+
+test('el nom d\'una roda, si a sota no hi cap, va al costat; i cap rètol surt de la seva placa', () => {
+    const roda = { x0: 40, x1: 60, y0: 10, y1: 30 }, marc = { x0: 0, y0: 5, x1: 200, y1: 35 };
+    const [r] = colloca([retol(50, 34, 3, { roda, marc })], [[0]], [roda], 200, 100);
+    assert.ok(50 + r.dx - 1.5 * r.fs >= 60 && Math.abs(34 + r.dy - 20) < .01);
 });

@@ -127,15 +127,32 @@
 
         /* DJ: tota la finestra per als plats */
         body.al-dj :is(#player-bar, #seek-row, #viz-main, #fav-bar) { display: none !important; }
-        body.al-dj #main-view { max-width: none; max-height: none; }
-        #mode-dj.sona svg { animation: spin-slow 1.8s linear infinite; }
+        /* Amb els plats, res desenfocat al darrere: no es veu i al mòbil feia parpellejar la taula */
+        body.al-dj #main-view { background: #0b0b11; backdrop-filter: none; -webkit-backdrop-filter: none; }
+        body.al-dj :is(#ambient, #view-ambient) { display: none; }
         @media (orientation: landscape) and (max-height: 560px), (orientation: landscape) and (pointer: coarse) {
             body.al-dj #header-bar { display: none !important; }
+            body.al-dj #main-view { padding-top: env(safe-area-inset-top); }
             body.al-dj #content-area { display: flex !important; }
         }
-        /* Tauletes: la finestra d'escriptori deixava un marc buit al voltant */
-        @media (pointer: coarse) {
-            #main-view { max-width: none; max-height: none; border-radius: 0; border: none; }
+        /* Tots els modes, a tota la pantalla: cap marc buit al voltant */
+        #main-view { border: 0; }
+        /* I les llistes, amb tantes columnes com hi càpiguen: files d'un pam, no d'un metre */
+        @media (min-width: 700px) {
+            #tracks-panel :is(.trk-graella, .trk-files) { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); align-items: start; grid-auto-flow: dense; }
+            #tracks-panel .trk-graella { gap: 10px; }
+            /* Una llista oberta i les cançons soltes ocupen tota la fila, i són elles les que fan columnes */
+            #tracks-panel .trk-graella > :is(.oberta, .soltes) { grid-column: 1 / -1; }
+        }
+        @media (min-width: 900px) {
+            #stations-list { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+            #stations-list:has(.baix-btn) { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+            #tracks-panel .prisma { max-width: 900px; margin-left: auto; margin-right: auto; }
+            #tracks-panel .trk-pistes { max-width: 900px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        }
+        @media (min-width: 900px) and (min-height: 700px) {
+            #tracks-panel [data-fila="cerca-titol"] { margin: 13vh 0 30px; font-size: 42px; line-height: 1.15; }
+            #tracks-panel [data-fila="cerca-pistes"] { margin-top: 34px; }
         }
 
         body {
@@ -582,7 +599,8 @@
         }
         @media (prefers-reduced-motion: reduce) { .cor-batec { animation: none; } }
 
-        /* Commutador Ràdio / Podcasts: l'actiu batega amb una aura */
+        #logo-donut { height: 46px; }
+        /* Els modes: Ràdio, Podcast, Spotyseek i DJ */
         .mode-btn {
             display: flex; align-items: center; gap: 6px;
             /* La tipografia només aquí: la resta de l'app es queda com estava */
@@ -591,45 +609,102 @@
             text-transform: uppercase; letter-spacing: .12em;
             transition: color .25s ease;
         }
-        /* La bandera de la regió que s'està escoltant, encesa */
-        #flags-row > button { opacity: .45; transition: opacity .2s ease, transform .2s ease, box-shadow .2s ease; }
-        #flags-row > button:hover { opacity: .85; }
-        /* Només la bandera encesa i una mica més gran: sense marc */
-        #flags-row > button.tria { opacity: 1; transform: scale(1.15); }
+        /* La bandera del país que s'escolta; en tocar-la surten les altres */
+        .bandera { display: block; overflow: hidden; flex-shrink: 0; width: 34px; height: 23px; border-radius: 4px; box-shadow: 0 0 0 1px rgba(255,255,255,.16); }
+        .bandera > * { display: block; width: 100%; height: 100%; object-fit: cover; }
+        /* A la capçalera fa com els altres botons: la mateixa mida, i la bandera és el cristall */
+        #btn-bandera .bandera { position: absolute; inset: 0; width: auto; height: auto; border-radius: inherit; box-shadow: none; }
+        #btn-bandera .bandera > * { width: 100%; height: 100%; }
+        #btn-bandera .bandera::after {
+            content: ''; position: absolute; inset: 0; border-radius: inherit;
+            background: linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,.06) 46%, transparent 60%, rgba(0,0,0,.22));
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 0 0 1px rgba(255,255,255,.18);
+        }
+        #btn-bandera::before { z-index: 1; opacity: .9; }
+        #btn-bandera[aria-expanded="true"] { --led: 255, 214, 0; --vora: 1; }
+        #btn-bandera[aria-expanded="true"]::after { opacity: .9; }
+        #banderes-panel:not(.hidden-app) { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: min(352px, calc(100vw - 16px)); }
+        #banderes-panel .btn-led { justify-content: flex-start; gap: 10px; min-width: 0; min-height: 38px; height: auto; padding: 5px 9px; font-size: 13px; line-height: 1.15; white-space: normal; }
+        #banderes-panel .bandera > * { width: 100%; height: 100%; }
+        #banderes-panel .bandera + span { min-width: 0; overflow-wrap: break-word; }
 
-        .mode-off { color: rgba(255,255,255,.28); }
-        .mode-off:hover { color: rgba(255,255,255,.62); }
-        .mode-on {
-            color: #ffd600;
-            animation: mode-aura 1.5s ease-in-out infinite;
+        .mode-ico { width: 23px; height: 23px; flex-shrink: 0; }
+        :is(#mode-radio, #btn-mode[data-mode="radio"])       { --led: 255, 186, 40;  --clar: 255, 236, 170; --ple: 214, 128, 6;  --fosc: 84, 40, 0; }
+        :is(#mode-podcasts, #btn-mode[data-mode="podcasts"]) { --led: 206, 104, 255; --clar: 240, 200, 255; --ple: 134, 44, 206; --fosc: 46, 6, 88; }
+        :is(#mode-tracks, #btn-mode[data-mode="tracks"])     { --led: 40, 226, 108;  --clar: 176, 255, 204; --ple: 12, 150, 66;  --fosc: 0, 62, 28; }
+        :is(#mode-dj, #btn-mode[data-mode="dj"])             { --led: 86, 196, 255;  --clar: 200, 238, 255; --ple: 18, 104, 190; --fosc: 4, 32, 80; }
+
+        /* El botó de la capçalera: el mode que hi ha posat, encès amb el seu color */
+        #btn-mode {
+            height: 42px; padding: 0 12px 0 8px; gap: 8px; border-radius: 13px; min-width: 0; flex-shrink: 1; color: #fff;
+            font-family: 'Outfit', -apple-system, sans-serif; font-size: 15px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em;
+            text-shadow: 0 0 9px rgba(var(--led), .95); --vora: .7; --to: .34;
         }
-        @keyframes mode-aura {
-            0%, 100% { text-shadow: 0 0 5px rgba(255,214,0,.45), 0 0 13px rgba(255,214,0,.16); }
-            50%      { text-shadow: 0 0 11px rgba(255,214,0,.9),  0 0 24px rgba(255,214,0,.45); }
+        #btn-mode::before { opacity: 1; width: 22px; margin-left: -11px; }
+        #btn-mode::after { animation: ledRespira 2.8s ease-in-out infinite; }
+        #btn-mode > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        #btn-mode .mode-ico { width: 26px; height: 26px; filter: drop-shadow(0 0 5px rgba(var(--led), .8)); }
+        #btn-mode .ocell { width: 22px; height: 22px; filter: drop-shadow(0 0 4px rgba(70,130,255,.9)); }
+        #btn-mode .fletxa { width: 12px; height: 12px; opacity: .75; transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
+        #btn-mode[aria-expanded="true"] .fletxa { transform: rotate(180deg); }
+        /* Acaba d'arribar un mode nou: la icona gira, el nom entra i surt una ona de llum */
+        #btn-mode.neix > .mode-ico { animation: modeIcona .55s cubic-bezier(.2,1.5,.4,1) both; }
+        #btn-mode.neix > span { animation: modeNom .4s ease-out both; }
+        #btn-mode .so-ona { border-radius: inherit; }
+        #btn-mode.neix .so-ona { animation: modeOna .75s ease-out; }
+        #btn-mode[data-mode="dj"].sona > .mode-ico, #mode-dj.sona .mode-ico { animation: spin-slow 1.8s linear infinite; }
+
+        /* El vel: tot es fa fosc menys on neix la llum */
+        #modes-vel {
+            position: fixed; inset: 0; z-index: 299; opacity: 0; transition: opacity .26s ease;
+            background: radial-gradient(circle at var(--ox, 90px) var(--oy, 40px), rgba(var(--led), .34), rgba(6,6,12,.62) 210px, rgba(4,4,9,.86) 520px);
         }
-        .mode-ico { width: 23px; height: 23px; flex-shrink: 0; transition: all .25s ease; }
-        .mode-off .mode-ico { opacity: .45; filter: saturate(.35); }
-        .mode-on .mode-ico {
-            opacity: 1;
-            animation: ico-batec 1.5s ease-in-out infinite;
+        #modes-vel.obert { opacity: 1; }
+        /* Les làmines: el cristall encès del play, en gran */
+        #modes-panel:not(.hidden-app) { position: fixed; z-index: 300; display: grid; gap: 10px; width: min(310px, calc(100vw - 16px)); perspective: 900px; }
+        #modes-panel .mode-btn {
+            position: relative; height: 64px; padding: 0 18px 0 13px; gap: 14px; border-radius: 17px; overflow: hidden; cursor: pointer;
+            color: #fff; font-size: 18px; line-height: 1; text-shadow: 0 0 10px rgba(var(--clar), .8), 0 1px 2px rgba(0,0,0,.5);
+            transform-origin: 50% 0; backface-visibility: hidden; -webkit-tap-highlight-color: transparent;
+            background:
+                radial-gradient(70% 70% at 50% 112%, rgba(var(--clar), .8), rgba(var(--led), .45) 45%, transparent 78%),
+                linear-gradient(180deg, rgba(var(--ple), .96), rgba(var(--fosc), .97));
+            box-shadow: inset 0 0 0 2px #08090d, inset 0 0 0 4px rgb(var(--led)), inset 0 0 0 5px rgba(0,0,0,.5), inset 0 0 0 6px rgba(var(--clar), .35),
+                inset 0 -9px 12px -4px rgba(0,0,0,.42), 0 0 22px rgba(var(--led), .5), 0 14px 26px rgba(0,0,0,.55);
         }
-        @keyframes ico-batec {
-            0%, 100% { transform: scale(1);    filter: drop-shadow(0 0 4px rgba(255,214,0,.45)); }
-            50%      { transform: scale(1.14); filter: drop-shadow(0 0 10px rgba(255,214,0,.85)); }
+        #modes-panel .mode-btn.mode-on { display: none; }
+        #modes-panel .mode-btn::before {
+            content: ''; position: absolute; left: 9px; right: 9px; top: 7px; height: 42%; pointer-events: none;
+            border-radius: 11px 11px 50% 50% / 11px 11px 26% 26%; background: linear-gradient(180deg, rgba(255,255,255,.5), rgba(255,255,255,.04));
         }
-        /* L'ocell de Soulseek: el contorn del cercle batega en blau */
-        .mode-on .mode-ico.ocell { overflow: visible; animation-name: ocell-batec; }
-        .mode-on .ocell-cercle { animation: ocell-contorn 1.5s ease-in-out infinite; }
-        @keyframes ocell-batec {
-            0%, 100% { transform: scale(1);    filter: drop-shadow(0 0 3px rgba(47,91,255,.55)); }
-            50%      { transform: scale(1.14); filter: drop-shadow(0 0 10px rgba(70,130,255,1)); }
+        #modes-panel .mode-btn::after {
+            content: ''; position: absolute; top: -20%; bottom: -20%; left: 0; width: 38%; pointer-events: none;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,.7), transparent); transform: translateX(-190%) skewX(-20deg);
         }
-        @keyframes ocell-contorn { 0%, 100% { stroke: #2f5bff; stroke-width: 1.2; } 50% { stroke: #7db4ff; stroke-width: 2; } }
+        #modes-panel .mode-btn > * { position: relative; z-index: 1; }
+        #modes-panel .mode-ico { width: 38px; height: 38px; filter: drop-shadow(0 0 7px rgba(var(--clar), .75)); }
+        #modes-panel .ocell { width: 32px; height: 32px; margin-left: auto; filter: drop-shadow(0 0 7px rgba(70,130,255,.95)); }
+        #modes-panel .mode-btn:active { filter: brightness(1.25); }
+        #modes-panel .mode-btn:focus-visible { outline: 2px solid rgb(var(--clar)); outline-offset: 3px; }
+        @media (hover: hover) { #modes-panel .mode-btn:hover { filter: brightness(1.16); } }
+        /* Cauen des del botó, l'una darrere l'altra, girant com una persiana, i un llampec les creua */
+        #modes-panel.obert .mode-btn { animation: modeCau .62s cubic-bezier(.22,1.22,.36,1) calc(var(--i) * 80ms) both; }
+        #modes-panel.obert .mode-btn::after { animation: modeLlampec .75s ease-out calc(.34s + var(--i) * 80ms) both; }
+        #modes-panel.obert .mode-btn:not(.sona) > .mode-ico:first-child { animation: modeIcona .7s cubic-bezier(.2,1.5,.4,1) calc(.14s + var(--i) * 80ms) both; }
+        #modes-panel.obert .mode-btn > span { animation: modeNom .45s ease-out calc(.2s + var(--i) * 80ms) both; }
+        #modes-panel.tanca .mode-btn { animation: modePuja .2s ease-in calc((2 - var(--i)) * 35ms) both; }
+        @keyframes modeCau {
+            0% { opacity: 0; transform: translateY(calc(-50px - var(--i) * 74px)) rotateX(-100deg) scale(.55); }
+            45% { opacity: 1; }
+            100% { opacity: 1; transform: none; }
+        }
+        @keyframes modePuja { to { opacity: 0; transform: translateY(calc(-30px - var(--i) * 50px)) rotateX(-80deg) scale(.7); } }
+        @keyframes modeLlampec { from { transform: translateX(-190%) skewX(-20deg); } to { transform: translateX(420%) skewX(-20deg); } }
+        @keyframes modeIcona { from { opacity: 0; transform: scale(.1) rotate(-220deg); } to { opacity: 1; transform: none; } }
+        @keyframes modeNom { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+        @keyframes modeOna { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.35, 1.9); } }
         @media (prefers-reduced-motion: reduce) {
-            .mode-on .ocell-cercle { animation: none; }
-            .mode-on { animation: none; text-shadow: 0 0 9px rgba(255,214,0,.6); }
-            .mode-on .mode-ico { animation: none; filter: drop-shadow(0 0 6px rgba(255,214,0,.6)); }
-            .mode-on .mode-ico.ocell { animation: none; filter: drop-shadow(0 0 6px rgba(70,130,255,.9)); }
+            #btn-mode::after, #btn-mode *, #modes-panel .mode-btn, #modes-panel .mode-btn *, #modes-panel .mode-btn::after { animation: none !important; }
         }
 
         /* ============================================================
@@ -768,13 +843,9 @@
             /* El gadget flotant no existeix a iOS: el botó només confondria */
             #btn-gadget-mode { display: none !important; }
 
-            /* Capçalera del mòbil: [+] 🍩 Ràdio ......... banderes.
-               Més alta perquè el dònut hi càpiga sencer, sense escapçar-lo. */
-            #header-bar { min-height: 4.75rem; padding-top: 10px; padding-bottom: 10px;
-                          padding-left: 8px; padding-right: 10px; }
-            #logo-donut { height: 5.25rem; width: auto; }
-            #flags-row { width: auto; flex: 0 1 auto; row-gap: 5px; }
-            #flags-row > button { flex: 0 0 auto; }
+            /* Capçalera del mòbil: [+] 🍩 Ràdio ......... bandera.
+               Una sola fila, baixa: l'alçada és per al que s'escolta. */
+            #header-bar { min-height: 0; padding: 7px 10px 7px 8px; }
 
             /* Barra del reproductor: sense volum (a iOS el volum és de maquinari) */
             #player-volume { display: none !important; }
@@ -786,11 +857,6 @@
                 gap: 10px;
             }
             #player-controls .flex { gap: 18px; }
-
-            /* Capçalera: les banderes es poden fer scroll en comptes d'esclafar-se */
-            /* Tres files de cinc; al mòbil, una mica més petites */
-            #flags-row { flex-wrap: wrap; max-width: 111px; gap: 5px; }
-            #flags-row > button { width: 18px; height: 12px; }
 
             #detached-placeholder { width: 90%; }
 
@@ -812,17 +878,20 @@
         /* Pantalles molt estretes: retallem marges perquè hi càpiga tot */
         @media (max-width: 420px) {
             #player-bar, #add-form { padding-left: 12px; padding-right: 12px; }
-            /* menys interlletratge, que Spotyseek no arribi als botons */
-            .mode-btn { font-size: 13px; letter-spacing: .05em; gap: 5px; }
-            #flags-row { gap: 4px; max-width: 107px; }
-            /* Amb la velocitat del podcast són cinc botons: més junts, que no trepitgin Spotyseek */
+            #main-title { gap: 6px; }
+            #btn-mode { font-size: 13.5px; letter-spacing: .05em; padding: 0 9px 0 6px; gap: 6px; }
+            #btn-mode .ocell { display: none; }
+            /* Amb la velocitat del podcast són cinc botons: més junts, que hi càpiguen */
             #header-utils:has(#btn-velocitat:not(.hidden)) { gap: 3px; }
             #header-utils:has(#btn-velocitat:not(.hidden)) .btn-led { width: 27px; min-width: 27px; height: 27px; padding: 0; }
             #header-utils #btn-velocitat.btn-led { width: 34px; }
         }
-        /* Mòbils estrets: el dònut, tan gros com hi càpiga sense trepitjar les banderes */
-        @media (max-width: 385px) { #logo-donut { height: 4.9rem; } }
-        @media (max-width: 355px) { #logo-donut { height: 4.2rem; } .mode-btn .ocell { display: none; } }
+        @media (max-width: 370px) {
+            #header-left, #main-title { gap: 4px; } #header-utils { gap: 4px; }
+            #btn-mode { font-size: 12px; letter-spacing: 0; padding: 0 6px 0 5px; gap: 4px; }
+            #btn-mode .mode-ico { width: 22px; height: 22px; } #btn-mode .fletxa { width: 9px; height: 9px; }
+        }
+        @media (max-width: 335px) { #logo-donut { height: 38px; } #btn-mode .fletxa { display: none; } #btn-mode { font-size: 11px; } }
 
         /* Mòbil dret: la barra fa dues files. A dalt la caràtula, el títol, el cor i el play;
            a sota la resta de botons, repartits. Tots en una fila deixaven el títol en una lletra.
@@ -846,7 +915,7 @@
     </div>
 
     <!-- MAIN WINDOW VIEW -->
-    <div id="main-view" class="w-full h-full max-w-[900px] max-h-[650px] glass-panel rounded-xl shadow-2xl flex flex-col overflow-hidden relative z-10">
+    <div id="main-view" class="w-full h-full glass-panel flex flex-col overflow-hidden relative z-10">
 
         <div id="view-ambient">
             <div class="ambient-layer"></div>
@@ -861,85 +930,12 @@
                 </button>
 
                 <div class="flex items-center gap-2 min-w-0" id="main-title">
-                    <img src="donut.png" alt="" id="logo-donut" onclick="toggleAbout(true)" title="mr_d0nuT" class="h-[5.75rem] w-auto object-contain shrink-0 cursor-pointer drop-shadow-[0_1px_3px_rgba(0,0,0,0.5)] transition-transform hover:scale-105 active:scale-95">
-                    <div class="flex flex-col items-start leading-none gap-[3px] select-none">
-                        <button onclick="setMode('radio')" id="mode-radio" class="mode-btn">
-                            <svg class="mode-ico" viewBox="0 0 24 24" fill="none">
-                                <defs>
-                                    <linearGradient id="rd-body" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#b45309"/>
-                                    </linearGradient>
-                                </defs>
-                                <path d="M14.5 2.6 19.6 6" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
-                                <circle cx="14.2" cy="2.6" r="1.2" fill="#f87171"/>
-                                <rect x="2" y="7.5" width="20" height="13" rx="2.6" fill="url(#rd-body)"/>
-                                <rect x="2" y="7.5" width="20" height="13" rx="2.6" stroke="rgba(0,0,0,.35)"/>
-                                <circle cx="8" cy="14" r="3.7" fill="#1f2937"/>
-                                <circle cx="8" cy="14" r="1.7" fill="#94a3b8"/>
-                                <rect x="13.2" y="10" width="6.6" height="3.4" rx="1" fill="#fef3c7"/>
-                                <path d="M15 11.7h3" stroke="#ea580c" stroke-width="1.2" stroke-linecap="round"/>
-                                <circle cx="14.6" cy="17.2" r="1.4" fill="#22d3ee"/>
-                                <circle cx="18.6" cy="17.2" r="1.4" fill="#f472b6"/>
-                            </svg>
-                            <span id="mode-radio-text">Ràdio</span>
-                        </button>
-                        <button onclick="setMode('podcasts')" id="mode-podcasts" class="mode-btn">
-                            <svg class="mode-ico" viewBox="0 0 24 24" fill="none">
-                                <defs>
-                                    <linearGradient id="ap-bg" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="0" stop-color="#e879f9"/><stop offset="1" stop-color="#7c3aed"/>
-                                    </linearGradient>
-                                </defs>
-                                <circle cx="12" cy="12" r="11" fill="url(#ap-bg)"/>
-                                <rect x="10.15" y="4.6" width="3.7" height="8.1" rx="1.85" fill="#fff"/>
-                                <path d="M7.5 11.1a4.5 4.5 0 0 0 9 0" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
-                                <circle cx="12" cy="17.9" r="2.1" fill="#fff"/>
-                                <path d="M10.15 20.4c.5-1.5 3.2-1.5 3.7 0" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
-                            </svg>
-                            <span id="mode-podcasts-text">Podcast</span>
-                        </button>
-                        <button onclick="setMode('tracks')" id="mode-tracks" class="mode-btn">
-                            <svg class="mode-ico" viewBox="0 0 24 24" aria-hidden="true">
-                                <circle cx="12" cy="12" r="10.5" fill="#1DB954"/>
-                                <path d="M17.1 10.6c-3-1.8-8-1.95-10.9-1.08-.46.14-.95-.12-1.09-.58-.14-.46.12-.95.58-1.09 3.33-1.01 8.87-.82 12.37 1.26.42.25.55.79.31 1.2-.25.41-.79.54-1.27.29zm-.1 2.75c-.22.35-.68.46-1.03.24-2.51-1.54-6.33-1.99-9.3-1.09-.39.12-.8-.1-.92-.49-.12-.39.1-.8.49-.92 3.39-1.03 7.61-.53 10.52 1.26.35.22.46.67.24 1.01zm-.98 2.66c-.18.29-.55.38-.84.2-2.2-1.34-4.96-1.65-8.21-.91-.33.08-.65-.13-.73-.45-.08-.33.13-.65.45-.73 3.57-.82 6.63-.47 9.13 1.06.29.18.38.55.2.83z" fill="#121212"/>
-                            </svg>
-                            <span id="mode-tracks-text">Spotyseek</span>
-                            <svg class="mode-ico ocell" viewBox="0 0 24 24" aria-hidden="true">
-                                <circle class="ocell-cercle" cx="12" cy="12" r="10.7" fill="#000" stroke="#2f5bff" stroke-width="1.4"/>
-                                <g transform="translate(4.5 4.5) scale(0.6)"><path d="M10 1h1v1h-1zM10 2h3v1h-3zM8 3h6v1h-6zM9 4h6v1h-6zM10 5h3v1h-3zM14 5h1v1h-1zM10 6h6v1h-6zM0 7h1v1h-1zM10 7h6v1h-6zM23 7h2v1h-2zM0 8h2v1h-2zM11 8h3v1h-3zM15 8h2v1h-2zM21 8h4v1h-4zM0 9h4v1h-4zM11 9h3v1h-3zM19 9h5v1h-5zM1 10h7v1h-7zM11 10h5v1h-5zM17 10h6v1h-6zM1 11h21v1h-21zM2 12h19v1h-19zM3 13h17v1h-17zM4 14h15v1h-15zM6 15h12v1h-12zM9 16h7v1h-7zM10 17h5v1h-5zM10 18h4v1h-4zM9 19h4v1h-4zM8 20h4v1h-4zM6 21h4v1h-4zM5 22h5v1h-5zM8 23h1v1h-1z" fill="#2800ff"/><path d="M13 5h1v1h-1z" fill="#fff"/></g>
-                            </svg>
-                        </button>
-                        <button onclick="setMode('dj')" id="mode-dj" class="mode-btn">
-                            <svg class="mode-ico" viewBox="0 0 24 24" aria-hidden="true">
-                            <circle cx="12" cy="12" r="11" fill="#0b0b10"/><path d="M12 1a11 11 0 0 1 11 11H12z" fill="#ff7a5c"/><path d="M12 23A11 11 0 0 1 1 12h11z" fill="#56c4ff"/>
-                            <circle cx="12" cy="12" r="7.4" fill="#15151b" stroke="#3f3f46" stroke-width=".8"/><circle cx="12" cy="12" r="3" fill="#ffd600"/><circle cx="12" cy="12" r=".9" fill="#0b0b10"/>
-                        </svg>
-                            <span>DJ</span>
-                        </button>
-                    </div>
+                    <img src="donut.png" alt="" id="logo-donut" onclick="toggleAbout(true)" title="mr_d0nuT" class="w-auto object-contain shrink-0 cursor-pointer drop-shadow-[0_1px_3px_rgba(0,0,0,0.5)] transition-transform hover:scale-105 active:scale-95">
+                    <button id="btn-mode" class="btn-led led-text" onclick="obreModes(event)" aria-haspopup="true" aria-expanded="false"></button>
                 </div>
             </div>
 
             <div id="header-right" class="flex flex-col items-end gap-1.5 shrink-0">
-                <div id="flags-row" class="flex flex-wrap items-center gap-1.5 justify-end shrink-0 max-w-[125px] gap-y-1.5">
-                    <button data-region="Catalunya" onclick="changeLanguage('ca', 'Catalunya')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Catalunya">
-                        <svg viewBox="0 0 900 600" class="w-full h-full object-cover"><rect width="900" height="600" fill="#fcd116"/><rect width="900" height="66.66" y="66.66" fill="#ce1126"/><rect width="900" height="66.66" y="200" fill="#ce1126"/><rect width="900" height="66.66" y="333.33" fill="#ce1126"/><rect width="900" height="66.66" y="466.66" fill="#ce1126"/></svg>
-                    </button>
-                    <button data-region="ES" onclick="changeLanguage('es', 'ES')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="España"><img src="https://flagcdn.com/w20/es.png" class="w-full h-full object-cover"></button>
-                    <button data-region="FR" onclick="changeLanguage('fr', 'FR')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="France"><img src="https://flagcdn.com/w20/fr.png" class="w-full h-full object-cover"></button>
-                    <button data-region="IT" onclick="changeLanguage('it', 'IT')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Italia"><img src="https://flagcdn.com/w20/it.png" class="w-full h-full object-cover"></button>
-                    <button data-region="DE" onclick="changeLanguage('de', 'DE')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Deutschland"><img src="https://flagcdn.com/w20/de.png" class="w-full h-full object-cover"></button>
-                    <button data-region="CN" onclick="changeLanguage('zh', 'CN')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="China"><img src="https://flagcdn.com/w20/cn.png" class="w-full h-full object-cover"></button>
-                    <button data-region="JP" onclick="changeLanguage('ja', 'JP')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Japan"><img src="https://flagcdn.com/w20/jp.png" class="w-full h-full object-cover"></button>
-                    <button data-region="MA" onclick="changeLanguage('ar', 'MA')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Morocco"><img src="https://flagcdn.com/w20/ma.png" class="w-full h-full object-cover"></button>
-                    <button data-region="GB" onclick="changeLanguage('en', 'GB')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="United Kingdom"><img src="https://flagcdn.com/w20/gb.png" class="w-full h-full object-cover"></button>
-                    <button data-region="US" onclick="changeLanguage('en', 'US')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="United States"><img src="https://flagcdn.com/w20/us.png" class="w-full h-full object-cover"></button>
-                    <button data-region="PT" onclick="changeLanguage('pt', 'PT')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Portugal"><img src="https://flagcdn.com/w20/pt.png" class="w-full h-full object-cover"></button>
-                    <button data-region="BR" onclick="changeLanguage('pt', 'BR')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Brasil"><img src="https://flagcdn.com/w20/br.png" class="w-full h-full object-cover"></button>
-                    <button data-region="AR" onclick="changeLanguage('es', 'AR')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Argentina"><img src="https://flagcdn.com/w20/ar.png" class="w-full h-full object-cover"></button>
-                    <button data-region="CO" onclick="changeLanguage('es', 'CO')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Colombia"><img src="https://flagcdn.com/w20/co.png" class="w-full h-full object-cover"></button>
-                    <button data-region="CL" onclick="changeLanguage('es', 'CL')" class="w-5 h-3.5 rounded-sm overflow-hidden" title="Chile"><img src="https://flagcdn.com/w20/cl.png" class="w-full h-full object-cover"></button>
-                </div>
                 <div id="header-utils" class="flex items-center gap-1.5 pr-0.5 pt-0.5">
                     <button id="btn-pantalla" onclick="tocaPantalla()" class="hidden-app btn-led led-m" title="Pantalla completa">
                         <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 9V5a1 1 0 011-1h4M20 9V5a1 1 0 00-1-1h-4M4 15v4a1 1 0 001 1h4M20 15v4a1 1 0 01-1 1h-4"/></svg>
@@ -952,6 +948,7 @@
                         <svg class="w-[17px] h-[17px] pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 14.6A8.5 8.5 0 019.4 3.6a8.5 8.5 0 1011 11z"/></svg>
                         <span id="dormir-queden" class="hidden absolute -top-2 -right-3 min-w-[18px] px-1 rounded-full bg-[#ffd600] text-black text-[9px] font-bold leading-[14px] text-center pointer-events-none"></span>
                     </button>
+                    <button id="btn-bandera" class="btn-led led-m" data-region="Catalunya" onclick="obreBanderes(event)" aria-haspopup="true" aria-expanded="false"><span class="bandera"></span></button>
                 </div>
             </div>
         </div>
@@ -1141,6 +1138,67 @@
         <div id="dormir-opcions" class="flex flex-col gap-1.5"></div>
     </div>
 
+    <!-- MODES: a la capçalera només es veu el que hi ha posat; en tocar-lo cauen els altres -->
+    <div id="modes-vel" class="hidden-app" onclick="tancaModes()"></div>
+    <div id="modes-panel" class="hidden-app">
+        <button onclick="triaMode('radio')" id="mode-radio" class="mode-btn">
+            <svg class="mode-ico" viewBox="0 0 24 24" fill="none">
+                <defs>
+                    <linearGradient id="rd-body" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#b45309"/>
+                    </linearGradient>
+                </defs>
+                <path d="M14.5 2.6 19.6 6" stroke="#e2e8f0" stroke-width="1.6" stroke-linecap="round"/>
+                <circle cx="14.2" cy="2.6" r="1.2" fill="#f87171"/>
+                <rect x="2" y="7.5" width="20" height="13" rx="2.6" fill="url(#rd-body)"/>
+                <rect x="2" y="7.5" width="20" height="13" rx="2.6" stroke="rgba(0,0,0,.35)"/>
+                <circle cx="8" cy="14" r="3.7" fill="#1f2937"/>
+                <circle cx="8" cy="14" r="1.7" fill="#94a3b8"/>
+                <rect x="13.2" y="10" width="6.6" height="3.4" rx="1" fill="#fef3c7"/>
+                <path d="M15 11.7h3" stroke="#ea580c" stroke-width="1.2" stroke-linecap="round"/>
+                <circle cx="14.6" cy="17.2" r="1.4" fill="#22d3ee"/>
+                <circle cx="18.6" cy="17.2" r="1.4" fill="#f472b6"/>
+            </svg>
+            <span id="mode-radio-text">Ràdio</span>
+        </button>
+        <button onclick="triaMode('podcasts')" id="mode-podcasts" class="mode-btn">
+            <svg class="mode-ico" viewBox="0 0 24 24" fill="none">
+                <defs>
+                    <linearGradient id="ap-bg" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#e879f9"/><stop offset="1" stop-color="#7c3aed"/>
+                    </linearGradient>
+                </defs>
+                <circle cx="12" cy="12" r="11" fill="url(#ap-bg)"/>
+                <rect x="10.15" y="4.6" width="3.7" height="8.1" rx="1.85" fill="#fff"/>
+                <path d="M7.5 11.1a4.5 4.5 0 0 0 9 0" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
+                <circle cx="12" cy="17.9" r="2.1" fill="#fff"/>
+                <path d="M10.15 20.4c.5-1.5 3.2-1.5 3.7 0" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            <span id="mode-podcasts-text">Podcast</span>
+        </button>
+        <button onclick="triaMode('tracks')" id="mode-tracks" class="mode-btn">
+            <svg class="mode-ico" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10.5" fill="#1DB954"/>
+                <path d="M17.1 10.6c-3-1.8-8-1.95-10.9-1.08-.46.14-.95-.12-1.09-.58-.14-.46.12-.95.58-1.09 3.33-1.01 8.87-.82 12.37 1.26.42.25.55.79.31 1.2-.25.41-.79.54-1.27.29zm-.1 2.75c-.22.35-.68.46-1.03.24-2.51-1.54-6.33-1.99-9.3-1.09-.39.12-.8-.1-.92-.49-.12-.39.1-.8.49-.92 3.39-1.03 7.61-.53 10.52 1.26.35.22.46.67.24 1.01zm-.98 2.66c-.18.29-.55.38-.84.2-2.2-1.34-4.96-1.65-8.21-.91-.33.08-.65-.13-.73-.45-.08-.33.13-.65.45-.73 3.57-.82 6.63-.47 9.13 1.06.29.18.38.55.2.83z" fill="#121212"/>
+            </svg>
+            <span id="mode-tracks-text">Spotyseek</span>
+            <svg class="mode-ico ocell" viewBox="0 0 24 24" aria-hidden="true">
+                <circle class="ocell-cercle" cx="12" cy="12" r="10.7" fill="#000" stroke="#2f5bff" stroke-width="1.4"/>
+                <g transform="translate(4.5 4.5) scale(0.6)"><path d="M10 1h1v1h-1zM10 2h3v1h-3zM8 3h6v1h-6zM9 4h6v1h-6zM10 5h3v1h-3zM14 5h1v1h-1zM10 6h6v1h-6zM0 7h1v1h-1zM10 7h6v1h-6zM23 7h2v1h-2zM0 8h2v1h-2zM11 8h3v1h-3zM15 8h2v1h-2zM21 8h4v1h-4zM0 9h4v1h-4zM11 9h3v1h-3zM19 9h5v1h-5zM1 10h7v1h-7zM11 10h5v1h-5zM17 10h6v1h-6zM1 11h21v1h-21zM2 12h19v1h-19zM3 13h17v1h-17zM4 14h15v1h-15zM6 15h12v1h-12zM9 16h7v1h-7zM10 17h5v1h-5zM10 18h4v1h-4zM9 19h4v1h-4zM8 20h4v1h-4zM6 21h4v1h-4zM5 22h5v1h-5zM8 23h1v1h-1z" fill="#2800ff"/><path d="M13 5h1v1h-1z" fill="#fff"/></g>
+            </svg>
+        </button>
+        <button onclick="triaMode('dj')" id="mode-dj" class="mode-btn">
+            <svg class="mode-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="11" fill="#0b0b10"/><path d="M12 1a11 11 0 0 1 11 11H12z" fill="#ff7a5c"/><path d="M12 23A11 11 0 0 1 1 12h11z" fill="#56c4ff"/>
+            <circle cx="12" cy="12" r="7.4" fill="#15151b" stroke="#3f3f46" stroke-width=".8"/><circle cx="12" cy="12" r="3" fill="#ffd600"/><circle cx="12" cy="12" r=".9" fill="#0b0b10"/>
+        </svg>
+            <span>DJ</span>
+        </button>
+    </div>
+
+    <!-- PAÏSOS: les altres banderes, amb el nom -->
+    <div id="banderes-panel" class="hidden-app fixed overflow-y-auto overscroll-contain p-1.5 rounded-xl bg-[#12121a] border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.9)] z-[300]"></div>
+
     <!-- PODCASTS: VELOCITAT I SILENCIS -->
     <div id="velocitat-panel" class="hidden-app fixed -translate-x-1/2 w-64 flex flex-col p-1.5 rounded-xl bg-[#12121a] border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.9)] z-[300]">
         <div id="velocitat-titol" class="px-2 pt-1 pb-2 text-[11px] font-bold text-[#ffd600] tracking-wider uppercase"></div>
@@ -1279,24 +1337,62 @@
             ar: { Catalunya: 'كتالونيا', ES: 'إسبانيا', DE: 'ألمانيا', AR: 'الأرجنتين', BR: 'البرازيل', CL: 'تشيلي', CN: 'الصين', CO: 'كولومبيا', US: 'الولايات المتحدة', FR: 'فرنسا', IT: 'إيطاليا', JP: 'اليابان', MA: 'المغرب', PT: 'البرتغال', GB: 'المملكة المتحدة' }
         };
 
-        /** Reconstrueix el desplegable: Catalunya i Espanya al davant, la resta
-            per ordre alfabètic de l'idioma actiu. */
-        /** Encén la bandera de la regió que s'està escoltant. */
-        function paintFlags() {
-            const actual = (byId('country-select') || {}).value;
-            document.querySelectorAll('#flags-row > button').forEach(b =>
-                b.classList.toggle('tria', b.dataset.region === actual));
+        /** En quin idioma parla l'app en triar cada país. */
+        const REGION_IDIOMA = { Catalunya: 'ca', ES: 'es', DE: 'de', AR: 'es', BR: 'pt', CL: 'es', CN: 'zh', CO: 'es', US: 'en', FR: 'fr', IT: 'it', JP: 'ja', MA: 'ar', PT: 'pt', GB: 'en' };
+        const SENYERA = '<svg viewBox="0 0 900 600" preserveAspectRatio="none" class="w-full h-full"><rect width="900" height="600" fill="#fcd116"/><rect width="900" height="66.66" y="66.66" fill="#ce1126"/><rect width="900" height="66.66" y="200" fill="#ce1126"/><rect width="900" height="66.66" y="333.33" fill="#ce1126"/><rect width="900" height="66.66" y="466.66" fill="#ce1126"/></svg>';
+        const bandera = r => r === 'Catalunya' ? SENYERA : `<img src="https://flagcdn.com/w160/${r.toLowerCase()}.png" alt="">`;
+        const nomsRegio = () => REGION_NOMS[currentLang] || REGION_NOMS.en;
+
+        /** Catalunya i Espanya al davant, la resta per ordre alfabètic de l'idioma actiu. */
+        function regionsEnOrdre() {
+            const noms = nomsRegio(), fixes = ['Catalunya', 'ES'];
+            return fixes.concat(REGIONS.filter(r => !fixes.includes(r)).sort((a, b) => noms[a].localeCompare(noms[b], currentLang)));
         }
+
+        /** La bandera de la capçalera és la del país que s'està escoltant. */
+        function paintFlags() {
+            const b = byId('btn-bandera'), actual = byId('country-select').value || 'Catalunya', nom = nomsRegio()[actual];
+            b.dataset.region = actual;
+            b.title = nom;
+            b.setAttribute('aria-label', nom);
+            b.querySelector('.bandera').innerHTML = bandera(actual);
+        }
+
+        /** Les altres banderes, amb el nom. La que ja hi ha a dalt només hi surt si l'app parla un altre idioma. */
+        function obreBanderes(e) {
+            if (e) e.stopPropagation();
+            const p = byId('banderes-panel');
+            if (!p.classList.contains('hidden-app')) { tancaBanderes(); return; }
+            tancaAltaveus(); tancaDormir(); tancaVelocitat();
+            const b = byId('btn-bandera'), actual = b.dataset.region, noms = nomsRegio();
+            p.innerHTML = regionsEnOrdre().filter(r => r !== actual || REGION_IDIOMA[r] !== currentLang)
+                .map(r => `<button onclick="triaBandera('${r}')" class="btn-led led-text led-fila"><span class="bandera">${bandera(r)}</span><span>${noms[r]}</span></button>`).join('');
+            const q = b.getBoundingClientRect(), dalt = Math.round(q.bottom + 8);
+            p.style.top = dalt + 'px';
+            p.style.maxHeight = (window.innerHeight - dalt - 8) + 'px';
+            p.classList.remove('hidden-app');
+            // Penja del botó, però sense sortir de la pantalla per l'esquerra
+            p.style.right = Math.max(8, Math.min(Math.round(window.innerWidth - q.right), window.innerWidth - (p.offsetWidth || 0) - 8)) + 'px';
+            p.scrollTop = 0;
+            b.setAttribute('aria-expanded', 'true');
+        }
+
+        function tancaBanderes() {
+            byId('banderes-panel').classList.add('hidden-app');
+            byId('btn-bandera').setAttribute('aria-expanded', 'false');
+        }
+
+        function triaBandera(r) { tancaBanderes(); changeLanguage(REGION_IDIOMA[r], r); }
+
+        document.addEventListener('click', e => { if (!e.target.closest('#banderes-panel, #btn-bandera')) tancaBanderes(); });
+        window.addEventListener('resize', () => tancaBanderes());
 
         function paintRegions() {
             const sel = byId('country-select');
             if (!sel) return;
             const actual = sel.value || 'Catalunya';
-            const noms = REGION_NOMS[currentLang] || REGION_NOMS.en;
-            const fixes = ['Catalunya', 'ES'];
-            const resta = REGIONS.filter(r => fixes.indexOf(r) < 0)
-                                 .sort((a, b) => noms[a].localeCompare(noms[b], currentLang));
-            sel.innerHTML = fixes.concat(resta)
+            const noms = nomsRegio();
+            sel.innerHTML = regionsEnOrdre()
                 .map(r => '<option value="' + r + '" class="bg-gray-900">' + noms[r] + '</option>').join('');
             sel.value = actual;
         }
@@ -2130,6 +2226,8 @@
                 case 'f': case 'F': { const x = itemPreferible(); if (x) toggleFavorite(x); break; }
                 case 'Escape':
                     if (discGranObert) { tancaDiscGran(); break; }
+                    if (byId('modes-panel').classList.contains('obert')) { tancaModes(); break; }
+                    if (!byId('banderes-panel').classList.contains('hidden-app')) { tancaBanderes(); break; }
                     if (byId('about') && !byId('about').classList.contains('hidden-app')) { toggleAbout(false); break; }
                     if (floatWin) exitGadgetMode();
                     break;
@@ -2150,6 +2248,7 @@
             // El títol de la capçalera ara són els botons del commutador.
             const etiq = byId('mode-radio-text');
             if (etiq) etiq.textContent = x.short;
+            pintaModeActual();
             if (tracksUI && mode === 'tracks') tracksUI.render();
             if (djUI) djUI.textos();
             byId('search-input').placeholder = mode === 'podcasts' ? x.searchPod : x.search;
@@ -2477,6 +2576,7 @@
             }
 
             appendStations(stations, 0, Math.min(renderLimit, stations.length));
+            requestAnimationFrame(growStations);     // una pantalla molt gran potser encara no és plena
             provaSalut(stations.slice(0, renderLimit));
         }
 
@@ -2561,14 +2661,16 @@
         /** En arribar a prop del final, pintem la tanda següent. */
         function growStations() {
             const grid = byId('stations-grid');
-            if (!grid || renderLimit >= estacionsVistes.length) return;
+            if (!grid || !grid.clientHeight || renderLimit >= estacionsVistes.length) return;
             if (grid.scrollTop + grid.clientHeight < grid.scrollHeight - 500) return;
             const from = renderLimit;
             renderLimit = Math.min(renderLimit + RENDER_CHUNK, estacionsVistes.length);
             appendStations(estacionsVistes, from, renderLimit);
             provaSalut(estacionsVistes.slice(from, renderLimit));
+            requestAnimationFrame(growStations);
         }
         document.getElementById('stations-grid').addEventListener('scroll', growStations, { passive: true });
+        window.addEventListener('resize', growStations);
 
         function renderFavorites() {
             const llista = favList();
@@ -3549,7 +3651,7 @@
                     mostra: () => setMode('dj'),
                     grups: tr.perDJ.grups, recarrega: tr.perDJ.carrega, url: tr.perDJ.url, portada: tr.perDJ.portada, desperta: tr.perDJ.desperta, tancat: tr.perDJ.tancat, carpeta: window.Carpeta ? Carpeta.crea() : null,
                     surt: () => setMode(abansDelDJ),
-                    onSona: sona => { byId('mode-dj').classList.toggle('sona', sona); if (sona) aturaTot(); },
+                    onSona: sona => { byId('mode-dj').classList.toggle('sona', sona); if (mode === 'dj') pintaModeActual(); if (sona) aturaTot(); },
                     lang: () => currentLang,
                     toast: msg => toast(msg),
                 });
@@ -3557,16 +3659,80 @@
             return djUI;
         }
 
-        function paintMode() {
-            const r = byId('mode-radio'), pc = byId('mode-podcasts'), tk = byId('mode-tracks');
-            if (!r || !pc) return;
-            r.className = 'mode-btn ' + (mode === 'radio' ? 'mode-on' : 'mode-off');
-            pc.className = 'mode-btn ' + (mode === 'podcasts' ? 'mode-on' : 'mode-off');
-            if (tk) tk.className = 'mode-btn ' + (mode === 'tracks' ? 'mode-on' : 'mode-off');
+        const MODES = ['radio', 'podcasts', 'tracks', 'dj'];
+        /** El botó de la capçalera és una còpia del mode que hi ha posat: la mateixa icona i el mateix nom. */
+        function pintaModeActual() {
+            const b = byId('btn-mode'), de = byId('mode-' + mode);
+            b.dataset.mode = mode;
+            b.classList.toggle('sona', de.classList.contains('sona'));
+            b.innerHTML = de.innerHTML.replace(/ id="mode-[a-z]+-text"/, '')
+                + '<svg class="fletxa" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg><i class="so-ona"></i>';
+        }
+        let modesAlAire = 0;                                         // el temporitzador de l'animació que hi ha en marxa
+        function obreModes(e) {
+            if (e) e.stopPropagation();
+            const p = byId('modes-panel'), vel = byId('modes-vel'), b = byId('btn-mode');
+            if (p.classList.contains('obert')) { tancaModes(); return; }
+            amagaModes();
+            tancaAltaveus(); tancaDormir(); tancaVelocitat(); tancaBanderes();
+            MODES.filter(m => m !== mode).forEach((m, i) => byId('mode-' + m).style.setProperty('--i', i));
+            const q = b.getBoundingClientRect();
+            p.style.left = Math.max(8, Math.min(Math.round(q.left), window.innerWidth - Math.min(310, window.innerWidth - 16) - 8)) + 'px';
+            p.style.top = Math.round(q.bottom + 12) + 'px';
+            vel.style.setProperty('--ox', Math.round(q.left + q.width / 2) + 'px');
+            vel.style.setProperty('--oy', Math.round(q.top + q.height / 2) + 'px');
+            vel.style.setProperty('--led', getComputedStyle(b).getPropertyValue('--led'));
+            vel.classList.remove('hidden-app'); p.classList.remove('hidden-app');
+            void vel.offsetWidth;                                    // que el vel arrenqui de transparent
+            vel.classList.add('obert'); p.classList.add('obert');
+            b.setAttribute('aria-expanded', 'true');
+        }
+        /** Fora de cop, sense animació. */
+        function amagaModes() {
+            clearTimeout(modesAlAire); modesAlAire = 0;
+            for (const id of ['modes-vel', 'modes-panel']) { const c = byId(id).classList; c.add('hidden-app'); c.remove('obert', 'tanca'); }
+            for (const m of MODES) if (byId('mode-' + m).getAnimations) byId('mode-' + m).getAnimations().forEach(a => a.cancel());
+            byId('btn-mode').setAttribute('aria-expanded', 'false');
+        }
+        function tancaModes() {
+            const p = byId('modes-panel');
+            if (!p.classList.contains('obert')) return;
+            p.classList.remove('obert'); p.classList.add('tanca');
+            byId('modes-vel').classList.remove('obert');
+            byId('btn-mode').setAttribute('aria-expanded', 'false');
+            modesAlAire = setTimeout(amagaModes, 290);
+        }
+        /** El triat vola fins al botó de la capçalera i s'hi fon; els altres surten disparats pels costats. */
+        function triaMode(m) {
+            const p = byId('modes-panel'), el = byId('mode-' + m), b = byId('btn-mode');
+            const arriba = () => {
+                amagaModes(); setMode(m);
+                b.classList.remove('neix'); void b.offsetWidth; b.classList.add('neix');
+                setTimeout(() => b.classList.remove('neix'), 800);
+            };
+            if (!p.classList.contains('obert')) { if (!modesAlAire) arriba(); return; }
+            if (!el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { arriba(); return; }
+            p.classList.remove('obert'); byId('modes-vel').classList.remove('obert');
+            const de = el.getBoundingClientRect(), a = b.getBoundingClientRect(), k = a.height / de.height;
+            const vola = `translate(${a.left - de.left + (a.width - de.width * k) / 2}px, ${a.top - de.top}px) scale(${k})`;
+            el.style.zIndex = 2;
+            el.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(1.06)', opacity: 1, offset: .22 }, { transform: vola, opacity: 1, offset: .85 }, { transform: vola, opacity: 0 }],
+                { duration: 400, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'both' });
+            MODES.filter(x => x !== m && x !== mode).forEach((x, i) => byId('mode-' + x).animate(
+                [{ transform: 'none', opacity: 1 }, { transform: `translateX(${i ? 130 : -130}%) rotate(${i ? 14 : -14}deg) scale(.7)`, opacity: 0 }], { duration: 270, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'both' }));
+            modesAlAire = setTimeout(() => { el.style.zIndex = ''; arriba(); }, 370);
+        }
+        window.addEventListener('resize', () => { if (byId('modes-panel').classList.contains('obert')) amagaModes(); });
 
-            const dj = byId('mode-dj'), isDJ = mode === 'dj';
-            if (dj) { dj.classList.toggle('mode-on', isDJ); dj.classList.toggle('mode-off', !isDJ); }   // «sona» es queda
+        function paintMode() {
+            for (const m of MODES) {
+                const c = byId('mode-' + m).classList;               // «sona», al DJ, es queda
+                c.toggle('mode-on', m === mode); c.toggle('mode-off', m !== mode);
+            }
+            pintaModeActual();
+            const isDJ = mode === 'dj';
             document.body.classList.toggle('al-dj', isDJ);
+            barresDelMobil();
             byId('dj-panel').classList.toggle('hidden', !isDJ);
             if (isDJ && ensureDJ()) djUI.mount(byId('dj-panel')); else if (djUI) djUI.fora();
 
@@ -6078,6 +6244,7 @@
 
         function obreAltaveus(e) {
             if (e) e.stopPropagation();
+            tancaBanderes();
             if (!transportAltaveus()) { obreSelectorSistema(); return; }
             const p = byId('altaveus-panel');
             if (!p) return;
@@ -6459,6 +6626,21 @@
             if (versioDescartada !== versio) return true;
             return !(descartat && ara - descartat < 30 * 24 * 3600 * 1000);
         }
+
+        /**
+         * Amb els plats i el mòbil de costat, la pantalla és tota per a la taula: a l'app s'amaguen
+         * l'hora, la bateria i la barra de gestos, que tapaven botons. En sortir-ne o posar-lo dret, tornen.
+         */
+        const deCostat = window.matchMedia ? window.matchMedia('(orientation: landscape)') : null;
+        let barresAmagades = false;
+        function barresDelMobil() {
+            const barres = esAppNativa() && window.Capacitor.Plugins && window.Capacitor.Plugins.SystemBars;
+            const amaga = document.body.classList.contains('al-dj') && Boolean(deCostat && deCostat.matches);
+            if (!barres || amaga === barresAmagades) return;
+            barresAmagades = amaga;
+            Promise.resolve(amaga ? barres.hide({}) : barres.show({})).catch(() => {});
+        }
+        if (deCostat && deCostat.addEventListener) deCostat.addEventListener('change', barresDelMobil);
 
         function esAppNativa() {
             return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
@@ -7091,6 +7273,7 @@
 
         function obreDormir(e) {
             if (e) e.stopPropagation();
+            tancaBanderes();
             const p = byId('dormir-panel');
             if (!p.classList.contains('hidden-app')) { tancaDormir(); return; }
             tancaAltaveus();
@@ -7214,6 +7397,7 @@
 
         function obreVelocitat(e) {
             if (e) e.stopPropagation();
+            tancaBanderes();
             const p = byId('velocitat-panel');
             if (!p.classList.contains('hidden-app')) { tancaVelocitat(); return; }
             tancaAltaveus();

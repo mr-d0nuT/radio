@@ -216,6 +216,8 @@ test('la prueba con <audio>: canplay suena, error no, nada es duda', async () =>
 // ---------- Cua ----------
 
 const espera = ms => new Promise(r => setTimeout(r, ms));
+/** Fins que passi (2 s com a molt), i una mica més per si en vingués de sobres: amb l'ordinador carregat, un temps fix no arribava. */
+const fins = async cond => { for (let i = 0; i < 200 && !cond(); i++) await espera(10); await espera(15); };
 
 test('la cola no pasa de la concurrencia y lo prueba todo una vez', async () => {
   let ara = 0, maxim = 0;
@@ -226,7 +228,7 @@ test('la cola no pasa de la concurrencia y lo prueba todo una vez', async () => 
     enResultat: (it, r) => fets.push(it.clau + ':' + r)
   });
   cua.posa([{ clau: 'a' }, { clau: 'b' }, { clau: 'c' }, { clau: 'a' }]);
-  await espera(40);
+  await fins(() => fets.length >= 3);
   assert.equal(maxim, 2);
   assert.deepEqual(fets.sort(), ['a:ok', 'b:ok', 'c:ok']);
 });
@@ -236,7 +238,7 @@ test('las de delante pasan primero', async () => {
   const cua = S.creaCua({ concurrencia: 1, prova: async it => { ordre.push(it.clau); await espera(2); return 'ok'; }, enResultat: () => {} });
   cua.posa([{ clau: 'a' }, { clau: 'b' }, { clau: 'c' }]);
   cua.posa([{ clau: 'fav' }], true);
-  await espera(30);
+  await fins(() => ordre.length >= 4);
   assert.deepEqual(ordre, ['a', 'fav', 'b', 'c']);
 });
 
@@ -248,7 +250,7 @@ test('seis caídas seguidas sin red: no se apunta ninguna y la cola se para', as
     enResultat: (it, r) => fets.push(r), enXarxaCaiguda: () => caiguda++
   });
   cua.posa(Array.from({ length: 12 }, (_, i) => ({ clau: 'k' + i })));
-  await espera(30);
+  await fins(() => caiguda);
   assert.deepEqual(fets, []);
   assert.equal(caiguda, 1);
 });
@@ -257,7 +259,7 @@ test('seis caídas seguidas con red: son caídas de verdad', async () => {
   const fets = [];
   const cua = S.creaCua({ concurrencia: 3, prova: async () => 'ko', control: async () => true, enResultat: (it, r) => fets.push(r) });
   cua.posa(Array.from({ length: 7 }, (_, i) => ({ clau: 'k' + i })));
-  await espera(30);
+  await fins(() => fets.length >= 7);
   assert.equal(fets.length, 7);
   assert.ok(fets.every(r => r === 'ko'));
 });
@@ -266,7 +268,7 @@ test('una caída suelta entre emisoras que suenan se apunta', async () => {
   const fets = [];
   const cua = S.creaCua({ concurrencia: 1, prova: async it => (it.clau === 'b' ? 'ko' : 'ok'), control: async () => false, enResultat: (it, r) => fets.push(it.clau + ':' + r) });
   cua.posa([{ clau: 'a' }, { clau: 'b' }, { clau: 'c' }]);
-  await espera(20);
+  await fins(() => fets.length >= 3);
   assert.deepEqual(fets.sort(), ['a:ok', 'b:ko', 'c:ok']);
 });
 
