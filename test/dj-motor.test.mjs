@@ -321,3 +321,22 @@ test('la sortida de quatre canals es pot posar i treure', async () => {
     await dj.quatreCanals(null);
     assert.equal(dj.taula.quatre, false);
 });
+
+test('treure el disc: el plat calla i queda buit, els mandos on eren i l\'altre segueix', async () => {
+    const { dj, passa } = await taula({ seguents: [{ id: 'z' }] });
+    await dj.carrega(0, { id: 'x' }); await dj.carrega(1, { id: 'y' });
+    dj.fes('a.play'); dj.fes('b.play'); dj.fes('a.vol', .4);
+    await passa(1);
+    dj.fes('a.ma', true); dj.fes('a.ma', false); dj.fes('a.treu');
+    await passa(.5);
+    assert.deepEqual([dj.plats[0].canco, dj.plats[0].ondes, dj.estat(0).toca, dj.plats[0].vol, dj.estat(1).toca], [null, null, false, .4, true]);
+    assert.equal(dj.fes('a.play'), false, 'sense disc no hi ha res a tocar');
+    // Amb AUTO, no omple el plat mentre se n'està triant un
+    dj.plats[0].tria = true;
+    dj.fes('auto', true);
+    await passa(3);
+    assert.equal(dj.plats[0].canco, null);
+    dj.plats[0].tria = false;
+    await passa(3);
+    assert.equal(dj.plats[0].canco.id, 'z');
+});

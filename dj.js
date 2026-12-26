@@ -150,7 +150,12 @@
 .dj-posa{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:14%;font-size:12px;font-weight:700;border-radius:50%;background:rgba(8,8,14,.78)}
 .dj-disc.buit .dj-posa{display:grid}.dj-disc.buit{cursor:pointer}
 .dj-disc.carrega::before{content:'';position:absolute;inset:-3px;border-radius:50%;z-index:3;border:3px solid transparent;border-top-color:rgb(var(--c));animation:djgira .8s linear infinite}
+@keyframes djtria{50%{box-shadow:0 0 0 2px rgb(var(--tria,var(--a))),0 0 30px rgba(var(--tria,var(--a)),.75)}}
 @keyframes djgira{to{transform:rotate(1turn)}}
+.dj-disc.fora{cursor:grabbing;background:radial-gradient(circle,#d4d4d8 0 2%,#0b0b10 2.2% 5%,#24242c 5.2% 60%,#17171d 60.5% 97%,#0b0b10)}
+.dj-disc.fora>.dj-vinil{opacity:0}.dj-disc.fora::after{display:none}
+/* El disc que s'ha tret del plat, a la mà o volant */
+.dj-vol{position:fixed;z-index:9999;margin:0;pointer-events:none;will-change:transform;box-shadow:0 18px 50px rgba(0,0,0,.75),0 0 0 2px rgb(var(--c))}
 .dj-pads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;grid-auto-rows:30px}
 #dj .dj-punt{--led:226,232,255;color:rgba(255,255,255,.45)}
 #dj .dj-punt.encen{color:#0b0b10;background:var(--p);border-color:var(--p)}
@@ -204,6 +209,7 @@
   #dj{gap:8px;padding:8px 12px;grid-template:"barra barra barra" 38px "ones ones ones" minmax(90px,14%) "a m b" minmax(0,1fr) "l l l" minmax(128px,21%) / minmax(0,1fr) minmax(230px,25%) minmax(0,1fr)}
   .dj-llista{position:static;display:flex;background:rgba(255,255,255,.045)}
   .dj-obre,.dj-tanca{display:none!important}
+  #dj.tria .dj-llista{border-color:rgb(var(--tria,var(--a)));animation:djtria 1.1s ease-in-out 3}
   .dj-mig{display:block}
   .dj-nom b{font-size:16px}.dj-nom small{font-size:12px}.dj-bpm b{font-size:24px}
   .dj-tot{height:32px}.dj-pads{grid-auto-rows:38px;gap:6px}
@@ -392,7 +398,7 @@
         }
 
         const plat = d => el.querySelector(`[data-plat="${d}"]`);
-        function obreLlista(si, d = -1) { desti = d; const x = el && el.querySelector('#dj'); if (!x) return; x.classList.toggle('tria', si); if (si) pintaLlista(); }
+        function obreLlista(si, d = -1) { desti = d; const x = el && el.querySelector('#dj'); if (!x) return; x.style.setProperty('--tria', `var(--${LLETRA[Math.max(0, d)]})`); x.classList.toggle('tria', si); if (motor) motor.plats.forEach((p, i) => { p.tria = si && i === d; }); if (si) pintaLlista(); }
 
         // ---------------------------------------------------------- pintar
         function pintaLlista() {
@@ -449,9 +455,11 @@
                 const disc = x.querySelector('.dj-disc');
                 posaClasse(disc, 'buit', !p.canco); posaClasse(disc, 'carrega', p.carregant); posaClasse(disc, 'sona', e.toca); posaClasse(disc, 'ma', e.ma);
                 if (abans.canco !== p.canco) {
-                    abans.canco = p.canco; abans.ondes = null; llistaBruta = true;
+                    abans.canco = p.canco; abans.ondes = undefined; llistaBruta = true;
                     x.querySelector('.dj-nom b').textContent = p.canco ? p.canco.titol : '';
                     pintaPortada(d, p.canco);
+                    disc.classList.remove('fora');
+                    if (!p.canco) { x.querySelector('.dj-nom small').textContent = ''; x.querySelector('.dj-tot i').style.opacity = 0; x.querySelector('.dj-vinil').style.transform = ''; }
                 }
                 if (p.error) { toast(t()[p.error] || t().djNoLlegeix); p.error = ''; }
                 if (abans.toca !== e.toca) {
@@ -607,7 +615,7 @@
                 if (!motor.fes(LLETRA[d] + '.ma', true)) return;
                 disc.setPointerCapture(e.pointerId);
                 const r = disc.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-                dits.set(e.pointerId, { tipus: 'disc', d, cx, cy, a: Math.atan2(e.clientY - cy, e.clientX - cx) });
+                dits.set(e.pointerId, { tipus: 'disc', d, disc, cx, cy, R: r.width / 2, a: Math.atan2(e.clientY - cy, e.clientX - cx), rastre: [] });
             } else if (tot) {
                 e.preventDefault();
                 tot.setPointerCapture(e.pointerId);
@@ -625,12 +633,58 @@
             }
         }
 
+        // ---- Treure el disc del plat: s'arrossega a fora i, en deixar-lo anar, surt volant
+        /** Fent scratch el dit surt una mica de la vora: cal allunyar-se'n de debò perquè el disc s'aixequi. */
+        function alaMa(x, e) {
+            const lluny = Math.hypot(e.clientX - x.cx, e.clientY - x.cy);
+            x.rastre.push([e.timeStamp, e.clientX, e.clientY]);
+            while (x.rastre.length > 2 && e.timeStamp - x.rastre[0][0] > 90) x.rastre.shift();
+            if (!x.vol) {
+                if (lluny < x.R + 26) return false;
+                const v = (x.vol = x.disc.cloneNode(true)), lletra = v.querySelector('.dj-vinil b');
+                v.className = 'dj-disc dj-vol';
+                v.removeAttribute('data-dj-disc');
+                lletra.style.fontSize = x.R * .6 + 'px';
+                v.style.cssText = `--c:${COLORS[x.d].join()};left:${x.cx - x.R}px;top:${x.cy - x.R}px;width:${x.R * 2}px;height:${x.R * 2}px`;
+                document.body.appendChild(v);
+                x.disc.classList.add('fora');
+                x.gx = e.clientX; x.gy = e.clientY;
+            } else if (lluny < x.R) {                     // se n'ha desdit: el torna a deixar al plat
+                torna(x);
+                x.a = Math.atan2(e.clientY - x.cy, e.clientX - x.cx);
+                return false;
+            }
+            x.dx = e.clientX - x.gx; x.dy = e.clientY - x.gy;
+            x.vol.style.transform = `translate(${x.dx}px,${x.dy}px) rotate(${(x.dx * .06).toFixed(1)}deg) scale(1.05)`;
+            return true;
+        }
+
+        function torna(x) { x.vol.remove(); x.vol = null; x.disc.classList.remove('fora'); }
+
+        function llanca(x, e) {
+            const v = x.vol, [t0, x0, y0] = x.rastre[0], dt = Math.max(1, e.timeStamp - t0);
+            // Cap on anava la mà; si l'ha deixat quiet, cap enfora del plat
+            let ux = e.clientX - x.cx, uy = e.clientY - x.cy;
+            const n = Math.hypot(ux, uy) || 1, vx = (e.clientX - x0) / dt, vy = (e.clientY - y0) / dt, rapid = Math.hypot(vx, vy);
+            ux /= n; uy /= n;
+            if (rapid > .25 && vx * ux + vy * uy > 0) { ux = vx / rapid; uy = vy / rapid; }
+            const lluny = Math.hypot(root.innerWidth, root.innerHeight) + x.R * 2, gir = (ux < 0 ? -1 : 1) * 900;
+            const quiet = root.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
+            const an = v.animate([{ transform: v.style.transform }, quiet ? { opacity: 0, transform: v.style.transform } : { transform: `translate(${x.dx + ux * lluny}px,${x.dy + uy * lluny}px) rotate(${gir}deg) scale(1.15)` }],
+                { duration: quiet ? 200 : lim(lluny / Math.max(rapid, 1.2), 560, 850), easing: 'cubic-bezier(.25,.32,.75,.75)', fill: 'forwards' });
+            an.onfinish = an.oncancel = () => v.remove();
+            motor.fes(LLETRA[x.d] + '.ma', false);
+            motor.fes(LLETRA[x.d] + '.treu');
+            setTimeout(() => { if (!motor.plats[x.d].canco) obreLlista(true, x.d); }, quiet ? 0 : 380);
+        }
+
         function mou(e) {
             const x = dits.get(e.pointerId);
             if (!x) return;
             if (x.tipus === 'roda' || x.tipus === 'vert') mana(x.ordre, lim(x.v0 + (x.y - e.clientY) / x.llarg, 0, 1));
             else if (x.tipus === 'horitz') mana(x.ordre, lim(x.v0 + (e.clientX - x.x) / x.llarg, 0, 1));
             else if (x.tipus === 'disc') {
+                if (alaMa(x, e)) return;
                 const a = Math.atan2(e.clientY - x.cy, e.clientX - x.cx);
                 let g = a - x.a;
                 if (g > Math.PI) g -= 2 * Math.PI; else if (g < -Math.PI) g += 2 * Math.PI;
@@ -644,6 +698,8 @@
             const x = dits.get(e.pointerId);
             if (!x) return;
             dits.delete(e.pointerId);
+            if (x.vol && e.type === 'pointerup') { llanca(x, e); return; }
+            if (x.vol) torna(x);
             if (x.tipus === 'disc' || x.tipus === 'ones') motor.fes(LLETRA[x.d] + '.ma', false);
             else if (x.tipus === 'talla') mana(x.ordre, x.torna);
             else if (x.tipus === 'punt') clearTimeout(x.temps);

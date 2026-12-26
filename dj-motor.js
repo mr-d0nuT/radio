@@ -514,6 +514,14 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
                 if (x.punts[i] === null) { x.punts[i] = ultim.p[d].toca ? alCop(x, pos(d)) : pos(d); desa(d); } else ves(d, x.punts[i]);
             },
             treuPunt(d, i) { plats[d].punts[i] = null; desa(d); },
+            /** Fora el disc: el plat queda buit, i els mandos on eren. */
+            treu(d) {
+                Object.assign(plats[d], { canco: null, ondes: null, durada: 0, bpm: 0, primer: 0, cue: null, punts: Array(8).fill(null), guany: 1, toc: [], gastat: false, previ: false, reves: false, slip: false });
+                if (torna && torna.d === d) torna = null;
+                envia({ k: 'treu', d });
+                ultim.p[d] = { pos: 0, v: 0, vel: 1, toca: false, ma: false, fi: false, bucle: null };
+                aplica(d);
+            },
             /** -1…1 → ±16 % */
             pitch(d, v) { posaVel(d, 1 + lim(v, -1, 1) * MAX_PITCH); },
             ves(d, s) { ves(d, s); },
@@ -646,7 +654,7 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
                 if (d >= 0 && !plats[1 - d].carregant && !ultim.p[1 - d].toca) {
                     const x = plats[d], queda = (x.durada - pos(d)) / (ultim.p[d].vel || 1), lliure = 1 - d;
                     // La següent, a punt des del principi: en un mòbil obrir-la vol uns segons
-                    if ((!plats[lliure].ondes || gastada(lliure)) && ctx.currentTime - provat > 2) {
+                    if (!plats[lliure].tria && (!plats[lliure].ondes || gastada(lliure)) && ctx.currentTime - provat > 2) {
                         provat = ctx.currentTime;
                         const c = seguent();
                         if (c) { carrega(lliure, c); return; }
