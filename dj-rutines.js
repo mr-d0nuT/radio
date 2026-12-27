@@ -258,7 +258,7 @@
         mou(6, null, 'creuat', .5, 1, 1.5);
         fa(8, 'A', 'para');
         return { rutina: 'redoble', p: { seu, meu, llarg: 0, baix: 0, bucle: 0 }, linia, fi: 8.25, junts,
-            va: (C.gota ? C.gota.v : .6) * bombo * (junts ? 1 : .8), motiu: `redoble de ${T} cops` };
+            rull: [-Math.min(T, 8), -.05], va: (C.gota ? C.gota.v : .6) * bombo * (junts ? 1 : .8), motiu: `redoble de ${T} cops` };
     }
 
     /** Fader Chops: ara l'una, ara l'altra, cada cop més de pressa. No sonen mai alhora, i així tant és el to i qui canti. */
@@ -339,22 +339,22 @@
     }
 
     const RUTINES = { blend: barreja, doble, tasta, veu, redoble, talls, ...Pastis.rutines({ escriu, tallDe, canten, finestra }), ...Moments.rutines({ escriu, tallDe, canten, finestra }), rescat };
-    const JUNTES = new Set(['blend', 'doble', 'tasta', 'veu', 'talls', 'respir', 'capes', 'resposta', 'anada', 'flota', 'alhora', 'bandes', 'quequeig', 'scratch']);
+    const JUNTES = new Set(['blend', 'doble', 'tasta', 'veu', 'talls', 'respir', 'capes', 'resposta', 'anada', 'flota', 'alhora', 'bandes', 'quequeig', 'scratch', 'tons']);
     /** Els trucs de cada rutina de sempre, perquè no se'n repeteixi cap de seguida. */
     const TRUCS = { redoble: ['redoble'], talls: ['pingpong'], enrere: ['enrere'] };
     /** De quina mena és una rutina: les maneres de rescatar compten com una. */
     const mena = r => (RESCATS[r] ? 'rescat' : r);
 
     // Una mala mescla pesa més que deu de bones. Com més s'hi juga una rutina, més segur ha de ser el ritme de totes dues
-    const RISC = { blend: 0, rescat: 0, doble: .75, veu: .65, respir: .7, capes: .7, flota: .7, bandes: .7, alhora: .8, tasta: .75, redoble: .8, talls: .85, resposta: .85, anada: .85, escalada: .8, engany: .8, suspes: .3, quequeig: .75, scratch: .75 };
+    const RISC = { blend: 0, rescat: 0, doble: .75, veu: .65, respir: .7, capes: .7, flota: .7, bandes: .7, alhora: .8, tasta: .75, redoble: .8, talls: .85, resposta: .85, anada: .85, escalada: .8, engany: .8, suspes: .3, quequeig: .75, scratch: .75, falsa: .5, rentat: .6, tons: .75 };
     /** Les que fan caure B a l'1: allà hi ha d'haver un bombo que no falli. */
-    const CAUEN = new Set(['capes', 'redoble', 'talls', 'resposta', 'anada', 'flota', 'alhora', 'bandes', 'escalada', 'engany', 'suspes', 'quequeig', 'scratch']);
+    const CAUEN = new Set(['capes', 'redoble', 'talls', 'resposta', 'anada', 'flota', 'alhora', 'bandes', 'escalada', 'engany', 'suspes', 'quequeig', 'scratch', 'falsa', 'rentat', 'tons']);
     /** Dues pujades seguides ja no pugen. */
-    const PUJADES = new Set(['redoble', 'escalada', 'engany', 'quequeig']);
-    /** Els que es noten: quantes mescles de descans demanen, segons la intensitat. A festival, dues seguides i para. */
-    const DISCRETS = new Set(['net', 'relleu', 'tall', 'suspes', 'retorn']), VISTOSES = new Set(['redoble', 'talls', 'resposta', 'anada', 'escalada', 'engany', 'quequeig', 'scratch']), DESCANS = [4, 2, 0];
+    const PUJADES = new Set(['redoble', 'escalada', 'engany', 'quequeig', 'falsa', 'rentat']);
+    /** Els que es noten: quantes mescles de descans demanen, segons la intensitat. Si a cada mescla hi ha un truc, deixa de ser un truc: a festival, una sí i una no. */
+    const DISCRETS = new Set(['net', 'relleu', 'tall', 'suspes', 'retorn', 'falsa', 'sec']), VISTOSES = new Set(['redoble', 'talls', 'resposta', 'anada', 'escalada', 'engany', 'quequeig', 'scratch', 'rentat', 'tons']), DESCANS = [4, 2, 1];
     const vistosa = t => (t || []).some(x => !DISCRETS.has(x));
-    const descansa = (trucs, dosi) => (dosi === 2 ? vistosa(trucs[0]) && vistosa(trucs[1]) : trucs.slice(0, DESCANS[dosi]).some(vistosa));
+    const descansa = (trucs, dosi) => trucs.slice(0, DESCANS[dosi]).some(vistosa);
     /**
      * Pujar o baixar B un semitò, si així deixa de grinyolar amb A. Millor cap on ja va el tempo, que és el que faria un plat de debò;
      * i si ja va més de pressa, amunt costa més: que ningú no soni revolucionat. `xoc(to)`: 0…1; `e`: quant s'estira. Torna 1, -1 o 0.
@@ -399,7 +399,7 @@
     const brilloDe = ({ p, inici }, { S, E, k }) => (p.meu === null ? 0 : salta(S, Math.max(S.i0, p.seu + Math.min(-8, inici) - 16), E, Math.round(p.cau ?? p.meu + (p.llarg || 0) * k)));
     const FOSC = [5, 13];
     /** Les que sorprenen només ho fan si no es veuen venir: en tota una estona, una de cada i prou. */
-    const SORPRESES = new Set(['escalada', 'engany', 'suspes', 'quequeig', 'scratch', 'respir', 'talls']);
+    const SORPRESES = new Set(['escalada', 'engany', 'suspes', 'quequeig', 'scratch', 'respir', 'talls', 'falsa', 'rentat', 'tons']);
     /**
      * I si tot i així toca passar a una de més fosca, entra amb els aguts una mica amunt, la meitat del que hi falta i mai més
      * de quatre dB i mig; quan l'orella ja s'hi ha fet, tornen a lloc a poc a poc i ningú no ho nota.
@@ -482,6 +482,7 @@
         const pou = viu && !ara && forats(de).find(f => f.cop > des + 40 && f.cop >= viu.des - 16 && f.cop < viu.fins + 48);
         if (pou) { viu = { des: Math.min(viu.des, Math.max(viu.des - 32, pou.cop - 48)), fins: Math.min(viu.fins, pou.cop) }; motius.push('surt abans que A s\'enfonsi'); }
         const x = tria({ S: mira(de), E: mira(a), C: cues(a, Boolean(viu)), de, a, des, ara, viu, dosi, trucs, pastis, curt, segur: seguretat(de, a), calma: descansa(trucs, dosi), atzar, fix, xoc, k, propi: a.bpm / (de.bpm * vel), junts, llargs: perfil.llargs, repos, passat, familia }, Pastis.dosifica(perfil.pesos, dosi), atzar, nomes);
+        if (pastis) { const y = Moments.vesteix({ ...x, propi: a.bpm / (de.bpm * vel) }, { E: mira(a), k, junts, dosi, atzar, baix: repos.B.baix, fix }); x.linia = y.linia; x.fi = y.fi; x.trucs = x.trucs || TRUCS[x.rutina] ? [...new Set([...(TRUCS[x.rutina] || []), ...y.trucs])] : y.trucs; }
         if (fix === null && x.junts) { const y = realca(x, repos.B.alt); if (y !== x) { x.linia = y.linia; x.fi = y.fi; motius.push(`B és més fosca (${x.p.brillo.toFixed(0)} dB): hi entra amb els aguts amunt`); } }
         if (perfil.pont) motius.push('pont entre dos gèneres');
         if (x.junts) motius.push(`tempo ${((e - 1) * 100).toFixed(1)} %`, xoc > .3 ? 'els tons no lliguen' : 'els tons lliguen');

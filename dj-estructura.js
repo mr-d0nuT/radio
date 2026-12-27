@@ -98,10 +98,16 @@
      * prou, sense plats ni melodia. Un respir amb la seva melodia no ho és: és el que fa bona la caiguda.
      */
     function forats(x) {
-        const m = mira(x), surt = [];
+        const m = mira(x), surt = [], talls = [];
+        // S'apaga del tot una vegada i una altra: a la pista, cada cop sembla que s'hagi acabat la música
+        for (let c = m.i0, des = null; c <= m.fi; c++) {
+            const muda = c < m.fi && m.ple(c) < .15 * m.dalt;
+            if (muda) { if (des === null) des = c; } else if (des !== null) { if (c - des >= 5) talls.push({ des, fins: c }); des = null; }
+        }
+        const apagat = (x, y) => talls.some((t, i) => i && t.des - talls[i - 1].fins <= 16 && x < t.fins && y > talls[i - 1].des);
         for (let c = m.i0; c + 8 <= m.fi; c += 8) {
             const cos = mitjana(m.ple, c, c + 8) / m.dalt, plats = mitjana(m.aguts, c, c + 8), mel = m.sap ? mitjana(m.mel, c, c + 8) : 1;
-            if (!((cos < .33 && (plats < .5 || mel < .5)) || (cos < .45 && plats < .3) || (plats < .35 && mel < .5))) continue;
+            if (!apagat(c, c + 8) && !((cos < .33 && (plats < .5 || mel < .5)) || (cos < .45 && plats < .3) || (plats < .35 && mel < .5))) continue;
             const a = surt[surt.length - 1];
             if (a && a.cop + a.llarg === c) a.llarg += 8; else surt.push({ cop: c, llarg: 8 });
         }

@@ -16,7 +16,7 @@ function canco(id, bpm, d = 0) {
 }
 function sala(n = 24) {
     const tot = new Map(Array.from({ length: n }, (_, i) => canco('p' + String(i).padStart(2, '0'), 137 + i % 6, i)).map(x => [x.seva.id, x]));
-    tot.set('lenta', { seva: { id: 'lenta', titol: 'Balada', sub: '', b: 121, c: 1, s: 240, p: .5, e: .4, t: 3, m: 1, a: .3, k: .5 } });
+    tot.set('lenta', { seva: { id: 'lenta', titol: 'Balada', sub: '', b: 84, c: 1, s: 240, p: .3, e: .4, t: 3, m: 1, a: .3, k: .5 } });
     return { tot, xs: [...tot.values()].map(x => x.seva).reverse(), mapa: id => (tot.get(id) || {}).mapa || null, r: id => (tot.get(id) || {}).seva };
 }
 const MANDOS = () => ({ baix: .5, mig: .5, alt: .5, vol: 1, eco: 0, hp: 0, lp: 0, filtre: .5, pong: 0, ecoT: 0, rev: 0, aire: 0 });
@@ -29,6 +29,15 @@ test('AUTO: primer un acte que puja, i les lentes al final de tot', () => {
     const t = l.slice(0, ACTE).map(g.tempo);
     assert.ok(t.every((x, i) => !i || x >= t[i - 1] - .01) && t.at(-1) > t[0], t.join(' '));
     assert.deepEqual(g.ordre(s.xs, null, O), l, 'mentre no canvia res, l\'ordre tampoc');
+});
+
+test('un house de 121 és de pista, però enmig d\'una nit a 140 no s\'hi accelera: ve quan li toca o no ve a l\'acte', () => {
+    const s = sala(), house = { ...s.r('lenta'), id: 'house', titol: 'House', b: 121, p: .8 }, r = id => (id === 'house' ? house : s.r(id)), g = creaGuio({ mapa: s.mapa, r });
+    for (let llavor = 1; llavor < 9; llavor++) {
+        const l = g.ordre([...s.xs, house], null, { ...O, llavor }), i = l.indexOf('house');
+        assert.ok(i >= 0 && i < l.indexOf('lenta'), `${i}`);
+        if (i < ACTE) assert.ok(g.tempo('house') <= 121 * 1.07, `${g.tempo('house')}`);
+    }
 });
 
 test('AUTO: l\'acte se segueix cançó a cançó, i el que ve surt del pols on s\'ha arribat', () => {

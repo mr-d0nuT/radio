@@ -2,8 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
 
-const S = createRequire(import.meta.url)('../dj-sessio.js');
+const req = createRequire(import.meta.url), S = req('../dj-sessio.js');
 const SR = 22050;
 
 /** Una roda d'acords (semitons des del do 4) amb harmònics. `fora`: desafinació, en semitons. */
@@ -47,6 +48,15 @@ test('no es deixa cap cançó ni la repeteix, i de milers en fa trossos', () => 
         const xs = Array.from({ length: n }, (_, i) => can('q' + i, 90 + (i * 37) % 80, i % 12, i % 2, (i % 10) / 10, { titol: 'tema' + i + ' grup' + i })), t = Date.now();
         assert.equal(new Set(S.ordena(xs)).size, n);
         assert.ok(Date.now() - t < 4000, n + ' cançons');
+    }
+});
+
+test('si la que sona encara no s\'ha escoltat, o d\'alguna no se\'n sap res, l\'ordre surt igualment i no s\'hi queda voltant', () => {
+    const xs = [0, 1, 2, 3].map(i => ({ id: 'l' + i, titol: 'Lenta ' + 'abcd'[i].repeat(4), b: 84 + i, c: 1, e: .4, p: .2, t: i, m: 1, a: 0, k: .5 }));
+    // El bucle s'enduria la pàgina sencera: es prova a fora, i amb rellotge
+    for (const [des, cua] of [[{ id: 'x', titol: 'Posada a mà', b: 140 }, xs], [null, [...xs, { id: 'n', titol: 'Sense escoltar' }]], [{ id: 'x', titol: 'Res' }, [{ id: 'n', titol: 'Sense escoltar' }]]]) {
+        const r = spawnSync(process.execPath, ['-e', `const S = require(${JSON.stringify(req.resolve('../dj-sessio.js'))}); console.log(JSON.stringify(S.ordena(${JSON.stringify(cua)}, ${JSON.stringify(des)})))`], { encoding: 'utf8', timeout: 4000 });
+        assert.equal(r.status, 0, 'no ha acabat'); assert.deepEqual(JSON.parse(r.stdout).sort(), cua.map(x => x.id).sort());
     }
 });
 

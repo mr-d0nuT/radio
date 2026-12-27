@@ -20,7 +20,7 @@
     // ---- Per ajustar d'oïda
     const AJUST = {
         // Com a les seves sessions: sobretot capes llargues i netes; la resta és sal
-        pesos: { respir: 11, capes: 13, flota: 13, alhora: 6, bandes: 7, resposta: 3, anada: 4, blend: 5, veu: 3, redoble: 3, tasta: 2, doble: 2, talls: 1.5, rescat: 2, escalada: 3.2, engany: 3, suspes: 6, quequeig: 2.5, scratch: 3.5 },
+        pesos: { respir: 11, capes: 13, flota: 13, alhora: 6, bandes: 7, resposta: 3, anada: 4, blend: 5, veu: 3, redoble: 3, tasta: 2, doble: 2, talls: 1.5, rescat: 2, escalada: 3.2, engany: 3, suspes: 6, quequeig: 2.5, scratch: 3.5, falsa: 8, rentat: 2.4, tons: 2.4 },
         net: [1, .65, .3],                                // quantes capes acaben sense cap truc: ni voltes ni efectes
         estira: .08, estiraFirma: .08,                    // quant es pot estirar un tema
         // Après d'una sessió seva, mesurada cop a cop: sis de cada deu temes nous entren al respir, sense greus, i d'aquí a la caiguda
@@ -34,9 +34,9 @@
     };
     /** Quant pesa cada rutina segons la intensitat. El que no hi surt, igual. */
     const DOSI = [
-        { redoble: .4, talls: .2, tasta: .7, resposta: .5, anada: .3, alhora: .6, respir: 1.2, escalada: .3, engany: .2, quequeig: .3, scratch: .2 },
+        { redoble: .4, talls: .2, tasta: .7, resposta: .5, anada: .3, alhora: .6, respir: 1.2, escalada: .3, engany: .2, quequeig: .3, scratch: .2, falsa: .6, rentat: .4, tons: .2 },
         {},
-        { redoble: 2, talls: 2.5, tasta: 1.5, resposta: 1.6, anada: 2, alhora: 1.6, bandes: .8, blend: .5, doble: .7, escalada: 1.8, engany: 1.8, quequeig: 1.8, scratch: 1.8 },
+        { redoble: 2, talls: 2.5, tasta: 1.5, resposta: 1.6, anada: 2, alhora: 1.6, bandes: .8, blend: .5, doble: .7, escalada: 1.8, engany: 1.8, quequeig: 1.8, scratch: 1.8, falsa: 1.5, rentat: 1.6, tons: 1.7 },
     ];
     const dosifica = (pesos, dosi) => Object.fromEntries(Object.entries(pesos).map(([r, p]) => [r, p * (DOSI[dosi][r] ?? 1)]));
     const perfil = (firma = false) => ({ pont: false, pesos: AJUST.pesos, llargs: [64, 32, 16], estira: firma ? AJUST.estiraFirma : AJUST.estira });
@@ -316,8 +316,11 @@
             posa(0, 'B', { vol: B.vol, baix: B.baix, hp: 0 });
             posa(0, 'A', { mig: A.mig * (.85 - .6 * guerra), alt: A.alt * .6, bomba: AJUST.bomba });
             mou(0, 'A', 'hp', 0, .28, 4, 's'); mou(16, 'A', 'vol', undefined, 0, 15.5, 's'); mou(24, null, 'creuat', .5, 1, 7.5);
+            // Una paret de so: al tercer compàs, el baix passa un moment a les mans d'A, i torna
+            const paret = c.dosi === 2 && guerra < .4 && canten(S.bombo, seu + 8, seu + 16) > .9 && canten(E.bombo, meu + 8 * k, meu + 16 * k) > .9;
+            if (paret) { posa(8, 'A', { hp: 0 }); linia.push(...relleu({ t: 8, dura: 8, cada: 4, A: A.baix, B: B.baix })); posa(16, 'A', { baix: 0 }); posa(16, 'B', { baix: B.baix }); mou(16, 'A', 'hp', 0, .3, 4, 's'); }
             fa(32, 'A', 'para');
-            return { rutina: 'alhora', p: { seu, meu, llarg: 32, baix: 0, bucle: 0 }, linia, fi: 32.25, junts: true, trucs: [],
+            return { rutina: 'alhora', p: { seu, meu, llarg: 32, baix: 0, bucle: 0 }, linia, fi: 32.25, junts: true, trucs: paret ? ['relleu'] : [],
                 va: (C.gota ? C.gota.v : .6) * (1 - .6 * guerra) * (.6 + .4 * canten(S.bombo, seu, seu + 16)), motiu: 'cauen totes dues al mateix cop' };
         }
 

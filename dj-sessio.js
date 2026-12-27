@@ -127,6 +127,8 @@
     }
 
     /** El que costa passar de `a` a `b`. Com més petit, més bé hi va. */
+    // De la que s'ha posat a mà potser encara no se'n sap res: es compta com una de normal
+    const SENSE = { t: 0, m: 1, a: 0, k: 0, e: .6, b: 0, c: 0 };
     function cost(a, b) {
         let v = 0;
         if (teRitme(a) && teRitme(b)) {
@@ -160,6 +162,7 @@
     function ordena(xs, des = null) {
         const n = xs.length;
         if (!n) return [];
+        xs = xs.map(x => ({ ...SENSE, ...x })); if (des) des = { ...SENSE, ...des };
         if (n > TROS) {             // milers alhora trigarien massa: per trossos, de més lenta a més ràpida
             const fila = [...xs].sort((a, b) => (teRitme(b) - teRitme(a)) || a.b - b.b), fet = [], perId = new Map(xs.map(x => [x.id, x]));
             for (let i = 0; i < n; i += TROS) fet.push(...ordena(fila.slice(i, i + TROS), i ? perId.get(fet[fet.length - 1]) : des));
@@ -173,7 +176,7 @@
         const veins = () => {
             const lliure = new Set(xs.keys()), cami = [];
             let a = -1;
-            while (lliure.size) { let b = -1, v = Infinity; for (const j of lliure) { const x = c(a, j); if (x < v) { v = x; b = j; } } cami.push(b); lliure.delete(b); a = b; }
+            while (lliure.size) { let b = lliure.values().next().value, v = Infinity; for (const j of lliure) { const x = c(a, j); if (x < v) { v = x; b = j; } } cami.push(b); lliure.delete(b); a = b; }
             return cami;
         };
         const p = veins(), a = k => (k < 0 || k >= n ? -1 : p[k]);

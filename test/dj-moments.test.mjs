@@ -180,11 +180,12 @@ const B = (bpm = 143) => plat([[64, 1, .4], [32, 0, .6], [480, 1, 1], [64, 1, .5
 const fets = new Map(), soroll = (s, bpm) => { const clau = s + '·' + bpm; if (!fets.has(clau)) fets.set(clau, soroll_(s, bpm)); return fets.get(clau); };
 const soroll_ = (s, bpm) => { let q = 5; return new Float32Array(SR * s).map((_, i) => { q = (q * 16807) % 2147483647; const f = (i / SR * bpm / 60) % 1; return .3 * Math.sin(2 * Math.PI * 330 * i / SR) + (f < .12 ? .5 * Math.sin(2 * Math.PI * 55 * i / SR) : 0) + .02 * (q / 1073741823 - 1); }); };
 
-for (const quina of ['escalada', 'engany', 'suspes', 'quequeig', 'scratch']) test(`${quina}: a cada intensitat, tot a temps, sense dos greus alhora, i la taula queda com estava`, () => {
-    for (const dosi of [0, 1, 2]) for (const q of [.05, .5, .95]) for (const bpm of ['suspes', 'escalada'].includes(quina) ? [143, 172] : [143]) {
-        const on = `${quina} ${dosi} ${q} ${bpm}`, p = prepara(A(), B(bpm), { des: 60, xoc: 0, nomes: quina, firma: true, dosi, viu: { des: 150, fins: 260 }, atzar: () => q, repos: { A: { ...REPOS }, B: { ...REPOS, to: 1 } } });
+const PUJA = () => plat([[64, 1, .8], [128, 1, 1], [32, 0, .6], [160, 1, 1], [64, 1, .5]], 140, [[190, 34, 0, 80]]);
+for (const quina of ['escalada', 'engany', 'suspes', 'quequeig', 'scratch', 'falsa', 'rentat', 'tons']) test(`${quina}: a cada intensitat, tot a temps, sense dos greus alhora, i la taula queda com estava`, () => {
+    for (const dosi of [0, 1, 2]) for (const q of [.05, .5, .95]) for (const bpm of ['suspes', 'escalada', 'falsa', 'rentat'].includes(quina) ? [143, 172] : [143]) {
+        const on = `${quina} ${dosi} ${q} ${bpm}`, p = prepara(quina === 'falsa' ? PUJA() : A(), B(bpm), { des: 60, xoc: 0, nomes: quina, firma: true, dosi, viu: { des: 150, fins: 260 }, atzar: () => q, repos: { A: { ...REPOS }, B: { ...REPOS, to: 1 } } });
         assert.equal(p.rutina, quina, on);
-        assert.ok(p.seu >= 150 && p.seu <= 268 && p.inici >= -33 && p.fi <= 24, `${on}: ${p.seu} ${p.inici} ${p.fi}`);
+        assert.ok(p.seu >= 150 && p.seu <= 268 && p.inici >= -33 && p.fi <= 33, `${on}: ${p.seu} ${p.inici} ${p.fi}`);
         const x = taula([[soroll(130, 140), 140], [soroll(150, bpm), bpm]]);
         x.ordre({ k: 'ves', d: 0, pos: (p.seu - 36) * 60 / 140 * SR }); engega(x);
         x.ordre({ k: 'linia', id: 1, ref: 0, seu: p.seu, fi: p.fi, linia: p.linia.map(e => ({ ...e, d: e.plat ? 'AB'.indexOf(e.plat) : -1 })) });
@@ -198,7 +199,7 @@ for (const quina of ['escalada', 'engany', 'suspes', 'quequeig', 'scratch']) tes
             calla = so < .004 && t < 2 ? calla + 128 / SR * 140 / 60 : 0; buit = Math.max(buit, calla); alt = Math.max(alt, ...o[4][0].map(Math.abs));
             if (cau === null && t >= .5) cau = junts ? x.p[1].pos / (60 / bpm * SR) - t : p.meu;
         }
-        assert.ok(dos < .05, `${on}: dos greus ${dos}`); assert.ok(buit <= .7, `${on}: ${buit} cops en silenci`); assert.ok(alt < 2.2, `${on}: ${alt}`);
+        assert.ok(dos < .05, `${on}: dos greus ${dos}`); assert.ok(buit <= (p.trucs.includes('sec') ? 1.05 : .7), `${on}: ${buit} cops en silenci`); assert.ok(alt < 2.2, `${on}: ${alt}`);
         assert.ok(Math.abs(cau - p.meu) < .03, `${on}: B és al ${cau}, i no al ${p.meu}`);
         assert.deepEqual([x.fet, x.p[0].toca, x.p[1].toca, x.creuat, x.corba, x.p[1].bucle, x.p[1].grata], [1, false, true, 1, 0, null, null], on);
         assert.deepEqual(['baix', 'mig', 'alt', 'vol', 'hp', 'lp', 'eco', 'rev', 'aire', 'to', 'bomba', 'gel'].map(k => +x.c[1].m[k].toFixed(6)), [.5, .5, .5, 1, 0, 0, 0, 0, 0, 1, 0, 0], on);

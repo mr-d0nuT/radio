@@ -471,6 +471,11 @@ test('ni en entrar ni en sortir no se sent cap pou: el d\'aviat pesa més que el
     assert.deepEqual([curta(160) === 'capes', curta(112) === 'capes'], [true, false]);
 });
 
+test('una pausa que s\'apaga i torna, i s\'apaga i torna, també és un pou; el silenci just abans de caure, no', () => {
+    const mut = ambOnes([[160, 1, 1, 1], [32, 0, .8, .6], [8, 0, .6, .6], [9, 0, .03, .05], [8, 0, .6, .6], [7, 0, .03, .05], [128, 1, 1, 1]]), f = forats(mut);
+    assert.ok(f.length === 1 && f[0].cop >= 184 && f[0].cop <= 200 && f[0].cop + f[0].llarg >= 216, JSON.stringify(f));
+    assert.deepEqual(forats(ambOnes([[160, 1, 1, 1], [28, 0, .8, .6], [4, 0, .02, .02], [128, 1, 1, 1]])), []);
+});
 test('els pous d\'una cançó: el tros que s\'enfonsa sí, el respir amb melodia no', () => {
     const pous = forats(ambOnes([[160, 1, 1, 1], [32, 0, .1, .1], [160, 1, 1, 1], [64, 0, .5, .7], [128, 1, 1, 1]]));
     assert.deepEqual(pous.map(f => [f.cop, f.llarg]), [[160, 32]]);
