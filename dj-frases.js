@@ -112,7 +112,7 @@
             }
             const G = creua(taula.creuat, taula.corba), canta = [0, 0];
             for (const d of [0, 1]) {
-                const p = plat[d], g = !p.toca || p.mans ? 0 : p.m.vol / p.r.vol * G[d] * Math.min(1, eq(p.m.mig) / eq(p.r.mig)) * passaAlt(p.m.hp) * passaBaix(p.m.lp), sona = g >= AJUST.sent, sonava = p.g >= AJUST.sent, c = p.pos, ant = p.ant ?? c;
+                const p = plat[d], g = !p.toca || p.mans ? 0 : (p.m.vol / p.r.vol) ** 2 * G[d] * Math.min(1, eq(p.m.mig) / eq(p.r.mig)) * passaAlt(p.m.hp) * passaBaix(p.m.lp), sona = g >= AJUST.sent, sonava = p.g >= AJUST.sent, c = p.pos, ant = p.ant ?? c;
                 if (F[d].length) {
                     // La que se sentia i ja no, o ha saltat a un altre lloc: a mitja frase?
                     if (sonava && (!sona || salta[d]) && p.f >= 0) apunta(t, 'surt', d, p.f, tall(F[d], ant) * (sona ? 1 : lim(1.15 - (t - p.fort) / 16, .35, 1)));
