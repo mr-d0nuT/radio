@@ -97,7 +97,7 @@ test('el redoble de caixa: a sobre de la graella, cada cop més espès i més fo
     toquen.forEach((t, i) => assert.ok(Math.abs(on[i] - t) < .02, `${on[i]} i no ${t}`));
     const f = t => forca(so.subarray(zero + t * PER, zero + t * PER + 2400));
     assert.ok(f(-2) > 2 * f(-8), `${f(-8)} → ${f(-2)}`); assert.ok(forca(so.subarray(zero - .4 * PER, zero)) < .004, 'el buit és buit');
-    assert.ok(Math.max(...so) < .6, `${Math.max(...so)}`);
+    const cim = so.reduce((m, v) => Math.max(m, Math.abs(v)), 0); assert.ok(cim < .7, `${cim}`);
 });
 test('l\'esclat: just a la caiguda, sense greus, i se\'n va sol; i si s\'atura la mescla, el redoble calla', () => {
     const x = taula([[new Float32Array(SR * 30), 120]]);
@@ -110,6 +110,28 @@ test('l\'esclat: just a la caiguda, sense greus, i se\'n va sol; i si s\'atura l
     assert.ok(forca(so.subarray(SR, SR + 4800)) > .04); assert.ok(forca(so.subarray(4 * SR)) < .001);
     x.ordre({ k: 'linia', id: 2, ref: 0, seu: 30, fi: 4, linia: [{ t: -20, d: -1, fes: 'caixa', val: 1 }, { t: -20, d: -1, fes: 'caixaN', val: 4 }] });
     assert.ok(forca(toca(x, 1)) > .02); x.ordre({ k: 'linia', id: 0 }); toca(x, .6); assert.ok(forca(toca(x, 1)) < 1e-4);
+});
+
+// ---- El plat de les mostres: un tros d'una altra cançó, a sobre de la que sona
+test('una mostra entra a tempo i al seu to, per sobre de la que sona, i se\'n va sense deixar res; la taula no se n\'adona', () => {
+    const x = taula([[sinus(100, 40, .1), 120], [sinus(50, 30), 100]]);
+    engega(x); toca(x, 1);
+    // Un tros a 126, amb un clic a cada cop: ha de picar a sobre dels cops de la que sona, a 120
+    const per = SR * 60 / 126, tros = new Float32Array(Math.round(per * 12)); for (let k = 0; k < 12; k++) for (let i = 0; i < 900; i++) tros[Math.round(k * per) + i] = .5 * Math.sin(2 * Math.PI * 1500 * i / SR) * (1 - i / 900);
+    x.ordre({ k: 'carrega', d: 2, canals: [tros], bpm: 126, mapa: [[0, 0, per]] });
+    const abans = JSON.stringify([x.creuat, x.corba, x.c[0].m, x.c[1].m]);
+    x.ordre({ k: 'linia', id: 7, ref: 0, seu: 12, fi: 6, linia: [{ t: -1, d: 2, fes: 'entra', cop: 1, junts: true, clau: true }, { t: -1, d: 2, fes: 'vol', val: 0 }, { t: -1, d: 2, fes: 'hp', val: .42 }, { t: -.1, d: 2, fes: 'vol', val: 1 }, { t: 3.9, d: 2, fes: 'vol', val: 0 }, { t: 5, d: 2, fes: 'para' }] });
+    assert.equal(x.estat().p.length, 2, 'la pantalla no en sap res');
+    const so = toca(x, 9), alt = new Float32Array(so.length); let y = 0; for (let i = 0; i < so.length; i++) { y += (so[i] - y) * .1; alt[i] = so[i] - y; }
+    const on = cops(alt, .02).map(i => (i - 5 * SR) / PER);
+    assert.deepEqual(on.map(v => Math.round(v)), [0, 1, 2, 3]); for (const v of on) assert.ok(Math.abs(v - Math.round(v)) < .015, `${v}`);
+    assert.equal(x.p[2].toca, false); assert.equal(x.c[2].m.vol, 0); assert.equal(JSON.stringify([x.creuat, x.corba, x.c[0].m, x.c[1].m]), abans);
+    // I si s'atura a mitges, calla de seguida i l'altra segueix
+    x.ordre({ k: 'carrega', d: 2, canals: [sinus(900, 20)], bpm: 126, mapa: [[0, 0, per]] });
+    x.ordre({ k: 'linia', id: 8, ref: 0, seu: 24, fi: 6, linia: [{ t: -1, d: 2, fes: 'entra', cop: 1, junts: true, clau: true }, { t: -1, d: 2, fes: 'vol', val: 1 }] });
+    toca(x, 2); assert.ok(forca(toca(x, .3)) > .2);
+    x.ordre({ k: 'linia', id: 0 }); const cua = toca(x, .1); assert.ok(pas(cua) < .09, `sense clic: ${pas(cua)}`); toca(x, .3);
+    assert.ok(Math.abs(forca(toca(x, 1)) - .1 / Math.SQRT2) < .005); assert.equal(x.p[2].toca, false);
 });
 
 // ---- La mà al disc
@@ -171,8 +193,8 @@ for (const quina of ['escalada', 'engany', 'suspes', 'quequeig', 'scratch']) tes
         for (let i = 0, n = (38 + p.fi) * 60 / 140 * SR / 128; i < n; i++) {
             x.omple(o, 128);
             if (!x.linia) continue;
-            const t = x.linia.t, cr = guanyCreuat(x.creuat, x.corba), v = x.c.map((c, d) => c.m.vol ** 2 * cr[d] * x.p[d].toca), so = forca(o[4][0]);
-            dos = Math.max(dos, Math.min(...x.c.map((c, d) => v[d] * (c.m.baix > .3 && c.m.hp < .25))));
+            const t = x.linia.t, cr = guanyCreuat(x.creuat, x.corba), v = x.c.slice(0, 2).map((c, d) => c.m.vol ** 2 * cr[d] * x.p[d].toca), so = forca(o[4][0]);
+            dos = Math.max(dos, Math.min(...x.c.slice(0, 2).map((c, d) => v[d] * (c.m.baix > .3 && c.m.hp < .25))));
             calla = so < .004 && t < 2 ? calla + 128 / SR * 140 / 60 : 0; buit = Math.max(buit, calla); alt = Math.max(alt, ...o[4][0].map(Math.abs));
             if (cau === null && t >= .5) cau = junts ? x.p[1].pos / (60 / bpm * SR) - t : p.meu;
         }
@@ -202,27 +224,68 @@ test('un semitò, si així lliguen; i mai amunt si ja va massa de pressa', () =>
 });
 
 const { tocs } = req('../dj-moments.js');
-test('els tocs: a mitja cançó, pocs, lluny l\'un de l\'altre, on toca, i la cançó segueix on era', () => {
-    const x = plat([[64, 1, .8], [128, 1, 1], [32, 0, .5], [256, 1, 1], [64, 1, .5]], 120, [[64, 128, 0, 60], [192, 28, 0, 80], [280, 40, 90, 60]]), vistos = new Set(); let cap = 0;
-    for (let i = 0; i < 60; i++) {
-        let q = i * 7919 + 77; const ts = tocs(x, { des: 90, fins: 400, A: REPOS, dosi: i % 3, atzar: () => (q = q * 48271 % 2147483647) / 2147483647 });
-        assert.ok(ts.length <= [1, 2, 2][i % 3]); if (!ts.length) cap++;
-        ts.forEach((t, k) => { vistos.add(t.nom); assert.ok(t.seu % 16 === 0 && t.seu + t.inici >= 90 && t.seu + t.fi <= 400); if (k) assert.ok(t.seu - ts[k - 1].seu >= 64 && t.nom !== ts[k - 1].nom); if (t.nom === 'buit') assert.equal(t.seu, 224); if (t.nom === 'llanca') assert.equal(t.seu, 320); });
+const llavors = q => () => (q = q * 48271 % 2147483647) / 2147483647;
+const LLARGA = () => plat([[64, 1, .8], [128, 1, 1], [32, 0, .5], [256, 1, 1], [64, 1, .5]], 120, [[64, 128, 0, 60], [192, 28, 0, 80], [288, 32, 90, 60]]);
+/** Es toca de debò, amb la mostra al tercer plat, i es mira com queda la taula. */
+function tocat(t, mostra) {
+    const y = taula([[soroll(240, 120), 120], [new Float32Array(SR), 120]]), vist = [];
+    y.ordre({ k: 'ves', d: 0, pos: (t.seu - 24) * PER }); engega(y);
+    if (mostra) y.ordre({ k: 'carrega', d: 2, canals: [mostra], bpm: 126, mapa: [[0, 0, SR * 60 / 126]] });
+    y.ordre({ k: 'linia', id: 1, ref: 0, seu: t.seu, fi: t.fi, linia: t.linia.map(e => ({ ...e, d: { A: 0, C: 2 }[e.plat] })) });
+    const n = Math.round((24 + t.fi + 1) / 2 * SR / 128), o = Array.from({ length: 5 }, () => [new Float32Array(128), new Float32Array(128)]), so = new Float32Array(n * 128);
+    for (let i = 0; i < n; i++) { y.omple(o, 128); so.set(o[4][0], i * 128); if (y.linia && y.p[2].toca && y.c[2].m.vol > .5) vist.push(y.linia.t); }
+    assert.equal(y.fet, 1); assert.ok(Math.abs(y.p[0].pos / PER - (t.seu + t.fi + 1)) < .02, `${t.nom}: ${y.p[0].pos / PER - t.seu}`);
+    for (const k in REPOS) assert.ok(Math.abs(y.c[0].m[k] - REPOS[k]) < 1e-6, t.nom + ' ' + k);
+    assert.equal(y.p[2].toca, false);
+    return { so, vist };
+}
+test('els tocs: la mà als mandos a mitja cançó, on toca, lluny l\'un de l\'altre, i la cançó segueix on era', () => {
+    const x = LLARGA(), vistos = new Set(), quants = [0, 0, 0];
+    for (let i = 0; i < 120; i++) {
+        const ts = tocs(x, { des: 90, fins: 400, A: REPOS, dosi: i % 3, atzar: llavors(i * 7919 + 77) });
+        assert.ok(ts.length <= [1, 2, 4][i % 3]); quants[i % 3] += ts.length / 40;
+        ts.forEach((t, k) => {
+            vistos.add(t.nom); assert.ok(t.seu % 16 === 0 && t.seu + t.inici >= 90 && t.seu + t.fi <= 400);
+            if (k) assert.ok(t.seu + t.inici - ts[k - 1].seu - ts[k - 1].fi >= 24, `${ts[k - 1].nom} i ${t.nom}`);
+            if (t.nom === 'buit') assert.equal(t.seu, 224); if (['llanca', 'sola'].includes(t.nom)) assert.equal(t.seu, 320);
+            if (t.nom === 'onada') assert.ok(t.seu < 288 && t.seu > 224 || t.seu > 336, `${t.seu}: on canta algú, el filtre no hi va`);
+        });
+        assert.equal(new Set(ts.map(t => t.nom)).size, ts.length, 'cap de repetit a la mateixa cançó');
     }
-    assert.deepEqual([...vistos].sort(), ['buit', 'llanca', 'repica', 'tall']); assert.ok(cap > 4 && cap < 30, `algunes cançons es deixen sonar: ${cap}`);
+    assert.deepEqual([...vistos].sort(), ['batega', 'buit', 'llanca', 'mitjos', 'onada', 'repica', 'sola', 'tall', 'xarles']);
+    assert.ok(quants[0] < .8 && quants[1] > 1 && quants[2] > 2.4, quants.join(' '));
     // El que s'acaba de fer no es torna a fer
-    let rep = 0; for (let i = 0; i < 40; i++) { let q = i * 6007 + 31; const t = tocs(x, { des: 90, fins: 400, A: REPOS, dosi: 2, darrers: ['tall', 'repica'], atzar: () => (q = q * 48271 % 2147483647) / 2147483647 }); if (t[0] && t.some(y => y.nom === 'tall')) rep++; }
-    assert.ok(rep < 8, `${rep}`);
+    let rep = 0; for (let i = 0; i < 40; i++) if (tocs(x, { des: 90, fins: 400, A: REPOS, dosi: 1, darrers: ['tall', 'repica'], atzar: llavors(i * 6007 + 31) }).some(y => y.nom === 'tall')) rep++;
+    assert.ok(rep < 6, `${rep}`);
     for (const nom of vistos) {
-        let t, q = 1; while (!t) t = tocs(x, { des: 90, fins: 400, A: REPOS, dosi: 2, atzar: () => (q = q * 48271 % 2147483647) / 2147483647 }).find(y => y.nom === nom);
-        const y = taula([[soroll(240, 120), 120], [new Float32Array(SR), 120]]);
-        y.ordre({ k: 'ves', d: 0, pos: (t.seu - 20) * PER }); engega(y);
-        y.ordre({ k: 'linia', id: 1, ref: 0, seu: t.seu, fi: t.fi, linia: t.linia.map(e => ({ ...e, d: 0 })) });
-        const so = toca(y, (20 + t.fi + 1) / 2);
-        assert.equal(y.fet, 1); assert.ok(Math.abs(y.p[0].pos / PER - (t.seu + t.fi + 1)) < .02, `${nom}: ${y.p[0].pos / PER - t.seu}`);
-        for (const k in REPOS) assert.ok(Math.abs(y.c[0].m[k] - REPOS[k]) < 1e-6, nom + ' ' + k);
-        assert.ok(pas(so) < .45, `${nom}: ${pas(so)}`);
+        let t; for (let q = 1; !t; q++) t = tocs(x, { des: 90, fins: 400, A: REPOS, dosi: 2, atzar: llavors(q * 101) }).find(y => y.nom === nom);
+        const { so } = tocat(t); assert.ok(pas(so) < .45, `${nom}: ${pas(so)}`);
     }
+});
+
+test('les cites: un tros d\'una altra cançó, a compàs, on aquí no canta ningú, i la de sota s\'aparta', () => {
+    const x = LLARGA(), base = { fase: 0, obre: .9, tanca: 4.9, llarg: 4, v: .8, usos: 0, xoc: 0, to: 0 };
+    const M = [{ ...base, mena: 'veu', canco: { id: 'a' } }, { ...base, mena: 'veu', llarg: 8, tanca: 8.9, fase: 2, canco: { id: 'b' }, ve: true }, { ...base, mena: 'melodia', llarg: 8, tanca: 9, obre: 1, canco: { id: 'c' } }, { ...base, mena: 'sirena', llarg: 8, tanca: 9, obre: 1, canco: { id: 'd' } }];
+    const menes = new Set(), so = sinus(900, 6, .2);
+    for (let i = 0; i < 90; i++) {
+        const dosi = i % 3, ts = tocs(x, { des: 90, fins: 400, A: REPOS, dosi, atzar: llavors(i * 7919 + 5), mostres: M }), cites = ts.filter(t => t.mostra);
+        assert.ok(cites.length <= [1, 1, 2][dosi] && (dosi === 0 || cites.length));
+        for (const t of cites) {
+            menes.add(t.nom);
+            const entra = t.linia.find(e => e.fes === 'entra'), a = t.seu + entra.t + 1, z = a + t.mostra.llarg;
+            assert.equal(((a - t.mostra.fase) % 4 + 4) % 4, 0, 'els primers temps, a sobre dels primers temps');
+            assert.ok(z <= 288 || a >= 320, `${t.nom} ${a}-${z}: allà canta algú`); assert.ok(!(t.nom === 'melodia' && a < 224), 'una melodia a sobre d\'una altra, no');
+        }
+        if (i < 24) for (const t of cites) {
+            const { vist } = tocat(t, so), entra = t.linia.find(e => e.fes === 'entra').t + 1, encalla = t.fets.includes('encalla');
+            assert.ok(vist.length && vist[0] >= entra - (encalla ? 1.05 : .15) && vist.at(-1) <= entra + t.mostra.llarg + .1, `${t.nom}: ${vist[0]} ${vist.at(-1)} ${entra}`);
+        }
+    }
+    assert.deepEqual([...menes].sort(), ['melodia', 'sirena', 'veu']);
+    // Si el to hi grinyola, cap melodia; i una veu que ja ha sonat gairebé no torna
+    for (let i = 0; i < 30; i++) assert.ok(!tocs(x, { des: 90, fins: 400, A: REPOS, dosi: 2, atzar: llavors(i * 31 + 9), mostres: [{ ...M[2], xoc: .8 }] }).some(t => t.mostra));
+    let vella = 0; for (let i = 0; i < 30; i++) vella += tocs(x, { des: 90, fins: 400, A: REPOS, dosi: 1, atzar: llavors(i * 31 + 9), mostres: [{ ...M[0], usos: 1 }, M[1]] }).some(t => t.mostra && t.mostra.canco.id === 'a');
+    assert.ok(vella < 6, `${vella}`);
 });
 
 test('si la que porta els greus fa una aturada seva enmig de la mescla, aquella mescla gairebé no es tria: es quedaria muda', () => {

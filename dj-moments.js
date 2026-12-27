@@ -4,8 +4,8 @@
  * Cinc maneres de passar d'una cançó a l'altra que no s'esperen: escalada (la volta s'enfila de to mentre el bombo es
  * desmunta), engany (sembla que cau, i no; quatre cops després, sí), suspes (l'última nota d'A es queda congelada a l'aire
  * i a sota hi creix el respir de B), quequeig (la veu
- * de la que ve, trossejada, fins que cau) i scratch (la mà al disc). I els tocs: el que la mà fa
- * a mitja cançó, quan en sona una de sola, just abans que caigui o que canviï de frase. Tot surt de la música que hi ha.
+ * de la que ve, trossejada, fins que cau) i scratch (la mà al disc). I els tocs, a mitja cançó, quan en sona una de sola: la mà als
+ * greus, als mitjos, als aguts i al filtre, i trossos d'altres cançons (dj-mostres.js) que hi treuen el cap uns segons, on toca.
  */
 (function (root) {
     'use strict';
@@ -18,7 +18,8 @@
         puja: [5, 7, 12],                                 // semitons que s'enfila una volta, segons la intensitat
         baixa: .7, cua: 6,                                // el vent que torna a baixar després de caure: quant, i en quants cops
         bomba: .55,                                       // com respira amb el bombo nou el que queda del vell
-        tocs: [[.65, 1], [.3, .9], [.15, .7]], lluny: 64,  // quantes cançons no en duen cap i quantes, com a molt, un; i els cops entre l'un i l'altre
+        mans: [[0, 1], [1, 2], [2, 4]], cites: [[0, 1], [1, 1], [1, 2]],      // a cada cançó, quantes vegades hi va la mà i quantes hi sona un tros d'una altra, segons la intensitat
+        lluny: 24, entrecites: 64,                        // i els cops de cançó neta que queden entre l'una i l'altra
         apartat: [.5, .36],                               // quan es desmunta el bombo: què en queda, primer i després
     };
 
@@ -194,7 +195,7 @@
         return { escalada, engany, suspes, quequeig, scratch };
     }
 
-    /** El que la mà fa a mitja cançó. Cadascun torna { linia, inici, fi }, amb el cop 0 on cau. `m`: { posa, mou, fa }. */
+    /** El que la mà fa a mitja cançó, amb els mandos d'ella sola. Cadascun torna { linia, inici, fi }, amb el cop 0 on cau. `m`: { posa, mou, fa }. */
     const TOCS = {
         /** Abans que la cançó caigui sola: s'allunya dins d'una sala, un cop de buit, i cau el doble de fort. */
         buit: { abans: 16, fes({ posa, mou }, A) {
@@ -204,6 +205,16 @@
         }, fi: 5.25 },
         /** Els greus se'n van un compàs, i tornen a l'1. */
         tall: { abans: 4, fes({ posa }, A) { posa(-4.03, 'A', { baix: 0 }); posa(-.02, 'A', { baix: A.baix }); }, fi: .25 },
+        /** Els plats es van tancant dos compassos, sense que es noti; i a l'1, s'obre la finestra. */
+        xarles: { abans: 8, fes({ posa, mou }, A) { mou(-8, 'A', 'alt', A.alt, A.alt * .3, 5, 's'); posa(-.02, 'A', { alt: A.alt }); }, fi: .25 },
+        /** La melodia s'amaga darrere del bombo, i torna sencera amb la frase. */
+        mitjos: { abans: 8, fes({ posa, mou }, A) { mou(-8, 'A', 'mig', A.mig, A.mig * .4, 6, 's'); posa(-.02, 'A', { mig: A.mig }); }, fi: .25 },
+        /** Qui canta es queda sol per acabar la frase: fora greus i plats, i tornen tots quan calla. */
+        sola: { abans: 4, fes({ posa, mou }, A) { posa(-4.03, 'A', { baix: 0 }); mou(-4, 'A', 'alt', A.alt, A.alt * .55, 1); posa(-.02, 'A', { baix: A.baix, alt: A.alt }); }, fi: .25 },
+        /** El baix, a cops: només hi és quan pica el bombo, i a l'1 torna rodó. */
+        batega: { abans: 4, fes({ posa }, A) { for (let t = -4; t < 0; t++) { posa(t + .42, 'A', { baix: A.baix * .1 }); posa(t + .96, 'A', { baix: A.baix }); } }, fi: .25 },
+        /** Un tros que no fa més que voltar: el filtre se l'enduu lluny i el torna a portar. */
+        onada: { abans: 16, fes({ posa, mou }) { mou(-16, 'A', 'lp', 0, .34, 11, 's'); mou(-4, 'A', 'lp', .34, 0, 3.9, 's'); posa(0, 'A', { lp: 0 }); }, fi: .25 },
         /** Els dos últims cops de la frase s'enganxen i s'enfilen, i la cançó segueix com si res. */
         repica: { abans: 2, fes({ posa, mou, fa }, A, c) {
             fa(-2, 'A', 'bucle', { cop: c - 2, temps: .5 }); fa(-1, 'A', 'bucle', { cop: c - 2, temps: .25 });
@@ -215,37 +226,108 @@
     };
 
     /**
-     * Els tocs d'una cançó mentre sona sola, entre els cops `des` i `fins`, en ordre: [{ nom, seu, linia, inici, fi }]. On cau ella
-     * sola després d'un respir, i a final de frase; mai a sobre d'algú que canta, ni dos de seguits d'iguals. `A`: on són els seus mandos.
+     * Una cita: un tros d'una altra cançó a sobre d'aquesta. `q`: la mostra; `t`: on comença, contra el cop 0, que és on canvia la frase.
+     * La que sona s'hi aparta: baixa els mitjos i, si la frase s'acaba just a l'1, també els greus, que tornen a caure amb ell.
      */
-    function tocs(x, { des, fins, A, dosi = 1, atzar = Math.random, darrers = [] }) {
-        // Hi ha cançons que es deixen sonar i prou; n'hi ha que en duen un, i poques que en duen dos
-        const sort = atzar(), quants = sort < AJUST.tocs[dosi][0] ? 0 : sort < AJUST.tocs[dosi][1] ? 1 : 2, vist = nom => (darrers[0] === nom ? 1.2 : darrers.includes(nom) ? .5 : 0);
-        if (!quants) return [];
+    function cita({ mou, posa, fa }, q, { t, A, dosi, atzar, sobre, cau }) {
+        const L = q.llarg, veu = q.mena === 'veu', obre = t + q.obre - 1, tanca = t + q.tanca - 1, C = 'C', fets = [];
+        // Un cop de més per davant: la primera síl·laba, encallada dues vegades, i llavors la frase sencera
+        const encalla = veu && dosi > 0 && !cau && q.obre > .6 && atzar() < [0, .2, .4][dosi];
+        fa(t - 1, C, 'entra', { cop: 0, junts: true, clau: true });
+        posa(t - 1, C, { vol: 0, baix: .5, mig: .5, alt: .5, hp: veu ? .42 : .38, bomba: sobre ? .35 : 0, to: q.to || 0, rev: q.mena === 'sirena' ? .3 : .12, pong: 1, ecoT: .75, eco: 0 });
+        if (encalla) {
+            for (const z of [t - 1, t - .5]) { fa(z, C, 'salta', { cop: 1 }); posa(z, C, { vol: .92 }); posa(z + .38, C, { vol: 0 }); }
+            fa(t, C, 'salta', { cop: 1 }); fets.push('encalla');
+        }
+        if (q.mena === 'sirena') { mou(obre, C, 'vol', 0, 1, Math.min(2, L / 4), 's'); mou(tanca - 1.5, C, 'vol', 1, 0, 1.5, 's'); }
+        else { if (veu) posa(encalla ? t : obre, C, { vol: 1 }); else mou(obre, C, 'vol', 0, 1, 1, 's'); posa(Math.max(obre + .5, tanca - 1), C, { eco: .7 }); posa(tanca, C, { vol: 0 }); }
+        posa(tanca + .05, C, { eco: 0, rev: 0 });
+        fa(tanca + 1, C, 'para');
+        // I la de sota li fa lloc
+        const cede = veu ? .66 : q.mena === 'melodia' ? .5 : .85;
+        mou(obre - .3, 'A', 'mig', A.mig, A.mig * cede, .3); mou(Math.max(tanca, obre + .5), 'A', 'mig', A.mig * cede, A.mig, .5);
+        if (!sobre && !cau && veu && L <= 4) { posa(-Math.min(4, L) - .03, 'A', { baix: 0 }); posa(-.02, 'A', { baix: A.baix }); fets.push('sola'); }
+        return { fi: Math.max(.25, tanca + 1.25), fets };
+    }
+
+    /**
+     * On hi va cada mostra: [{ c, q, t, sobre, cau, v }]. Abans d'una frase nova, o a sobre d'un tros que només és ritme;
+     * mai a sobre d'algú que canta, ni una melodia a sobre d'una altra, ni amb un to que hi grinyoli.
+     */
+    function llocs(x, m, { des, fins, dosi, atzar, mostres, cauen, vist }) {
+        const pot = [], mit = (f, a, b) => mitjana(f, a, b);
+        for (let c = Math.ceil(des); c <= fins; c++) {
+            const p = m.pos(c);
+            if (p % 16) continue;
+            const cau = cauen.has(c);
+            for (const q of mostres) {
+                const L = q.llarg, veu = q.mena === 'veu', grinyola = q.mena === 'sirena' ? 0 : q.xoc || 0, prova = (t0, base, sobre) => {
+                    // El primer temps de la mostra, a sobre d'un primer temps d'aquí
+                    const t = t0 - ((((t0 + p - (q.fase || 0)) % 4) + 4) % 4), a = c + t, z = a + L;
+                    if (a - 2 < des || z + 2 > fins || mit(m.veu, a - 1, z + 1) > .22) return;
+                    const mel = mit(m.mel, a, z), bombo = mit(m.bombo, a, z);
+                    if (q.mena === 'melodia' && (mel > .4 || grinyola > .3 || bombo < .9)) return;
+                    if (sobre && bombo < .9) return;
+                    const v = base * (.4 + .6 * q.v) * (1 - (veu ? .6 : 1) * grinyola) * (1 - .35 * mel * (veu ? 1 : .5)) * (q.ve ? 1 + .35 * (c - des) / Math.max(1, fins - des) : 1) * (q.propia ? .55 : 1) - .6 * (q.usos || 0) - .4 * vist(q.mena) + .5 * atzar();
+                    if (v > .45) pot.push({ c, q, t, sobre, cau, v });
+                };
+                if (q.mena === 'melodia') { if (p === 0) prova(0, .95, true); continue; }
+                if (cau) prova(-L, q.mena === 'sirena' ? 1.4 : 1.15, false);
+                else if (q.mena === 'veu') { prova(-L, p ? .8 : 1.05, false); if (dosi) prova(0, .8, true); }
+                else if (p === 0 && mit(m.bombo, c, c + 16) > .9) prova(-L, .7, false);
+            }
+        }
+        return pot;
+    }
+
+    /**
+     * El que la mà fa a una cançó mentre sona sola, entre els cops `des` i `fins`, en ordre: [{ nom, seu, linia, inici, fi, mostra }].
+     * On cau ella sola després d'un respir, i a final de frase; mai dos de seguits d'iguals. `A`: on són els seus mandos. `mostres`: trossos
+     * d'altres cançons que hi poden sonar, amb `xoc` (com grinyolen aquí) i `to` (quants semitons s'han de moure). La regla: que en quedi molta estona
+     * de cançó neta entre l'una i l'altra, que si no, no sorprèn res.
+     */
+    function tocs(x, { des, fins, A, dosi = 1, atzar = Math.random, darrers = [], mostres = [] }) {
+        const a_sorts = ([a, b]) => a + Math.floor(atzar() * (b - a + 1)), mans = a_sorts(AJUST.mans[dosi]), cites = mostres.length ? a_sorts(AJUST.cites[dosi]) : 0, vist = nom => (darrers[0] === nom ? 1.2 : darrers.slice(0, 4).includes(nom) ? .5 : 0);
+        if (!mans && !cites) return [];
         const m = mira(x), pot = [], c4 = (f, a, b) => mitjana(f, a, b);
         if (!m.sap) return [];
-        const cauen = new Set(trossos(x).filter(t => t.cau && t.llarg >= 32).map(t => t.cop));
+        const cauen = new Set(trossos(x).filter(t => t.cau && t.llarg >= 32).map(t => t.cop)), surt = [];
+        const fa = (linia = []) => ({ linia, mou: (t, plat, fes, de, fins_, dura, corba = 'lineal') => linia.push({ t, plat, fes, de, fins: fins_, dura, corba }), posa: (t, plat, vs) => { for (const q in vs) linia.push({ t, plat, fes: q, val: vs[q] }); }, fa: (t, plat, fes, mes = {}) => linia.push({ t, plat, fes, ...mes }) });
+        const inici = l => Math.min(...l.map(e => e.t)), lliure = (a, z, lluny) => surt.every(y => a - (y.seu + y.fi) >= lluny || y.seu + y.inici - z >= lluny);
+        // Primer les cites, que són les que es recorden; al voltant, la mà
+        for (const y of cites ? llocs(x, m, { des, fins, dosi, atzar, mostres, cauen, vist }).sort((a, b) => b.v - a.v) : []) {
+            if (surt.length >= cites) break;
+            if (surt.some(z => z.mostra === y.q || z.mostra.propia && y.q.propia || z.mostra.canco && y.q.canco && z.mostra.canco.id === y.q.canco.id && z.mostra.mena === y.q.mena)) continue;
+            const o = fa(), { fi, fets } = cita(o, y.q, { ...y, A, dosi, atzar }), i = inici(o.linia);
+            if (y.c + i < des || y.c + fi > fins || !lliure(y.c + i, y.c + fi, AJUST.entrecites)) continue;
+            surt.push({ nom: y.q.mena, seu: y.c, linia: o.linia, inici: i, fi, mostra: y.q, fets });
+        }
         for (let c = Math.ceil(des); c <= fins; c++) {
             const p = m.pos(c);
             if (p % 16) continue;
             const canta = c4(m.veu, c - 2, c), bombo = Math.min(c4(m.bombo, c - 16, c), c4(m.bombo, c, c + 16)), segueix = c4(m.veu, c, c + 4);
             if (cauen.has(c)) { if (canta < .5 && c4(m.bombo, c - 12, c - 2) < .5 && c4(m.ple, c - 8, c - 1) / m.dalt > .25) pot.push({ c, nom: 'buit', v: 2 + atzar() }); continue; }
+            const posa = (nom, v) => pot.push({ c, nom, v: v + atzar() }), mel = c4(m.mel, c - 16, c), veu16 = c4(m.veu, c - 16, c);
+            if (bombo > .92) {
+                if (veu16 < .2 && c4(m.veu, c, c + 8) < .3 && mel < .5) posa('onada', p ? .5 : .8);
+                if (canta < .3 && c4(m.mel, c, c + 8) > .5 && mel > .35 && veu16 < .3) posa('mitjos', p ? .5 : .8);
+                if (c4(m.veu, c - 4, c) > .6 && segueix < .45) posa('sola', 1.1);
+                if (c4(m.aguts, c, c + 16) > .8 && c4(m.aguts, c - 8, c) > .7) posa('xarles', p ? .4 : .7);
+            }
             if (p % 32) continue;
-            if (bombo > .92 && canta < .3 && segueix < .5) { pot.push({ c, nom: 'tall', v: .7 + atzar() }); if (dosi) pot.push({ c, nom: 'repica', v: .5 + atzar() }); }
-            if (canta > .55 && segueix < .3) pot.push({ c, nom: 'llanca', v: .9 + atzar() });
+            if (bombo > .92 && canta < .3 && segueix < .5) { posa('tall', .7); if (dosi) { posa('repica', .5); posa('batega', .5); } }
+            if (canta > .55 && segueix < .3) posa('llanca', .9);
         }
-        const surt = [];
         for (const y of pot) y.v -= vist(y.nom);
+        let fetes = 0;
         for (const y of pot.sort((a, b) => b.v - a.v)) {
-            if (surt.length >= quants) break;
-            if (y.c - TOCS[y.nom].abans < des || y.c + TOCS[y.nom].fi > fins || surt.some(z => Math.abs(z.c - y.c) < AJUST.lluny || z.nom === y.nom)) continue;
-            surt.push(y);
+            if (fetes >= mans) break;
+            const T = TOCS[y.nom], a = y.c - T.abans - .1, z = y.c + T.fi;
+            if (a < des || z > fins || !lliure(a, z, AJUST.lluny) || surt.some(q => q.nom === y.nom)) continue;
+            const o = fa(); T.fes(o, A, y.c);
+            surt.push({ nom: y.nom, seu: y.c, linia: o.linia, inici: inici(o.linia), fi: T.fi }); fetes++;
         }
-        return surt.sort((a, b) => a.c - b.c).map(({ c, nom }) => {
-            const linia = [], T = TOCS[nom];
-            T.fes({ mou: (t, plat, fes, de, fins_, dura, corba = 'lineal') => linia.push({ t, plat, fes, de, fins: fins_, dura, corba }), posa: (t, plat, vs) => { for (const q in vs) linia.push({ t, plat, fes: q, val: vs[q] }); }, fa: (t, plat, fes, mes = {}) => linia.push({ t, plat, fes, ...mes }) }, A, c);
-            return { nom, seu: c, linia, inici: Math.min(...linia.map(e => e.t)), fi: T.fi };
-        });
+        return surt.sort((a, b) => a.seu - b.seu);
     }
 
     const api = { AJUST, rutines, tocs, TOCS: Object.keys(TOCS) };

@@ -188,7 +188,7 @@ test('la firma: cada rutina, a cada intensitat i amb cada remat, tot a temps i a
         let dos = 0, fora = 0, a = 0, buit = 0, calla = 0;
         toca(x, (92 + p.fi) * 60 / 140, () => {
             if (!x.linia) return;
-            const t = x.linia.t, cr = Plats.guanyCreuat(x.creuat, x.corba), v = x.c.map((c, d) => c.m.vol ** 2 * cr[d] * x.p[d].toca), g = x.c.map((c, d) => v[d] * (c.m.baix > .3 && c.m.hp < .3));
+            const t = x.linia.t, cr = Plats.guanyCreuat(x.creuat, x.corba), v = x.c.slice(0, 2).map((c, d) => c.m.vol ** 2 * cr[d] * x.p[d].toca), g = x.c.slice(0, 2).map((c, d) => v[d] * (c.m.baix > .3 && c.m.hp < .3));
             dos = Math.max(dos, Math.min(...g));
             calla = Math.max(...v) < .02 && t < -.01 ? calla + 128 / SR * 140 / 60 : 0; buit = Math.max(buit, calla);
             if (x.p[0].toca && x.p[1].toca && !x.p[0].gira && t > p.inici + 1) { const c = x.compte(x.p[0]) - x.compte(x.p[1]); fora = Math.max(fora, Math.abs(c - Math.round(c)) * 420); }
@@ -235,8 +235,8 @@ test('flota, alhora i bandes: a temps, un sol baix, i cada cosa al seu lloc', ()
         let dos = 0, mitjos = 0, fora = 0, a = 0, calla = 0, buit = 0;
         toca(x, (52 + p.fi) * 60 / 140, () => {
             if (!x.linia) return;
-            const t = x.linia.t, cr = Plats.guanyCreuat(x.creuat, x.corba), v = x.c.map((c, d) => c.m.vol ** 2 * cr[d] * x.p[d].toca), g = x.c.map((c, d) => v[d] * (c.m.baix > .3 && c.m.hp < .3));
-            dos = Math.max(dos, Math.min(...g)); mitjos = Math.max(mitjos, Math.min(...x.c.map((c, d) => v[d] * (c.m.mig > .4))));
+            const t = x.linia.t, cr = Plats.guanyCreuat(x.creuat, x.corba), v = x.c.slice(0, 2).map((c, d) => c.m.vol ** 2 * cr[d] * x.p[d].toca), g = x.c.slice(0, 2).map((c, d) => v[d] * (c.m.baix > .3 && c.m.hp < .3));
+            dos = Math.max(dos, Math.min(...g)); mitjos = Math.max(mitjos, Math.min(...x.c.slice(0, 2).map((c, d) => v[d] * (c.m.mig > .4))));
             calla = Math.max(...g) < .02 && t < -.7 ? calla + 128 / SR * 140 / 60 : 0; buit = Math.max(buit, calla);
             if (x.p[0].toca && x.p[1].toca && t > p.inici + 1) { const c = x.compte(x.p[0]) - x.compte(x.p[1]); fora = Math.max(fora, Math.abs(c - Math.round(c)) * 420); }
             if (!a && t >= .5) a = x.p[1].pos / (60 / 143 * SR) - t;

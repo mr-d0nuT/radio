@@ -157,12 +157,12 @@ test('crossfader, equalitzador i filtre', () => {
 // ---------- La taula, amb un àudio de mentida ----------
 const param = () => ({ value: 0, setTargetAtTime(v) { this.value = v; } });
 const peca = () => new Proxy({ gain: param(), frequency: param(), Q: param(), delayTime: param(), port: {}, threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), connect: x => x, disconnect() {}, start() {} }, {});
-async function taula({ bpms = { x: 120, y: 125, z: 124 }, seguents = [], durada = 60, analisi = () => ({}), mes = {} } = {}) {
+async function taula({ bpms = { x: 120, y: 125, z: 124 }, seguents = [], durada = 60, analisi = () => ({}), so = null, mes = {} } = {}) {
     const ctx = {
         currentTime: 0, sampleRate: 48000, state: 'running', resume: async () => {}, destination: {},
         audioWorklet: { addModule: async () => {} }, createGain: peca, createBiquadFilter: peca, createAnalyser: peca, createDelay: peca, createDynamicsCompressor: peca, createChannelMerger: peca, createChannelSplitter: peca, createConvolver: peca, createOscillator: peca, createBufferSource: peca,
         createBuffer: (c, n) => ({ getChannelData: () => new Float32Array(n) }),
-        decodeAudioData: async () => ({ duration: durada, sampleRate: 48000, length: 48000 * durada, numberOfChannels: 1, getChannelData: () => new Float32Array(48000 * durada) }),
+        decodeAudioData: async () => ({ duration: durada, sampleRate: 48000, length: 48000 * durada, numberOfChannels: 1, getChannelData: () => (so && so(cal)) || new Float32Array(48000 * durada) }),
     };
     const nucli = new Plats(48000), port = { onmessage: null, postMessage(m) { nucli.ordre(m); } };
     globalThis.AudioWorkletNode = class { constructor() { this.port = port; } connect(x) { return x; } disconnect() {} };
@@ -815,7 +815,7 @@ async function sola(mes = {}) {
     if (!t.dj.estat(0).toca) t.dj.fes('a.play');
     return t;
 }
-test('sola una bona estona, la mà hi fa un toc o dos, si li ve de gust: la cançó no es mou de lloc i els mandos hi tornen', async t => {
+test('sola una bona estona, la mà hi fa els seus tocs: la cançó no es mou de lloc i els mandos hi tornen', async t => {
     const daus = Math.random; Math.random = () => .8;             // aquesta, de les que en duen dos
     t.after(() => { Math.random = daus; });
     const { dj, nucli, passa } = await sola(), vist = [], REP = { vol: 1, baix: .5, mig: .5, alt: .5, eco: 0, rev: 0, hp: 0, lp: 0, aire: 0, to: 0, gel: 0 };
@@ -826,9 +826,23 @@ test('sola una bona estona, la mà hi fa un toc o dos, si li ve de gust: la can�
         if (!nucli.linia && t0 === null && i > 10) t0 = nucli.p[0].pos / 48000 - i * .2;
         if (!nucli.linia && t0 !== null) assert.ok(Math.abs(nucli.p[0].pos / 48000 - i * .2 - t0) < .06, `s'ha mogut ${nucli.p[0].pos / 48000 - i * .2 - t0}`);
     }
-    assert.ok(vist.length >= 1 && vist.length <= 3, vist.join()); assert.ok(dj.mesclant(), 'i la mescla ve igualment');
+    assert.ok(vist.length >= 3 && vist.length <= 6, vist.join()); assert.ok(vist.filter(n => n === 'sirena').length <= 1, vist.join()); assert.ok(dj.mesclant(), 'i la mescla ve igualment');
     assert.equal(dj.tocs()[0].canco, 'Ics');
     for (const k in REP) assert.ok(Math.abs(dj.plats[0][k] - REP[k]) < 1e-6 || dj.mescla(), k);
+});
+test('la que ve hi treu el cap: una frase seva, a compàs, mentre encara sona l\'altra; i després comença des d\'on era', async t => {
+    const daus = Math.random; Math.random = () => .5; t.after(() => { Math.random = daus; });
+    const per = 60 / 142, veu = new Uint8Array(Math.ceil(672 * per / .25)), d = 672 * 60 / 140;
+    for (let i = 0; i < veu.length; i++) { const c = (i + .5) * .25 / per; if (c >= 304 && c < 308) veu[i] = 95; }
+    const crit = new Float32Array(48000 * d); for (let i = Math.round(304 * per * 48000); i < 308 * per * 48000; i++) crit[i] = .3 * Math.sin(2 * Math.PI * 800 * i / 48000);
+    const T = { x: ambVeu(peca2(LLARG, 140)), y: { ...ambVeu(peca2(LLARG, 142)), veu: { pas: .25, veu, mel: new Uint8Array(veu.length) } } };
+    const { dj, nucli, passa } = await taula({ bpms: { x: 140, y: 142 }, seguents: [{ id: 'y', titol: 'Igrec' }], durada: d, analisi: id => T[id], so: id => (id === 'y' ? crit : null), mes: { estil: () => ({ firma: true, dosi: 1, estada: [150, 200], tempo: 140 }) } });
+    await dj.carrega(0, { id: 'x', titol: 'Ics' }); dj.fes('creuat', 0); dj.fes('auto', true); await passa(1); if (!dj.estat(0).toca) dj.fes('a.play');
+    let sona = 0, on = [];
+    for (let i = 0; i < 4000 && !dj.mesclant(); i++) { await passa(.04); if (nucli.p[2].toca && nucli.c[2].m.vol > .5) { sona += .04; on.push(nucli.linia.t); assert.ok(!nucli.p[1].toca && nucli.p[1].pos === 0, 'el plat de la que ve no es mou'); } }
+    const cita = dj.tocs().find(q => q.de);
+    assert.ok(cita && cita.nom === 'veu' && cita.de === 'Igrec', JSON.stringify(dj.tocs())); assert.ok(sona > 1.2 && sona < 2.6, `${sona}`);
+    assert.ok(dj.mesclant() && !nucli.p[2].toca);
 });
 test('sense AUTO la mà no hi fa res; i si algú toca la taula enmig d\'un toc, el toc s\'acaba allà mateix', async t => {
     const daus = Math.random; Math.random = () => .8;

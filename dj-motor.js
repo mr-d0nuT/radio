@@ -19,6 +19,7 @@
     const Moments = root.DJMoments || (typeof require !== 'undefined' ? require('./dj-moments.js') : null);
     const { sortida, obertura } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const Rutines = root.DJRutines || (typeof require !== 'undefined' ? require('./dj-rutines.js') : null);
+    const Mostres = root.DJMostres || (typeof require !== 'undefined' ? require('./dj-mostres.js') : null);
 
     // ------------------------------------------------------------------ nucli
     /**
@@ -243,7 +244,10 @@
         }
 
         class Plats {
-            constructor(sr) { this.sr = sr; this.festa = new Festa(sr); this.caixa = 0; this.caixaN = 4; this.caixaTo = 0; this.p = [nou(), nou()]; this.c = [new Canal(sr), new Canal(sr)]; this.creuat = .5; this.corba = 0; this.linia = null; this.fet = 0; this.bo = [1, 1]; this.base = [[0, 0, sr / 2]]; }
+            constructor(sr) { this.sr = sr; this.festa = new Festa(sr); this.caixa = 0; this.caixaN = 4; this.caixaTo = 0; this.p = [nou(), nou(), nou()]; this.c = [new Canal(sr), new Canal(sr), new Canal(sr)]; this.c[2].m.vol = 0; this.creuat = .5; this.corba = 0; this.linia = null; this.fet = 0; this.bo = [1, 1, 1]; this.base = [[0, 0, sr / 2]]; }
+            /** El tercer plat, d'amagat: hi van trossos d'altres cançons, i només sona dins d'una línia. Segueix el que marca el pols. */
+            altre(i) { return this.p[i === 2 ? (this.linia ? this.linia.ref : this.p[1].toca && !this.p[0].toca ? 1 : 0) : 1 - i]; }
+            guarda() { this.p[2].toca = false; this.p[2].bucle = null; Object.assign(this.c[2].m, MANDOS, { vol: 0 }); }
             /** Mostres per cop, allà on és. */
             per(i) { const d = this.p[i]; return d.mapa ? tram(d.mapa, d.pos, 0)[2] : 0; }
             /** Una graella dita amb bpm i primer cop és un mapa d'un sol tram. */
@@ -253,7 +257,7 @@
             compte(d) { const t = tram(d.mapa || this.base, d.pos, 0); return t[1] + (d.pos - t[0]) / t[2] + d.salts; }
 
             ordre(m) {
-                const d = this.p[m.d], altre = this.p[1 - m.d];
+                const d = this.p[m.d], altre = this.altre(m.d);
                 switch (m.k) {
                 case 'carrega':
                     this.p[m.d] = Object.assign(nou(), { canals: m.canals, len: m.canals[0].length, pos: m.pos || 0, cap: m.pos || 0, vel: m.vel || 1 });
@@ -288,7 +292,7 @@
                     Object.assign(this.c[m.d].fix, m.fix);
                     for (const q of ['creuat', 'corba']) if (m[q] !== undefined && !this.mana(-1, q)) this[q] = m[q];
                     break;
-                case 'linia': for (const p of this.p) if (p.grata) { p.grata = null; p.salts = Math.round(p.salts); } this.linia = m.id ? this.nova(m) : null; break;
+                case 'linia': for (const p of this.p) if (p.grata) { p.grata = null; p.salts = Math.round(p.salts); } this.guarda(); this.linia = m.id ? this.nova(m) : null; break;
                 /** La mà ha agafat un mando: la línia ja no el mou més. */
                 case 'cedeix': if (this.linia) this.linia.cedits.add(m.d + '.' + m.q); break;
                 }
@@ -414,7 +418,7 @@
                     if (x.d < 0) this[x.q] = v; else this.c[x.d].m[x.q] = v;
                 }
                 this.redobla(l, t, n);
-                if (t >= l.fi) { this.fet = l.id; this.linia = null; }
+                if (t >= l.fi) { this.fet = l.id; this.linia = null; this.guarda(); }
             }
 
             /** Els cops de caixa que acaben de tocar: mai abans d'hora, i com a molt un tros tard, que és menys d'un mil·lisegon. Els sencers, més forts. */
@@ -428,7 +432,7 @@
             /** Una cosa de la línia. `tard`: quants cops fa que tocava; hi cau com si hagués estat a l'hora. */
             passa(e, tard, l) {
                 if (e.fes === 'esclat') { this.festa.esclat(e.val ?? 1); return; }
-                const d = this.p[e.d], altre = this.p[1 - e.d];
+                const d = this.p[e.d], altre = this.altre(e.d);
                 if (!d.canals) return;
                 if (e.fes === 'entra') {
                     this.solta(d); d.salts = 0; d.bucle = null;
@@ -452,7 +456,8 @@
                     if (s <= .01) d.vel = e.v; else this.ordre({ k: 'rampa', d: e.d, v: e.v, s });
                 } else if (e.fes === 'enrere') {          // el disc, d'una estrebada cap enrere; o, amb `frena`, com si es quedés sense corrent
                     if (altre.toca) { this.solta(d); d.bucle = null; const n = Math.max(1, e.dura / (l.ritme || 2 / this.sr)); d.gira = { n: 0, N: n, v: d.v, fre: Boolean(e.frena) }; }
-                } else {                                  // para. Si la mà té l'altra callada, no: es quedaria tot en silenci
+                } else if (e.d === 2) d.toca = false;
+                else {                                    // para. Si la mà té l'altra callada, no: es quedaria tot en silenci
                     const g = guanyCreuat(this.creuat, this.corba)[1 - e.d] * this.c[1 - e.d].m.vol;
                     if (altre.toca && g > .3) { d.toca = false; d.frena = Boolean(e.frena); }
                 }
@@ -592,7 +597,7 @@
 
             /** El que deixa passar un canal que respira amb l'altre: a cada cop de l'altre s'aparta, i en mig cop torna. */
             respira(q) {
-                const m = this.c[q].m.bomba, o = this.p[1 - q];
+                const m = this.c[q].m.bomba, o = this.altre(q);
                 if (!(m > 0) || !o.toca || !o.mapa || !o.canals) return 1;
                 const f = frac(copDe(o, o.pos)), x = f < .55 ? 1 - CORBES.s(f / .55) : f > .97 ? (f - .97) / .03 : 0;
                 return 1 - m * x;
@@ -603,7 +608,7 @@
              * 4, la sala, amb el crossfader. Les que no hi són no es fan.
              */
             omple(sortides, n) {
-                this.manten(this.p[0], this.p[1]); this.manten(this.p[1], this.p[0]);
+                for (let q = 0; q < 3; q++) this.manten(this.p[q], this.altre(q));
                 const sala = sortides[4];
                 if (sala) for (const c of sala) c.fill(0, 0, n);
                 for (let i0 = 0; i0 < n; i0 += TROS) {
@@ -613,15 +618,15 @@
                     const cr = guanyCreuat(this.creuat, this.corba), k = 1 - Math.exp(-m / (this.sr * (this.linia ? .004 : .015)));
                     // Un tall de fader ha de tenir pegada: uns quatre mil·lisegons, prou perquè no faci clic
                     const kf = this.linia ? 1 - Math.exp(-m / (this.sr * .0014)) : k;
-                    for (let q = 0; q < 2; q++) {
-                        const d = this.p[q], c = this.c[q], pre = sortides[q], post = sortides[q + 2], b0 = this.bo[q], db = ((this.bo[q] = this.respira(q)) - b0) / m;
+                    for (let q = 0; q < 3; q++) {
+                        const d = this.p[q], c = this.c[q], pre = q < 2 ? sortides[q] : null, post = q < 2 ? sortides[q + 2] : null, b0 = this.bo[q], db = ((this.bo[q] = this.respira(q)) - b0) / m;
                         d.to = c.m.to;
-                        const sona = this.llegeix(d, c.E, c.D, m), viu = c.fes(m, sona, (d.mapa ? this.per(q) : this.sr / 2) / (Math.abs(d.vel) || 1), cr[q], k, kf);
+                        const sona = this.llegeix(d, c.E, c.D, m), viu = c.fes(m, sona, (d.mapa ? this.per(q) : this.sr / 2) / (Math.abs(d.vel) || 1), cr[q] ?? 1, k, kf);
                         for (let i = 0, g = c.c0, dg = (c.c1 - c.c0) / m; i < m; i++) {
-                            pre[0][i0 + i] = viu ? c.E[i] : 0; pre[1][i0 + i] = viu ? c.D[i] : 0;
-                            if (!post) continue;
+                            if (pre) { pre[0][i0 + i] = viu ? c.E[i] : 0; pre[1][i0 + i] = viu ? c.D[i] : 0; }
+                            if (!sala) continue;
                             const p = b0 + db * (i + 1);
-                            post[0][i0 + i] = viu ? (c.vE[i] + c.wE[i]) * p : 0; post[1][i0 + i] = viu ? (c.vD[i] + c.wD[i]) * p : 0;
+                            if (post) { post[0][i0 + i] = viu ? (c.vE[i] + c.wE[i]) * p : 0; post[1][i0 + i] = viu ? (c.vD[i] + c.wD[i]) * p : 0; }
                             if (viu) { g += dg; sala[0][i0 + i] += (c.vE[i] * g + c.wE[i]) * p; sala[1][i0 + i] += (c.vD[i] * g + c.wD[i]) * p; }
                         }
                     }
@@ -633,7 +638,7 @@
             estat() {
                 const l = this.linia, q = {};
                 if (l) for (const x of l.q.values()) if (this.mana(x.d, x.q)) q[x.d + '.' + x.q] = this.valor(x.d, x.q);
-                return { p: this.p.map(d => ({ pos: d.pos, v: d.v, vel: d.vel, toca: d.toca, ma: d.ma, fi: d.fi, clau: d.clau, bucle: d.bucle && { ...d.bucle } })), l: l && { id: l.id, t: l.t, q }, fet: this.fet };
+                return { p: this.p.slice(0, 2).map(d => ({ pos: d.pos, v: d.v, vel: d.vel, toca: d.toca, ma: d.ma, fi: d.fi, clau: d.clau, bucle: d.bucle && { ...d.bucle } })), l: l && { id: l.id, t: l.t, q }, fet: this.fet };
             }
         }
         return Object.assign(Plats, { guanyCreuat, eqDb, filtreDe, hzGreus, hzAguts, MANDOS });
@@ -755,6 +760,9 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
         let node = null, peces = [], mestre = null, sostre = null, cascos = null, ultim = { t: 0, l: null, fet: 0, p: [0, 1].map(() => ({ pos: 0, v: 0, vel: 1, toca: false, ma: false, fi: false, bucle: null })) };
         let mescla = null, pla = null, linia = null, deute = null, noAbans = 0, passat = [], trucs = [], registre = [], ids = 0, provat = -9, batut = -9, encesa = null, callat = false;
         let darrersTocs = [], fets = [];                    // el que s'ha fet a mitja cançó
+        const mobil = /Android|iPhone|iPad/i.test((root.navigator && root.navigator.userAgent) || '');
+        const sac = Mostres.creaSac({ max: mobil ? Mostres.AJUST.pocs : Mostres.AJUST.sac });
+        let sirenes = null;
         const canvi = () => onCanvi(), creuats = () => guanyCreuat(taula.creuat, taula.corba);
         const envia = (m, tr) => { if (node) node.port.postMessage(m, tr || []); };
         const suau = (param, v, t = .015) => param.setTargetAtTime(v, ctx.currentTime, t);
@@ -878,7 +886,7 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             // Els mandos que mou la línia es veuen moure a la pantalla; els que ha agafat la mà, no
             if (m.l && linia && m.l.id === linia.id) for (const k in m.l.q) if (!linia.cedits.has(k)) {
                 const [d, q] = k.split('.');
-                if (d === '-1') taula[q] = m.l.q[k]; else if (!taula.fx || q !== 'filtre') plats[d][q] = m.l.q[k];
+                if (d === '-1') taula[q] = m.l.q[k]; else if (d !== '2' && (!taula.fx || q !== 'filtre')) plats[d][q] = m.l.q[k];
             }
             if ([0, 1].some(d => ['toca', 'fi', 'vel'].some(k => abans.p[d][k] !== m.p[d][k]) || (abans.p[d].bucle || {}).temps !== (m.p[d].bucle || {}).temps)) canvi();
             if (m.t - batut >= .035 || m.t < batut) { batut = m.t; batec(); }
@@ -888,6 +896,18 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
         function pos(d) {
             const p = ultim.p[d];
             return p.pos / ctx.sampleRate + (p.toca || p.ma ? p.v * lim(ctx.currentTime - ultim.t, 0, .1) : 0);
+        }
+
+        /**
+         * El millor de cada cançó que passa pels plats, al sac: per llançar-ho més tard a sobre d'una altra. Es fa quan ja se sap on
+         * canta, a estones, i no s'espera ningú.
+         */
+        async function recull(x, meva, so) {
+            const canco = x.canco;
+            if (!teRitme(x) || sac.te(canco.id)) return;
+            const canals = Array.from({ length: Math.min(2, so.numberOfChannels) }, (_, i) => so.getChannelData(i)), foto = { ...x, memo: null };
+            const talls = await Mostres.escull(foto, canals, so.sampleRate, () => new Promise(r => setTimeout(() => r(x.meva === meva), 0))).catch(() => []);
+            if (x.meva === meva && talls.length) { sac.oblida(); for (const s of sirenes || []) s.usos *= .75; sac.posa(canco, talls); for (const y of plats) if (y.tocs && y !== x) y.tocs = null; }
         }
 
         const carrega = (d, canco, mes) => (plats[d].obrint = obre(d, canco, mes));
@@ -905,14 +925,14 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
                 if (so.duration > 1200) throw Object.assign(new Error('llarga'), { codi: 'djLlarga' });
                 const E = so.getChannelData(0), D = so.numberOfChannels > 1 ? so.getChannelData(1) : E, mono = new Float32Array(so.length);
                 for (let i = 0; i < mono.length; i++) mono[i] = (E[i] + D[i]) * .5;
-                const a = await analitzaCanco(mono, so.sampleRate, v => { if (meva === x.meva && x.canco) { x.veu = v; posaGenere(x); canvi(); } });
+                const a = await analitzaCanco(mono, so.sampleRate, v => { if (meva === x.meva && x.canco) { x.veu = v; posaGenere(x); canvi(); recull(x, meva, so); } });
                 if (meva !== x.meva) return false;
                 const desat = memoria.llegeix(canco.id) || {};
                 // Picat amb el dit mana sobre el que s'ha trobat; ×2 i ÷2 només en canvien el compte
                 const escala = desat.bpm ? 1 : desat.escala || 1, bpm = desat.bpm || a.bpm * escala, primer = desat.primer ?? a.primer;
                 const ritme = desat.bpm || !(a.mapa && a.mapa.length) ? { mapa: bpm ? [[primer, 0, 60 / bpm]] : null, frase: [], inici: 0, forca: null } : { mapa: a.mapa, frase: a.frase, inici: a.inici, forca: a.forca };
                 const cue = desat.cue ?? null, inici = des ?? cue ?? 0;
-                Object.assign(x, { carregant: false, sr: ctx.sampleRate, durada: so.duration, gastat: false, ondes: a.ondes, cimAguts: a.cimAguts, confianca: desat.bpm ? 1 : a.confianca, guany: a.guany, bpm, primer, ...ritme, escala: 1, entrat: null, to: 0, bomba: 0, gel: 0, tocs: null, veu: null, etiqueta, so: { bpm: a.bpm, mapa: a.mapa, forca: a.forca }, aMa: Boolean(desat.bpm), cue, punts: Array.from({ length: 8 }, (_, i) => (desat.punts || [])[i] ?? null), toc: [], previ: false, reves: false, entrada: null, rodant: false });
+                Object.assign(x, { carregant: false, sr: ctx.sampleRate, durada: so.duration, gastat: false, ondes: a.ondes, cimAguts: a.cimAguts, confianca: desat.bpm ? 1 : a.confianca, guany: a.guany, bpm, primer, ...ritme, escala: 1, entrat: null, to: 0, bomba: 0, gel: 0, tocs: null, tocat: false, veu: null, etiqueta, so: { bpm: a.bpm, mapa: a.mapa, forca: a.forca }, aMa: Boolean(desat.bpm), cue, punts: Array.from({ length: 8 }, (_, i) => (desat.punts || [])[i] ?? null), toc: [], previ: false, reves: false, entrada: null, rodant: false });
                 if (escala !== 1) compta(x, escala);
                 posaGenere(x);
                 envia({ k: 'slip', d, on: false }); x.slip = false;
@@ -1164,8 +1184,20 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
         /** I cap al nucli: A i B passen a ser els plats de debò, i el crossfader mira cap on toca. */
         function enviaLinia(p, de, a, finals) {
             linia = { id: ++ids, cedits: new Set(), finals };
-            const gira = v => (v === undefined || a === 1 ? v : 1 - v), plat = { A: de, B: a };
+            const gira = v => (v === undefined || a === 1 ? v : 1 - v), plat = { A: de, B: a, C: 2 };
             envia({ k: 'linia', id: linia.id, ref: de, seu: p.seu, fi: p.fi, linia: p.linia.map(e => (e.fes === 'creuat' ? { ...e, d: -1, de: gira(e.de), fins: gira(e.fins), val: gira(e.val) } : !e.plat ? { ...e, d: -1 } : { ...e, d: plat[e.plat] })) });
+        }
+
+        /** Les mostres que lliguen amb la que sona: les que hi van de tempo, amb els semitons que els calen perquè no hi grinyolin. */
+        function mostresPer(d, dosi) {
+            const x = plats[d], p = ultim.p[d], bpm = x.bpm * (p.vel || 1), to0 = x.to - (p.clau ? 0 : -12 * Math.log2(p.vel || 1)), ve = plats[1 - d].canco;
+            if (!teRitme(x)) return [];
+            if (dosi === 2 && !sirenes) sirenes = Mostres.sirenes(ctx.sampleRate);
+            return [...sac.tot(), ...(dosi === 2 ? sirenes : [])].filter(q => q.canco.id !== x.canco.id && Math.abs(Rutines.estira(bpm, q.bpm) - 1) <= .09).map(q => {
+                let to = 0, grinyola = 0, bo = 9;
+                if (q.mena !== 'sirena') for (const k of [0, -1, 1, -2, 2, -3]) { const z = lim((xoc(x.canco, q.canco, Math.pow(2, (k - to0) / 12)) - .35) / .65, 0, 1); if (z + .07 * Math.abs(k) < bo) { bo = z + .07 * Math.abs(k); to = k; grinyola = z; } }
+                return { ...q, font: q, to, xoc: grinyola, ve: Boolean(ve && ve.id === q.canco.id) };
+            });
         }
 
         /**
@@ -1176,7 +1208,8 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             const x = plats[d], fi = pla.seu + pla.inici - 8;
             if (!x.tocs) {
                 if (!x.veu) return;                       // encara no se sap on canta
-                x.tocs = Moments.tocs(x, { des: c + 24, fins: fi, A: reposDe(d), dosi: (estil(x.canco) || {}).dosi ?? 1, darrers: darrersTocs });
+                const { dosi = 1 } = estil(x.canco) || {};
+                x.tocs = Moments.tocs(x, { des: c + (x.tocat ? 48 : 24), fins: fi, A: reposDe(d), dosi, darrers: darrersTocs, mostres: mostresPer(d, dosi) });
             }
             while (x.tocs.length && x.tocs[0].seu + x.tocs[0].inici < c + .3) x.tocs.shift();
             const q = x.tocs[0];
@@ -1184,10 +1217,11 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             x.tocs.shift();
             if (q.seu + q.fi > fi) return;
             const A = reposDe(d);
-            darrersTocs = [q.nom, ...darrersTocs].slice(0, 3);
+            darrersTocs = [q.nom, ...darrersTocs].slice(0, 8);
+            if (q.mostra) { const { font, bpm, mapa } = q.mostra, canals = sac.so(font); font.usos++; envia({ k: 'carrega', d: 2, canals, bpm, mapa }, canals.map(c => c.buffer)); envia({ k: 'mandos', d: 2, v: {}, fix: { guany: q.mostra.guany } }); }
             enviaLinia(q, d, 1 - d, Object.fromEntries(REPOS.map(k => [d + '.' + k, A[k]])));
-            linia.toc = q.nom; linia.plat = d;
-            fets = [{ quan: Date.now(), canco: x.canco.titol, nom: q.nom }, ...fets].slice(0, 60);
+            linia.toc = q.nom; linia.plat = d; x.tocat = true;
+            fets = [{ quan: Date.now(), canco: x.canco.titol, nom: q.nom, ...(q.mostra && { de: q.mostra.canco.titol }) }, ...fets].slice(0, 60);
         }
         function aturaToc() {
             if (!linia || !linia.toc) return;
