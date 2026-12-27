@@ -1,7 +1,8 @@
 /*
  * DJ, LA CABINA — què farà AUTO
  *
- * Una tira sota de tot: la intensitat i la mescla que ve, amb el compte enrere en compassos. L'estil no es tria:
+ * La intensitat i la mescla que ve, amb el compte enrere en compassos: amb la taula de sempre, una tira sota de tot;
+ * amb una de debò, la intensitat és un mando seu i el que ve ho diu la pantalla (curt). L'estil no es tria:
  * surt de les cançons. Aquí només es pinta; qui decideix són dj-rutines.js i dj-pastis.js.
  */
 (function (root) {
@@ -41,7 +42,7 @@
 
     const html = () => `<div class="dj-cabina">${Botons.html({ text: '—', led: 'or', dades: { cab: 'dosi' }, classe: 'led-m cab-dosi' })}<div class="cab-ve" dir="auto"><b></b><small></small><i></i></div></div>`;
     const ESTIL = `
-#dj-panel:not(.hidden){position:relative;display:flex;flex-direction:column}#dj-panel>#dj{padding-bottom:6px}
+#dj-panel:not(.hidden){position:relative;display:flex;flex-direction:column}#dj-panel>#dj:not(.hw){padding-bottom:6px}
 .dj-cabina{flex:none;order:9;display:flex;align-items:stretch;gap:6px;height:34px;padding:0 max(8px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));box-sizing:content-box;user-select:none;-webkit-user-select:none}
 .dj-cabina .btn-led{flex:none;height:100%;min-height:0;padding:0 10px;font-size:11px}
 .dj-cabina .cab-dosi{min-width:76px}
@@ -66,7 +67,15 @@
         return { b, small: (p.ara ? t.ara + ': ' : '') + (t.rutines[p.rutina] || p.rutina) + ' · ' + perque(t, p), i: p.compassos > 0 ? String(p.compassos) : '', ara: p.ara };
     }
 
-    const api = { TEXTOS, RUTINES, DOSIS, creaEstat, html, ESTIL, diu };
+    /** El mateix en una ratlla, per a la pantalla d'una taula: quan entra i com. `estret`: només el nombre. Si no hi ha res previst, null. */
+    function curt(t, p, estret = false) {
+        if (!p) return null;
+        const x = diu(t, p), com = p.rutina ? t.rutines[p.rutina] || p.rutina : t.espera, n = p.rutina && !p.ara ? p.compassos : 0;
+        const quan = p.ara && !estret ? t.ara + ' · ' : n > 0 ? (estret ? n + ' ▸ ' : `${t.en} ${n} ${t[n === 1 ? 'compas' : 'compassos']} · `) : '';
+        return { text: quan + com, titol: `${t.ve}: ${x.b}. ${x.small}`, ara: Boolean(p.ara) };
+    }
+
+    const api = { TEXTOS, RUTINES, DOSIS, creaEstat, html, ESTIL, diu, curt };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJCabina = api;
 })(typeof window !== 'undefined' ? window : globalThis);

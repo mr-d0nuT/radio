@@ -415,7 +415,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         const mans = Skins.creaMans({
             fes: (ordre, v) => { const m = faMotor(); if (ordre.endsWith('.cascos') && !m.taula.quatre && !m.plats[LLETRA.indexOf(ordre[0])].cascos) toast(t().cascosNo); return m.fes(ordre, v); },
             motor: () => motor, canvi: () => { brut = true; },
-            sense: () => toast(t().senseFeina),
+            sense: () => toast(t().senseFeina), energia: () => canviaDosi(),
             llista(que, v) {
                 const oberta = el.querySelector('.dj-llista').offsetWidth > 0;
                 if (que === 'carrega') { if (oberta && vista[marcada]) entra(marcada, v); else obreLlista(true, v); }
@@ -937,9 +937,28 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         let segonCabina = 0;
         const tc = () => Cabina.TEXTOS[lang()] || Cabina.TEXTOS.en;
         const posaText = (e, v) => { if (e.textContent !== v) e.textContent = v; };
+        function canviaDosi() { cab.canviaDosi(); assaja(); brut = true; pintaCabina(); return true; }
+        /** Les tres paraules del mando d'energia, en la llengua de l'app. Torna cert si han canviat: llavors s'han de tornar a mesurar. */
+        function paraulesDosi() {
+            let nou = false;
+            for (const b of el.querySelectorAll('.hw-energia')) {
+                b.dataset.n = cab.dosi;
+                b.querySelectorAll('b').forEach((e, i) => { const v = tc()[Cabina.DOSIS[i]]; if (e.textContent !== v) { e.textContent = v; nou = true; } });
+            }
+            return nou;
+        }
+        let ve = null;                                   // el que ve, si hi ha una taula de debò: { d, text, titol, ara }
         function pintaCabina() {
-            const x = el.querySelector('.dj-cabina'), t = tc(), d = x.querySelector('.cab-dosi'), v = x.querySelector('.cab-ve'), auto = Boolean(motor && motor.taula.auto);
+            const x = el.querySelector('.dj-cabina'), t = tc(), auto = Boolean(motor && motor.taula.auto);
             segonCabina = performance.now();
+            if (!x) {
+                const b = el.querySelector('.hw-cos .hw-energia'), titol = t.intensitat + ': ' + t[Cabina.DOSIS[cab.dosi]], c = auto && motor.sona() ? Cabina.curt(t, motor.proxima(), root.innerWidth < 700) : null;
+                if (b.dataset.n !== String(cab.dosi)) b.dataset.n = cab.dosi;
+                if (b.title !== titol) { b.title = titol; b.setAttribute('aria-label', titol); }
+                ve = c && { ...c, d: motor.vaCap() };
+                return;
+            }
+            const d = x.querySelector('.cab-dosi'), v = x.querySelector('.cab-ve');
             posaText(d, t[Cabina.DOSIS[cab.dosi]]); posaClasse(d, 'encen', cab.dosi === 2); d.title = t.intensitat; d.setAttribute('aria-label', t.intensitat + ': ' + d.textContent);
             const r = Cabina.diu(t, auto ? motor.proxima() : null, auto && motor.sona());
             posaText(v.children[0], r.b); posaText(v.children[1], r.small); posaText(v.children[2], r.i); posaClasse(v, 'ara', r.ara); posaClasse(v, 'buida', !r.b);
@@ -1077,8 +1096,9 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                     if (anell) anell.style.transform = gir;
                     const agulla = peca(d, '.dj-tot i');
                     agulla.style.opacity = 1; agulla.style.transform = `translateX(${(ara / p.durada * 100).toFixed(2)}%)`;
-                    const text = temps(ara) + '  −' + temps((p.durada - ara) / (e.vel || 1)) + (p.canco.sub && !(hw() && root.innerWidth < 1000) ? ' · ' + p.canco.sub : ''), small = peca(d, '.dj-nom small');
-                    if (small.textContent !== text) small.textContent = text;
+                    const seu = ve && ve.d === d ? ve : null, text = seu ? seu.text : temps(ara) + '  −' + temps((p.durada - ara) / (e.vel || 1)) + (p.canco.sub && !(hw() && root.innerWidth < 1000) ? ' · ' + p.canco.sub : ''), small = peca(d, '.dj-nom small');
+                    if (small.textContent !== text) { small.textContent = text; small.title = seu ? seu.titol : ''; }
+                    if (hw()) { posaClasse(small, 've', Boolean(seu)); posaClasse(small, 'ara', Boolean(seu && seu.ara)); }
                 }
                 if (s !== signe) {
                     if (signe.split('|')[0] !== s.split('|')[0]) [0, 1].forEach(pintaSencera);
@@ -1091,14 +1111,15 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         // ---------------------------------------------------------- les taules
         /** AUTO batega amb el bombo del que sona i, mentre mescla, la corona corre amb els colors dels dos plats. */
         function pintaAuto() {
-            const b = grossos.find(x => x.dataset.hw === 'auto');
+            const b = grossos.find(x => x.dataset.hw === 'auto'), en = grossos.find(x => x.dataset.hw === 'energia');
             if (!b) return;
             const g = Motor.guanyCreuat(motor ? motor.taula.creuat : .5), sonen = motor ? [0, 1].filter(d => motor.estat(d).toca && motor.plats[d].bpm) : [];
             const d = sonen.sort((x, y) => agulles[y] * g[y] - agulles[x] * g[x])[0], viu = d !== undefined && b.classList.contains('on');
             posaClasse(b, 'viu', viu);
             posaClasse(b, 'mescla', Boolean(motor && motor.mesclant()));
             const cop = viu ? (motor.cop(d) % 1 + 1) % 1 : 1, v = Math.pow(1 - cop, 2).toFixed(2);
-            if (b._cop !== v) { b._cop = v; b.style.setProperty('--cop', v); }
+            if (b._cop !== v) { b._cop = v; b.style.setProperty('--cop', v); en.style.setProperty('--cop', v); }
+            posaClasse(en, 'viu', viu);
         }
         /** Els llums, un fotograma sí i un no: amb trenta per segon n'hi ha de sobres. */
         function pintaLlums() {
@@ -1164,14 +1185,15 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             titolObert = null;
             const oberta = el.querySelector('.dj-fitxa') && !el.querySelector('.dj-fitxa').hidden;
             if (hw()) { const x = Skins.taulaDe(skin); Aspecte.materials(); el.innerHTML = htmlHW(x); caresDe(el); } else el.innerHTML = html();
-            el.insertAdjacentHTML('beforeend', Cabina.html());
+            ve = null;
+            if (!hw()) el.insertAdjacentHTML('beforeend', Cabina.html()); else paraulesDosi();
             const camp = el.querySelector('.dj-cerca input');
             camp.value = cerca;
             camp.addEventListener('input', e => { cerca = e.target.value; pintaLlista(); });
             el.querySelector('.dj-nova').addEventListener('submit', e => { e.preventDefault(); creaNova(); });
             for (const d of [0, 1]) { peca(d, '.dj-disc').classList.add('buit'); estatPlats[d] = {}; }
             const n = x => (x === undefined ? null : Number(x));
-            grossos = [...el.querySelectorAll('.hw-cos .hw-joia')];
+            grossos = [...el.querySelectorAll('.hw-cos :is(.hw-joia,.hw-energia)')];
             llums = hw() ? [...el.querySelectorAll('.hw-cos [data-hw],.hw-cos [data-llum]')].map(e => ({ e, que: e.dataset.llum || e.dataset.hw, d: n(e.dataset.d), i: e.dataset.i, alt: e.dataset.alt || '', v: 0 })) : [];
             vus = hw() ? [...el.querySelectorAll('.hw-vu')].map(e => ({ q: e.dataset.vu === 'm' ? 'm' : Number(e.dataset.vu), leds: [...e.children], k: 0 })) : [];
             signe = '';
@@ -1252,7 +1274,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         function pecaAprop(e) {
             const cos = hw() && e.target.closest('.hw-cos');
             if (!cos) return null;
-            const xs = [...cos.querySelectorAll('[data-hw-gira="llista"],.hw-joia,.hw-mix')];
+            const xs = [...cos.querySelectorAll('[data-hw-gira="llista"],.hw-joia,.hw-mix,.hw-energia')];
             return xs[Skins.aprop(xs.map(x => x.getBoundingClientRect()), e.clientX, e.clientY)] || null;
         }
 
@@ -1418,7 +1440,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             const tecla = e.detail === 0 && e.target.closest('[data-hw]');       // amb el teclat no hi ha dits
             if (tecla) { const d = tecla.dataset.d === undefined ? null : Number(tecla.dataset.d); premHW(tecla, d, true); premHW(tecla, d, false); return; }
             const c = e.target.closest('[data-cab]');
-            if (c) { cab.canviaDosi(); assaja(); brut = true; pintaCabina(); return; }
+            if (c) { canviaDosi(); return; }
             const b = e.target.closest('[data-dj-fes],[data-dj-posa],[data-dj-tria],[data-dj-obre],[data-dj-llista],[data-dj-tanca],[data-dj-surt],[data-dj-mesa],[data-dj-invers],[data-dj-copia],[data-dj-taules],[data-dj-carpeta],[data-dj-nom],[data-dj-nova],[data-dj-crea],[data-dj-desperta],[data-dj-marca],[data-dj-seccio],[data-dj-plega],[data-dj-ordre],[data-dj-comenca],[data-dj-gran],.dj-tots,.dj-disc.buit');
             if (!b || b.disabled) return;
             const x = b.dataset;
@@ -1502,6 +1524,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             titol('.dj-surt', x.surt); titol('.dj-tanca', x.surt); titol('.dj-obre', x.cancons); titol('.dj-gran', x.cancons); titol('.dj-skin', x.taules); titol('.dj-carpeta', x.carpeta); titol('.dj-auto', x.auto);
             titol('.dj-magic', x.magic); titol('.dj-bpm', x.tap); titol('.dj-punt', x.treu);
             if (llistes) { const y = llistes.textos(), camp = el.querySelector('.dj-nova input'); titol('.dj-mes', y.nova); camp.placeholder = y.nom; camp.setAttribute('aria-label', y.nom); const b = el.querySelector('[data-dj-crea]'); b.textContent = y.crea; b.setAttribute('aria-label', y.crea); }
+            if (paraulesDosi()) { el.querySelector('.hw-cos')._mesurat = false; encaixaTaula(); }
             const obre = el.querySelector('.dj-obre');
             if (obre) obre.innerHTML = '♫<span>&nbsp;' + esc(x.cancons) + '</span>';
             llistaBruta = true;

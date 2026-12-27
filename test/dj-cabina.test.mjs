@@ -32,3 +32,14 @@ test('la tira diu què ve, com, i quants compassos falten; si no sona res, calla
     assert.deepEqual(x, { b: 'Tema', small: 'respir i caiguda · 150 BPM · −2.1 % · els tons lliguen', i: '12', ara: false });
     assert.match(C.diu(t, { a: 'T', rutina: 'eco', compassos: 0, ara: true, tempo: null, lliguen: false, pont: true }).small, /^Mesclant: sortida amb eco · els tons no lliguen · pont/);
 });
+
+test('a la pantalla d\'una taula, el que ve hi cap en una ratlla: quan, i com', () => {
+    const t = C.TEXTOS.ca, p = { a: 'Tema', rutina: 'redoble', compassos: 12, ara: false, bpm: 150.4, tempo: -.021, lliguen: true, pont: false };
+    assert.equal(C.curt(t, null), null, 'sense res previst, la línia segueix dient el temps');
+    assert.deepEqual(C.curt(t, p), { text: 'en 12 compassos · redoble', titol: 'A continuació: Tema. redoble · 150 BPM · −2.1 % · els tons lliguen', ara: false });
+    assert.equal(C.curt(t, { ...p, compassos: 1 }).text, 'en 1 compàs · redoble');
+    assert.equal(C.curt(t, p, true).text, '12 ▸ redoble');
+    assert.equal(C.curt(t, { ...p, compassos: 0 }, true).text, 'redoble');
+    assert.deepEqual([C.curt(t, { ...p, ara: true }).text, C.curt(t, { ...p, ara: true }).ara], ['Mesclant · redoble', true]);
+    assert.equal(C.curt(t, { a: 'Tema' }).text, t.espera);
+});

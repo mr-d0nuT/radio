@@ -37,6 +37,11 @@
      */
     const FLETXES = '<svg viewBox="0 0 30 20" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3l7 7-7 7"/><path d="M12 3l7 7-7 7"/><path d="M20 3l7 7-7 7"/></svg>';
     const mixos = (x, w, ample, cy, { h = 28, e = '' } = {}) => [0, 1].map(d => `<button type="button" class="hw-e hw-b hw-mix ${d ? 'dreta' : 'esquerra'} ${e}" style="${lloc(d ? ample - x - w : x, cy - h / 2, w, h)};--led:${d ? '255,122,92' : '86,196,255'};--m:10" data-hw="ara" data-d="${d}" aria-label="AUTOMIX NOW"><span>${d ? '' : FLETXES}<b>MIX</b>${d ? FLETXES : ''}</span><i class="j-metall"></i><i class="m-vidre"></i><i class="j-lluis"></i></button>`).join('');
+    /**
+     * L'ENERGIA: quants recursos fa servir AUTO. Un visor de vidre amb les tres paraules en un tambor que gira
+     * i tres barres que pugen i salten. Els textos els posa dj.js, en la llengua de l'app. `x`, `y`: el centre.
+     */
+    const energia = (x, y, w, h = 22) => `<button type="button" class="hw-e hw-b hw-energia" style="${lloc(x - w / 2, y - h / 2, w, h)};--led:255,186,40;--m:10" data-hw="energia" data-llum="sempre" data-n="1" aria-label="CLUB"><span><u class="e-barres"><u></u><u></u><u></u></u><em>${['PRECISE', 'CLUB', 'FESTIVAL'].map((t, i) => `<b style="--i:${i}">${t}</b>`).join('')}</em></span><i class="j-metall"></i><i class="m-vidre"></i><i class="j-lluis"></i></button>`;
     const fad = (x, y0, y1, ordre, { w = 46, cap = 26, e = '' } = {}) =>
         `<div class="hw-v hw-fad ${e}" style="${lloc(x, y0, w, y1 - y0)};--cap:${cap}" data-ctl="${ordre}" data-tipus="vert" role="slider" tabindex="0" aria-label="${ordre.endsWith('pitch') ? 'TEMPO' : 'VOLUME'}"><u></u><i></i></div>`;
     const creuat = (x0, x1, y, { h = 44, cap = 22, e = '' } = {}) =>
@@ -92,7 +97,7 @@
             + roda(152, 95, 14, 'volMostres', 'SAMPLE') + roda(152, 145, 15, 'cascosMescla', CASC + ' MIX') + roda(152, 195, 15, 'cascosVol', CASC + ' VOL')
             + bot('', 'fxTaula', 124, 234, 25, 22, '1', { e: 'vora', led: C.vermell, i: 1 }) + bot('', 'fxTaula', 156, 234, 25, 22, '2', { e: 'vora', led: C.verd, i: 2 })
             + bot('', 'fxTaula', 124, 260, 25, 22, '3', { e: 'vora', led: C.blau, i: 3 }) + bot('', 'fxTaula', 156, 260, 25, 22, '4', { e: 'vora', led: C.groc, i: 4 })
-            + txt(152, 316, CASC + ' PHONES', 7) + bot(0, 'pfl', 122, 328, 27, 26, 'CUE', { e: 'vora', m: 7.5 }) + bot(1, 'pfl', 156, 328, 27, 26, 'CUE', { e: 'vora', m: 7.5 })
+            + energia(152, 298, 84, 20) + txt(152, 316, CASC + ' PHONES', 7) + bot(0, 'pfl', 122, 328, 27, 26, 'CUE', { e: 'vora', m: 7.5 }) + bot(1, 'pfl', 156, 328, 27, 26, 'CUE', { e: 'vora', m: 7.5 })
             + vu(0, 113, 376, 466, 6, { e: 'blau' }) + vu(1, 191, 376, 466, 6, { e: 'blau' }) + txt(113, 476, 'A', 7) + txt(191, 476, 'B', 7) + auto(152, 422, 32, C.verd, 'negra')
             + creuat(68, 236, 512) + mixos(8, 52, 304, 512),
     };
@@ -122,7 +127,7 @@
             + bot('', 'ecoMenys', 104, 355, 22, 21, '−', { m: 12 }) + roda(156, 369, 15, 'fxFons', '') + txt(156, 390, 'depth', 6) + bot('', 'ecoMes', 190, 355, 22, 21, '+', { m: 12 })
             + [0, 1].map(d => [0, 1, 2].map(i => bot(d, 'fxTria', [[69, 99, 129], [160, 190, 220]][d][i], 396, 23, 21, String(i + 1), { i, led: C.blanc })).join('') + txt(d ? 201 : 110, 422, 'fx' + (d + 1), 6.5)).join('')
             + bot('', 'guia', 131, 455, 52, 22, GUIA, { led: C.vermell, m: 15 }) + txt(157, 484, 'beatmatch guide', 6.5)
-            + `<div class="hw-e hw-commuta" style="${lloc(143, 505, 28, 24)}"></div>` + auto(157, 566, 31, C.cian) + txt(157, 610, 'Hercules', 13, 'marca') + creuat(100, 212, 651, { h: 58, cap: 24, e: 'crom' }) + mixos(24, 66, 316, 651),
+            + `<div class="hw-e hw-commuta" style="${lloc(76, 548, 28, 24)}"></div>` + auto(157, 566, 31, C.cian) + txt(157, 610, 'Hercules', 13, 'marca') + energia(157, 512, 104, 26) + creuat(100, 212, 651, { h: 58, cap: 24, e: 'crom' }) + mixos(24, 66, 316, 651),
     };
 
     const t10 = {
@@ -154,7 +159,7 @@
             + [0, 1].map(d => [0, 1, 2].map(i => bot(d, 'fxTria', 148 + (d * 3 + i) * 34, 292, 21, 19, String(d * 3 + i + 1), { i, m: 8 })).join('')).join('')
             + bot('', 'shift2', 216, 336, 48, 16, 'shift', { m: 7 }) + bot('', 'guia', 216, 368, 48, 19, GUIA, { led: C.vermell, m: 14 }) + txt(240, 399, 'beatmatch<br>guide', 6.5) + auto(239, 438, 25, '255,50,110')
             + placa(212, 477, 54, 100, 'vidre') + txt(239, 471, '1 &nbsp;master&nbsp; 2', 6.5) + vu(0, 220, 482, 572, 11, { w: 4, e: 'rodons' }) + vu('m', 233, 482, 572, 11, { w: 4, e: 'rodons' }) + vu('m', 246, 482, 572, 11, { w: 4, e: 'rodons' }) + vu(1, 259, 482, 572, 11, { w: 4, e: 'rodons' })
-            + txt(239, 592, 'INDUXFADER', 6.5) + creuat(192, 286, 633, { h: 54, cap: 18, e: 'crom' }) + txt(64, 632, 'DJCONTROL', 11, 'marca') + txt(424, 632, 'T10', 15, 'fort') + mixos(110, 72, 485, 633),
+            + energia(66, 560, 96, 26) + txt(239, 592, 'INDUXFADER', 6.5) + creuat(192, 286, 633, { h: 54, cap: 18, e: 'crom' }) + txt(64, 632, 'DJCONTROL', 11, 'marca') + txt(424, 632, 'T10', 15, 'fort') + mixos(110, 72, 485, 633),
     };
 
     const i500 = {
@@ -176,7 +181,7 @@
             + roda(39, 105, 17, '', 'MIC VOL', { e: 'halo', led: C.verd }) + roda(39, 185, 17, '', 'HIGH') + roda(39, 266, 17, '', 'LOW') + roda(39, 360, 17, 'volMostres', 'AUX VOL', { e: 'halo', led: C.verd }) + roda(39, 443, 17, '', 'AUX FILTER')
             + roda(407, 105, 17, 'volum', 'MASTER VOL') + placa(390, 165, 34, 98, 'vidre') + vu('m', 396, 172, 258, 5, { w: 5 }) + vu('m', 418, 172, 258, 5, { w: 5 }) + ['CLIP', '6', '0', '−6', '−24'].map((t, i) => txt(407, 180 + i * 17.5, t, 5.5)).join('') + bot('', 'pflSala', 381, 277, 51, 21, CASC, { led: C.ambre, m: 13 })
             + roda(407, 360, 17, 'cascosMescla', 'CUE · MASTER') + roda(407, 443, 17, 'cascosVol', CASC + ' VOL')
-            + bot(0, 'carrega', 144, 17, 46, 21, 'LOAD') + bot(1, 'carrega', 257, 17, 46, 21, 'LOAD') + enc('', 224, 62, 31, 'llista', 'tria', '', { e: 'negra anell gran', led: C.vermell }) + txt(224, 120, 'ENERGY', 7) + txt(224, 146, 'Hercules', 18, 'marca')
+            + bot(0, 'carrega', 144, 17, 46, 21, 'LOAD') + bot(1, 'carrega', 257, 17, 46, 21, 'LOAD') + enc('', 224, 62, 31, 'llista', 'tria', '', { e: 'negra anell gran', led: C.vermell }) + txt(224, 107, 'ENERGY', 7) + energia(224, 128, 88, 24) + txt(224, 156, 'Hercules', 16, 'marca')
             + placa(180, 171, 88, 161, 'vidre') + vu(0, 190, 178, 326, 9, { w: 6 }) + vu(1, 258, 178, 326, 9, { w: 6 }) + ['CLIP', '6', '0', '−6', '−12', '−18', '−24', '−30', '−36'].map((t, i) => txt(224, 186 + i * 16.6, t, 7)).join('')
             + txt(224, 429, 'FILTER / FX', 7, 'negra')
             + [[1, 195, 369], [2, 231, 369], [3, 195, 402], [4, 231, 402]].map(([i, x, y]) => bot('', 'fxTaula', x, y, 23, 21, 'FX' + i, { i, m: 6.5 })).join('')
@@ -199,7 +204,7 @@
             + pads(d, 4, 2, [89, 150, 211, 271], 515, 0, 61, 50, 51, ['255,48,52'])
             + placa(335, 484, 47, 154, 'fosca') + fad(358, 492, 630, p(d, 'pitch'), { w: 42, cap: 27, e: 'crom' }) + txt(391, 494, '−', 10) + txt(391, 604, '+', 11) + fletxa(d, 'mes', 391, 551, 7, 12, 0, C.vermell) + led(391, 563, 3, C.verd, 'be', d) + fletxa(d, 'menys', 391, 576, 7, 12, 180, C.vermell),
         fMescla: () => linia(1, 6, 1.4, 645) + linia(281, 6, 1.4, 645) + placa(101, 0, 77, 442, 'plata')
-            + enc('', 139, 62, 24, 'llista', 'tria', '', { e: 'negra anell', led: '50,110,255' }) + txt(139, 105, 'BROWSER', 7, 'negra') + auto(139, 152, 31, C.blau) + txt(139, 214, 'Hercules', 18, 'marca blanca')
+            + enc('', 139, 62, 24, 'llista', 'tria', '', { e: 'negra anell', led: '50,110,255' }) + txt(139, 105, 'BROWSER', 7, 'negra') + auto(139, 152, 31, C.blau) + energia(139, 215, 72, 32) + txt(139, 643, 'Hercules', 14, 'marca')
             + roda(139, 274, 18, 'volum', '') + txt(139, 303, 'MASTER', 7, 'negra') + roda(139, 344, 18, 'cascosVol', '') + txt(139, 373, 'HEADPHONES', 7, 'negra') + bot('', 'pflSala', 119, 385, 42, 19, 'MASTER', { e: 'vora', m: 7 }) + bot('', 'guia', 119, 419, 42, 19, GUIA, { e: 'vora', led: C.blanc, m: 13 }) + txt(139, 446, 'BEATMATCH GUIDE', 6)
             + [0, 1].map(d => { const x = d ? 234 : 46; return bot(d, 'carrega', d ? 211 : 21, 13, 47, 17, 'LOAD', { led: C.blanc, m: 7.5 }) + roda(x, 65, 17, p(d, 'pre'), 'GAIN') + roda(x, 124, 17, p(d, 'alt'), 'HIGH') + roda(x, 203, 17, p(d, 'mig'), 'MID') + roda(x, 273, 17, p(d, 'baix'), 'LOW') + roda(x, 344, 17, p(d, 'filtre'), 'FILTER', { e: 'metall banda' }) + bot(d, 'pfl', d ? 213 : 27, 385, 40, 20, CASC, { e: 'vora', m: 12 }) + fad(x, 447, 546, p(d, 'vol'), { w: 54, cap: 22, e: 'crom' }) + linia(d ? 192 : 88, 106, 1.2, 194); }).join('') + txt(88, 103, 'EQ', 6.5, 'fons') + txt(192, 103, 'EQ', 6.5, 'fons')
             + placa(105, 450, 69, 116, 'vidre') + vu(0, 116, 457, 560, 8, { w: 5 }) + vu('m', 131, 457, 560, 8, { w: 5 }) + vu('m', 147, 457, 560, 8, { w: 5 }) + vu(1, 163, 457, 560, 8, { w: 5 })
@@ -221,7 +226,7 @@
             + enc('', 172, 80, 37, 'llista', 'tria', '', { e: 'negra anell', led: '150,120,255' }) + txt(172, 134, 'BROWSER', 8, 'negra') + auto(172, 173, 29, '150,110,255')
             + roda(172, 241, 28, 'volum', '') + txt(172, 279, 'MASTER', 8, 'negra') + roda(172, 325, 28, 'cascosVol', '') + txt(172, 362, 'HEADPHONES', 8, 'negra') + bot('', 'pflSala', 140, 371, 65, 30, 'MASTER', { e: 'vora', m: 9.5 }) + bot('', 'guia', 140, 427, 65, 28, GUIA, { e: 'vora', led: C.blanc, m: 18 }) + txt(172, 464, 'BEATMATCH GUIDE', 6.5, 'negra')
             + [0, 1].map(d => { const x = d ? 299 : 48; return bot(d, 'carrega', d ? 268 : 18, 14, 60, 25, 'LOAD', { led: C.blanc, m: 10 }) + roda(x, 78, 23, p(d, 'pre'), 'GAIN', { m: 7.5 }) + roda(x, 160, 23, p(d, 'alt'), 'HIGH', { m: 7.5 }) + roda(x, 242, 23, p(d, 'baix'), 'LOW', { m: 7.5 }) + roda(x, 324, 23, p(d, 'filtre'), 'FILTER', { e: 'metall banda', m: 7.5 }) + bot(d, 'pfl', d ? 268 : 18, 370, 60, 29, CASC, { e: 'vora', m: 17 }) + fad(x, 442, 582, p(d, 'vol'), { w: 58, cap: 24 }) + linia(d ? 244 : 101, 124, 1.3, 168); }).join('') + txt(101, 208, 'EQ', 7.5, 'fons') + txt(244, 208, 'EQ', 7.5, 'fons')
-            + txt(173, 517, 'Hercules', 27, 'marca') + creuat(108, 238, 606, { h: 62, cap: 24 }) + mixos(14, 80, 345, 606, { h: 32 }),
+            + txt(173, 508, 'Hercules', 27, 'marca') + energia(173, 549, 96, 28) + creuat(108, 238, 606, { h: 62, cap: 24 }) + mixos(14, 80, 345, 606, { h: 32 }),
     };
 
     const visio = {
@@ -247,7 +252,7 @@
             + [0, 1].map(d => { const x = d ? 221 : 54; return txt(x, 53, 'TREBLE', 6.8) + roda(x, 80, 18, p(d, 'alt'), '') + txt(x, 136, 'MEDIUM', 6.8) + roda(x, 163, 18, p(d, 'mig'), '') + txt(x, 220, 'BASS', 6.8) + roda(x, 248, 18, p(d, 'baix'), '') + bot(d, 'pfl', d ? 195 : 44, 291, 34, 27, CASC, { e: 'tecla', m: 13 }) + fad(x, 338, 464, p(d, 'vol'), { w: 52, cap: 22, e: 'gran' }) + vu(d, d ? 252 : 24, 340, 464, 8, { w: 4 }); }).join('')
             + txt(137, 343, 'BEATS', 6.5) + [0, 1].map(d => [0, 1, 2, 3].map(i => `<i class="hw-e hw-led quadrat" style="${lloc(101 + i * 19, d ? 366 : 352, 14, 8)};--led:${d ? C.cian : C.vermell}" data-llum="cop${i}" data-d="${d}"></i>`).join('')).join('')
             + bot('', 'vinil', 97, 395, 33, 27, 'VINYL', { e: 'tecla', m: 7 }) + bot('', 'quant', 146, 395, 33, 27, 'QUANT', { e: 'tecla', m: 7 }) + bot('', 'llista', 97, 437, 82, 27, 'VIEW', { e: 'tecla', m: 7 })
-            + creuat(88, 186, 513, { h: 54, cap: 18, e: 'gran' }) + mixos(13, 64, 275, 513),
+            + creuat(88, 186, 513, { h: 54, cap: 18, e: 'gran' }) + energia(137, 556, 96, 27) + mixos(13, 64, 275, 513),
     };
 
     const digits = '<svg viewBox="0 0 60 60" class="hw-digits" aria-hidden="true">' + [0, 30].map(x => [['a', 6, 6, 16, 4], ['f', 3, 9, 4, 18], ['b', 21, 9, 4, 18], ['g', 6, 28, 16, 4], ['e', 3, 33, 4, 18], ['c', 21, 33, 4, 18], ['d', 6, 50, 16, 4]].map(([n, a, b, w, h]) => `<rect data-s="${n}" x="${x + a}" y="${b}" width="${w}" height="${h}" rx="1.6"/>`).join('')).map((s, i) => `<g data-x="${i}">${s}</g>`).join('') + '</svg>';
@@ -262,7 +267,7 @@
             + pads(d, 4, 4, x0, 270, 0, 75, 68, 67, d ? ['170,90,255'] : ['255,40,70', '255,40,70', '255,40,70', '255,60,110'], { e: 'llet', nums: false })
             + ['HOT CUE', 'LOOP', 'SLICER', 'SAMPLER'].map((t, i) => bot(d, 'mode', mx, [271, 347, 422, 496][i], 30, 67, t, { e: 'contorn vertical', i: MODES[i], m: 8 })).join('')
             + placa(d ? 0 : 0, 572, 376, 87, 'esglao') + bot(d, 'shift', x0[0], 585, 68, 44, 'SHIFT', { e: 'contorn vermellplat', led: C.vermell, m: 11 }) + bot(d, 'sync', x0[1], 585, 68, 44, 'SYNC', { e: 'contorn doble', m: 11 }) + bot(d, 'cue', x0[2], 585, 68, 44, 'CUE', { e: 'contorn doble', led: C.vermell, m: 11 }) + bot(d, 'play', x0[3], 585, 68, 44, PLAY2, { e: 'contorn', led: C.taronja, m: 16 }) + txt(x0[1] + 34, 591, 'MASTER', 5.6, 'clara') + txt(x0[2] + 34, 591, '❙◂', 6, 'clara'); },
-        fMescla: () => enc('', 112, 57, 26, 'llista', 'tria', '', { e: 'blanca anellplata' }) + auto(112.5, 145, 27, C.vermell, 'negra quadre') + bot('', 'slipTots', 91, 196, 43, 54, 'SLIP', { e: 'contorn', m: 10 })
+        fMescla: () => enc('', 112, 57, 26, 'llista', 'tria', '', { e: 'blanca anellplata' }) + auto(112.5, 145, 27, C.vermell, 'negra quadre') + bot('', 'slipTots', 91, 196, 43, 54, 'SLIP', { e: 'contorn', m: 10 }) + energia(113, 297, 54, 50)
             + [0, 1].map(d => { const x = d ? 177 : 49; return placa(d ? 143 : 14, 116, 69, 66, 'marc') + placa(d ? 143 : 14, 190, 69, 66, 'marc') + placa(d ? 143 : 14, 264, 69, 66, 'marc') + bot(d, 'carrega', d ? 154 : 4, 58, 69, 34, 'LOAD', { led: C.blanc, m: 9.5 }) + roda(x, 142, 19, p(d, 'alt'), '', { e: 'blanca' }) + txt(x, 173, 'HIGH', 6.5) + roda(x, 216, 19, p(d, 'mig'), '', { e: 'blanca' }) + txt(x, 247, 'MID', 6.5) + roda(x, 290, 19, p(d, 'baix'), '', { e: 'blanca' }) + txt(x, 321, 'LOW', 6.5) + bot(d, 'pfl', d ? 144 : 15, 373, 68, 30, CASC, { e: 'contorn', m: 15 }) + placa(d ? 143 : 15, 418, 69, 150, 'fosca') + fad(x, 426, 562, p(d, 'vol'), { w: 58, cap: 26, e: 'blanc' }); }).join('')
             + bot('', 'volMenys', 15, 332, 68, 32, 'VOL −', { m: 9.5 }) + bot('', 'volMes', 144, 332, 68, 32, 'VOL +', { m: 9.5 }) + placa(0, 572, 227, 87, 'esglao') + creuat(64, 163, 616, { h: 58, cap: 22, e: 'blanc' }) + mixos(7, 50, 227, 607) + txt(32, 641, 'Hercules', 9, 'marca') + txt(196, 641, 'P32', 10, 'fort caixeta'),
     };
@@ -280,7 +285,7 @@
         fMescla: () => linia(1, 0, 1, 651) + linia(338, 0, 1, 651) + placa(2, 291, 336, 93, 'gris')
             + [0, 1].map(d => { const x = d ? 285 : 54; return roda(x, 48, 24, p(d, 'alt'), 'high / gain', { e: 'taronja', m: 8.5, dy: 1.8 }) + roda(x, 146, 24, p(d, 'mig'), 'mid', { e: 'taronja', m: 8.5 }) + roda(x, 241, 24, p(d, 'baix'), 'low', { e: 'taronja', m: 8.5 }) + roda(x, 335, 29, p(d, 'filtre'), '', { e: 'collblanc' }) + txt(x, 376, 'filter', 8.5) + bot(d, 'pfl', d ? 211 : 128, 336, 29, 29, CASC, { e: 'rodo gel', led: C.cian, m: 15 }) + txt(d ? 211 : 128, 360, String(d + 1), 8) + fad(x, 398, 552, p(d, 'vol'), { w: 66, cap: 42, e: 'ultra' }) + bot(d, 'carrega', d ? 211 : 127, 39, 27, 27, String(d + 1), { e: 'rodo', led: C.blanc, m: 8.5, nom: 'LOAD ' + (d + 1) }); }).join('')
             + enc('', 169, 90, 28, 'llista', 'tria', 'browser', { e: 'collblanc', m: 8.5, dy: 1.45 }) + auto(169, 174, 32, '255,130,20') + txt(121, 164, '♪', 12) + txt(217, 164, '♫', 12) + txt(121, 184, '♫', 12) + txt(217, 184, '♪', 12) + roda(169, 241, 24, 'volum', 'master', { e: 'taronja', m: 8.5 })
-            + txt(169, 478, 'Hercules', 28, 'marca') + creuat(104, 234, 598, { h: 66, cap: 34, e: 'ultra' }) + mixos(14, 76, 338, 598, { h: 32 }),
+            + energia(169, 424, 108, 32) + txt(169, 482, 'Hercules', 28, 'marca') + creuat(104, 234, 598, { h: 66, cap: 34, e: 'ultra' }) + mixos(14, 76, 338, 598, { h: 32 }),
     };
 
     const star = {
@@ -297,7 +302,7 @@
         // La de debò no té cap botó per a la llista ni per a AUTO: hi van a sota, un a cada banda
         fMescla: () => linia(99, 32, 1.4, 158) + txt(100, 9, 'BASS / FILTER', 6.8) + bot('', 'basFiltre', 100, 27, 23, 23, '', { e: 'rodo ple', led: C.blanc, nom: 'BASS / FILTER' })
             + [0, 1].map(d => { const x = d ? 150 : 48; return roda(x, 74, 24, p(d, 'vol'), 'VOLUME', { m: 7 }) + roda(x, 152, 24, p(d, 'baix'), 'BASS / FILTER', { m: 7, e: 'basfiltre' }); }).join('') + creuat(62, 138, 231, { h: 58, cap: 22 }) + mixos(5, 50, 200, 231)
-            + joia('llista', 54, 303, 33, DISCOS, { e: 'negra discos', led: C.ambre, llum: 'sempre', nom: 'BROWSE', m: 24 }) + auto(146, 303, 33, C.blau, 'negra'),
+            + joia('llista', 32, 303, 27, DISCOS, { e: 'negra discos', led: C.ambre, llum: 'sempre', nom: 'BROWSE', m: 20 }) + auto(168, 303, 27, C.blau, 'negra') + energia(100, 303, 74, 26),
     };
 
     const TAULES = [s2mk3, t7, t10, i500, i300, i200, visio, p32, ultra, star];
@@ -389,7 +394,7 @@
      * estat, o null si encara no n'hi ha. `llista(que, v)`: la llista de cançons.
      * `sense()`: s'ha tocat una peça que aquí no té feina.
      */
-    function creaMans({ fes, motor = () => null, llista = () => {}, sense = () => {}, canvi = () => {} }) {
+    function creaMans({ fes, motor = () => null, llista = () => {}, sense = () => {}, canvi = () => {}, energia = () => {} }) {
         const mode = ['cue', 'cue'], shift = [false, false], premuts = new Set(), m = { guia: true, vinil: true, basFiltre: false, aire: [false, false] };
         let usat = false, ja = false;                     // el SHIFT que hi ha premut: si s'ha fet servir, i si ja era encès
         const plat = d => { const x = motor(); return x ? x.plats[d] : null; };
@@ -464,6 +469,7 @@
             case 'fxTaula': { const x = motor(), v = Number(i); return fes('fxTaula', x && x.taula.fx === v ? 0 : v); }
             case 'quant': return fes('quantitza');
             case 'auto': return fes('auto');
+            case 'energia': return energia();
             // Enmig d'una mescla, la fletxa que ja corre la deixa fer; l'altra diu STOP
             case 'ara': { const x = motor(); return x && x.mesclant && x.mesclant() && x.vaCap() === d ? true : fes('automix'); }
             case 'volMes': case 'volMenys': return fes('volum', (motor() ? motor().taula.volum : 1) + (que === 'volMes' ? .1 : -.1));
@@ -495,7 +501,7 @@
             const x = motor(), y = d === null || !x ? null : x.plats[d], e = d === null || !x ? null : x.estat(d), ple = Boolean(y && y.ondes);
             if (premuts.has([que, d, i].join())) return 1;
             switch (que) {
-            case 'sempre': return 1;
+            case 'sempre': case 'energia': return 1;
             case 'toca': return e && e.toca ? 1 : 0;
             case 'play': return !ple ? 0 : e.toca ? 1 : 2;
             case 'cue': return !ple ? 0 : y.previ || (!e.toca && y.cue !== null && Math.abs(x.pos(d) - y.cue) < .03) ? 1 : 3;
@@ -625,7 +631,9 @@
             }
             return null;
         };
-        for (const ids of grups) {
+        // El que queda sota d'un botó que ha crescut va a part: no arrossega la resta de la seva columna
+        const sota = i => peces.some(p => p.mogut && xoca(caixa(rets[i], rets[i].mida, 0, 0), p) > 0);
+        for (const ids of grups.flatMap(g => [g.filter(i => !sota(i)), ...g.filter(sota).map(i => [i])]).filter(g => g.length)) {
             const r = tria(ids);
             if (r) for (const n of r) { posats.push(n.b); surt[n.i] = { fs: n.fs, dx: n.dx, dy: n.dy }; }
         }
@@ -661,6 +669,7 @@
             p.remove();
             cos.style.setProperty('--kt', (num / engreix).toFixed(4));
             const tots = [...cos.querySelectorAll('.hw-t,.hw-b span')];
+            cos.querySelectorAll('.hw-energia').forEach(e => e.classList.remove('pila'));
             tots.forEach(e => { e.classList.remove('amagat'); e.style.setProperty('--fs', '10px'); if (e.parentElement.classList.contains('mut')) e.parentElement.classList.remove('mut'); });
             tots.forEach(e => { e._k = e.offsetWidth / num / 10 * (e.classList.contains('marca') ? .72 : 1); e._h = e.offsetHeight / num / 10; });
             cos._mesurat = true;
@@ -668,11 +677,16 @@
         for (const tros of cos.children) {
             const o = tros.getBoundingClientRect(), u = v(tros, '--u'), ux = v(tros, '--ux'), uy = v(tros, '--uy');
             // Primer els botons grossos: si la pantalla és petita, ocupen el lloc que tinguin lliure al voltant
-            const joies = [...tros.querySelectorAll('.hw-joia,.hw-mix')];
+            const joies = [...tros.querySelectorAll('.hw-joia,.hw-mix,.hw-energia')];
             joies.forEach(e => { e.classList.remove('allargat'); for (const k of ['left', 'top', 'width', 'height']) e.style[k] = ''; });
             for (const j of joies) {
-                const caixa = e => { const r = e.getBoundingClientRect(), m = e.matches('.hw-roda') ? r.width * .1 : 0; return { x0: r.left - o.left - m, x1: r.right - o.left + m, y0: r.top - o.top - m, y1: r.bottom - o.top + m }; };
-                const c = caixa(j), mix = j.matches('.hw-mix'), n = creix(c, [...tros.querySelectorAll('.hw-b,.hw-pad,.hw-roda,.hw-fad,.hw-vu,.hw-pala,.hw-commuta,.hw-linia')].filter(e => e !== j).map(caixa), o.width, o.height, mix ? { alts: 32, amples: [72, 64, 58, 52, 46, 40, c.x1 - c.x0], dx: [0, 3, 6, 9, 12] } : {});
+                const caixa = e => { const r = e.getBoundingClientRect(), m = e.matches('.hw-roda') ? r.width * .1 : e.matches('.marc') ? (ux > uy * 1.2 ? -3 : -8) : 0; return { x0: r.left - o.left - m, x1: r.right - o.left + m, y0: r.top - o.top - m, y1: r.bottom - o.top + m }; };
+                const c = caixa(j), w0 = c.x1 - c.x0, mix = !j.matches('.hw-joia'), dosi = j.matches('.hw-energia');
+                const pren = mes => creix(c, [...tros.querySelectorAll('.hw-b,.hw-pad,.hw-roda,.hw-fad,.hw-vu,.hw-pala,.hw-commuta,.hw-linia' + mes)].filter(e => e !== j).map(caixa), o.width, o.height,
+                    dosi ? { alts: 30, amples: [104, 92, 80, 70, 60, 50, 46, 42, w0] } : mix ? { alts: 32, amples: [72, 64, 58, 52, 46, 40, w0], dx: [0, 3, 6, 9, 12] } : {});
+                let n = pren(dosi ? ',.hw-placa.marc' : '');
+                // En una taula diminuta, val més trepitjar la ratlla d'un marc que no poder-ho llegir
+                if (dosi && (n ? n.w : w0) < 44) n = pren('') || n;
                 if (!n) continue;
                 if (!mix) j.classList.toggle('allargat', n.w > n.h);
                 Object.assign(j.style, { left: (n.x - n.w / 2).toFixed(1) + 'px', top: (n.y - n.h / 2).toFixed(1) + 'px', width: n.w.toFixed(1) + 'px', height: n.h.toFixed(1) + 'px' });
@@ -703,6 +717,11 @@
             for (const b of tros.querySelectorAll('.hw-b')) {
                 const s = b.firstElementChild;
                 if (!s || !s._k) continue;
+                if (b.matches('.hw-energia')) {           // les barres al costat de la paraula o, si hi va més gran, a sobre
+                    const W = b.offsetWidth - 6, H = b.offsetHeight, costat = Math.min(W * .88 / s._k, H * .5), pila = Math.min(W * .88 / (s._k - 1.9), H * .36), alt = pila > costat * 1.05;
+                    b.classList.toggle('pila', alt); s.style.setProperty('--fs', (alt ? pila : costat).toFixed(2) + 'px');
+                    continue;
+                }
                 if (b.matches('.hw-joia,.hw-mix')) {      // el text, a la mida de la cúpula o del vidre
                     const W = b.offsetWidth, H = b.offsetHeight, mix = b.matches('.hw-mix'), fs = Math.min(Math.max(mix ? H * .4 : (v(b, '--m') / v(b, '--w')) * H, 8), W * (mix ? .8 : .5) / s._k, H * .5 / s._h);
                     b.classList.toggle('mut', fs < 5); s.style.setProperty('--fs', fs.toFixed(2) + 'px');

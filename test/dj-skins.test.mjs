@@ -14,7 +14,7 @@ function motorFals() {
 }
 function banc() {
     const fets = [], motor = motorFals();
-    const mans = creaMans({ fes: (q, v) => { fets.push([q, v]); return true; }, motor: () => motor, llista: (q, v) => fets.push(['llista.' + q, v]), sense: () => fets.push(['sense']) });
+    const mans = creaMans({ fes: (q, v) => { fets.push([q, v]); return true; }, motor: () => motor, llista: (q, v) => fets.push(['llista.' + q, v]), sense: () => fets.push(['sense']), energia: () => fets.push(['energia']) });
     return { fets, motor, mans };
 }
 
@@ -133,9 +133,11 @@ test('els botons grossos no trepitgen cap altra peça, ni surten de la taula', (
         const joies = peces.filter(p => p.e.includes('hw-joia')), mixos = peces.filter(p => p.e.includes('hw-mix'));
         assert.ok(joies.length, t.nom);
         assert.equal(mixos.length, 2, t.nom);
-        for (const m of mixos) {
-            assert.ok(m.x0 >= 3 && m.y0 >= 3 && m.x1 <= t.mescla[0] - 3 && m.y1 <= t.mescla[1] - 3, t.nom + ': MIX surt');
-            for (const p of peces) if (p !== m && !/hw-placa|hw-malla/.test(p.e)) assert.ok(m.x1 <= p.x0 || p.x1 <= m.x0 || m.y1 <= p.y0 || p.y1 <= m.y0, `${t.nom}: MIX sobre ${p.e}`);
+        const energia = peces.filter(p => p.e.includes('hw-energia'));
+        assert.equal(energia.length, 1, t.nom + ': un sol mando d\'energia');
+        for (const m of [...mixos, ...energia]) {
+            assert.ok(m.x0 >= 3 && m.y0 >= 3 && m.x1 <= t.mescla[0] - 3 && m.y1 <= t.mescla[1] - 3, t.nom + ': MIX o energia surt');
+            for (const p of peces) if (p !== m && !/hw-placa|hw-malla/.test(p.e)) assert.ok(m.x1 <= p.x0 || p.x1 <= m.x0 || m.y1 <= p.y0 || p.y1 <= m.y0, `${t.nom}: ${m.e} sobre ${p.e}`);
         }
         for (const j of joies) {
             const cx = (j.x0 + j.x1) / 2, cy = (j.y0 + j.y1) / 2, r = j.w / 2;
@@ -201,4 +203,21 @@ test('un rètol no queda mai a mig tapar per un botó que ha crescut: es fa a un
         const [r] = colloca([retol(50, 90, m)], [[0]], [mogut], 100, 120);
         assert.ok(r, 'lluny, hi és');
     }
+});
+
+test('PRECÍS / CLUB / FESTIVAL: un mando a cada taula, amb les tres paraules a dins i sempre encès', () => {
+    for (const t of TAULES) {
+        const [b] = htmlTaula(t).match(/<button[^>]*data-hw="energia"[\s\S]*?<\/button>/);
+        assert.equal((b.match(/<b\b/g) || []).length, 3, t.nom);
+    }
+    const { fets, mans } = banc();
+    mans.prem('energia', null, undefined, true); mans.prem('energia', null, undefined, false);
+    assert.deepEqual(fets, [['energia']], 'un toc, un pas');
+    assert.equal(mans.llum('energia', null), 1);
+});
+
+test('si un botó que ha crescut tapa un rètol d\'una columna, els altres de la columna hi segueixen sent', () => {
+    const mogut = { x0: 0, x1: 100, y0: 84, y1: 116, mogut: true };
+    const r = colloca([20, 50, 100].map(y => retol(50, y, 7)), [[0, 1, 2]], [mogut], 100, 118);
+    assert.ok(r[0] && r[1]); assert.equal(r[2], null);
 });

@@ -139,3 +139,9 @@ test('triar taula és a dalt, al costat de la pantalla completa, i només amb el
     assert.equal(botons[botons.indexOf('btn-pantalla') + 1], 'btn-taula');
     assert.match(html, /body:not\(\.al-dj\) #btn-taula/);
 });
+
+test('amb una taula de debò no hi ha cap tira a sota: la intensitat és un mando, i el que ve ho diu la pantalla', () => {
+    const codi = readFileSync(new URL('../dj.js', import.meta.url), 'utf8');
+    assert.match(codi, /if \(!hw\(\)\) el\.insertAdjacentHTML\('beforeend', Cabina\.html\(\)\)/);
+    for (const t of Taules.TAULES) assert.match(htmlHW(t), /data-hw="energia"/, t.nom);
+});
