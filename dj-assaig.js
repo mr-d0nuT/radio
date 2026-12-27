@@ -17,6 +17,7 @@
 
     const VERSIO = 1;                                     // si canvia el que es desa, es torna a escoltar
     const ACTE = 10, SESSIONS = 32, NITS = 8;             // temes d'un acte; quants se n'assagen amb unes cançons, i amb quantes tries de cançons
+    const SENTIDA = .06;                                  // el que resta cada cançó que ha sonat fa poc
     const FEINA = 15000;                                  // i prou: el que hi pot pensar, com a molt, en ms de processador
     // ---- Per ajustar d'oïda: el que val cada rutina quan surt rodona. Rescatar és el que es fa quan no hi ha res millor
     const VAL = { redoble: 1, capes: 1, alhora: .95, flota: .9, respir: .9, anada: .85, bandes: .8, veu: .75, resposta: .7, tasta: .7, doble: .65, talls: .55, blend: .5 };
@@ -87,9 +88,9 @@
 
     /**
      * Busca el millor acte. `xs`: les que queden, [{ id, titol, sub, genere, ...el que se n'ha sentit }]. `de`: { id, tempo } o null.
-     * `feta(de, a)`: 1 si aquest canvi ja s'ha sentit algun dia, 0 si no. `totes`: les que quedaran per als actes que vénen, si no són les mateixes. És un generador, perquè es pugui fer a estones: cada volta és una sessió assajada. Torna { l, nota, canvis, llavor } o null.
+     * `feta(de, a)`: 1 si aquest canvi ja s'ha sentit algun dia, 0 si no; `sentida(id)`: 1 si la cançó ha sonat fa poc. `totes`: les que quedaran per als actes que vénen, si no són les mateixes. És un generador, perquè es pugui fer a estones: cada volta és una sessió assajada. Torna { l, nota, canvis, llavor } o null.
      */
-    function* busca(xs, { totes = xs, feta = () => 0, plats, r, de = null, dosi = 2, llavor = 1, quantes = SESSIONS, llarg = ACTE, passat, trucs }) {
+    function* busca(xs, { totes = xs, feta = () => 0, sentida = () => 0, plats, r, de = null, dosi = 2, llavor = 1, quantes = SESSIONS, llarg = ACTE, passat, trucs }) {
         let bo = null;
         const fins = totes.filter(Pastis.hiVa).map(x => ({ id: x.id, f: (x.b < 100 ? x.b * 2 : x.b) * 1.07 }));
         for (let i = 0; i < quantes; i++) {
@@ -97,7 +98,7 @@
             if (!l.length) return null;
             const s = assaja(l, { plats, r, de: de && plats(de.id) ? de : null, dosi, llavor: seva, passat, trucs }), hi = new Set(l.map(x => x.id)), cim = l[l.length - 1].tempo;
             // Pujar on ningú més no arriba deixa la sessió sense sortida: han de quedar cançons per seguir des d'allà
-            const queden = fins.filter(x => !hi.has(x.id)), tall = queden.length >= 3 && queden.filter(x => x.f >= cim).length < 2 ? .6 : 0, v = valor(s, l) - tall - .12 * s.canvis.reduce((n, c) => n + feta(c.de, c.a), 0);
+            const queden = fins.filter(x => !hi.has(x.id)), tall = queden.length >= 3 && queden.filter(x => x.f >= cim).length < 2 ? .6 : 0, v = valor(s, l) - tall - .12 * s.canvis.reduce((n, c) => n + feta(c.de, c.a), 0) - SENTIDA * l.reduce((n, x) => n + sentida(x.id), 0);
             if (!bo || v > bo.v) bo = { v, l, nota: s.nota, canvis: s.canvis, llavor: seva };
             yield bo;
         }
@@ -161,7 +162,7 @@
             const seva = llavor * 100 + (de ? tempos.size : 0);
             function* nits() {
                 let bo = null;
-                for (let k = 0; k < NITS; k++) for (const b of busca(aSorts(amb, seva + k * 7919), { totes: amb, feta, plats: platDe, r, de: on, dosi, llavor: seva + k * 7919, passat, trucs })) { if (!bo || b.v > bo.v) bo = b; yield bo; }
+                for (let k = 0; k < NITS; k++) for (const b of busca(aSorts(amb, seva + k * 7919), { totes: amb, feta, sentida, plats: platDe, r, de: on, dosi, llavor: seva + k * 7919, passat, trucs })) { if (!bo || b.v > bo.v) bo = b; yield bo; }
                 return bo;
             }
             return { g: nits(), on, amb: amb.length, gastat: 0 };
