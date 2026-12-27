@@ -214,10 +214,12 @@
             recorda: () => (recordant = recordant || recorda()),
             /**
              * Deixa triar una carpeta: { estat: 'be', k, nova }, 'buida' (no hi ha cap cançó) o 'res' (s'ha
-             * deixat córrer). Una de nova no és a la Biblioteca fins que no s'hi posa amb `posa`.
+             * deixat córrer), 'error' (no s'ha pogut llegir) o 'vella' (el motor és d'abans). Una de nova no és a la Biblioteca fins que no s'hi posa amb `posa`.
              */
             async tria() {
-                const t = await pont.tria();
+                let t;
+                // Un 404 del motor vol dir que no en sap: és el d'una Ràdio d'abans, que encara és oberta
+                try { t = await pont.tria(); } catch (e) { return { estat: e && e.message === 'carpeta 404' ? 'vella' : 'error' }; }
                 if (!t) return { estat: 'res' };
                 await api.recorda().catch(() => {});
                 let jaHiEs = null;

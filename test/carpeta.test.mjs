@@ -124,9 +124,20 @@ test('a l\'app per a Mac 1.2, la llegeix el motor i el que s\'esborra va a la Pa
     assert.deepEqual(demanat.at(-1), { fes: 'esborra', dir: '/Users/algu/Música/Trance', camins: ['Gel.mp3'] });
 });
 
+test('si no s\'ha pogut llegir no es diu que sigui buida, i es distingeix un motor d\'abans', async () => {
+    for (const [status, estat] of [[404, 'vella'], [500, 'error']]) {
+        const win = { __RADIO_MAC__: true, __TRACKS_BOOTSTRAP__: { token: 'prova' }, location: { origin: 'http://127.0.0.1:8765' }, document: { createElement: () => ({ canPlayType: () => '' }) },
+            webkit: { messageHandlers: { carpeta: { postMessage: async () => '/Users/algu/Downloads' } } }, fetch: async () => ({ ok: false, status }) };
+        const c = crea({ win, memoria: { llegeix: async () => undefined, desa: async () => {} } });
+        assert.deepEqual([await c.tria(), c.grups()], [{ estat }, []]);
+    }
+    const c = crea(chrome(() => { throw new Error('no s\'hi pot entrar'); }));
+    assert.deepEqual(await c.tria(), { estat: 'error' });
+});
+
 test('va amb l\'app: s\'hi carrega, es desa per a quan no hi ha xarxa i té els textos en tots els idiomes', () => {
     const f = n => readFileSync(new URL('../' + n, import.meta.url), 'utf8');
     assert.ok(f('sw.js').includes("'./carpeta.js'") && f('index.html').indexOf('carpeta.js') < f('index.html').indexOf('src="dj.js"'));
     const { TEXTOS } = createRequire(import.meta.url)('../dj.js');
-    for (const [l, t] of Object.entries(TEXTOS)) for (const k of ['carpeta', 'carpetaBuida', 'carpetaNom', 'carpetaObre', 'tancada', 'obreApp', 'mes']) assert.ok(t[k], l + '.' + k);
+    for (const [l, t] of Object.entries(TEXTOS)) for (const k of ['carpeta', 'carpetaBuida', 'carpetaError', 'carpetaVella', 'carpetaNom', 'carpetaObre', 'tancada', 'obreApp', 'mes']) assert.ok(t[k], l + '.' + k);
 });
