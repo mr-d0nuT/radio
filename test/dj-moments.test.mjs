@@ -112,6 +112,26 @@ test('l\'esclat: just a la caiguda, sense greus, i se\'n va sol; i si s\'atura l
     assert.ok(forca(toca(x, 1)) > .02); x.ordre({ k: 'linia', id: 0 }); toca(x, .6); assert.ok(forca(toca(x, 1)) < 1e-4);
 });
 
+test('la pujada s\'aguanta per sota, i la caiguda surt sencera; si s\'atura la mescla, el volum hi torna', () => {
+    const x = taula([[sinus(100, 40, .2), 120]]);
+    engega(x); toca(x, 1); const ple = forca(toca(x, 1));                 // al cop 4
+    const linia = [{ t: -8, d: -1, fes: 'mestre', de: 1, fins: .6, dura: 8, corba: 'lineal' }, { t: 0, d: -1, fes: 'mestre', val: 1 }];
+    x.ordre({ k: 'linia', id: 1, ref: 0, seu: 14, fi: 4, linia });
+    const so = toca(x, 6), f = t => forca(so.subarray((10 + t) * PER, (10.4 + t) * PER)) / ple;
+    assert.ok(Math.abs(f(-4) - .8) < .02 && Math.abs(f(-.5) - .615) < .02, `${f(-4)} ${f(-.5)}`);
+    assert.ok(Math.abs(forca(so.subarray(10 * PER + 240, 10 * PER + 1200)) / ple - 1) < .03, 'a l\'1 hi és tot');
+    x.ordre({ k: 'linia', id: 2, ref: 0, seu: 24, fi: 4, linia }); toca(x, 1); x.ordre({ k: 'linia', id: 0 }); toca(x, .5);
+    assert.ok(Math.abs(forca(toca(x, 1)) / ple - 1) < .02);
+});
+test('a festival i a club, tota pujada baixa la mà mentre s\'enfila i l\'obre a l\'1; a precís, no es toca', () => {
+    for (const nomes of ['escalada', 'engany', 'quequeig', 'falsa', 'rentat', 'tons', 'redoble']) for (const dosi of [0, 1, 2]) for (const q of [.05, .5, .95]) {
+        const p = prepara(nomes === 'falsa' ? PUJA() : A(), B(143), { des: 60, xoc: 0, nomes, firma: true, dosi, viu: { des: 150, fins: 260 }, atzar: () => q, repos: { A: { ...REPOS }, B: { ...REPOS } } }), m = p.linia.filter(e => e.fes === 'mestre'), on = `${nomes} ${dosi} ${q}`;
+        assert.equal(p.rutina, nomes, on);
+        if (!dosi) { assert.equal(m.length, 0, on); continue; }
+        assert.ok(m.length === 2 && m[0].fins === [0, .8, .66][dosi] && m[0].t <= (nomes === 'tons' ? -4 : -7) && m[1].val === 1 && m[1].t <= 0 && m[1].t >= m[0].t + m[0].dura - .01, on + JSON.stringify(m));
+    }
+});
+
 // ---- El plat de les mostres: un tros d'una altra cançó, a sobre de la que sona
 test('una mostra entra a tempo i al seu to, per sobre de la que sona, i se\'n va sense deixar res; la taula no se n\'adona', () => {
     const x = taula([[sinus(100, 40, .1), 120], [sinus(50, 30), 100]]);

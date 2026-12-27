@@ -22,7 +22,7 @@
         bomba: .55,                                       // com respira amb el bombo nou el que queda del vell
         mans: [[0, 1], [1, 2], [2, 4]], cites: [[0, 1], [1, 1], [1, 2]],      // a cada cançó, quantes vegades hi va la mà i quantes hi sona un tros d'una altra, segons la intensitat
         lluny: 24, entrecites: 64,                        // i els cops de cançó neta que queden entre l'una i l'altra
-        caixa: .8, esclat: [[0, 0], [0, .45], [.4, .9]], epileg: [0, .3, .55],      // el redoble de caixa, l'esclat (a les netes i a les grans) i cada quant torna a caure
+        caixa: .8, esclat: [[0, 0], [0, .45], [.4, .9]], epileg: [0, .3, .55], aguanta: [1, .8, .66],      // el redoble de caixa, l'esclat (a les netes i a les grans) i cada quant torna a caure
         apartat: [.5, .36],                               // quan es desmunta el bombo: què en queda, primer i després
     };
 
@@ -300,6 +300,8 @@
             for (const [t, n] of passos) posa(t, { caixaN: n });
             posa(z, { caixa: 0, caixaTo: 0 });
         }
+        // Una pujada omple més que un tema: si no s'aguanta per sota, la caiguda queda petita
+        if (x.rull) { const [a, z] = x.rull, t = z > -.5 ? 0 : z; linia.push({ t: a, plat: null, fes: 'mestre', de: 1, fins: AJUST.aguanta[dosi], dura: z - a, corba: 'lineal' }, { t, plat: null, fes: 'mestre', val: 1 }); }
         const esclat = AJUST.esclat[dosi][gran ? 1 : 0];
         if (esclat) linia.push({ t: t0, plat: null, fes: 'esclat', val: esclat });
         let fi = x.fi;

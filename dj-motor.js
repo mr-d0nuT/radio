@@ -244,7 +244,7 @@
         }
 
         class Plats {
-            constructor(sr) { this.sr = sr; this.festa = new Festa(sr); this.caixa = 0; this.caixaN = 4; this.caixaTo = 0; this.p = [nou(), nou(), nou()]; this.c = [new Canal(sr), new Canal(sr), new Canal(sr)]; this.c[2].m.vol = 0; this.creuat = .5; this.corba = 0; this.linia = null; this.fet = 0; this.bo = [1, 1, 1]; this.base = [[0, 0, sr / 2]]; }
+            constructor(sr) { this.sr = sr; this.festa = new Festa(sr); this.caixa = 0; this.caixaN = 4; this.caixaTo = 0; this.mestre = this.mestreAra = 1; this.p = [nou(), nou(), nou()]; this.c = [new Canal(sr), new Canal(sr), new Canal(sr)]; this.c[2].m.vol = 0; this.creuat = .5; this.corba = 0; this.linia = null; this.fet = 0; this.bo = [1, 1, 1]; this.base = [[0, 0, sr / 2]]; }
             /** El tercer plat, d'amagat: hi van trossos d'altres cançons, i només sona dins d'una línia. Segueix el que marca el pols. */
             altre(i) { return this.p[i === 2 ? (this.linia ? this.linia.ref : this.p[1].toca && !this.p[0].toca ? 1 : 0) : 1 - i]; }
             guarda() { this.p[2].toca = false; this.p[2].bucle = null; Object.assign(this.c[2].m, MANDOS, { vol: 0 }); }
@@ -614,7 +614,7 @@
                 for (let i0 = 0; i0 < n; i0 += TROS) {
                     const m = Math.min(TROS, n - i0);
                     this.segueixLinia(m);
-                    if (!this.linia) this.caixa = 0;
+                    if (!this.linia) { this.caixa = 0; this.mestre = 1; }
                     const cr = guanyCreuat(this.creuat, this.corba), k = 1 - Math.exp(-m / (this.sr * (this.linia ? .004 : .015)));
                     // Un tall de fader ha de tenir pegada: uns quatre mil·lisegons, prou perquè no faci clic
                     const kf = this.linia ? 1 - Math.exp(-m / (this.sr * .0014)) : k;
@@ -631,6 +631,9 @@
                         }
                     }
                     if (sala) this.festa.fes(sala[0], sala[1], i0, m);
+                    // La mà al volum general: aguanta la pujada per sota perquè la caiguda sigui el més fort de tot. A l'1, de cop
+                    const v0 = this.mestreAra, v1 = this.mestreAra = this.linia ? this.mestre : v0 + (1 - v0) * k;
+                    if (sala && (v0 < .9999 || v1 < .9999)) for (let i = 0; i < m; i++) { const v = v0 + (v1 - v0) * (i + 1) / m; sala[0][i0 + i] *= v; sala[1][i0 + i] *= v; }
                 }
             }
 
