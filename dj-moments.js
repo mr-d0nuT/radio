@@ -21,6 +21,7 @@
         puja: [5, 7, 12],                                 // semitons que s'enfila una volta, segons la intensitat
         baixa: .7, cua: 6,                                // el vent que torna a baixar després de caure: quant, i en quants cops
         bomba: .55,                                       // com respira amb el bombo nou el que queda del vell
+        pou: { mut: .2, fil: .1, min: 5, max: 72 },                         // una aturada que se salta: per sota de què no hi sona res, o només un fil; des de quants cops, i el salt més llarg
         mans: [[0, 1], [2, 3], [4, 7]], cites: [[0, 1], [1, 1], [1, 2]],      // a cada cançó, quantes vegades hi va la mà i quantes hi sona un tros d'una altra, segons la intensitat
         lluny: 24, entrecites: 64,                        // i els cops de cançó neta que queden entre l'una i l'altra
         caixa: .8, esclat: [[0, 0], [0, .45], [.4, .9]], epileg: [0, .3, .55], aguanta: [1, .8, .66],      // el redoble de caixa, l'esclat (a les netes i a les grans) i cada quant torna a caure
@@ -452,18 +453,51 @@
      * d'altres cançons que hi poden sonar, amb `xoc` (com grinyolen aquí) i `to` (quants semitons s'han de moure). La regla: que en quedi molta estona
      * de cançó neta entre l'una i l'altra, que si no, no sorprèn res.
      */
+    /**
+     * N'hi ha que porten el silenci gravat: s'apaguen del tot i tornen a començar. A casa fa gràcia; a la pista, sembla que s'hagi
+     * espatllat. A l'últim compàs amb música se salta al primer on torna a viure, al mateix lloc de la frase i sense tallar ningú.
+     */
+    function pous(m, fs, des, fins) {
+        const surt = [], mit = (f, a, b) => mitjana(f, a, b), P = AJUST.pou;
+        const morta = c => m.ple(c) < P.mut * m.dalt && !(m.ple(c) > P.fil * m.dalt && m.mel(c) > .5);
+        for (let c = Math.ceil(des); c < fins; c++) {
+            if (!morta(c)) continue;
+            // Quatre compassos vius enmig del no res encara són el no res: dos salts seguits serien un ensopec
+            let z = c, viu = 0;
+            for (let q = c; q < Math.min(m.fi, c + P.max) && viu < 16; q++) if (morta(q)) { z = q + 1; viu = 0; } else viu++;
+            if (z - c >= P.min && z < fins) {
+                let bo = null;
+                const abans = surt.length ? surt[surt.length - 1].salta + 16 : 0;
+                for (let p = c; p >= Math.max(des, abans, c - 24); p--) {
+                    if (m.pos(p) % 8 || mit(m.ple, p - 4, p) < .4 * m.dalt || tall(fs, p) > .1) continue;
+                    for (let q = z; q <= Math.min(z + 32, fins - 16); q++) {
+                        const fase = (m.pos(q) - m.pos(p) + 64) % 32, cau = mit(m.ple, p - 4, p) - mit(m.ple, q, q + 8);
+                        if (fase % 8 || q - p > P.max || cau > .5 * m.dalt || tall(fs, q) > .1) continue;
+                        const lleig = (q - p) / 32 + (fase === 0 ? 0 : fase === 16 ? .2 : .6) + 1.5 * Math.max(0, cau) / m.dalt + (c - p) / 32;
+                        if (!bo || lleig < bo.lleig) bo = { lleig, p, q };
+                    }
+                }
+                if (bo) surt.push({ nom: 'pou', seu: bo.p, inici: 0, fi: .5, salta: bo.q, linia: [{ t: 0, plat: 'A', fes: 'salta', cop: bo.q }] });
+                if (bo) z = Math.max(z, bo.q);
+            }
+            c = z;
+        }
+        return surt;
+    }
+
     function tocs(x, { des, fins, A, dosi = 1, atzar = Math.random, darrers = [], mostres = [] }) {
         const a_sorts = ([a, b]) => a + Math.floor(atzar() * (b - a + 1)), mans = a_sorts(AJUST.mans[dosi]), cites = mostres.length ? a_sorts(AJUST.cites[dosi]) : 0, vist = nom => (darrers[0] === nom ? 1.2 : darrers.slice(0, 4).includes(nom) ? .5 : 0);
-        if (!mans && !cites) return [];
         const m = mira(x), fs = frases(x), pot = [], c4 = (f, a, b) => mitjana(f, a, b);
         if (!m.sap) return [];
-        const cauen = new Set(trossos(x).filter(t => t.cau && t.llarg >= 32).map(t => t.cop)), surt = [];
+        const surt = pous(m, fs, des, fins);
+        if (!mans && !cites) return surt;
+        const cauen = new Set(trossos(x).filter(t => t.cau && t.llarg >= 32).map(t => t.cop)), propies = () => surt.filter(y => y.mostra).length;
         const fa = (linia = []) => ({ linia, mou: (t, plat, fes, de, fins_, dura, corba = 'lineal') => linia.push({ t, plat, fes, de, fins: fins_, dura, corba }), posa: (t, plat, vs) => { for (const q in vs) linia.push({ t, plat, fes: q, val: vs[q] }); }, fa: (t, plat, fes, mes = {}) => linia.push({ t, plat, fes, ...mes }) });
-        const inici = l => Math.min(...l.map(e => e.t)), lliure = (a, z, lluny) => surt.every(y => a - (y.seu + y.fi) >= lluny || y.seu + y.inici - z >= lluny);
+        const inici = l => Math.min(...l.map(e => e.t)), lliure = (a, z, lluny) => surt.every(y => a - Math.max(y.seu + y.fi, y.salta ?? 0) >= (y.salta ? 0 : lluny) || y.seu + y.inici - z >= (y.salta ? 0 : lluny));
         // Primer les cites, que són les que es recorden; al voltant, la mà
         for (const y of cites ? llocs(x, m, { des, fins, dosi, atzar, mostres, cauen, vist }).sort((a, b) => b.v - a.v) : []) {
-            if (surt.length >= cites) break;
-            if (surt.some(z => z.mostra === y.q || z.mostra.propia && y.q.propia || z.mostra.canco && y.q.canco && z.mostra.canco.id === y.q.canco.id && z.mostra.mena === y.q.mena)) continue;
+            if (propies() >= cites) break;
+            if (surt.some(z => z.mostra && (z.mostra === y.q || z.mostra.propia && y.q.propia || z.mostra.canco && y.q.canco && z.mostra.canco.id === y.q.canco.id && z.mostra.mena === y.q.mena))) continue;
             const o = fa(), { fi, fets } = cita(o, y.q, { ...y, A, dosi, atzar }), i = inici(o.linia);
             if (y.c + i < des || y.c + fi > fins || !lliure(y.c + i, y.c + fi, AJUST.entrecites)) continue;
             surt.push({ nom: y.q.mena, seu: y.c, linia: o.linia, inici: i, fi, mostra: y.q, fets });

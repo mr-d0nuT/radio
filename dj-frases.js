@@ -187,6 +187,17 @@
         return { ...x, linia: surt };
     }
 
+    /** El mateix, però B ja sona, donant voltes en un bucle: el deixa anar quan la frase comença, i a l'1 és al lloc de sempre. */
+    function solta(x, y, c) {
+        const { k, repos } = c, f = y.frase, abans = (x.p.meu - f.cop) / k + .25, t0 = -abans, linia = x.linia, B = repos.B, seves = linia.filter(e => e.plat === 'B' && ['bucle', 'salta', 'scratch', 'entra', 'enrere', 'para'].includes(e.fes));
+        if (abans > AJUST.anacrusi + .25 || abans < .3 || seves.some(e => e.t > t0 - .3 && e.t < -.05)) return null;
+        const salta = seves.find(e => e.fes === 'salta' && Math.abs(e.t) < .01 && Math.abs(e.cop - x.p.meu) < .01), bucle = seves.find(e => e.fes === 'bucle' && !e.temps && Math.abs(e.t) < .01);
+        if (!salta || !bucle) return null;
+        const t = t0 - .25, mig = valors(linia, 'B', 'mig', B.mig).a(0), surt = linia.map(e => (e === salta ? { ...e, t, cop: x.p.meu + t * k } : e === bucle ? { ...e, t } : e)).filter(e => !(e.plat === 'B' && e.fes === 'mig' && e.t >= t && e.t < 0));
+        surt.push({ t: t0, plat: 'B', fes: 'mig', val: mig });
+        return { ...x, linia: surt };
+    }
+
     /** B entra a poc a poc i la seva frase ja corre: el fader s'obre quan la frase comença, i no quan ja va per la meitat. */
     function obre(x, y, t0) {
         const linia = [...x.linia];
@@ -210,7 +221,7 @@
         if (nota < .1) return { x, lleig: nota, v };
         const prova = (y, mes = 0) => { if (!y) return false; const w = escolta(y, c), n = lletja(w); if (n + AJUST.tapat * mes > nota - .05) return false; x = y; v = w; nota = n; tapats += mes; return true; };
         const baixa = v.on.find(y => y.mena === 'entra' && y.plat === 'B' && Math.abs(y.t) < .3);
-        if (baixa && mana === 0) prova(alca(x, baixa, c));
+        if (baixa && mana === 0 && !prova(alca(x, baixa, c))) prova(solta(x, baixa, c));
         const F = [frases(c.de), frases(c.a)];
         for (const y of v.on.filter(y => y.mena === 'entra' && y.plat === 'B' && y.v > .1 && y.t < mana)) {
             const t = v.trams.find(t => t.d === 1 && F[1][t.f] === y.frase && t.t0 <= y.t && t.t1 > y.t);

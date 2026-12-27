@@ -65,6 +65,19 @@ test('arreglar-la: si la frase de B comença abans de l\'1, se la sent des del p
     assert.ok(val('vol', -1) > .8 && val('baix', -1) === 0 && val('vol', -2.4) === 0); assert.deepEqual([val('vol', 0), val('baix', 0), val('hp', 0)], [1, .5, 0]);
 });
 
+test('arreglar-la: B dona voltes en un bucle i la seva frase comença abans de l\'1: el bucle es deixa anar abans, i cau al mateix lloc', () => {
+    const a = plat(PISTA), b = plat(PISTA, [[62, 70]]), c = { de: a, a: b, k: 1, repos: repos() };
+    const x = { rutina: 'bandes', junts: true, fi: 16.25, p: { seu: 200, meu: 64, llarg: 16, baix: 0 }, linia: linia([-32, 'B', 'entra', { cop: 80 }], [-32, 'B', 'bucle', { cop: 80, temps: 8 }], [-32, 'B', 'baix', 0], [-32, 'B', 'mig', 0], [-32, null, 'creuat', .5],
+        [0, 'B', 'bucle', { temps: 0 }], [0, 'B', 'salta', { cop: 64 }], [0, 'B', 'mig', .5], [0, 'B', 'baix', .5], [0, 'A', 'baix', 0], [16, 'A', 'vol', 0]) };
+    assert.ok(escolta(x, c).entra > .8);
+    const y = cuida(x, c), salta = y.x.linia.filter(e => e.plat === 'B' && e.fes === 'salta'), mig = valors(y.x.linia, 'B', 'mig', .5), baix = valors(y.x.linia, 'B', 'baix', .5);
+    assert.ok(y.v.entra < .1, JSON.stringify(y.v.on)); assert.equal(salta.length, 1);
+    assert.ok(Math.abs(salta[0].cop - salta[0].t - 64) < 1e-9 && salta[0].t < -2 && salta[0].t > -3, 'al 0 és al mateix cop de sempre');
+    assert.ok(mig.a(-3) === 0 && mig.a(-1.9) === .5 && baix.a(-.5) === 0 && baix.a(.1) === .5, 'els mitjos s\'obren amb la frase; els greus, a l\'1');
+    // Si la frase ja fa massa que corre, no: B s'espera a la següent, com sempre
+    const lluny = { ...c, a: plat(PISTA, [[50, 70]]) }; assert.equal(cuida(x, lluny).x.linia.find(e => e.plat === 'B' && e.fes === 'salta').t, 0);
+});
+
 test('el que es treu d\'una cançó són frases senceres', () => {
     const x = plat([[64, 1, .8], [64, 0, .6], [320, 1, 1]], [[70, 73.5], [80, 87.5], [100, 120], [130, 131.8], [140, 144], [144.8, 147]]), dins = (c, l) => frases(x).some(f => f.cop >= c - .6 && f.fi <= c + l + .6 && f.fi > c + l - 1.6);
     const veus = candidats(x).filter(c => c.mena === 'veu'); assert.ok(veus.length >= 2);

@@ -1288,6 +1288,8 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             if (q.mostra) { const { font, bpm, mapa } = q.mostra, canals = sac.so(font); font.usos++; envia({ k: 'carrega', d: 2, canals, bpm, mapa }, canals.map(c => c.buffer)); envia({ k: 'mandos', d: 2, v: {}, fix: { guany: q.mostra.guany } }); }
             enviaLinia(q, d, 1 - d, Object.fromEntries(REPOS.map(k => [d + '.' + k, A[k]])));
             linia.toc = q.nom; linia.plat = d; x.tocat = true;
+            // El que se salta no ha sonat: la cançó encara té dret a la seva estona, i d'on se'n surt es torna a mirar
+            if (q.salta) { x.entrat = (x.entrat ?? 0) + Ritme.segonsDe(x.mapa, q.salta) - Ritme.segonsDe(x.mapa, q.seu); pla = null; }
             fets = [{ quan: Date.now(), canco: x.canco.titol, nom: q.nom, ...(q.mostra && { de: q.mostra.canco.titol }) }, ...fets].slice(0, 60);
         }
         function aturaToc() {

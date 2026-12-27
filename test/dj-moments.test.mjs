@@ -344,6 +344,23 @@ test('la cita va tan forta com la cançó allà on cau: en un respir fluix, no c
     assert.ok(Math.max(...b) < .85 && Math.max(...a) > .9, `${Math.max(...b)} ${Math.max(...a)}`);
 });
 
+test('una cançó que porta el silenci gravat: se salta a compàs, sense perdre el pols ni tallar ningú', () => {
+    const amb = (llarg, veu = []) => plat([[64, 1, .8], [140, 1, 1], [llarg, 0, .02], [20 + 32 - llarg, 1, .9], [256, 1, 1], [64, 1, .5]], 120, [[64, 128, 0, 60], ...veu]), salts = (x, mes = {}) => tocs(x, { des: 90, fins: 440, A: REPOS, dosi: 0, atzar: llavors(77), ...mes }).filter(t => t.nom === 'pou');
+    const [t, ...res] = salts(amb(12)); assert.equal(res.length, 0);
+    assert.ok(t.seu <= 204 && t.seu >= 180 && t.salta >= 216 && t.salta <= 240, `${t.seu} ${t.salta}`); assert.equal((t.salta - t.seu) % 8, 0);
+    assert.deepEqual([salts(amb(3)).length, salts(amb(12), { fins: 200 }).length, salts(LLARGA()).length], [0, 0, 0], 'un tall curt, o un respir, es queden');
+    const canta = salts(amb(12, [[t.seu - 3, 6, 95, 10]]))[0]; assert.ok(!canta || canta.seu !== t.seu, 'si allà canta algú, no es talla');
+    for (let i = 0; i < 40; i++) for (const y of tocs(amb(12), { des: 90, fins: 440, A: REPOS, dosi: 2, atzar: llavors(i * 91 + 5) })) if (y.nom !== 'pou') assert.ok(y.seu + y.fi <= t.seu || y.seu + y.inici >= t.salta, `${y.nom} ${y.seu}, dins del que se salta`);
+    // Dues aturades quasi enganxades: un sol salt, i mai enrere
+    const dues = salts(plat([[204, 1, 1], [8, 0, .02], [10, 1, .8], [8, 0, .02], [270, 1, 1]], 120, [[64, 64, 0, 60]])); assert.ok(dues.length === 1 && dues[0].salta >= 230, JSON.stringify(dues.map(t => [t.seu, t.salta])));
+    // De debò: ni un forat, i a l'altra banda és al cop que toca
+    const y = taula([[soroll(240, 120).map((v, i) => (i / PER >= 204 && i / PER < 216 ? 0 : v)), 120], [new Float32Array(SR), 120]]);
+    y.ordre({ k: 'ves', d: 0, pos: (t.seu - 8) * PER }); engega(y); y.ordre({ k: 'linia', id: 1, ref: 0, seu: t.seu, fi: t.fi, linia: t.linia.map(e => ({ ...e, d: 0 })) });
+    const o = Array.from({ length: 5 }, () => [new Float32Array(128), new Float32Array(128)]); let mut = 0, pitjor = 0;
+    for (let i = 0; i < 32 * PER / 128; i++) { y.omple(o, 128); mut = o[4][0].some(v => Math.abs(v) > .01) ? 0 : mut + 1; pitjor = Math.max(pitjor, mut); }
+    assert.ok(pitjor * 128 / PER < 1, `${pitjor * 128 / PER} cops muda`); assert.ok(Math.abs(y.p[0].pos / PER - (t.salta + 24)) < .03, `${y.p[0].pos / PER}`);
+});
+
 test('una sorpresa no es repeteix al cap de poc', () => {
     const op = { des: 60, xoc: 0, firma: true, dosi: 2, viu: { des: 150, fins: 260 }, atzar: () => .5 }, punts = (r, passat) => (prepara(A(), B(), { ...op, passat, repos: { A: { ...REPOS }, B: { ...REPOS } } }).candidats.find(c => c.rutina === r) || { punts: 0 }).punts;
     for (const r of ['escalada', 'scratch', 'suspes']) assert.ok(punts(r, ['capes', 'flota', r, 'anada']) < .4 * punts(r, ['capes', 'flota', 'anada', 'blend']) && punts(r, []) > 0, r);
