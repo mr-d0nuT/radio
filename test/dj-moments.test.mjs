@@ -334,3 +334,56 @@ test('una sorpresa no es repeteix al cap de poc', () => {
     for (const r of ['escalada', 'scratch', 'suspes']) assert.ok(punts(r, ['capes', 'flota', r, 'anada']) < .4 * punts(r, ['capes', 'flota', 'anada', 'blend']) && punts(r, []) > 0, r);
     assert.equal(punts('redoble', ['capes', 'flota', 'redoble']), punts('redoble', ['capes', 'flota', 'anada']), 'les de cada dia, sí');
 });
+
+const festival = (a, b, opcions = {}) => prepara(a, b, {
+    des: 60, dosi: 2, viu: { des: 150, fins: 260 }, atzar: () => 0,
+    repos: { A: { ...REPOS }, B: { ...REPOS } }, ...opcions,
+});
+const base = () => plat([[448, 1, 1]], 168);
+const melodia = (bombo, veu = 0) => plat([[64, 1, .6], [32, bombo, .7], [352, 1, 1]], 172, [[64, 32, veu, 90]]);
+
+test('festival: la base deixa lloc a la frase sense trepitjar les veus ni el CUE', () => {
+    const a = base(), b = melodia(0, 95);
+    a.genere = 'trance';
+    const p = festival(a, b);
+    assert.ok(p.firma);
+    assert.equal(p.rutina, 'capes');
+    assert.equal(p.meu, 96);
+    assert.equal(p.seu % 32, 0);
+    assert.equal(p.linia.find(e => e.fes === 'entra').cop, 64);
+    assert.deepEqual(p.trucs, ['net']);
+    assert.ok(!p.linia.some(e => ['caixa', 'salta', 'bucle'].includes(e.fes)));
+    const canta = plat([[448, 1, 1]], 168, [[0, 448, 100, 90]]);
+    for (const q of [festival(canta, b), festival(a, b, { xoc: .9 }), festival(a, b, { dosi: 1 }), festival(a, b, { fix: 32 })])
+        assert.ok(!q.motius.some(m => m.includes('base i melodia')));
+    assert.equal(festival(a, b, { fix: 32 }).meu, 32);
+});
+
+for (const [bombo, dau, truc] of [[1, 0, 'relleu'], [0, 0, 'pica'], [0, .55, 'pica']]) test(`festival: ${truc} (${dau}), un sol greu i la nova clavada al primer cop`, () => {
+    const op = { atzar: () => dau, nomes: 'capes' };
+    const p = festival(base(), melodia(bombo), op);
+    assert.deepEqual(p.trucs, [truc]);
+    assert.ok(!festival(base(), melodia(bombo), { ...op, trucs: [[], [truc]] }).trucs.includes(truc));
+    if (!bombo) assert.equal(p.linia.filter(e => e.fes === 'salta' && e.plat === 'A').length, 5);
+    const x = taula([[soroll(115, 168), 168], [soroll(48, 172), 172]]);
+    x.ordre({ k: 'ves', d: 0, pos: (p.seu - 34) * 60 / 168 * SR });
+    engega(x);
+    x.ordre({ k: 'linia', id: 1, ref: 0, seu: p.seu, fi: p.fi, linia: p.linia.map(e => ({ ...e, d: e.plat ? 'AB'.indexOf(e.plat) : -1 })) });
+    const o = Array.from({ length: 5 }, () => [new Float32Array(128), new Float32Array(128)]);
+    const canvis = [];
+    let anterior = 0, cau = null;
+    for (let i = 0; i < 36 * 60 / 168 * SR / 128; i++) {
+        x.omple(o, 128);
+        if (!x.linia || x.linia.t < -30) continue;
+        const t = x.linia.t;
+        assert.ok(Number.isFinite(forca(o[4][0])));
+        assert.ok(Math.min(x.c[0].m.baix, x.c[1].m.baix) < .01 || x.creuat === 1);
+        const b = Number(x.c[1].m.baix > .3);
+        if (b !== anterior) canvis.push(Math.round(t) || 0);
+        anterior = b;
+        if (t >= .25 && cau === null) cau = x.p[1].pos / SR * 172 / 60 - t;
+    }
+    assert.deepEqual(canvis, bombo ? [-16, -12, -8, -6, -4, -3, 0] : [0]);
+    assert.ok(Math.abs(cau - p.meu) < .03);
+    assert.deepEqual([x.fet, x.p[0].toca, x.p[1].toca, x.creuat, x.c[1].m.bomba], [1, false, true, 1, 0]);
+});
