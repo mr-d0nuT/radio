@@ -10,6 +10,7 @@
     const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
     const { mira, mitjana, repetible, cues, plena, PLENA, salta, forats, pesaPou, falta } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const Pastis = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
+    const Frases = root.DJFrases || (typeof require !== 'undefined' ? require('./dj-frases.js') : null);
     const Moments = root.DJMoments || (typeof require !== 'undefined' ? require('./dj-moments.js') : null);
     const { ajunta } = root.DJGeneres || (typeof require !== 'undefined' ? require('./dj-generes.js') : null);
 
@@ -105,8 +106,8 @@
         else for (let c = E.i0; c <= Math.min(E.i0 + 160, E.i0 + (E.fi - E.i0) * .4); c++) if (E.pos(c) % 16 === 0) meus.push(c);
         if (!meus.length) meus.push(E.i0);
         let seu = seus[0], bs = -1e9, meu = meus[0], bm = -1e9;
-        for (const c of seus) { let perd = 0; if (!viu) for (let i = c; i < S.fi; i++) perd += S.ple(i); const v = 2 * val(S.pos(c)) + 2 * mitjana(S.ple, c - 8, c) - .03 * perd; if (v > bs) { bs = v; seu = c; } }
-        for (const c of meus) { let salta = 0; for (let i = E.i0; i < c; i++) salta += E.ple(i); const v = 2 * val(E.pos(c)) + 2.5 * mitjana(E.bombo, c, c + 16) + 1.5 * mitjana(E.ple, c, c + 16) - 5 * Math.max(0, 1 - plena(E, c) / PLENA) - .03 * salta - (viu ? .1 * falta(a, c) : 0); if (v > bm) { bm = v; meu = c; } }
+        for (const c of seus) { let perd = 0; if (!viu) for (let i = c; i < S.fi; i++) perd += S.ple(i); const v = 2 * val(S.pos(c)) + 2 * mitjana(S.ple, c - 8, c) - .03 * perd - 4 * Frases.tall(Frases.frases(de), c); if (v > bs) { bs = v; seu = c; } }
+        for (const c of meus) { let salta = 0; for (let i = E.i0; i < c; i++) salta += E.ple(i); const v = 2 * val(E.pos(c)) + 2.5 * mitjana(E.bombo, c, c + 16) + 1.5 * mitjana(E.ple, c, c + 16) - 5 * Math.max(0, 1 - plena(E, c) / PLENA) - .03 * salta - (viu ? .1 * falta(a, c) : 0) - 4 * Frases.tall(Frases.frases(a), c); if (v > bm) { bm = v; meu = c; } }
         return { seu, meu, llarg: 0, baix: 0, bucle: 0 };
     }
 
@@ -156,10 +157,10 @@
         if (ara) { let c = Math.ceil(des + .15 + abans); while (S.pos(c) % 4) c++; return c < S.i1 - 2 ? c : null; }
         let bo = null, bv = -1e9;
         const [x, z] = viu ? finestra(S, des + 2 + abans, viu) : [Math.max(Math.ceil(des) + 2 + abans, S.fi - 192), S.fi];
-        for (let c = x; c <= z; c++) if (S.pos(c) % 8 === 0) {
+        for (let c = x; c <= z; c++) if (S.pos(c) % 8 === 0 && !(S.vetats && S.vetats.has(c))) {
             let perd = 0;
             if (viu) perd = .15 * (c - x); else for (let i = c; i < S.fi; i++) perd += S.ple(i);
-            const v = 2 * val(S.pos(c)) + 2 * mitjana(S.ple, c - 8, c) + bombo * mitjana(S.bombo, c - abans, c) - .02 * perd - 2 * Math.min(mitjana(S.veu, c - 2, c), mitjana(S.veu, c, c + 2));
+            const v = 2 * val(S.pos(c)) + 2 * mitjana(S.ple, c - 8, c) + bombo * mitjana(S.bombo, c - abans, c) - .02 * perd - 4 * (S.frases ? Frases.tall(S.frases, c) : 0);
             if (v > bv) { bv = v; bo = c; }
         }
         return bo;
@@ -419,19 +420,31 @@
         return { ...x, linia, fi: Math.max(x.fi, darrer + 48.25) };
     }
 
+    /**
+     * Una rutina ja escrita, sense deixar ningú amb la paraula a la boca: s'escolta, s'arregla, i si tot i així talla una frase es
+     * prova en un altre final de frase d'A. `y`: el que ha tornat; `S`: A, amb els llocs que ja no es volen.
+     */
+    const PROVES = 4;
+    function neta(r, y, S, c) {
+        let bo = null;
+        for (let i = 0; y; i++) {
+            const { x, lleig } = Frases.cuida(y, { de: c.de, a: c.a, k: y.junts ? c.k : c.propi, repos: c.repos });
+            if (!bo || x.va * Math.exp(-lleig) > bo.va * Math.exp(-bo.lleig)) bo = { ...x, lleig };
+            if (lleig < .3 || c.ara || i + 1 >= PROVES || S.vetats.has(y.p.seu)) break;
+            S.vetats.add(y.p.seu);
+            y = RUTINES[r]({ ...c, S });
+        }
+        return bo;
+    }
+
     function tria(c, pesos, atzar, nomes) {
-        const xs = [];
-        const festival = c.pastis && c.dosi === 2 && !nomes;
-        for (const r in RUTINES) {
-            if (nomes ? r !== mena(nomes) && r !== 'rescat' : !pesos[r] && r !== 'rescat') continue;
-            if (!c.junts && JUNTES.has(r)) continue;
-            if (!nomes && (c.segur < RISC[r] || (c.calma && VISTOSES.has(r)))) continue;
-            const x = RUTINES[r]({ ...c, nomes });
-            if (!x) continue;
+        const xs = [], pot = [], festival = c.pastis && c.dosi === 2 && !nomes, prou = festival ? .7 : .4, F = Frases.frases(c.de);
+        /** El que val, sense comptar-hi les frases; 0 si no hi pot anar. */
+        const val = (r, x) => {
             // On B es queda sola hi ha d'haver tota la cançó, i no un bombo pelat
             const cau = x.p.cau ?? x.p.meu;
-            if (!nomes && r !== 'blend' && r !== 'rescat' && c.fix === null && plena(c.E, Math.round(cau + x.p.llarg * c.k)) < PLENA) continue;
-            if (!nomes && CAUEN.has(r) && mitjana(c.E.bombo, cau, cau + 16) < .85) continue;
+            if (!nomes && r !== 'blend' && r !== 'rescat' && c.fix === null && plena(c.E, Math.round(cau + x.p.llarg * c.k)) < PLENA) return -1;
+            if (!nomes && CAUEN.has(r) && mitjana(c.E.bombo, cau, cau + 16) < .85) return -1;
             const v = c.passat.map(mena), repetida = v[0] === r ? (r === 'rescat' ? .5 : 0) : v[1] === r ? .6 : PUJADES.has(r) && PUJADES.has(v[0]) ? .25 : 1;
             const sorpresa = SORPRESES.has(r) ? .35 ** v.slice(2, 8).filter(x => x === r).length : 1;
             const inici = Math.min(0, ...x.linia.map(e => e.t)), mut = c.fix === null && x.p.meu !== null ? muts({ p: x.p, inici }, c) : 0;
@@ -440,10 +453,27 @@
             // Després d'un efecte gros, torna a posar la música al davant.
             const musical = ['capes', 'respir', 'flota', 'bandes', 'alhora', 'blend'].includes(r);
             const pes = !festival ? 1 : musical ? (c.calma ? 1.65 : 1.2) : VISTOSES.has(r) && c.passat.slice(0, 3).some(q => VISTOSES.has(q)) ? .65 : 1;
-            xs.push({ ...x, punts: pes * Math.max(.05, pesos[r] || 0) * Math.max(0, x.va) * repetida * sorpresa * fosc * (mut ? Math.max(.05, .4 - .1 * mut) : 1) });
+            return pes * Math.max(.05, pesos[r] || 0) * Math.max(0, x.va) * repetida * sorpresa * fosc * (mut ? Math.max(.05, .4 - .1 * mut) : 1);
+        };
+        for (const r in RUTINES) {
+            if (nomes ? r !== mena(nomes) && r !== 'rescat' : !pesos[r] && r !== 'rescat') continue;
+            if (!c.junts && JUNTES.has(r)) continue;
+            if (!nomes && (c.segur < RISC[r] || (c.calma && VISTOSES.has(r)))) continue;
+            const S = { ...c.S, frases: F, vetats: new Set() }, y = RUTINES[r]({ ...c, S, nomes }), v = y ? val(r, y) : -1;
+            if (v >= 0) pot.push({ r, y, S, v, i: pot.length });
         }
+        // De la que més promet a la que menys: les que ja no poden guanyar no cal escoltar-les
+        let dalt = 0;
+        for (const { r, y, S, v } of pot.sort((p, q) => q.v - p.v || p.i - q.i)) {
+            const x = v < prou * dalt && !nomes ? { ...y, lleig: 0 } : neta(r, y, S, { ...c, nomes }), n = x.p === y.p ? v : val(r, x);
+            if (n < 0) continue;
+            const punts = n * Math.exp(-x.lleig);
+            dalt = Math.max(dalt, punts);
+            xs.push({ ...x, punts });
+        }
+        if (nomes) xs.sort((p, q) => (mena(p.rutina) === mena(nomes) ? 0 : 1) - (mena(q.rutina) === mena(nomes) ? 0 : 1));
         if (nomes && xs[0].rutina === nomes) return { ...xs[0], candidats: [] };
-        const dalt = Math.max(...xs.map(x => x.punts)), bones = xs.filter(x => x.punts >= dalt * (festival ? .7 : .4)), tot = bones.reduce((n, x) => n + x.punts ** 1.5, 0);
+        const bones = xs.filter(x => x.punts >= dalt * prou), tot = bones.reduce((n, x) => n + x.punts ** 1.5, 0);
         let q = atzar() * tot, bo = bones[bones.length - 1];
         for (const x of bones) { q -= x.punts ** 1.5; if (q <= 0) { bo = x; break; } }
         return { ...bo, candidats: xs.map(x => ({ rutina: x.rutina, punts: Math.round(x.punts * 100) / 100 })).sort((x, y) => y.punts - x.punts) };

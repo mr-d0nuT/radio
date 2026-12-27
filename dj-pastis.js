@@ -360,8 +360,8 @@
             // Abans, B només hi posa els plats, molt a poc a poc: el seu ritme s'endevina
             fa(-Math.max(4, T), 'B', 'entra', { cop: meu - Math.max(4, T) * k, junts: true, clau: true });
             posa(-Math.max(4, T) - .05, 'B', { vol: 0, baix: 0, hp: .45 });
-            mou(-4, null, 'creuat', 0, .5, 3.5);
-            if (T) { mou(-T, null, 'creuat', 0, .5, 3.5); mou(-T, 'B', 'vol', 0, B.vol * .8, T - 1, 's'); }
+            if (!T) mou(-4, null, 'creuat', 0, .5, 3.5);
+            else { mou(-T, null, 'creuat', 0, .5, 3.5); mou(-T, 'B', 'vol', 0, B.vol * .8, T - 1, 's'); }
             mou(-.6, 'A', 'baix', undefined, 0, .55);
             posa(0, 'B', { vol: B.vol, baix: B.baix, hp: 0 }); posa(0, 'A', { bomba: AJUST.bomba });
             mou(0, 'A', 'hp', 0, .26, 8, 's'); mou(0, 'A', 'mig', undefined, A.mig * (1 - .5 * Math.min(1, xoquen)), 4);

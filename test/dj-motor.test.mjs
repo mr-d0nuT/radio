@@ -904,6 +904,19 @@ test('la que ve hi treu el cap: una frase seva, a compàs, mentre encara sona l\
     assert.ok(cita && cita.nom === 'veu' && cita.de === 'Igrec', JSON.stringify(dj.tocs())); assert.ok(sona > 1.2 && sona < 2.6, `${sona}`);
     assert.ok(dj.mesclant() && !nucli.p[2].toca);
 });
+test('la veu d\'un tema que no hi té res a veure no hi surt mai: només pot treure-hi el cap la que ve', async t => {
+    const daus = Math.random; Math.random = () => .5; t.after(() => { Math.random = daus; });
+    const per = 60 / 142, veu = new Uint8Array(Math.ceil(672 * per / .25)), d = 672 * 60 / 140;
+    for (let i = 0; i < veu.length; i++) { const c = (i + .5) * .25 / per; if (c >= 304 && c < 308) veu[i] = 95; }
+    const crit = new Float32Array(48000 * d); for (let i = Math.round(304 * per * 48000); i < 308 * per * 48000; i++) crit[i] = .3 * Math.sin(2 * Math.PI * 800 * i / 48000);
+    const T = { x: ambVeu(peca2(LLARG, 140)), y: ambVeu(peca2(LLARG, 142)), z: { ...ambVeu(peca2(LLARG, 142)), veu: { pas: .25, veu, mel: new Uint8Array(veu.length) } } };
+    const { dj, passa } = await taula({ bpms: { x: 140, y: 142, z: 142 }, durada: d, analisi: id => T[id], so: id => (id === 'z' ? crit : null), mes: { estil: () => ({ firma: true, dosi: 1, estada: [150, 200], tempo: 140 }) } });
+    // La Zeta ha passat pel plat, i se'n saben les frases; però qui ve és l'Igrec
+    await dj.carrega(1, { id: 'z', titol: 'Zeta' }); await passa(1); await new Promise(r => setTimeout(r, 400));
+    await dj.carrega(0, { id: 'x', titol: 'Ics' }); await dj.carrega(1, { id: 'y', titol: 'Igrec' }); dj.fes('creuat', 0); dj.fes('auto', true); await passa(1); if (!dj.estat(0).toca) dj.fes('a.play');
+    for (let i = 0; i < 1200 && !dj.mesclant(); i++) await passa(.2);
+    assert.ok(dj.mesclant()); assert.deepEqual(dj.tocs().filter(q => q.de === 'Zeta'), []);
+});
 test('sense AUTO la mà no hi fa res; i si algú toca la taula enmig d\'un toc, el toc s\'acaba allà mateix', async t => {
     const daus = Math.random; Math.random = () => .8;
     t.after(() => { Math.random = daus; });

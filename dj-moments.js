@@ -12,6 +12,7 @@
 (function (root) {
     'use strict';
     const { cues, mitjana, mira, trossos, hiCap, forats, hiHaPou } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const { frases, tall } = root.DJFrases || (typeof require !== 'undefined' ? require('./dj-frases.js') : null);
     const { rasca, FRASES } = root.DJPatrons || (typeof require !== 'undefined' ? require('./dj-patrons.js') : null);
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
 
@@ -110,7 +111,7 @@
             if (ara) return null;
             const q = junts ? k : 1, llocs = fix !== null ? [fix] : [...new Set([...(C.gota ? [C.gota.cop] : []), ...trossos(c.a).filter(t => t.cau).map(t => t.cop)])].filter(m => hiCap(c.a, m)), pot = [];
             for (const m of llocs) for (const [R, p, prou] of [[32, 8, .45], [16, 6, .4]]) {
-                if (m - R < E.i0 || E.pos(m) % 16) continue;
+                if (m - R < E.i0 || E.pos(m) % 16 || tall(frases(c.a), m - R) > .2) continue;
                 const canta = Math.max(canten(E.mel, m - R, m - 4), canten(E.veu, m - R, m - 4)), net = 1 - .9 * canten(E.bombo, m - R, m - 6);
                 let buit = 1;
                 for (let x = m - R; x < m - 4; x += 8) buit = Math.min(buit, canten(E.ple, x, x + 8) / E.dalt);
@@ -409,7 +410,7 @@
     function tocs(x, { des, fins, A, dosi = 1, atzar = Math.random, darrers = [], mostres = [] }) {
         const a_sorts = ([a, b]) => a + Math.floor(atzar() * (b - a + 1)), mans = a_sorts(AJUST.mans[dosi]), cites = mostres.length ? a_sorts(AJUST.cites[dosi]) : 0, vist = nom => (darrers[0] === nom ? 1.2 : darrers.slice(0, 4).includes(nom) ? .5 : 0);
         if (!mans && !cites) return [];
-        const m = mira(x), pot = [], c4 = (f, a, b) => mitjana(f, a, b);
+        const m = mira(x), fs = frases(x), pot = [], c4 = (f, a, b) => mitjana(f, a, b);
         if (!m.sap) return [];
         const cauen = new Set(trossos(x).filter(t => t.cau && t.llarg >= 32).map(t => t.cop)), surt = [];
         const fa = (linia = []) => ({ linia, mou: (t, plat, fes, de, fins_, dura, corba = 'lineal') => linia.push({ t, plat, fes, de, fins: fins_, dura, corba }), posa: (t, plat, vs) => { for (const q in vs) linia.push({ t, plat, fes: q, val: vs[q] }); }, fa: (t, plat, fes, mes = {}) => linia.push({ t, plat, fes, ...mes }) });
@@ -426,7 +427,7 @@
             const p = m.pos(c);
             if (p % 16) continue;
             const canta = c4(m.veu, c - 2, c), bombo = Math.min(c4(m.bombo, c - 16, c), c4(m.bombo, c, c + 16)), segueix = c4(m.veu, c, c + 4);
-            if (cauen.has(c)) { if (canta < .5 && c4(m.bombo, c - 12, c - 2) < .5 && c4(m.ple, c - 8, c - 1) / m.dalt > .25) pot.push({ c, nom: 'buit', v: 2 + atzar() }); continue; }
+            if (cauen.has(c)) { if (canta < .5 && tall(fs, c - 1) < .1 && c4(m.bombo, c - 12, c - 2) < .5 && c4(m.ple, c - 8, c - 1) / m.dalt > .25) pot.push({ c, nom: 'buit', v: 2 + atzar() }); continue; }
             const posa = (nom, v) => pot.push({ c, nom, v: v + atzar() }), mel = c4(m.mel, c - 16, c), veu16 = c4(m.veu, c - 16, c);
             if (bombo > .92) {
                 if (veu16 < .2 && c4(m.veu, c, c + 8) < .3 && mel < .5) posa('onada', p ? .5 : .8);

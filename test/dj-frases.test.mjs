@@ -1,0 +1,83 @@
+// DJ, les frases: ningú no es queda amb la paraula a la boca, ni el que se'n va ni el que arriba.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const req = createRequire(import.meta.url);
+const { frases, tall, escolta, cuida, valors } = req('../dj-frases.js'), { prepara } = req('../dj-rutines.js'), { cues } = req('../dj-estructura.js'), { candidats } = req('../dj-mostres.js');
+const BPM = 140, PER = 60 / BPM, PAS = .1;
+const REPOS = { baix: .5, mig: .5, alt: .5, vol: 1, eco: 0, hp: 0, lp: 0, filtre: .5, pong: 0, ecoT: 0, rev: 0, aire: 0, to: 0, bomba: 0, gel: 0 }, repos = () => ({ A: { ...REPOS }, B: { ...REPOS } });
+/** Un plat fet de trossos [cops, bombo, ple], i qui canta: [[de, fins]…], en cops. */
+function plat(trossos, canta = [], { mel = 10, bpm = BPM } = {}) {
+    const per = 60 / bpm, n = trossos.reduce((a, t) => a + t[0], 0), forca = new Uint8Array(n), veu = new Uint8Array(Math.ceil(n * per / PAS));
+    let c = 0;
+    for (const [llarg, b, ple] of trossos) for (let i = 0; i < llarg; i++) forca[c++] = (b ? 128 : 0) | Math.round(ple * 127);
+    for (let i = 0; i < veu.length; i++) { const t = (i + .5) * PAS / per; if (canta.some(([a, z]) => t >= a && t < z)) veu[i] = 95; }
+    return { bpm, primer: 0, mapa: [[0, 0, per]], frase: [[0, 0]], inici: 0, forca, escala: 1, confianca: 1, durada: n * per, genere: 'trance', veu: { pas: PAS, veu, mel: new Uint8Array(veu.length).fill(mel) }, ondes: null };
+}
+const PISTA = [[512, 1, 1]], prop = (a, b, on) => assert.ok(Math.abs(a - b) < .35, `${on}: ${a} ${b}`);
+const linia = (...xs) => xs.map(([t, plat, fes, mes]) => ({ t, plat, fes, ...(typeof mes === 'object' ? mes : { val: mes }) }));
+
+test('les frases: agafar aire no n\'és el final, un soroll no n\'és cap, i una tirada sense fi es parteix on la veu afluixa', () => {
+    const f = frases(plat(PISTA, [[32, 36], [36.6, 40], [50, 50.4], [64, 71.5], [74, 80]]));
+    assert.equal(f.length, 3, JSON.stringify(f));
+    prop(f[0].cop, 32, 'comença'); prop(f[0].fi, 40, 'acaba'); prop(f[1].fi, 71.5, 'la segona'); prop(f[2].cop, 74, 'la tercera');
+    const x = plat(PISTA, [[100, 130]]), k = Math.round(116 * PER / PAS); for (let i = k - 1; i <= k + 1; i++) x.veu.veu[i] = 45;
+    const g = frases(x); assert.equal(g.length, 2); prop(g[0].fi, 116, 'on respira');
+    assert.deepEqual(frases({ ...plat(PISTA), veu: null }), []); assert.equal(tall([], 10), 0);
+    assert.ok(tall(f, 36) > .8 && tall(f, 45) === 0 && tall(f, 32.2) === 0 && tall(f, 39.9) === 0);
+    // Si algú toca la graella, es tornen a comptar
+    const y = plat(PISTA, [[32, 40]]); frases(y); y.mapa = [[0, 0, PER / 2]]; prop(frases(y)[0].cop, 64, 'el doble de cops');
+});
+
+test('escoltar una mescla: qui es queda a mitges, qui entra començat i qui canta a sobre de qui', () => {
+    const a = plat(PISTA, [[196, 204]]), b = plat(PISTA, [[60, 70]]), quin = (l, p = {}) => escolta({ linia: l, fi: 8, p: { seu: 200, meu: 64, ...p } }, { de: a, a: b, repos: repos() });
+    const talla = quin(linia([-4, 'B', 'entra', { cop: 60 }], [0, 'A', 'vol', 0], [0, null, 'creuat', 1]));
+    assert.deepEqual(talla.on.map(y => y.mena + y.plat).sort(), ['entraB', 'surtA'], JSON.stringify(talla.on)); assert.ok(talla.surt > .8 && talla.entra > .8 && talla.alhora === 0);
+    const alhora = quin(linia([-8, 'B', 'entra', { cop: 56 }], [-8, null, 'creuat', .5], [6, 'A', 'vol', 0]));
+    assert.ok(alhora.alhora > 6 && alhora.surt === 0 && alhora.entra === 0, JSON.stringify(alhora));
+    // Amb els mitjos tancats no se la sent; i entre frase i frase es pot tallar tant com es vulgui
+    const net = quin(linia([-2, 'B', 'entra', { cop: 72 }], [6, 'A', 'vol', 0], [6, null, 'creuat', 1])); assert.deepEqual([net.on.length, net.alhora], [0, 0]);
+    const volta = quin(linia([-3, 'A', 'bucle', { cop: 197, temps: 1 }], [0, 'A', 'vol', 0])); assert.ok(volta.surt > .7, 'una volta a mitja frase també la talla');
+});
+
+test('arreglar-la: el que no toca calla, i els mitjos tornen on eren', () => {
+    // B comença a sonar a mitja frase, amb molta estona per endavant: la primera que se sent és la següent
+    const a = plat(PISTA), b = plat(PISTA, [[34, 44], [48, 60]]), c = { de: a, a: b, k: 1, repos: repos() };
+    const x = { rutina: 'capes', junts: true, fi: 4, p: { seu: 200, meu: 64, llarg: 0, baix: 0 }, linia: linia([-24, 'B', 'entra', { cop: 40 }], [-24, null, 'creuat', .5], [-20, 'B', 'mig', { de: .5, fins: .3, dura: 16, corba: 'lineal' }], [0, 'B', 'mig', .5], [0, 'A', 'vol', 0]) };
+    assert.ok(escolta(x, c).entra > .8);
+    const y = cuida(x, c), mig = valors(y.x.linia, 'B', 'mig', .5);
+    assert.ok(y.v.entra < .1 && y.lleig < .2, JSON.stringify(y.v.on));
+    assert.equal(mig.a(-22), 0); assert.ok(Math.abs(mig.a(-10) - .375) < .01, `la rampa segueix on aniria: ${mig.a(-10)}`); assert.equal(mig.a(1), .5);
+    // Una mescla que ja estava bé no es toca
+    const bona = { ...x, linia: linia([-4, 'B', 'entra', { cop: 60 }], [0, 'A', 'vol', 0], [0, null, 'creuat', 1]) }; assert.equal(cuida(bona, c).x, bona);
+});
+
+test('arreglar-la: si la frase de B comença abans de l\'1, se la sent des del principi, sense greus fins que cau', () => {
+    const a = plat(PISTA), b = plat(PISTA, [[62, 70]]), c = { de: a, a: b, k: 1, repos: repos() };
+    const x = { rutina: 'redoble', junts: true, fi: 8, p: { seu: 200, meu: 64, llarg: 0, baix: 0 }, linia: linia([-1, 'B', 'entra', { cop: 63, junts: true, clau: true }], [0, null, 'creuat', .5], [0, 'A', 'vol', 0]) };
+    const { x: y, v } = cuida(x, c); assert.ok(v.entra < .1, JSON.stringify(v.on));
+    const val = (f, t) => valors(y.linia, 'B', f, REPOS[f]).a(t), entra = y.linia.filter(e => e.fes === 'entra');
+    assert.ok(entra.length === 1 && Math.abs(entra[0].t - 64 + entra[0].cop - 2 * entra[0].t) < 1e-6, 'segueix clavada: el cop 64 cau a l\'1');
+    assert.ok(val('vol', -1) > .8 && val('baix', -1) === 0 && val('vol', -2.4) === 0); assert.deepEqual([val('vol', 0), val('baix', 0), val('hp', 0)], [1, .5, 0]);
+});
+
+test('el que es treu d\'una cançó són frases senceres', () => {
+    const x = plat([[64, 1, .8], [64, 0, .6], [320, 1, 1]], [[70, 73.5], [80, 87.5], [100, 120], [130, 131.8], [140, 144], [144.8, 147]]), dins = (c, l) => frases(x).some(f => f.cop >= c - .6 && f.fi <= c + l + .6 && f.fi > c + l - 1.6);
+    const veus = candidats(x).filter(c => c.mena === 'veu'); assert.ok(veus.length >= 2);
+    for (const v of veus) assert.ok(dins(v.cop, v.llarg), JSON.stringify(v));
+    const c = cues(x); assert.ok(c.frase && dins(c.frase.cop, c.frase.llarg), JSON.stringify(c.frase));
+    assert.ok(tall(frases(x), c.crit.cop) < .1 && tall(frases(x), c.crit.cop + 2) < .1, JSON.stringify(c.crit));
+});
+
+test('i a les mescles de debò: canti qui canti, gairebé mai no es talla ningú', () => {
+    let q = 11, dolentes = 0, n = 0;
+    const dau = () => { q = (q * 48271) % 2147483647; return q / 2147483647; };
+    const canco = () => { const canta = []; for (let c = 8 + dau() * 12; c < 420;) { const l = 3 + dau() * 6; canta.push([c, c + l]); c += l + 1.5 + dau() * 10; } return plat([[32, 1, .6], [32, 0, .6], [256, 1, 1], [32, 0, .7], [96, 1, 1]], canta, { mel: 50, bpm: 136 + Math.floor(dau() * 8) }); };
+    for (let i = 0; i < 60; i++) {
+        const a = canco(), b = canco(), k = b.bpm / a.bpm, p = prepara(a, b, { des: 60, xoc: dau() * .3, dosi: 2, firma: true, viu: { des: 200, fins: 300 }, atzar: dau, repos: repos() });
+        const v = escolta({ linia: p.linia, fi: p.fi, p }, { de: a, a: b, k: p.junts ? 1 : k, repos: repos() });
+        n++; if (v.on.some(y => y.v > .35) || v.alhora > 1.5) dolentes++;
+    }
+    assert.ok(dolentes <= 5, `${dolentes} de ${n}`);
+});

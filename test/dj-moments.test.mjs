@@ -195,8 +195,8 @@ function plat(trossos, bpm, canta = []) {
     return { bpm, primer: 0, mapa: [[0, 0, per]], frase: [[0, 0]], inici: 0, forca, escala: 1, confianca: 1, durada: n * per, genere: 'makina', veu: { pas: pas_, veu, mel }, ondes: null };
 }
 const A = () => plat([[64, 1, .8], [192, 1, 1], [128, 1, 1], [64, 1, .5]], 140, [[180, 76, 0, 80]]);
-/** B: un respir amb melodia, la caiguda al 96, i un crit cantat al 128. */
-const B = (bpm = 143) => plat([[64, 1, .4], [32, 0, .6], [480, 1, 1], [64, 1, .5]], bpm, [[60, 36, 0, 80], [128, 3, 95, 60]]);
+/** B: un respir amb melodia, la caiguda al 96, i un crit cantat al 128, que hi cap sencer. */
+const B = (bpm = 143) => plat([[64, 1, .4], [32, 0, .6], [480, 1, 1], [64, 1, .5]], bpm, [[60, 36, 0, 80], [128, 2, 95, 60]]);
 const fets = new Map(), soroll = (s, bpm) => { const clau = s + '·' + bpm; if (!fets.has(clau)) fets.set(clau, soroll_(s, bpm)); return fets.get(clau); };
 const soroll_ = (s, bpm) => { let q = 5; return new Float32Array(SR * s).map((_, i) => { q = (q * 16807) % 2147483647; const f = (i / SR * bpm / 60) % 1; return .3 * Math.sin(2 * Math.PI * 330 * i / SR) + (f < .12 ? .5 * Math.sin(2 * Math.PI * 55 * i / SR) : 0) + .02 * (q / 1073741823 - 1); }); };
 

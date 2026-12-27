@@ -11,9 +11,9 @@ const ona = (s, f) => new Float32Array(Math.round(SR * s)).map((_, i) => f(i / S
 const oida = so => sirena(prim([so], SR, 0, so.length), SR);
 
 /** 256 cops: ritme, un respir (64…127) amb una frase cantada al 80 i una sirena al 112, i ritme. */
-const forca = Uint8Array.from({ length: 256 }, (_, c) => (c >= 64 && c < 128 ? 60 : 228)), passos = Math.ceil(256 * PER / .5);
-const veu = { pas: .5, veu: new Uint8Array(passos), mel: new Uint8Array(passos).fill(10) };
-for (let i = 0; i < passos; i++) { const c = (i + .5) * .5 / PER; if (c >= 80 && c < 84) veu.veu[i] = 95; }
+const forca = Uint8Array.from({ length: 256 }, (_, c) => (c >= 64 && c < 128 ? 60 : 228)), passos = Math.ceil(256 * PER / .1);
+const veu = { pas: .1, veu: new Uint8Array(passos), mel: new Uint8Array(passos).fill(10) };
+for (let i = 0; i < passos; i++) { const c = (i + .5) * .1 / PER; if (c >= 80 && c < 84) veu.veu[i] = 95; }
 const x = { mapa: [[0, 0, PER]], frase: [[0, 0]], inici: 0, forca, escala: 1, durada: 256 * PER, bpm: BPM, veu };
 const canta = c => c >= 80.2 && c < 83.6, so = ona(256 * PER, t => { const c = t / PER; return canta(c) ? .3 * Math.sin(2 * Math.PI * 700 * t) : c >= 112 && c < 120 ? .3 * Math.sin(2 * Math.PI * (900 * t - 60 * Math.cos(2 * Math.PI * 1.2 * t))) : .002 * dau(); });
 

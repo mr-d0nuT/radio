@@ -8,6 +8,7 @@
 (function (root) {
     'use strict';
     const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
+    const { frases } = root.DJFrases || (typeof require !== 'undefined' ? require('./dj-frases.js') : null);
     const { mitjana, mira } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
 
@@ -24,13 +25,14 @@
     function candidats(x) {
         const m = mira(x), xs = [];
         if (!m.sap) return xs;
+        // Les veus, de frase en frase: del principi al final, i amb prou aire per retallar-les sense endur-se'n cap altra paraula
+        const fs = frases(x);
+        fs.forEach((f, i) => {
+            const c = Math.round(f.cop + .1), llarg = Math.max(2, Math.ceil(f.fi - c - .25)), abans = i ? f.cop - fs[i - 1].fi : 9, despres = i + 1 < fs.length ? fs[i + 1].cop - f.fi : 9;
+            if (c < m.i0 + 2 || c >= m.fi - 10 || llarg > 8 || abans < .75 || despres < .75) return;
+            xs.push({ mena: 'veu', cop: c, llarg, v: mitjana(m.veu, c, c + llarg) - .45 * mitjana(m.bombo, c, c + llarg) - .25 * mitjana(m.mel, c, c + llarg) + (llarg === 2 ? 0 : .08) });
+        });
         for (let c = m.i0 + 2; c < m.fi - 10; c++) {
-            if (m.veu(c) >= .5 && m.veu(c - 1) < .4) {    // una frase que comença; un cop de respir no la talla
-                let f = c + 1;
-                while (f - c < 8 && (m.veu(f) >= .4 || m.veu(f + 1) >= .5)) f++;
-                const llarg = f - c >= 7 ? 8 : f - c >= 3 ? 4 : 2;
-                xs.push({ mena: 'veu', cop: c, llarg, v: mitjana(m.veu, c, f) - .45 * mitjana(m.bombo, c, c + llarg) - .25 * mitjana(m.mel, c, c + llarg) + (llarg === 2 ? 0 : .08) });
-            }
             if (m.pos(c) % 4) continue;
             const b = mitjana(m.bombo, c, c + 8), ple = mitjana(m.ple, c, c + 8) / m.dalt;
             if (b > .35 || ple < .25) continue;

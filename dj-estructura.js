@@ -8,6 +8,7 @@
 (function (root) {
     'use strict';
     const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
+    const { frases, tall, quina } = root.DJFrases || (typeof require !== 'undefined' ? require('./dj-frases.js') : null);
     const TROS = 16;                                      // quatre compassos: on canvien les coses
 
     /**
@@ -152,16 +153,18 @@
     /**
      * Els punts que un DJ duria marcats, en cops. `curta`: no sonarà sencera, i es pot triar un tros sense pous. null, si no n'hi ha cap de bo.
      * gota: on cau amb tot i segueix plena, i `v`, com de bé (0…1); ganxo: una frase curta que es reconeix, per tastar-la
-     * abans d'hora { cop, llarg }; frase: algú cantant amb poca cosa a sota { cop, llarg }; crit: dos cops que es
-     * reconeixen sols, una veu que arrenca o una nota, per llançar-los { cop, llarg }; bombo: el cop més net, per picar-lo.
+     * abans d'hora { cop, llarg }; frase: algú cantant amb poca cosa a sota, la frase sencera { cop, llarg }; crit: dos cops que es
+     * reconeixen sols, una veu que ho diu tot en aquells dos cops o una nota, per llançar-los { cop, llarg }; bombo: el cop més net, per picar-lo.
      */
     function cues(x, curta = false) {
-        const pous = curta ? forats(x) : [], m = mira(x), lluny = Math.min(m.fi - 32, m.i0 + Math.max(96, (m.fi - m.i0) * (curta ? .6 : .45))), dalt = mitjana(m.ple, m.i0, m.fi) || 1;
+        const fs = frases(x), pous = curta ? forats(x) : [], m = mira(x), lluny = Math.min(m.fi - 32, m.i0 + Math.max(96, (m.fi - m.i0) * (curta ? .6 : .45))), dalt = mitjana(m.ple, m.i0, m.fi) || 1;
         let gota = null, ganxo = null, frase = null, crit = null, bombo = null, net = 9;
+        // Caure a mitja frase, no: només si acaba de començar, que llavors se la pot sentir des del principi (cuida, a dj-frases.js)
+        const enmig = (fs, c) => { const f = fs[quina(fs, c)]; return f && c - f.cop > 4 ? tall(fs, c) : .4 * tall(fs, c); };
         const millor = (a, b) => (!a || b.v > a.v ? b : a);
         for (let c = m.i0; c <= lluny; c++) if (m.pos(c) % 16 === 0) {
             const b = mitjana(m.bombo, c, c + 16), p = mitjana(m.ple, c, c + 16), puja = Math.max(0, b - mitjana(m.bombo, c - 8, c));
-            if (b > .6 && plena(m, c) >= PLENA) gota = millor(gota, { cop: c, v: Math.min(1, .35 * b + .25 * Math.min(1, p / dalt) + .25 * puja + (m.pos(c) === 0 ? .15 : 0)) - .0012 * (c - m.i0) - .8 * pesaPou(pous, c) - (curta ? .02 * falta(x, c) + .016 * Math.min(40, buits(x, pous, c)) : 0) });
+            if (b > .6 && plena(m, c) >= PLENA) gota = millor(gota, { cop: c, v: Math.min(1, .35 * b + .25 * Math.min(1, p / dalt) + .25 * puja + (m.pos(c) === 0 ? .15 : 0)) - .0012 * (c - m.i0) - .8 * pesaPou(pous, c) - (curta ? .02 * falta(x, c) + .016 * Math.min(40, buits(x, pous, c)) : 0) - .3 * enmig(fs, c) });
         }
         // Es tasta el que ve just després de la gota: que en sentir-la sencera es reconegui
         const des = gota ? gota.cop : m.i0;
@@ -169,14 +172,17 @@
             const mel = mitjana(m.mel, c, c + 8), v = mel + .4 * mitjana(m.ple, c, c + 8) - .8 * mitjana(m.veu, c, c + 8);
             if (m.sap && mel > .25) ganxo = millor(ganxo, { cop: c, llarg: 8, v });
         }
-        for (let c = m.i0 + 4; c <= m.i0 + (m.fi - m.i0) * .7; c++) if (m.sap && m.pos(c) % 4 === 0) {
-            const canta = mitjana(m.veu, c, c + 8), abans = mitjana(m.veu, c - 3, c), b = mitjana(m.bombo, c, c + 8);
-            if (canta > .6) frase = millor(frase, { cop: c, llarg: 8, v: canta - .7 * abans - .5 * b - .2 * mitjana(m.ple, c, c + 8) + (m.pos(c) % 8 === 0 ? .1 : 0) });
+        for (const [i, f] of fs.entries()) {              // d'on comença a on s'acaba, i amb aire a banda i banda
+            const c = Math.floor(f.cop + .35), llarg = f.fi - c, abans = i ? f.cop - fs[i - 1].fi : 9, despres = i + 1 < fs.length ? fs[i + 1].cop - f.fi : 9;
+            if (c < m.i0 + 4 || c > m.i0 + (m.fi - m.i0) * .7 || llarg < 2.5 || llarg > 12.25 || abans < .75 || despres < .75) continue;
+            const canta = mitjana(m.veu, c, Math.round(f.fi)), b = mitjana(m.bombo, c, c + 8);
+            if (canta > .6) frase = millor(frase, { cop: c, llarg: Math.ceil(llarg * 2) / 2, v: canta - .5 * b - .2 * mitjana(m.ple, c, c + 8) + .1 * Math.min(1, llarg / 6) - .03 * Math.max(0, llarg - 8) + (m.pos(c) % 8 === 0 ? .1 : 0) });
         }
         for (let c = m.i0 + 4; c < m.fi - 4; c++) {
             if (m.sap && m.pos(c) % 2 === 0) {
-                const canta = mitjana(m.veu, c, c + 2), nota = mitjana(m.mel, c, c + 2);
-                crit = millor(crit, { cop: c, llarg: 2, v: Math.max(canta, .7 * nota) - .5 * mitjana(m.veu, c - 2, c) + .15 * m.ple(c) });
+                // Una paraula escapçada no és un crit: o hi cap sencera, o no hi canta ningú
+                const f = fs[quina(fs, c + .5)], sencer = f && f.cop >= c - .4 && f.fi <= c + 2.4, canta = sencer ? mitjana(m.veu, c, c + 2) : 0, nota = f && !sencer ? 0 : mitjana(m.mel, c, c + 2);
+                if (sencer || tall(fs, c) + tall(fs, c + 2) < .1) crit = millor(crit, { cop: c, llarg: 2, v: Math.max(canta, .7 * nota) - .5 * mitjana(m.veu, c - 2, c) + .15 * m.ple(c) });
             }
             if (c <= lluny && m.bombo(c) && m.pos(c) % 4 === 0) { const q = m.ple(c) + m.veu(c) + m.mel(c); if (q < net - .02 && m.ple(c) > .2) { net = q; bombo = c; } }
         }

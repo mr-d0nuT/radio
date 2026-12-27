@@ -1196,11 +1196,12 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             const x = plats[d], p = ultim.p[d], bpm = x.bpm * (p.vel || 1), to0 = x.to - (p.clau ? 0 : -12 * Math.log2(p.vel || 1)), ve = plats[1 - d].canco;
             if (!teRitme(x)) return [];
             if (dosi === 2 && !sirenes) sirenes = Mostres.sirenes(ctx.sampleRate);
-            return [...sac.tot(), ...(dosi === 2 ? sirenes : [])].filter(q => q.canco.id !== x.canco.id && Math.abs(Rutines.estira(bpm, q.bpm) - 1) <= .09).map(q => {
+            // Qui canta, o fa una melodia, només pot ser la que ve: se'n sent una frase, i al cap d'una estona arriba. La veu d'un tema que no hi té res a veure, no
+            return [...sac.tot(), ...(dosi === 2 ? sirenes : [])].filter(q => q.canco.id !== x.canco.id && (q.mena === 'sirena' || (ve && ve.id === q.canco.id)) && Math.abs(Rutines.estira(bpm, q.bpm) - 1) <= .09).map(q => {
                 let to = 0, grinyola = 0, bo = 9;
                 if (q.mena !== 'sirena') for (const k of [0, -1, 1, -2, 2, -3]) { const z = lim((xoc(x.canco, q.canco, Math.pow(2, (k - to0) / 12)) - .35) / .65, 0, 1); if (z + .07 * Math.abs(k) < bo) { bo = z + .07 * Math.abs(k); to = k; grinyola = z; } }
                 return { ...q, font: q, to, xoc: grinyola, ve: Boolean(ve && ve.id === q.canco.id) };
-            });
+            }).filter(q => q.xoc <= .3);
         }
 
         /**
