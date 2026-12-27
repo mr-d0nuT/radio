@@ -384,8 +384,18 @@
         .bib-fila.fila-sona { content-visibility: visible; background: none; }
         .bib-fila > div { cursor: pointer; }
         .bib-avis { grid-column: 1 / -1; padding: 14px 12px; text-align: center; font-size: 12px; color: rgba(255, 255, 255, .6); }
-        .bib-segur { margin-top: 4px; padding: 9px 12px; border-radius: 10px; font-size: 12px; color: #ffe4e6; background: rgba(244, 63, 94, .16); border: 1px solid rgba(244, 63, 94, .4); }
+        .bib-fila { position: relative; }
+        .bib-fila.amb-menu { content-visibility: visible; z-index: 6; }
+        .bib-fila.fora > div { opacity: .45; }
+        .bib-fila .llista-nom { width: 100%; height: 34px; font-size: 16px; font-weight: 600; }
+        .bib-marca:not(.encen) svg { opacity: .18; }
+        .bib-marca.mig { box-shadow: inset 0 0 0 1.5px rgba(74, 222, 128, .75); }
+        .bib-marca.mig svg { opacity: .7; color: #4ade80; }
+        .bib-tria { margin-bottom: 10px; padding: 6px; border-radius: 13px; border: 1px solid rgba(255, 214, 0, .5); background: rgba(255, 214, 0, .05); }
+        .bib-tria .bib-mes { display: flex; }
         .bib-menu { position: absolute; z-index: 7; top: calc(100% + 5px); right: 4px; display: grid; gap: 6px; padding: 8px; border-radius: 12px; background: rgb(20, 20, 32); border: 1px solid rgba(86, 196, 255, .45); box-shadow: 0 14px 34px rgba(0, 0, 0, .6); }
+        .bib-menu { width: max-content; max-width: min(330px, calc(100vw - 40px)); }
+        .bib-menu p { margin: 0 4px 2px; font-size: 12px; line-height: 1.35; color: #fecdd3; user-select: none; }
         .bib-menu .btn-led { justify-content: flex-start; height: 38px; padding: 0 14px; font-size: 13px; }
         /* Al mòbil, els botons que es fan servir poc surten en desplegar la secció */
         @media (max-width: 699px) {
@@ -1563,16 +1573,16 @@
 
         // Dins l'app: hi ha una versió nova
         const ACT_TEXT = {
-            es: { actTitol: 'Hay una versión nueva de la app ({v})', actText: 'Trae mejoras y arreglos. Tus preferidas y descargas se quedan.', actInstal: 'Descargar e instalar', actAraNo: 'Ahora no', actBaixant: 'Descargando la actualización…', actPermis: 'Permite que Ràdio instale apps y vuelve aquí.', actError: 'No se ha podido descargar la actualización.' },
-            ca: { actTitol: 'Hi ha una versió nova de l\'app ({v})', actText: 'Porta millores i arranjaments. Les preferides i les baixades es queden.', actInstal: 'Baixar i instal·lar', actAraNo: 'Ara no', actBaixant: 'Baixant l\'actualització…', actPermis: 'Permet que Ràdio instal·li apps i torna aquí.', actError: 'No s\'ha pogut baixar l\'actualització.' },
-            en: { actTitol: 'A new version of the app is available ({v})', actText: 'It brings improvements and fixes. Your favourites and downloads stay.', actInstal: 'Download and install', actAraNo: 'Not now', actBaixant: 'Downloading the update…', actPermis: 'Allow Ràdio to install apps, then come back here.', actError: 'The update could not be downloaded.' },
-            pt: { actTitol: 'Há uma nova versão da app ({v})', actText: 'Traz melhorias e correções. Os favoritos e as transferências ficam.', actInstal: 'Transferir e instalar', actAraNo: 'Agora não', actBaixant: 'A transferir a atualização…', actPermis: 'Permite que a Ràdio instale apps e volta aqui.', actError: 'Não foi possível transferir a atualização.' },
-            fr: { actTitol: 'Une nouvelle version de l\'app est disponible ({v})', actText: 'Elle apporte des améliorations et des corrections. Vos favoris et téléchargements sont conservés.', actInstal: 'Télécharger et installer', actAraNo: 'Plus tard', actBaixant: 'Téléchargement de la mise à jour…', actPermis: 'Autorisez Ràdio à installer des apps, puis revenez ici.', actError: 'Impossible de télécharger la mise à jour.' },
-            it: { actTitol: 'È disponibile una nuova versione dell\'app ({v})', actText: 'Porta miglioramenti e correzioni. Preferiti e download restano.', actInstal: 'Scarica e installa', actAraNo: 'Non ora', actBaixant: 'Download dell\'aggiornamento…', actPermis: 'Consenti a Ràdio di installare app e torna qui.', actError: 'Impossibile scaricare l\'aggiornamento.' },
-            de: { actTitol: 'Eine neue Version der App ist da ({v})', actText: 'Sie bringt Verbesserungen und Korrekturen. Favoriten und Downloads bleiben erhalten.', actInstal: 'Herunterladen und installieren', actAraNo: 'Nicht jetzt', actBaixant: 'Update wird heruntergeladen…', actPermis: 'Erlaube Ràdio, Apps zu installieren, und komm dann zurück.', actError: 'Das Update konnte nicht heruntergeladen werden.' },
-            zh: { actTitol: '应用有新版本（{v}）', actText: '包含改进和修复。你的收藏和下载都会保留。', actInstal: '下载并安装', actAraNo: '以后再说', actBaixant: '正在下载更新…', actPermis: '请允许 Ràdio 安装应用，然后回到这里。', actError: '无法下载更新。' },
-            ja: { actTitol: 'アプリの新しいバージョンがあります（{v}）', actText: '改善と修正が含まれています。お気に入りとダウンロードはそのまま残ります。', actInstal: 'ダウンロードしてインストール', actAraNo: '今はしない', actBaixant: 'アップデートをダウンロード中…', actPermis: 'Ràdio にアプリのインストールを許可してから、ここに戻ってください。', actError: 'アップデートをダウンロードできませんでした。' },
-            ar: { actTitol: 'يتوفر إصدار جديد من التطبيق ({v})', actText: 'يتضمن تحسينات وإصلاحات. تبقى مفضلاتك وتنزيلاتك كما هي.', actInstal: 'تنزيل وتثبيت', actAraNo: 'ليس الآن', actBaixant: 'جارٍ تنزيل التحديث…', actPermis: 'اسمح لتطبيق Ràdio بتثبيت التطبيقات ثم عُد إلى هنا.', actError: 'تعذّر تنزيل التحديث.' }
+            es: { actTitol: 'Hay una versión nueva de la app ({v})', actText: 'Trae mejoras y arreglos. Tus preferidas y descargas se quedan.', actInstal: 'Descargar e instalar', actAraNo: 'Ahora no', actBaixant: 'Descargando la actualización…', actPermis: 'Permite que Ràdio instale apps y vuelve aquí.', actError: 'No se ha podido descargar la actualización.', actMac: 'El navegador está descargando Radio-Mac.zip. Ábrelo, arrastra Ràdio a Aplicaciones y vuelve a abrirla.' },
+            ca: { actTitol: 'Hi ha una versió nova de l\'app ({v})', actText: 'Porta millores i arranjaments. Les preferides i les baixades es queden.', actInstal: 'Baixar i instal·lar', actAraNo: 'Ara no', actBaixant: 'Baixant l\'actualització…', actPermis: 'Permet que Ràdio instal·li apps i torna aquí.', actError: 'No s\'ha pogut baixar l\'actualització.', actMac: 'El navegador està baixant Radio-Mac.zip. Obre\'l, arrossega Ràdio a Aplicacions i torna-la a obrir.' },
+            en: { actTitol: 'A new version of the app is available ({v})', actText: 'It brings improvements and fixes. Your favourites and downloads stay.', actInstal: 'Download and install', actAraNo: 'Not now', actBaixant: 'Downloading the update…', actPermis: 'Allow Ràdio to install apps, then come back here.', actError: 'The update could not be downloaded.', actMac: 'Your browser is downloading Radio-Mac.zip. Open it, drag Ràdio to Applications and open it again.' },
+            pt: { actTitol: 'Há uma nova versão da app ({v})', actText: 'Traz melhorias e correções. Os favoritos e as transferências ficam.', actInstal: 'Transferir e instalar', actAraNo: 'Agora não', actBaixant: 'A transferir a atualização…', actPermis: 'Permite que a Ràdio instale apps e volta aqui.', actError: 'Não foi possível transferir a atualização.', actMac: 'O navegador está a transferir o Radio-Mac.zip. Abre-o, arrasta a Ràdio para Aplicações e volta a abri-la.' },
+            fr: { actTitol: 'Une nouvelle version de l\'app est disponible ({v})', actText: 'Elle apporte des améliorations et des corrections. Vos favoris et téléchargements sont conservés.', actInstal: 'Télécharger et installer', actAraNo: 'Plus tard', actBaixant: 'Téléchargement de la mise à jour…', actPermis: 'Autorisez Ràdio à installer des apps, puis revenez ici.', actError: 'Impossible de télécharger la mise à jour.', actMac: 'Le navigateur télécharge Radio-Mac.zip. Ouvrez-le, glissez Ràdio dans Applications et rouvrez-la.' },
+            it: { actTitol: 'È disponibile una nuova versione dell\'app ({v})', actText: 'Porta miglioramenti e correzioni. Preferiti e download restano.', actInstal: 'Scarica e installa', actAraNo: 'Non ora', actBaixant: 'Download dell\'aggiornamento…', actPermis: 'Consenti a Ràdio di installare app e torna qui.', actError: 'Impossibile scaricare l\'aggiornamento.', actMac: 'Il browser sta scaricando Radio-Mac.zip. Aprilo, trascina Ràdio in Applicazioni e riaprila.' },
+            de: { actTitol: 'Eine neue Version der App ist da ({v})', actText: 'Sie bringt Verbesserungen und Korrekturen. Favoriten und Downloads bleiben erhalten.', actInstal: 'Herunterladen und installieren', actAraNo: 'Nicht jetzt', actBaixant: 'Update wird heruntergeladen…', actPermis: 'Erlaube Ràdio, Apps zu installieren, und komm dann zurück.', actError: 'Das Update konnte nicht heruntergeladen werden.', actMac: 'Der Browser lädt Radio-Mac.zip. Öffne die Datei, ziehe Ràdio in „Programme“ und öffne sie wieder.' },
+            zh: { actTitol: '应用有新版本（{v}）', actText: '包含改进和修复。你的收藏和下载都会保留。', actInstal: '下载并安装', actAraNo: '以后再说', actBaixant: '正在下载更新…', actPermis: '请允许 Ràdio 安装应用，然后回到这里。', actError: '无法下载更新。', actMac: '浏览器正在下载 Radio-Mac.zip。打开它，把 Ràdio 拖到“应用程序”，然后重新打开。' },
+            ja: { actTitol: 'アプリの新しいバージョンがあります（{v}）', actText: '改善と修正が含まれています。お気に入りとダウンロードはそのまま残ります。', actInstal: 'ダウンロードしてインストール', actAraNo: '今はしない', actBaixant: 'アップデートをダウンロード中…', actPermis: 'Ràdio にアプリのインストールを許可してから、ここに戻ってください。', actError: 'アップデートをダウンロードできませんでした。', actMac: 'ブラウザが Radio-Mac.zip をダウンロードしています。開いて Ràdio を「アプリケーション」にドラッグし、もう一度起動してください。' },
+            ar: { actTitol: 'يتوفر إصدار جديد من التطبيق ({v})', actText: 'يتضمن تحسينات وإصلاحات. تبقى مفضلاتك وتنزيلاتك كما هي.', actInstal: 'تنزيل وتثبيت', actAraNo: 'ليس الآن', actBaixant: 'جارٍ تنزيل التحديث…', actPermis: 'اسمح لتطبيق Ràdio بتثبيت التطبيقات ثم عُد إلى هنا.', actError: 'تعذّر تنزيل التحديث.', actMac: 'يقوم المتصفح بتنزيل Radio-Mac.zip. افتحه، واسحب Ràdio إلى «التطبيقات»، ثم أعد فتحه.' }
         };
         Object.keys(ACT_TEXT).forEach(k => Object.assign(i18nExtra[k], ACT_TEXT[k]));
 
@@ -3681,6 +3691,17 @@
                         return true;
                     },
                     onPreferides: () => updateFavIcons(),
+                    // S'ha canviat el títol d'una cançó: també al reproductor i als plats
+                    onNom: (id, nom) => {
+                        if (djUI) djUI.canviaNom(id, nom);
+                        const st = currentStation;
+                        if (!st || st.stationuuid !== 'trk-' + id) return;
+                        st.name = nom;
+                        localStorage.setItem('radioLast', JSON.stringify(st));
+                        for (const x of ['player-title', 'gadget-title']) byId(x).innerText = nom;
+                        byId('placeholder-station').textContent = nom;
+                        if ('mediaSession' in navigator && navigator.mediaSession.metadata) navigator.mediaSession.metadata.title = nom;
+                    },
                     carpeta: carpetaMeva(),
                     // Ha arribat la portada de la que sona: cap al disc
                     onPortada: (id, url) => {
@@ -3717,7 +3738,7 @@
                     taula: taulaUsb(),
                     dorm: () => { if (djCtx && djCtx.state === 'running') djCtx.suspend().catch(() => {}); },
                     mostra: () => setMode('dj'),
-                    grups: tr.perDJ.grups, llistes: tr.perDJ.llistes, recarrega: tr.perDJ.carrega, url: tr.perDJ.url, portada: tr.perDJ.portada, desperta: tr.perDJ.desperta, tancat: tr.perDJ.tancat, carpeta: carpetaMeva(),
+                    grups: tr.perDJ.grups, llistes: tr.perDJ.llistes, recarrega: tr.perDJ.carrega, url: tr.perDJ.url, portada: tr.perDJ.portada, desperta: tr.perDJ.desperta, tancat: tr.perDJ.tancat, carpeta: carpetaMeva(), nom: tr.perDJ.nom, posaTitol: tr.perDJ.posaTitol,
                     surt: () => setMode(abansDelDJ),
                     onSona: sona => { byId('mode-dj').classList.toggle('sona', sona); if (mode === 'dj') pintaModeActual(); if (sona) aturaTot(); },
                     lang: () => currentLang,
@@ -6685,7 +6706,7 @@
         // l'APK de la darrera versió publicada a GitHub.
 
         // La darrera APK publicada (versionName d'app-android/android/app/build.gradle).
-        const APK_VERSIO = '1.7';
+        const APK_VERSIO = '1.8';
 
         /** A Android, fora de l'app, oferim l'APK; si ens han dit que ara no,
             no hi tornem fins d'aquí a un mes, o fins que n'hi hagi una de nova. */
@@ -6743,13 +6764,34 @@
             if (ofereixApk({ ua: navigator.userAgent, natiu: esAppNativa(), descartat: 0, ara: Date.now() })) e.preventDefault();
         });
 
-        // ---------- App d'Android: avís d'actualització ----------
+        // ---------- Les apps d'Android i de Mac: avís d'actualització ----------
         // La web és sempre la darrera, però l'app instal·lada potser no. En
         // obrir-la li preguntem quina és i, si n'hi ha una de nova, ho diem:
         // o la baixem i l'instal·lem, o seguim com estem.
 
         // On GitHub serveix sempre la darrera APK publicada.
         const APK_URL = 'https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk';
+        // La darrera app per a Mac (CFBundleShortVersionString de mac/Info.plist).
+        const MAC_VERSIO = '1.2';
+        const MAC_URL = 'https://github.com/mr-d0nuT/radio/releases/download/mac-v' + MAC_VERSIO + '/Radio-Mac.zip';
+
+        /** Quina app per a Mac és aquesta: '1.2'; '' si és de les que encara no ho sabien dir (1.0 i 1.1); null si no ho és. */
+        function versioMac({ radioMac, motorPropi, ua }) {
+            if (radioMac) return radioMac.versio || '';
+            return motorPropi && /Macintosh.* Version\/18\.0 Safari\/605\.1\.15$/.test(ua || '') ? '' : null;
+        }
+        /** L'app on som: { instal, darrera, mac }, o null si és un navegador. */
+        async function appOnSom() {
+            const boot = window.__TRACKS_BOOTSTRAP__, mac = versioMac({ radioMac: window.__RADIO_MAC__, motorPropi: Boolean(boot && boot.sameOrigin), ua: navigator.userAgent });
+            if (mac !== null) return { instal: mac, darrera: MAC_VERSIO, mac: true };
+            const P = pluginNatiu();
+            if (!P || !esAppNativa()) return null;
+            let instal = '';
+            if (typeof P.versio === 'function') {
+                try { instal = ((await P.versio()) || {}).versio || ''; } catch (e) {}
+            }
+            return { instal, darrera: APK_VERSIO, mac: false };
+        }
 
         /** Dins l'app, avisem si la publicada és més nova que la instal·lada.
             Les APK d'abans de la 1.3 no saben dir la seva versió ('') i són
@@ -6769,11 +6811,11 @@
         }
 
         // Si Android ens ha enviat a donar permís per instal·lar, en tornar ho reprenem.
-        let actPendent = false;
+        let actPendent = false, laApp = null;
 
         function pintaActualitzacio(estat) {
             const x = t();
-            byId('act-titol').textContent = x.actTitol.replace('{v}', APK_VERSIO);
+            byId('act-titol').textContent = x.actTitol.replace('{v}', laApp.darrera);
             byId('act-text').textContent = estat ? x[estat] : x.actText;
             byId('act-instal').textContent = x.actInstal;
             byId('act-ara-no').textContent = x.actAraNo;
@@ -6785,14 +6827,9 @@
         }
 
         async function miraActualitzacio() {
-            const P = pluginNatiu();
-            if (!P) return;
-            let instal = '';
-            if (typeof P.versio === 'function') {
-                try { instal = ((await P.versio()) || {}).versio || ''; } catch (e) {}
-            }
-            if (!avisaActualitzacio({
-                natiu: esAppNativa(), instal, darrera: APK_VERSIO, ara: Date.now(),
+            laApp = await appOnSom();
+            if (!laApp || !avisaActualitzacio({
+                natiu: true, instal: laApp.instal, darrera: laApp.darrera, ara: Date.now(),
                 descartada: localStorage.getItem('actDescartada'),
                 descartat: +localStorage.getItem('actDescartat') || 0
             })) return;
@@ -6800,7 +6837,21 @@
             byId('act-dialeg').classList.remove('hidden-app');
         }
 
+        /** L'app per a Mac es canvia sola i es torna a obrir; la 1.0 i la 1.1 no en saben, i la nova la baixa el navegador. */
+        async function instalaMac() {
+            const boto = byId('act-instal'), P = window.__RADIO_MAC__ && window.webkit && window.webkit.messageHandlers.actualitza;
+            if (P) {
+                boto.disabled = true;
+                pintaActualitzacio('actBaixant');
+                try { await P.postMessage({ versio: MAC_VERSIO }); return; } catch (e) {}
+                boto.disabled = false;
+            }
+            location.href = MAC_URL;
+            pintaActualitzacio('actMac');
+        }
+
         async function instalaActualitzacio() {
+            if (laApp && laApp.mac) return instalaMac();
             const P = pluginNatiu();
             const boto = byId('act-instal');
             const sapInstalar = !!P && typeof P.actualitza === 'function';
@@ -6828,7 +6879,7 @@
 
         byId('act-instal').addEventListener('click', () => { instalaActualitzacio(); });
         byId('act-ara-no').addEventListener('click', () => {
-            localStorage.setItem('actDescartada', APK_VERSIO);
+            localStorage.setItem('actDescartada', laApp.darrera);
             localStorage.setItem('actDescartat', String(Date.now()));
             tancaActualitzacio();
         });

@@ -7,7 +7,7 @@ NODE="$(node -p process.execPath)"
 APP="mac/build/Ràdio.app"
 rm -rf mac/build
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/motor/web" mac/build/Radio.iconset
-swiftc -O -target arm64-apple-macos13.5 mac/main.swift -o "$APP/Contents/MacOS/Radio"
+swiftc -O -target arm64-apple-macos13.5 mac/main.swift mac/carpetes.swift mac/actualitzacio.swift -o "$APP/Contents/MacOS/Radio"
 cp "$NODE" "$APP/Contents/MacOS/node"
 LLIC="$(dirname "$NODE")/../LICENSE"; [ ! -f "$LLIC" ] || cp "$LLIC" "$APP/Contents/Resources/LLICENCIA-node.txt"
 cp mac/Info.plist "$APP/Contents/Info.plist"
@@ -25,4 +25,6 @@ rm -r mac/build/Radio.iconset
 codesign --force -s - "$APP"
 codesign --verify --deep --strict "$APP"
 ditto -c -k --keepParent "$APP" mac/build/Radio-Mac.zip
+# Que obrir «Ràdio» no obri aquesta còpia en comptes de la d'Aplicacions
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$PWD/$APP" 2>/dev/null || true
 du -sh "$APP" mac/build/Radio-Mac.zip

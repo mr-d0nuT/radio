@@ -1,13 +1,20 @@
 package cat.mrdonut.radio;
 
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
+
+import androidx.activity.result.ActivityResult;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import org.json.JSONArray;
@@ -18,6 +25,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -330,6 +338,39 @@ public class TracksPlugin extends Plugin {
     }
 
     // ---------- Capacitor Bridge Methods ----------
+
+    // ---------- Desar un fitxer on digui qui escolta (la llista en CSV) ----------
+    @PluginMethod
+    public void desaFitxer(PluginCall call) {
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType(call.getString("tipus", "text/plain"));
+        i.putExtra(Intent.EXTRA_TITLE, call.getString("nom", "llista"));
+        try {
+            startActivityForResult(call, i, "fitxerTriat");
+        } catch (ActivityNotFoundException e) {
+            call.reject("Aquest telèfon no deixa desar fitxers");
+        }
+    }
+
+    @ActivityCallback
+    private void fitxerTriat(PluginCall call, ActivityResult r) {
+        if (call == null) return;
+        Uri u = r.getResultCode() == Activity.RESULT_OK && r.getData() != null ? r.getData().getData() : null;
+        JSObject o = new JSObject();
+        o.put("desat", u != null);
+        if (u == null) { call.resolve(o); return; }                    // s'ha deixat córrer
+        execute(() -> {
+            try (OutputStream out = getContext().getContentResolver().openOutputStream(u, "wt")) {
+                if (out == null) throw new java.io.IOException("no s'obre");
+                out.write(call.getString("text", "").getBytes(StandardCharsets.UTF_8));
+            } catch (Exception e) {
+                call.reject("No s'ha pogut desar el fitxer");
+                return;
+            }
+            call.resolve(o);
+        });
+    }
 
     @PluginMethod
     public void status(PluginCall call) {

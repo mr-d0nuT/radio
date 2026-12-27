@@ -1,6 +1,8 @@
 package cat.mrdonut.radio;
 
 import android.net.Uri;
+import android.os.ParcelFileDescriptor;
+import android.provider.DocumentsContract;
 import android.webkit.ServiceWorkerClient;
 import android.webkit.ServiceWorkerController;
 import android.webkit.WebResourceRequest;
@@ -31,6 +33,7 @@ final class ClientRadio extends BridgeWebViewClient {
 
     private static final String RUTA = "/__baixades__/";
     private static final String RUTA_TRACKS = "/__tracks__/";
+    private static final String RUTA_CARPETA = "/__carpeta__/";
     private final Bridge bridge;
 
     ClientRadio(Bridge bridge) {
@@ -68,6 +71,7 @@ final class ClientRadio extends BridgeWebViewClient {
         if (it >= 0 && deLaPagina(bridge, u)) {
             return responTrack(bridge, req, cami.substring(it + RUTA_TRACKS.length()));
         }
+        if (cami.endsWith(RUTA_CARPETA) && deLaPagina(bridge, u)) return responCarpeta(bridge, req, u);
         int i = cami.indexOf(RUTA);
         if (i < 0 || !deLaPagina(bridge, u)) return null;
         String nom = cami.substring(i + RUTA.length());
@@ -141,6 +145,42 @@ final class ClientRadio extends BridgeWebViewClient {
             return new WebResourceResponse(mime, null, 206, "Partial Content", h, Tros.perLaWebView(in, r));
         } catch (IOException e) {
             return buida(500, "Error", h);
+        }
+    }
+
+    /** Una cançó d'una carpeta del telèfon (CarpetaPlugin): només de les que s'han triat. */
+    private static WebResourceResponse responCarpeta(Bridge bridge, WebResourceRequest req, Uri u) {
+        Map<String, String> h = new HashMap<>();
+        h.put("Cache-Control", "no-store");
+        Uri arbre = CarpetaPlugin.seva(bridge.getContext(), u.getQueryParameter("t"));
+        String doc = u.getQueryParameter("d");
+        if (arbre == null || doc == null) return buida(404, "Not Found", h);
+        try {
+            Uri document = DocumentsContract.buildDocumentUriUsingTree(arbre, doc);
+            String mime = bridge.getContext().getContentResolver().getType(document);
+            if (mime == null || !mime.startsWith("audio/")) mime = "audio/mpeg";    // la WebView se'l mira igualment
+            ParcelFileDescriptor fd = CarpetaPlugin.obre(bridge.getContext(), document);
+            if (fd == null) return buida(404, "Not Found", h);
+            long total = fd.getStatSize();
+            InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(fd);
+            if (total <= 0) return new WebResourceResponse(mime, null, 200, "OK", h, in);
+            h.put("Accept-Ranges", "bytes");
+            String rang = capcalera(req, "Range");
+            if (rang == null) {
+                h.put("Content-Length", String.valueOf(total));
+                return new WebResourceResponse(mime, null, 200, "OK", h, in);
+            }
+            long[] r = Baixada.rang(rang, total);
+            if (r == null) {
+                in.close();
+                h.put("Content-Range", "bytes */" + total);
+                return buida(416, "Range Not Satisfiable", h);
+            }
+            h.put("Content-Range", "bytes " + r[0] + "-" + r[1] + "/" + total);
+            h.put("Content-Length", String.valueOf(r[1] - r[0] + 1));
+            return new WebResourceResponse(mime, null, 206, "Partial Content", h, Tros.perLaWebView(in, r));
+        } catch (IOException | RuntimeException e) {                   // ja no hi és, o no és d'aquella carpeta
+            return buida(404, "Not Found", h);
         }
     }
 

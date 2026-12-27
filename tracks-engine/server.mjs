@@ -10,6 +10,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { WsHub } from './ws.mjs';
 import { fetchSpotifyList } from './spotify.mjs';
+import * as carpetes from './carpetes.mjs';
 
 function timingSafeEqualStr(a, b) {
     const ba = Buffer.from(String(a || ''), 'utf8');
@@ -378,6 +379,15 @@ export function createTracksServer({ engine, store, staticDir = null }) {
                     const info = engine.getStreamInfo(streamMatch[1]);
                     if (!info) return sendJson(res, 404, { error: 'Audio file not ready' });
                     return serveAudioStream(req, res, info);
+                }
+
+                // Les carpetes de cançons de l'app per a Mac: només des del mateix ordinador, i només les triades
+                if ((pathname === '/api/carpeta' || pathname === '/api/carpeta/fitxer') && req.method === 'GET') {
+                    const dir = url.searchParams.get('dir') || '';
+                    if (!isLoopbackRemote(req) || !carpetes.esTriada(store.dataDir, dir)) return sendJson(res, 403, { error: 'Folder not chosen' });
+                    if (pathname === '/api/carpeta') return sendJson(res, 200, { cancons: await carpetes.cancons(dir) });
+                    const f = carpetes.fitxer(dir, url.searchParams.get('cami') || '');
+                    return f ? serveAudioStream(req, res, f) : sendJson(res, 404, { error: 'Audio file not found' });
                 }
 
                 // Rooms / Chat / PM

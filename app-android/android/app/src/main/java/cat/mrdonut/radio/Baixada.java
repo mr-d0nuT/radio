@@ -56,6 +56,11 @@ final class Baixada {
         return "application/octet-stream";
     }
 
+    /** El nom d'un fitxer que l'app pot fer sonar: els mateixos que carpeta.js. */
+    static boolean esCanco(String nom) {
+        return nom != null && nom.matches("(?i).+\\.(mp3|m4a|aac|flac|wav|ogg|oga|opus)");
+    }
+
     /** On porta una redirecció (relativa o no); null si no és http(s). */
     static String resol(String base, String location) {
         try {

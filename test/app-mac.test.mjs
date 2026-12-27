@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fitxersDe, actualitzaWeb, triaWeb } from '../tracks-engine/web.mjs';
+import { createTracksServer } from '../tracks-engine/server.mjs';
 
 const ARREL = path.resolve(import.meta.dirname, '..');
 const llegeix = f => fs.readFileSync(path.join(ARREL, f), 'utf8');
@@ -57,4 +58,34 @@ test("l'avís de la web: al Mac l'app, a Android l'apk, i cap ordre de terminal"
     assert.doesNotMatch(js, /index\.mjs --serve-radio/);
     assert.match(js, /donutradio:\/\/obre/);
     assert.match(llegeix('mac/Info.plist'), /<string>donutradio<\/string>/);
+});
+
+test('les carpetes de cançons: només les triades, només cançons, i cap camí no en surt', async () => {
+    const dades = temp(), dir = path.join(temp(), 'Música'), fora = path.join(path.dirname(dir), 'secret.mp3');
+    fs.mkdirSync(path.join(dir, 'Vells', '.amagada'), { recursive: true });
+    fs.writeFileSync(fora, 'fora');
+    for (const f of ['Gel.mp3', 'Vells/Ona.aiff', 'portada.jpg', '.ocult.mp3', 'Vells/.amagada/x.mp3']) fs.writeFileSync(path.join(dir, f), '0123456789');
+    fs.symlinkSync(fora, path.join(dir, 'drecera.mp3'));
+    const { server, close } = createTracksServer({ engine: { on() {}, status: 'offline' }, store: { dataDir: dades, data: { apiToken: 'prova' }, getLibrary: () => [] } });
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    const demana = (cami, q, mes = {}) => fetch(`http://127.0.0.1:${server.address().port}${cami}?` + new URLSearchParams({ dir, token: 'prova', ...q }), mes);
+    try {
+        assert.equal((await demana('/api/carpeta')).status, 403, 'encara no s\'ha triat');
+        fs.writeFileSync(path.join(dades, 'carpetes.json'), JSON.stringify([dir]));
+        assert.equal((await demana('/api/carpeta', { token: 'dolent' })).status, 401);
+        assert.deepEqual(await (await demana('/api/carpeta')).json(), { cancons: ['Gel.mp3', 'Vells/Ona.aiff'] });
+        assert.equal((await demana('/api/carpeta', { dir: path.dirname(dir) })).status, 403);
+        const tros = await demana('/api/carpeta/fitxer', { cami: 'Vells/Ona.aiff' }, { headers: { Range: 'bytes=2-4' } });
+        assert.deepEqual([tros.status, tros.headers.get('content-type'), await tros.text()], [206, 'audio/aiff', '234']);
+        for (const cami of ['portada.jpg', '../secret.mp3', 'drecera.mp3', 'no-hi-es.mp3', '']) assert.equal((await demana('/api/carpeta/fitxer', { cami })).status, 404, cami);
+    } finally { await close(); }
+});
+
+test('la mateixa versió a tot arreu: quines són cançons ho saben igual la web, el motor i l\'app', () => {
+    const swift = llegeix('mac/carpetes.swift').match(/Set<String> = \[([^\]]*)\]/)[1].match(/\w+/g).sort();
+    const motor = [...llegeix('tracks-engine/carpetes.mjs').matchAll(/'\.(\w+)':/g)].map(m => m[1]).sort();
+    assert.deepEqual(swift, motor);
+    const java = llegeix('app-android/android/app/src/main/java/cat/mrdonut/radio/Baixada.java').match(/\(\?i\)\.\+\\\\\.\(([^)]*)\)/)[1].split('|').sort();
+    assert.deepEqual([...java, 'aif', 'aiff'].sort(), motor);
+    assert.ok(llegeix('carpeta.js').includes('/\\.(' + 'mp3|m4a|aac|flac|wav|ogg|oga|opus' + ')$/i'));
 });

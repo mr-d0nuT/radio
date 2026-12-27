@@ -107,12 +107,31 @@ test('al abrir la app pregunta su versión, y el botón descarga e instala (o, e
   assert.match(html, /typeof P\.actualitza === 'function'/);
   assert.match(html, /P\.actualitza\(\{ url: APK_URL \}\)/);
   assert.match(html, /const APK_URL = 'https:\/\/github\.com\/mr-d0nuT\/radio\/releases\/latest\/download\/radio\.apk'/);
-  assert.match(html, /localStorage\.setItem\('actDescartada', APK_VERSIO\)/);
+  assert.match(html, /localStorage\.setItem\('actDescartada', laApp\.darrera\)/);
   for (const id of ['act-dialeg', 'act-titol', 'act-text', 'act-instal', 'act-ara-no']) assert.match(html, new RegExp(`id="${id}"`), id);
 });
 
 test('el aviso de actualización está en los diez idiomas', () => {
-  for (const clau of ['actTitol', 'actText', 'actInstal', 'actAraNo', 'actBaixant', 'actPermis', 'actError']) {
+  for (const clau of ['actTitol', 'actText', 'actInstal', 'actAraNo', 'actBaixant', 'actPermis', 'actError', 'actMac']) {
     assert.equal((html.match(new RegExp(`\\b${clau}: '`, 'g')) || []).length, 10, clau);
   }
+});
+
+// ---------- L'app per a Mac ----------
+test('en el Mac, sabe qué app es: la 1.2 lo dice, las de antes se reconocen, y un navegador no lo es', () => {
+  const versioMac = extreu('versioMac');
+  const APP = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+  assert.equal(versioMac({ radioMac: { versio: '1.2' }, motorPropi: true, ua: APP }), '1.2');
+  assert.equal(versioMac({ motorPropi: true, ua: APP }), '', 'la 1.0 y la 1.1');
+  assert.equal(versioMac({ motorPropi: false, ua: APP }), null, 'Safari en la web publicada');
+  assert.equal(versioMac({ motorPropi: true, ua: APP.replace('18.0', '26.1') }), null);
+  assert.equal(versioMac({ motorPropi: true, ua: MAC.replace(/$/, ' Chrome/140.0 Safari/537.36') }), null);
+});
+
+test('la versión del Mac es la misma en la app, en el aviso y en el botón de descargar', () => {
+  const f = n => readFileSync(new URL('../' + n, import.meta.url), 'utf8');
+  const app = f('mac/Info.plist').match(/CFBundleShortVersionString<\/key><string>([^<]+)</)[1];
+  assert.ok(html.includes(`const MAC_VERSIO = '${app}';`), `MAC_VERSIO ha de ser ${app}`);
+  assert.ok(f('tracks.js').includes(`releases/download/mac-v${app}/Radio-Mac.zip`));
+  assert.match(f('mac/main.swift'), /__RADIO_MAC__ = \{ versio:/);
 });

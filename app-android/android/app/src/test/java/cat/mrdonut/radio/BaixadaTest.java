@@ -58,4 +58,10 @@ public class BaixadaTest {
         assertEquals("http://altre.cat/x.mp3?t=1", Baixada.resol("https://a/b/c.mp3", "http://altre.cat/x.mp3?t=1"));
         assertNull(Baixada.resol("https://a/b/c.mp3", "file:///etc/passwd"));
     }
+
+    @Test
+    public void nomesLesCancons() {
+        for (String n : new String[] { "a.mp3", "Gel.FLAC", "01. Tema (x).m4a", "b.opus" }) assertTrue(n, Baixada.esCanco(n));
+        for (String n : new String[] { "portada.jpg", "mp3", ".mp3", "a.mp3.part", "", null }) assertFalse(String.valueOf(n), Baixada.esCanco(n));
+    }
 }

@@ -6,7 +6,7 @@ import WebKit
 let port = ProcessInfo.processInfo.environment["TRACKS_PORT"] ?? "8765"
 let base = URL(string: "http://127.0.0.1:\(port)/")!
 
-final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandlerWithReply {
     var finestra: NSWindow!
     var web: WKWebView!
     var motor = Process()
@@ -46,10 +46,13 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         do { try motor.run() } catch { avisa("No s'ha pogut engegar el motor: \(error.localizedDescription)") }
     }
 
+    /// On ho desa tot el motor.
+    let dades = ProcessInfo.processInfo.environment["TRACKS_DATA_DIR"].map { URL(fileURLWithPath: $0) }
+        ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tracks-engine")
+
     /// Per què ha caigut, si cau: ~/.tracks-engine/motor.log (comença de nou a cada mega).
     func registre() -> FileHandle? {
-        let d = ProcessInfo.processInfo.environment["TRACKS_DATA_DIR"].map { URL(fileURLWithPath: $0) }
-            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".tracks-engine")
+        let d = dades
         try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
         let f = d.appendingPathComponent("motor.log")
         let mida = (try? FileManager.default.attributesOfItem(atPath: f.path)[.size] as? Int) ?? nil
@@ -82,8 +85,9 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         c.preferences.isElementFullscreenEnabled = true
         c.preferences.javaScriptCanOpenWindowsAutomatically = true
         c.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15"
-        // La web sap així que aquí es poden triar carpetes (vegeu carpeta.js)
-        c.userContentController.addUserScript(WKUserScript(source: "window.__RADIO_MAC__ = true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        // La web sap així que és a l'app, i si n'hi ha una de més nova
+        c.userContentController.addUserScript(WKUserScript(source: "window.__RADIO_MAC__ = { versio: '\(Actualitzacio.instalada)' }", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        for nom in ["carpeta", "actualitza"] { c.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: nom) }
         web = WKWebView(frame: .zero, configuration: c)
         web.navigationDelegate = self
         web.uiDelegate = self
@@ -167,6 +171,44 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         let o = NSOpenPanel(); o.allowsMultipleSelection = p.allowsMultipleSelection
         o.canChooseDirectories = p.allowsDirectories; o.canChooseFiles = !p.allowsDirectories
         fet(o.runModal() == .OK ? o.urls : nil)
+    }
+
+    /// Les carpetes de la Biblioteca (carpeta.js): triar-ne una, oblidar-la o dur-ne cançons a la Paperera.
+    func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage, replyHandler fet: @escaping (Any?, String?) -> Void) {
+        let o = m.frameInfo.securityOrigin, carpetes = Carpetes(dades: dades)
+        guard m.frameInfo.isMainFrame, o.host == base.host, o.port == base.port, let x = m.body as? [String: Any] else { return fet(nil, "no") }
+        if m.name == "actualitza" { return actualitza(x["versio"] as? String ?? "", fet) }
+        let dir = x["dir"] as? String ?? ""
+        do {
+            switch x["fes"] as? String {
+            case "tria":
+                let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false
+                guard p.runModal() == .OK, let u = p.url else { return fet(nil, nil) }
+                try carpetes.apunta(u.path); fet(u.path, nil)
+            case "oblida": try carpetes.oblida(dir); fet(true, nil)
+            case "esborra":
+                let camins = x["camins"] as? [String] ?? []
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let fetes = carpetes.esborra(dir, camins)
+                    DispatchQueue.main.async { fet(fetes, nil) }
+                }
+            default: fet(nil, "no")
+            }
+        } catch { fet(nil, error.localizedDescription) }
+    }
+
+    /// Posa la versió nova i torna a obrir l'app. Si no pot (una app que no es deixa canviar de lloc), la web ofereix baixar-la.
+    func actualitza(_ versio: String, _ fet: @escaping (Any?, String?) -> Void) {
+        Task { @MainActor in
+            do {
+                let app = Bundle.main.bundleURL
+                try await Actualitzacio.posa(versio, a: app)
+                try Actualitzacio.reobre(app, motor: motor.processIdentifier)
+                fet(true, nil)
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                NSApp.terminate(nil)
+            } catch { fet(nil, String(describing: error)) }
+        }
     }
 
     func webView(_ w: WKWebView, navigationAction a: WKNavigationAction, didBecome d: WKDownload) { d.delegate = self }
