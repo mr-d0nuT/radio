@@ -201,8 +201,8 @@ const fets = new Map(), soroll = (s, bpm) => { const clau = s + '·' + bpm; if (
 const soroll_ = (s, bpm) => { let q = 5; return new Float32Array(SR * s).map((_, i) => { q = (q * 16807) % 2147483647; const f = (i / SR * bpm / 60) % 1; return .3 * Math.sin(2 * Math.PI * 330 * i / SR) + (f < .12 ? .5 * Math.sin(2 * Math.PI * 55 * i / SR) : 0) + .02 * (q / 1073741823 - 1); }); };
 
 const PUJA = () => plat([[64, 1, .8], [128, 1, 1], [32, 0, .6], [160, 1, 1], [64, 1, .5]], 140, [[190, 34, 0, 80]]);
-for (const quina of ['escalada', 'engany', 'suspes', 'quequeig', 'scratch', 'falsa', 'rentat', 'tons']) test(`${quina}: a cada intensitat, tot a temps, sense dos greus alhora, i la taula queda com estava`, () => {
-    for (const dosi of [0, 1, 2]) for (const q of [.05, .5, .95]) for (const bpm of ['suspes', 'escalada', 'falsa', 'rentat'].includes(quina) ? [143, 172] : [143]) {
+for (const quina of ['escalada', 'engany', 'quequeig', 'scratch', 'falsa', 'rentat', 'tons']) test(`${quina}: a cada intensitat, tot a temps, sense dos greus alhora, i la taula queda com estava`, () => {
+    for (const dosi of [0, 1, 2]) for (const q of [.05, .5, .95]) for (const bpm of ['escalada', 'falsa', 'rentat'].includes(quina) ? [143, 172] : [143]) {
         const on = `${quina} ${dosi} ${q} ${bpm}`, p = prepara(quina === 'falsa' ? PUJA() : A(), B(bpm), { des: 60, xoc: 0, nomes: quina, firma: true, dosi, viu: { des: 150, fins: 260 }, atzar: () => q, repos: { A: { ...REPOS }, B: { ...REPOS, to: 1 } } });
         assert.equal(p.rutina, quina, on);
         assert.ok(p.seu >= 150 && p.seu <= 268 && p.inici >= -33 && p.fi <= 33, `${on}: ${p.seu} ${p.inici} ${p.fi}`);
@@ -227,15 +227,30 @@ for (const quina of ['escalada', 'engany', 'suspes', 'quequeig', 'scratch', 'fal
     }
 });
 
+test('engany: quan A es talla, B ja sona a dalt de tot, i si allà és massa fluixa no es fa', () => {
+    const op = { des: 60, xoc: 0, nomes: 'engany', firma: true, viu: { des: 150, fins: 260 }, atzar: () => .5 }, cop = 60 / 140 * SR;
+    for (const dosi of [0, 1, 2]) {
+        const p = prepara(A(), B(143), { ...op, dosi, repos: { A: { ...REPOS }, B: { ...REPOS } } }); assert.equal(p.rutina, 'engany');
+        // B, sempre igual de forta: del tall endavant s'ha de sentir com després de caure, cop a cop i també als greus
+        const x = taula([[new Float32Array(SR * 130), 140], [soroll(150, 143), 143]]);
+        x.ordre({ k: 'ves', d: 0, pos: (p.seu - 36) * cop }); engega(x);
+        x.ordre({ k: 'linia', id: 1, ref: 0, seu: p.seu, fi: p.fi, linia: p.linia.filter(e => e.plat || e.fes === 'creuat' || e.fes === 'corba').filter(e => !(e.plat === 'A' && e.fes === 'aire')).map(e => ({ ...e, d: e.plat ? 'AB'.indexOf(e.plat) : -1 })) });
+        toca(x, 32.05 * cop / SR);
+        const penjats = [0, 1, 2, 3].map(() => forca(toca(x, cop / SR))), cau = forca(toca(x, 8 * cop / SR));
+        for (const f of penjats) assert.ok(20 * Math.log10(f / cau) > -1.5, `${dosi}: ${penjats.map(f => (20 * Math.log10(f / cau)).toFixed(1))} dB`);
+    }
+    // El seu respir, gairebé buit, o que comença amb un cop de no res: allò no és una falsa caiguda, és un forat
+    const surt = (...respir) => prepara(A(), plat([[64, 1, .4], ...respir, [480, 1, 1], [64, 1, .5]], 143, [[60, 36, 0, 80], [128, 2, 95, 60]]), { ...op, dosi: 2, repos: { A: { ...REPOS }, B: { ...REPOS } } }).rutina === 'engany';
+    assert.ok(surt([32, 0, .7])); assert.ok(!surt([32, 0, .4])); assert.ok(!surt([28, 0, .7], [1, 0, .2], [3, 0, .9]));
+});
+
 test('els moments només es fan amb qui s\'hi presta', () => {
     const op = { des: 60, firma: true, dosi: 2, viu: { des: 150, fins: 260 }, atzar: () => .5, repos: { A: REPOS, B: REPOS } }, surt = (nom, a, b, mes = {}) => prepara(a, b, { ...op, ...mes, nomes: nom }).rutina === nom;
     const muda = plat([[64, 1, .4], [32, 0, .6], [320, 1, 1], [64, 1, .5]], 143, [[60, 36, 0, 80], [128, 3, 0, 60]]), sense = plat([[96, 1, .4], [320, 1, 1], [64, 1, .5]], 143);
-    assert.ok(!surt('scratch', A(), muda), 'sense una paraula no es rasca'); assert.ok(!surt('suspes', A(), sense), 'sense respir no hi ha res que creixi');
+    assert.ok(!surt('scratch', A(), muda), 'sense una paraula no es rasca');
     assert.ok(!surt('engany', A(), sense), 'si B no canta abans de caure, l\'engany seria un forat'); assert.ok(!surt('quequeig', A(), B(), { xoc: 1 }));
     const canta = plat([[64, 1, .8], [320, 1, 1], [64, 1, .5]], 140, [[0, 400, 95, 40]]);
     for (const r of ['scratch', 'quequeig']) assert.ok(!surt(r, canta, B()), r + ': a sobre d\'algú que canta, no');
-    // Dos tempos que no casen: la nota congelada hi va igual, i B entra al seu
-    const p = prepara(A(), B(172), { ...op, nomes: 'suspes' }); assert.deepEqual([p.rutina, p.junts, p.meu + 32], ['suspes', false, 96]);
 });
 
 test('un semitò, si així lliguen; i mai amunt si ja va massa de pressa', () => {
@@ -273,7 +288,7 @@ test('els tocs: la mà als mandos a mitja cançó, on toca, lluny l\'un de l\'al
         });
         assert.equal(new Set(ts.map(t => t.nom)).size, ts.length, 'cap de repetit a la mateixa cançó');
     }
-    assert.deepEqual([...vistos].sort(), ['batega', 'buit', 'carrega', 'dialeg', 'dub', 'llanca', 'mitjos', 'onada', 'repica', 'sola', 'suspensio', 'tall', 'tisora', 'xarles']);
+    assert.deepEqual([...vistos].sort(), ['batega', 'buit', 'carrega', 'dialeg', 'dub', 'llanca', 'mitjos', 'onada', 'repica', 'sola', 'tall', 'tisora', 'xarles']);
     assert.ok(quants[0] < .8 && quants[1] > 1 && quants[2] > 4, quants.join(' '));
     // El que s'acaba de fer no es torna a fer
     let rep = 0; for (let i = 0; i < 40; i++) if (tocs(x, { des: 90, fins: 400, A: REPOS, dosi: 1, darrers: ['tall', 'repica'], atzar: llavors(i * 6007 + 31) }).some(y => y.nom === 'tall')) rep++;
@@ -363,7 +378,7 @@ test('una cançó que porta el silenci gravat: se salta a compàs, sense perdre 
 
 test('una sorpresa no es repeteix al cap de poc', () => {
     const op = { des: 60, xoc: 0, firma: true, dosi: 2, viu: { des: 150, fins: 260 }, atzar: () => .5 }, punts = (r, passat) => (prepara(A(), B(), { ...op, passat, repos: { A: { ...REPOS }, B: { ...REPOS } } }).candidats.find(c => c.rutina === r) || { punts: 0 }).punts;
-    for (const r of ['escalada', 'scratch', 'suspes']) assert.ok(punts(r, ['capes', 'flota', r, 'anada']) < .4 * punts(r, ['capes', 'flota', 'anada', 'blend']) && punts(r, []) > 0, r);
+    for (const r of ['escalada', 'scratch']) assert.ok(punts(r, ['capes', 'flota', r, 'anada']) < .4 * punts(r, ['capes', 'flota', 'anada', 'blend']) && punts(r, []) > 0, r);
     assert.equal(punts('redoble', ['capes', 'flota', 'redoble']), punts('redoble', ['capes', 'flota', 'anada']), 'les de cada dia, sí');
 });
 
@@ -420,8 +435,8 @@ for (const [bombo, dau, truc] of [[1, 0, 'relleu'], [0, 0, 'pica'], [0, .55, 'pi
     assert.deepEqual([x.fet, x.p[0].toca, x.p[1].toca, x.creuat, x.c[1].m.bomba], [1, false, true, 1, 0]);
 });
 
-test('els cinc gestos nous respecten la veu, el ritme dubtós i el mode precís', () => {
-    const nous = new Set(['carrega', 'tisora', 'dub', 'dialeg', 'suspensio']);
+test('els gestos nous respecten la veu, el ritme dubtós i el mode precís', () => {
+    const nous = new Set(['carrega', 'tisora', 'dub', 'dialeg']);
     for (const cas of ['veu', 'ritme', 'precis']) {
         const x = LLARGA();
         if (cas === 'veu') x.veu.veu.fill(95);
@@ -431,4 +446,17 @@ test('els cinc gestos nous respecten la veu, el ritme dubtós i el mode precís'
             assert.ok(!ts.some(t => nous.has(t.nom)), cas);
         }
     }
+});
+
+test('cap nota congelada: ni per passar de l\'una a l\'altra ni a mitja cançó', () => {
+    const { RUTINES, RESCATS } = req('../dj-rutines.js'), { TOCS } = req('../dj-moments.js'), { RUTINES: NOMS, TEXTOS } = req('../dj-cabina.js'), { PERFILS } = req('../dj-generes.js');
+    for (const nomes of RUTINES) for (const bpm of [143, 172]) for (const q of [.1, .9]) {
+        const p = prepara(A(), B(bpm), { des: 60, xoc: 0, nomes, firma: true, dosi: 2, viu: { des: 150, fins: 260 }, atzar: () => q, repos: { A: { ...REPOS }, B: { ...REPOS } } });
+        assert.ok(!p.linia.some(e => e.fes === 'gel' && (e.val ?? e.fins) > 0), nomes);
+    }
+    for (let i = 0; i < 40; i++) for (const t of tocs(LLARGA(), { des: 90, fins: 400, A: REPOS, dosi: 2, atzar: llavors(i * 7919 + 5) })) assert.ok(!t.linia.some(e => e.fes === 'gel'), t.nom);
+    // I cada nom segueix al seu lloc, en tots els idiomes i a tots els gèneres
+    for (const r of [...RUTINES, ...RESCATS]) if (r !== 'rescat') assert.ok(NOMS.includes(r), r);
+    assert.ok(!RUTINES.includes('suspes') && !NOMS.includes('suspes') && !TOCS.includes('suspensio') && Object.values(PERFILS).every(p => !('suspes' in p.pesos)));
+    assert.deepEqual([TEXTOS.es, TEXTOS.ca].map(t => [t.rutines.engany, t.rutines.quequeig, t.rutines.tons]), [['falsa caída', 'la voz atascada', 'una nota tocada con los pads'], ['falsa caiguda', 'la veu encallada', 'una nota tocada amb els pads']]);
 });

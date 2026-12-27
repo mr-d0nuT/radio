@@ -110,3 +110,31 @@ test('el que l\'oïda es pensa que queda d\'una veu amb els mitjos abaixats és 
     const veu = [700, 900, 1300, 2000, 3000], queda = v => Math.sqrt(veu.reduce((n, hz) => n + surt(hz, v) / surt(hz, .5), 0) / veu.length);
     for (const v of [.4, .3, .24, .15, .06]) assert.ok(Math.abs(20 * Math.log10(eq(v) / queda(v))) < 1.2, `${v}: ${eq(v).toFixed(2)}, i de debò ${queda(v).toFixed(2)}`);
 });
+
+test('una mescla s\'aguanta sobre un bombo: sense base massa estona, de veu a veu, o amb els tons que grinyolen, no val', () => {
+    const { mira } = req('../dj-estructura.js'), { fonament } = req('../dj-frases.js');
+    const quin = (a, b, l, mes = {}) => fonament({ linia: l, fi: 1, p: { seu: 200, meu: 64 } }, { S: mira(a), E: mira(b), de: a, a: b, k: 1, repos: repos(), xoc: 0, ...mes });
+    const tall0 = linia([0, 'B', 'entra', { cop: 64 }], [0, 'A', 'vol', 0], [0, null, 'creuat', 1]);
+    // Bombo fins a l'1 i des de l'1; i un buit de quatre compassos abans de caure, que és com ha de ser
+    assert.equal(quin(plat(PISTA), plat(PISTA), tall0).lleig, 0);
+    assert.equal(quin(plat([[184, 1, 1], [328, 0, .6]]), plat(PISTA), tall0).lleig, 0);
+    // Trenta-sis cops sense bombo abans de caure
+    const llarg = quin(plat([[164, 1, 1], [348, 0, .6]]), plat(PISTA), tall0); assert.equal(llarg.buit, 36); assert.ok(llarg.lleig > 1.5, JSON.stringify(llarg));
+    // El bombo hi és, però amb els greus tancats no se'l sent
+    assert.ok(quin(plat(PISTA), plat(PISTA), [...tall0, ...linia([-40, 'A', 'baix', 0])]).buit >= 40);
+    // D'una veu sola a una altra veu sola
+    const veus = quin(plat([[190, 1, 1], [322, 0, .5]], [[191, 199]]), plat([[76, 0, .5], [436, 1, 1]], [[64, 74]]), tall0); assert.ok(veus.nues >= 16 && veus.lleig > 1.5, JSON.stringify(veus));
+    // La melodia de B sobre el baix d'A: si els tons lliguen, bé; si no, tan poca estona com es pugui
+    const junts = linia([-32, 'B', 'entra', { cop: 32 }], [-32, 'B', 'baix', 0], [-32, null, 'creuat', .5], [0, 'B', 'baix', .5], [0, 'A', 'vol', 0]), mel = { mel: 90 };
+    assert.equal(quin(plat(PISTA), plat(PISTA, [], mel), junts).lleig, 0);
+    const xoca = quin(plat(PISTA), plat(PISTA, [], mel), junts, { xoc: .6 }); assert.ok(xoca.xoquen >= 31 && xoca.lleig > 1.5, JSON.stringify(xoca));
+});
+
+test('si a l\'hora de sortir A no té bombo, se\'n surt just abans que marxi, o quan ja ha tornat', () => {
+    const { mira } = req('../dj-estructura.js'), b = plat([[64, 1, .5], [448, 1, 1]]);
+    const on = trossos => { const a = plat(trossos), S = mira(a), xs = [1, 2, 3, 4, 5, 6].map(i => prepara(a, b, { des: 80, viu: { des: 346, fins: 410 }, repos: repos(), firma: true, dosi: 2, atzar: () => (i * .37) % 1 }).seu);
+        for (const s of xs) { let n = 0; for (let c = s - 16; c < s; c++) n += S.bombo(c); assert.ok(n >= 12, `surt al ${s}, amb ${n} bombos als quatre compassos d'abans`); } return xs; };
+    assert.ok(on([[320, 1, 1], [128, 0, .6], [256, 1, 1]]).every(s => s <= 336));                 // marxa poc abans: s'hi avança
+    assert.ok(on([[272, 1, 1], [144, 0, .6], [288, 1, 1]]).every(s => s > 416 && s <= 464));      // torna de seguida: s'espera
+    assert.ok(on([[704, 1, 1]]).every(s => s >= 340 && s <= 412));                                // amb bombo pertot, on tocava
+});

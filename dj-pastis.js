@@ -20,7 +20,7 @@
     // ---- Per ajustar d'oïda
     const AJUST = {
         // Com a les seves sessions: sobretot capes llargues i netes; la resta és sal
-        pesos: { respir: 11, capes: 13, flota: 13, alhora: 6, bandes: 7, resposta: 3, anada: 4, blend: 5, veu: 3, redoble: 3, tasta: 2, doble: 2, talls: 1.5, rescat: 2, escalada: 3.2, engany: 3, suspes: 6, quequeig: 2.5, scratch: 3.5, falsa: 8, rentat: 2.4, tons: 2.4 },
+        pesos: { respir: 11, capes: 13, flota: 13, alhora: 6, bandes: 7, resposta: 3, anada: 4, blend: 5, veu: 3, redoble: 4, tasta: 2, doble: 2, talls: 1.5, rescat: 2, escalada: 3, engany: 2.6, quequeig: 2.2, scratch: 3, falsa: 6, rentat: 2.4, tons: 2.4 },
         net: [1, .65, .3],                                // quantes capes acaben sense cap truc: ni voltes ni efectes
         estira: .08, estiraFirma: .08,                    // quant es pot estirar un tema
         // Après d'una sessió seva, mesurada cop a cop: sis de cada deu temes nous entren al respir, sense greus, i d'aquí a la caiguda
@@ -100,7 +100,7 @@
         // Festival: la base d'A aguanta la frase sencera de B. Busquem les dues
         // frases juntes: una bona sortida sola pot trepitjar la veu que entra.
         function baseIMelodia({ S, E, des, viu, k, xoc, repos: { A, B }, trucs, calma, atzar, de }) {
-            if (!S.sap || !E.sap || Math.abs(k - 1) > .001 || xoc > .45) return null;
+            if (!S.sap || !E.sap || Math.abs(k - 1) > .001 || xoc > .2) return null;
             const [inici, fi] = viu ? finestra(S, des + 34, viu) : [Math.max(Math.ceil(des) + 34, S.fi - 128), S.fi];
             const entrades = [];
             for (let b = E.i0 + 32; b <= Math.min(E.fi - 32, E.i0 + 224); b++) {

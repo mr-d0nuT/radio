@@ -144,6 +144,46 @@
         const suma = m => on.reduce((n, y) => n + (y.mena === m ? y.v : 0), 0);
         return { entra: suma('entra'), surt: suma('surt'), alhora, on, trams: [...trams, ...obert.filter(Boolean)] };
     }
+    /**
+     * Sobre què s'aguanta: una sala balla amb el bombo, i una mescla pot perdre'l quatre compassos per agafar aire, però no deu.
+     * `c`: el de cuida, amb `S` i `E`, mira() de cada cançó, i `xoc`, 0…1. Torna, en cops: `buit`, el tram més llarg sense bombo d'abans de
+     * caure; `despres`, el de després; `nues`, el tram sense bombo on canta l'una i després l'altra; `pelada`, el que canta algú sense res
+     * a sota; `xoquen`, els que la melodia
+     * d'una sona sobre el baix o la melodia de l'altra i els tons no lliguen; i `lleig`, el que tot plegat resta.
+     */
+    const FONS = { des: -40, fins: 32, pas: .5, buit: 16, despres: 6, nues: 2, pelada: 8, xoquen: 4, tons: .3, pesa: { buit: .15, despres: .2, nues: 1.6, pelada: .12, xoquen: .15 } };
+    function fonament(x, { S, E, de, a, k = 1, repos, x0 = 0, xoc = 0 }) {
+        const D = FONS.pas, des = Math.max(FONS.des, S.i0 - x.p.seu), F = [frases(de), frases(a)], M = [S, E], R = [repos.A, repos.B];
+        const V = ['A', 'B'].map((pl, d) => Object.fromEntries([['vol', 1], ['baix', .5], ['mig', .5], ['hp', 0]].map(([q, b]) => [q, valors(x.linia, pl, q, R[d][q] ?? b)]))), creuat = valors(x.linia, null, 'creuat', x0);
+        const evs = x.linia.filter(e => (e.plat === 'A' || e.plat === 'B') && ['entra', 'salta', 'bucle', 'enrere', 'para'].includes(e.fes)).sort((p, q) => p.t - q.t);
+        const plat = [{ pos: x.p.seu + des, toca: true, k: 1, volta: null }, { pos: 0, toca: false, k, volta: null }], caixa = valors(x.linia, null, 'caixa', 0), surt = { buit: 0, despres: 0, nues: 0, pelada: 0, xoquen: 0 };
+        let i = 0, sense = 0, tram = [0, 0];
+        for (let t = des; t < FONS.fins; t += D) {
+            while (i < evs.length && evs[i].t <= t + 1e-6) {
+                const e = evs[i++], p = plat[e.plat === 'B' ? 1 : 0], tard = Math.max(0, t - e.t) * p.k;
+                if (e.fes === 'entra' || e.fes === 'salta') { if (e.fes === 'entra') p.toca = true; p.volta = null; p.pos = e.cop + tard; }
+                else if (e.fes === 'bucle') { if (!e.temps) p.volta = null; else { const c = e.cop ?? p.pos; p.volta = [c, e.temps]; if (p.pos < c - 1e-6 || p.pos >= c + e.temps) p.pos = c; } }
+                else p.toca = false;
+            }
+            const G = creua(creuat.a(t), 0);
+            let bombo = false;
+            const canta = [0, 0], mel = [0, 0], baix = [0, 0];
+            plat.forEach((p, d) => {
+                const v = V[d], hp = v.hp.a(t), g = p.toca && !(d === 0 && t > x.fi) ? (v.vol.a(t) / (R[d].vol || 1)) ** 2 * (t > x.fi ? 1 : G[d]) : 0, c = Math.floor(p.pos + 1e-3);
+                if (g > AJUST.sent && v.baix.a(t) > .2 && hp < .32) { baix[d] = M[d].ple(c) > .15 ? 1 : 0; bombo = bombo || M[d].bombo(c) > 0; }
+                if (g * eq(v.mig.a(t)) * passaAlt(hp) > AJUST.sent) { canta[d] = quina(F[d], p.pos) >= 0 ? 1 : 0; mel[d] = Math.max(canta[d], M[d].mel(c) > .5 ? 1 : 0); }
+                if (p.toca) { p.pos += D * p.k; if (p.volta && p.pos >= p.volta[0] + p.volta[1] - 1e-6) p.pos -= p.volta[1]; }
+            });
+            if (Math.abs(t) < 1e-6) sense = 0;
+            sense = bombo ? 0 : sense + D;
+            const on = t < 0 ? 'buit' : 'despres'; surt[on] = Math.max(surt[on], sense);
+            if (!bombo && (canta[0] || canta[1]) && caixa.a(t) < .15) surt.pelada += D;
+            if (bombo) tram = [0, 0, 0]; else { tram = [tram[0] + canta[0] * D, tram[1] + canta[1] * D, (tram[2] || 0) + D]; if (tram[0] >= FONS.nues && tram[1] >= FONS.nues) surt.nues = Math.max(surt.nues, tram[2]); }
+            if (xoc > FONS.tons && ((mel[0] && (mel[1] || baix[1])) || (mel[1] && baix[0]))) surt.xoquen += D;
+        }
+        const w = FONS.pesa, mes = q => Math.max(0, surt[q] - FONS[q]);
+        return { ...surt, lleig: w.buit * mes('buit') + w.despres * mes('despres') + (surt.nues ? w.nues : 0) + w.pelada * mes('pelada') + w.xoquen * mes('xoquen') * Math.min(1, 2 * xoc) };
+    }
     const lletja = v => AJUST.lleig * (v.entra + v.surt) + AJUST.junts * Math.max(0, v.alhora - .5);
 
     // ---- Arreglar-la
@@ -247,7 +287,7 @@
         return { x, lleig: nota + AJUST.tapat * tapats, v };
     }
 
-    const api = { AJUST, eq, frases, quina, tall, escolta, cuida, tapa, valors };
+    const api = { AJUST, eq, frases, quina, tall, escolta, cuida, fonament, tapa, valors };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJFrases = api;
 })(typeof window !== 'undefined' ? window : globalThis);

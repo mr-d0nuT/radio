@@ -353,13 +353,13 @@
     const mena = r => (RESCATS[r] ? 'rescat' : r);
 
     // Una mala mescla pesa més que deu de bones. Com més s'hi juga una rutina, més segur ha de ser el ritme de totes dues
-    const RISC = { blend: 0, rescat: 0, doble: .75, veu: .65, respir: .7, capes: .7, flota: .7, bandes: .7, alhora: .8, tasta: .75, redoble: .8, talls: .85, resposta: .85, anada: .85, escalada: .8, engany: .8, suspes: .3, quequeig: .75, scratch: .75, falsa: .5, rentat: .6, tons: .75 };
+    const RISC = { blend: 0, rescat: 0, doble: .75, veu: .65, respir: .7, capes: .7, flota: .7, bandes: .7, alhora: .8, tasta: .75, redoble: .8, talls: .85, resposta: .85, anada: .85, escalada: .8, engany: .8, quequeig: .75, scratch: .75, falsa: .5, rentat: .6, tons: .75 };
     /** Les que fan caure B a l'1: allà hi ha d'haver un bombo que no falli. */
-    const CAUEN = new Set(['capes', 'redoble', 'talls', 'resposta', 'anada', 'flota', 'alhora', 'bandes', 'escalada', 'engany', 'suspes', 'quequeig', 'scratch', 'falsa', 'rentat', 'tons']);
+    const CAUEN = new Set(['capes', 'redoble', 'talls', 'resposta', 'anada', 'flota', 'alhora', 'bandes', 'escalada', 'engany', 'quequeig', 'scratch', 'falsa', 'rentat', 'tons']);
     /** Dues pujades seguides ja no pugen. */
     const PUJADES = new Set(['redoble', 'escalada', 'engany', 'quequeig', 'falsa', 'rentat']);
     /** Els que es noten: quantes mescles de descans demanen, segons la intensitat. Si a cada mescla hi ha un truc, deixa de ser un truc: a festival, una sí i una no. */
-    const DISCRETS = new Set(['net', 'relleu', 'tall', 'suspes', 'retorn', 'falsa', 'sec']), VISTOSES = new Set(['redoble', 'talls', 'resposta', 'anada', 'escalada', 'engany', 'quequeig', 'scratch', 'rentat', 'tons']), DESCANS = [4, 2, 1];
+    const DISCRETS = new Set(['net', 'relleu', 'tall', 'retorn', 'falsa', 'sec']), VISTOSES = new Set(['redoble', 'talls', 'resposta', 'anada', 'escalada', 'engany', 'quequeig', 'scratch', 'rentat', 'tons']), DESCANS = [4, 2, 1];
     const vistosa = t => (t || []).some(x => !DISCRETS.has(x));
     const descansa = (trucs, dosi) => trucs.slice(0, DESCANS[dosi]).some(vistosa);
     /**
@@ -406,7 +406,7 @@
     const brilloDe = ({ p, inici }, { S, E, k }) => (p.meu === null ? 0 : salta(S, Math.max(S.i0, p.seu + Math.min(-8, inici) - 16), E, Math.round(p.cau ?? p.meu + (p.llarg || 0) * k)));
     const FOSC = [5, 13];
     /** Les que sorprenen només ho fan si no es veuen venir: en tota una estona, una de cada i prou. */
-    const SORPRESES = new Set(['escalada', 'engany', 'suspes', 'quequeig', 'scratch', 'respir', 'talls', 'falsa', 'rentat', 'tons']);
+    const SORPRESES = new Set(['escalada', 'engany', 'quequeig', 'scratch', 'respir', 'talls', 'falsa', 'rentat', 'tons']);
     /**
      * I si tot i així toca passar a una de més fosca, entra amb els aguts una mica amunt, la meitat del que hi falta i mai més
      * de quatre dB i mig; quan l'orella ja s'hi ha fet, tornen a lloc a poc a poc i ningú no ho nota.
@@ -430,7 +430,8 @@
     function neta(r, y, S, c) {
         let bo = null;
         for (let i = 0; y; i++) {
-            const { x, lleig } = Frases.cuida(y, { de: c.de, a: c.a, k: y.junts ? c.k : c.propi, repos: c.repos });
+            const com = { de: c.de, a: c.a, k: y.junts ? c.k : c.propi, repos: c.repos }, { x, lleig: veus } = Frases.cuida(y, com);
+            const lleig = veus + (x.p.meu === null ? 0 : Frases.fonament(x, { ...com, S: c.S, E: c.E, xoc: c.xoc }).lleig);
             if (!bo || x.va * Math.exp(-lleig) > bo.va * Math.exp(-bo.lleig)) bo = { ...x, lleig };
             if (lleig < .3 || c.ara || i + 1 >= PROVES || S.vetats.has(y.p.seu)) break;
             S.vetats.add(y.p.seu);
@@ -493,6 +494,22 @@
     }
 
     /**
+     * Quan toca sortir, moltes cançons són al seu respir, i d'allà no se'n surt ballant. Si a tot el tros no hi ha cap final de mitja frase
+     * que vingui de quatre compassos amb bombo, val el més proper: just quan el bombo marxa, o la frase d'haver tornat.
+     */
+    const ESTIRA_SORTIDA = { abans: 64, despres: 56 };
+    function ambBombo(S, viu, des) {
+        const bo = c => S.pos(c) % 16 === 0 && mitjana(S.bombo, c - 16, c) >= .8, dins = c => c >= viu.des && c <= viu.fins;
+        let val = null, lluny = 99;
+        for (let c = Math.ceil(Math.max(des + 40, viu.des - ESTIRA_SORTIDA.abans)); c <= Math.min(S.i1 - 32, viu.fins + ESTIRA_SORTIDA.despres); c++) if (bo(c)) {
+            if (dins(c)) return viu;
+            const d = c < viu.des ? viu.des - c : c - viu.fins;
+            if (d < lluny) { lluny = d; val = c; }
+        }
+        return val === null ? viu : { des: val - 1, fins: val + 1 };
+    }
+
+    /**
      * La mescla sencera. `de`, `a`: plats, amb `genere` i `veu` si se saben. `vel`: a quina velocitat va A. `des`, `ara`, `fix`: com a planifica.
      * `viu`: { des, fins }, si A no ha d'esperar a acabar-se. `firma`: a la manera de dj-pastis.js. `dosi`: 0 precís, 1 club, 2 festival. `trucs`: els de les últimes mescles.
      * `x0`: on és el crossfader, 0 a A i 1 a B. `girat`: B ja té els greus. `repos`: { A, B }, on són els mandos i on han de tornar.
@@ -522,6 +539,7 @@
         // Si A s'enfonsa just quan ja gairebé ha sonat prou, se'n surt abans. Per un pou de més d'hora, no: s'ha de sentir la cançó
         const pou = viu && !ara && forats(de).find(f => f.cop > des + 40 && f.cop >= viu.des - 16 && f.cop < viu.fins + 48);
         if (pou) { viu = { des: Math.min(viu.des, Math.max(viu.des - 32, pou.cop - 48)), fins: Math.min(viu.fins, pou.cop) }; motius.push('surt abans que A s\'enfonsi'); }
+        if (viu && !ara) { const y = ambBombo(mira(de), viu, des); if (y !== viu) { viu = y; motius.push('surt on A encara té bombo'); } }
         const x = tria({ S: mira(de), E: mira(a), C: cues(a, Boolean(viu)), de, a, des, ara, viu, dosi, trucs, pastis, curt, segur: seguretat(de, a), calma: descansa(trucs, dosi), atzar, fix, xoc, k, propi: a.bpm / (de.bpm * vel), junts, llargs: perfil.llargs, repos, passat, familia }, Pastis.dosifica(perfil.pesos, dosi), atzar, nomes);
         if (pastis) { const y = Moments.vesteix({ ...x, propi: a.bpm / (de.bpm * vel) }, { E: mira(a), k, junts, dosi, atzar, baix: repos.B.baix, fix }); x.linia = y.linia; x.fi = y.fi; x.trucs = x.trucs || TRUCS[x.rutina] ? [...new Set([...(TRUCS[x.rutina] || []), ...y.trucs])] : y.trucs; }
         if (fix === null && x.junts) { const y = realca(x, repos.B.alt); if (y !== x) { x.linia = y.linia; x.fi = y.fi; motius.push(`B és més fosca (${x.p.brillo.toFixed(0)} dB): hi entra amb els aguts amunt`); } }

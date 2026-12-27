@@ -474,8 +474,9 @@ test('ni en entrar ni en sortir no se sent cap pou: el d\'aviat pesa més que el
     assert.equal(prepara(ambRespir(), ambEntrada(), { ...op, nomes: 'alhora' }).rutina, 'alhora');
     assert.notEqual(prepara(muda, ambEntrada(), { ...op, nomes: 'alhora' }).rutina, 'alhora');
     // Capes: la base és d'A fins a l'últim cop, i no s'acaba quatre compassos abans
-    const curta = llarg => prepara({ ...canta(plat([[32, 1, .5], [32, 1, .7], [llarg, 1, 1], [64, 0, .4], [256, 1, 1]]), []), genere: 'makina' }, ambEntrada(), { ...op, nomes: 'capes', viu: { des: 190, fins: 194 } }).rutina;
-    assert.deepEqual([curta(160) === 'capes', curta(112) === 'capes'], [true, false]);
+    const curta = llarg => prepara({ ...canta(plat([[32, 1, .5], [32, 1, .7], [llarg, 1, 1], [64, 0, .4], [256, 1, 1]]), []), genere: 'makina' }, ambEntrada(), { ...op, nomes: 'capes', viu: { des: 190, fins: 194 } });
+    assert.equal(curta(160).rutina, 'capes');
+    const avancada = curta(112); assert.ok(avancada.rutina !== 'capes' || avancada.seu <= 176, `el bombo d'A marxa al 176, i en surt al ${avancada.seu}`);
 });
 
 test('una pausa que s\'apaga i torna, i s\'apaga i torna, també és un pou; el silenci just abans de caure, no', () => {

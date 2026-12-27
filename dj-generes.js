@@ -8,15 +8,15 @@
 (function (root) {
     'use strict';
 
-    const pes = (blend, doble, tasta, veu, redoble, talls, rescat, capes = 0, respir = 0, resposta = 0, anada = 0, flota = 0, alhora = 0, bandes = 0, escalada = 0, engany = 0, suspes = 0, quequeig = 0, scratch = 0) => ({ blend, doble, tasta, veu, redoble, talls, rescat, capes, respir, resposta, anada, flota, alhora, bandes, escalada, engany, suspes, quequeig, scratch });      // de capes en endavant, a dj-pastis.js; d'escalada, a dj-moments.js
+    const pes = (blend, doble, tasta, veu, redoble, talls, rescat, capes = 0, respir = 0, resposta = 0, anada = 0, flota = 0, alhora = 0, bandes = 0, escalada = 0, engany = 0, quequeig = 0, scratch = 0) => ({ blend, doble, tasta, veu, redoble, talls, rescat, capes, respir, resposta, anada, flota, alhora, bandes, escalada, engany, quequeig, scratch });      // de capes en endavant, a dj-pastis.js; d'escalada, a dj-moments.js
     const PERFILS = {
-        house: { nom: 'House / Techno', familia: 'pista', pesos: pes(10, 8, 3, 3, 3, 1, 1, 6, 5, 1, 1, 7, 2, 9, 2, 1, 5, 2, 2), llargs: [64, 32], estira: .06 },
-        trance: { nom: 'Eurodance / Trance', familia: 'pista', pesos: pes(6, 3, 8, 7, 9, 3, 2, 8, 8, 2, 3, 9, 5, 6, 7, 5, 8, 6, 4), llargs: [64, 48, 32, 16], estira: .07 },
-        makina: { nom: 'Màkina', familia: 'pista', pesos: pes(4, 2, 8, 7, 10, 5, 3, 10, 9, 3, 4, 10, 6, 5, 8, 5, 6, 6, 6), llargs: [64, 32, 16], estira: .06 },
-        disco: { nom: 'Disco / Funk', familia: 'groove', pesos: pes(7, 3, 3, 3, 2, 2, 4, 2, 3, 0, 0, 0, 0, 0, 0, 0, 4), llargs: [64, 48, 32], estira: .04 },
-        pop: { nom: 'Pop / Urbà', familia: 'canco', pesos: pes(3, 0, 6, 5, 2, 6, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5), llargs: [32, 16, 8, 4], estira: .05 },
-        rock: { nom: 'Rock / Indie', familia: 'canco', pesos: pes(1, 0, 1, 2, 0, 2, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3), llargs: [16, 8, 4], estira: .03 },
-        mig: { nom: 'Intermedi', familia: '', pesos: pes(6, 2, 3, 3, 3, 1, 4, 3, 4, 0, 0, 0, 0, 0, 1, 0, 5, 1, 1), llargs: [64, 48, 32], estira: .05 },
+        house: { nom: 'House / Techno', familia: 'pista', pesos: pes(10, 8, 3, 3, 3, 1, 1, 6, 5, 1, 1, 7, 2, 9, 2, 1, 2, 2), llargs: [64, 32], estira: .06 },
+        trance: { nom: 'Eurodance / Trance', familia: 'pista', pesos: pes(6, 3, 8, 7, 9, 3, 2, 8, 8, 2, 3, 9, 5, 6, 7, 5, 6, 4), llargs: [64, 48, 32, 16], estira: .07 },
+        makina: { nom: 'Màkina', familia: 'pista', pesos: pes(4, 2, 8, 7, 10, 5, 3, 10, 9, 3, 4, 10, 6, 5, 8, 5, 6, 6), llargs: [64, 32, 16], estira: .06 },
+        disco: { nom: 'Disco / Funk', familia: 'groove', pesos: pes(7, 3, 3, 3, 2, 2, 4, 2, 3), llargs: [64, 48, 32], estira: .04 },
+        pop: { nom: 'Pop / Urbà', familia: 'canco', pesos: pes(3, 0, 6, 5, 2, 6, 6), llargs: [32, 16, 8, 4], estira: .05 },
+        rock: { nom: 'Rock / Indie', familia: 'canco', pesos: pes(1, 0, 1, 2, 0, 2, 10), llargs: [16, 8, 4], estira: .03 },
+        mig: { nom: 'Intermedi', familia: '', pesos: pes(6, 2, 3, 3, 3, 1, 4, 3, 4, 0, 0, 0, 0, 0, 1, 0, 1, 1), llargs: [64, 48, 32], estira: .05 },
     };
 
     /** El primer que casa mana: «Hard House» abans que «House», i «Pop Rock» és pop. */
