@@ -193,7 +193,7 @@ test('la pantalla completa: a l\'app no surt el botó (ja l\'ocupa tota); al nav
   assert.equal(surt(false), true);
 });
 
-test('sense connexió, a Spoty s\'hi queda; i si només hi ha cançons, hi porta', async () => {
+test('sense connexió, s\'obre on hi ha alguna cosa baixada: els podcasts, o les cançons', async () => {
   const i = html.indexOf('// Sense connexió les emissores no sonen');
   const bloc = html.slice(i, html.indexOf('})();', i));
   const prova = async (mode, baixades, cancons, natiu = true) => {
@@ -203,7 +203,6 @@ test('sense connexió, a Spoty s\'hi queda; i si només hi ha cançons, hi porta
     await new Promise(r => setImmediate(r));
     return anades;
   };
-  assert.deepEqual(await prova('tracks', [1], true), []);
   assert.deepEqual(await prova('radio', [1], true), ['podcasts']);
   assert.deepEqual(await prova('radio', [], true), ['tracks']);
   assert.deepEqual(await prova('radio', [], false), []);

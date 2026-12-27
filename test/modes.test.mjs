@@ -58,3 +58,8 @@ test('cap mode deixa marc buit al voltant', () => {
     assert.match(v, /w-full h-full/);
     assert.doesNotMatch(v, /max-|rounded/);
 });
+
+test('s\'obre sempre en mode ràdio, encara que l\'última vegada es quedés en un altre', () => {
+    const ctx = vm.createContext({ localStorage: { getItem: () => 'dj', setItem() {} } });
+    assert.equal(vm.runInContext(tros('let mode = ', 'let tracksUI') + ';mode', ctx), 'radio');
+});

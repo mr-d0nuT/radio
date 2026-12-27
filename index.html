@@ -3672,10 +3672,7 @@
         // ens quedem amb el que ve de cases catalanes.
         const CAT_PRODUCTORA = /catalunya r|rac ?1|rac105|3cat|ccma|la sotana|ser catalunya|r[àa]dio 4|vilaweb|nació digital|el nacional|catalan|català|r[àa]dio barcelona|betevé|el m[óo]n a rac/i;
 
-        let mode = (() => {
-            const saved = localStorage.getItem('radioMode');
-            return ['podcasts', 'tracks', 'dj'].includes(saved) ? saved : 'radio';
-        })();
+        let mode = 'radio';                                 // s'obre sempre a la ràdio, vingués d'on vingués
         let tracksUI = null;
         let allPodcasts = [];
         let customPods = [];
@@ -3850,7 +3847,6 @@
             if (mode === m) return;
             if (m === 'dj') abansDelDJ = mode;
             mode = m;
-            localStorage.setItem('radioMode', m);
             paintMode();
             pintaVelocitat();
             if (m === 'tracks' || m === 'dj') return;
@@ -8013,19 +8009,12 @@
             reenganxaAltaveu();
             startViz();
             paintMode();
-            if (mode === 'podcasts') byId('search-input').placeholder = t().searchPod;
-            if (mode === 'tracks') {
-                if (tracksUI) tracksUI.render();
-            } else if (mode !== 'dj') {
-                loadList(currentLang === 'ca' ? 'Catalunya' : byId('country-select').value);
-            }
+            loadList(currentLang === 'ca' ? 'Catalunya' : byId('country-select').value);
             conciliaBaixades();
             if (taulaUsb()) ensureDJ();                      // pot ser que ja estigui endollada
-            // Sense connexió les emissores no sonen: el que hi ha és el baixat.
-            // A Spoty s'hi queda: la Biblioteca hi és igualment.
-            if (navigator.onLine === false && (mode === 'tracks' || mode === 'dj')) toast(t().senseConnexio, 6000);
-            else if (navigator.onLine === false && baixador && baixades.length) {
-                if (mode !== 'podcasts') setMode('podcasts');
+            // Sense connexió les emissores no sonen: s'obre on hi hagi alguna cosa baixada.
+            if (navigator.onLine === false && baixador && baixades.length) {
+                setMode('podcasts');
                 toggleBaixPanel(false);
                 toast(t().senseConnexio, 6000);
             } else if (navigator.onLine === false && esAppNativa() && ensureTracksUI()) {
