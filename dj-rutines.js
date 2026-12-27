@@ -151,16 +151,18 @@
     // ---- On es talla i on es cau, per a les rutines que no se solapen
     /**
      * El cop d'A on acaba tot: final de frase, tan tard com es pugui sense quedar-se a la cua, i mai enmig d'una
-     * paraula. `abans`: els cops que la rutina necessita abans. null si no n'hi caben.
+     * paraula. `abans`: els cops que la rutina necessita abans; `roda`: [quants cops abans comença un redoble, quant fa la
+     * primera volta], que tampoc no ha de repetir mitja frase. null si no n'hi caben.
      */
-    function tallDe(S, { des, ara, abans, bombo = 0, viu = null }) {
+    function tallDe(S, { des, ara, abans, bombo = 0, viu = null, roda = null }) {
+        const talla = c => (S.frases ? Math.max(Frases.tall(S.frases, c), roda ? .7 * Math.max(...[1, 2, 4].map(n => Frases.tall(S.frases, c - roda[0] + roda[1] / n))) : 0) : 0);
         if (ara) { let c = Math.ceil(des + .15 + abans); while (S.pos(c) % 4) c++; return c < S.i1 - 2 ? c : null; }
         let bo = null, bv = -1e9;
         const [x, z] = viu ? finestra(S, des + 2 + abans, viu) : [Math.max(Math.ceil(des) + 2 + abans, S.fi - 192), S.fi];
         for (let c = x; c <= z; c++) if (S.pos(c) % 8 === 0 && !(S.vetats && S.vetats.has(c))) {
             let perd = 0;
             if (viu) perd = .15 * (c - x); else for (let i = c; i < S.fi; i++) perd += S.ple(i);
-            const v = 2 * val(S.pos(c)) + 2 * mitjana(S.ple, c - 8, c) + bombo * mitjana(S.bombo, c - abans, c) - .02 * perd - 4 * (S.frases ? Frases.tall(S.frases, c) : 0);
+            const v = 2 * val(S.pos(c)) + 2 * mitjana(S.ple, c - 8, c) + bombo * mitjana(S.bombo, c - abans, c) - .02 * perd - 4 * talla(c);
             if (v > bv) { bv = v; bo = c; }
         }
         return bo;
@@ -250,7 +252,7 @@
     function redoble({ S, E, viu, des, ara, fix, C, repos: { B }, k, propi, junts, llargs }) {
         const meu = fix ?? (C.gota && C.gota.cop), T = ara || llargs[0] < 32 ? 8 : 16;
         if (meu === null || meu === undefined) return null;
-        const seu = tallDe(S, { viu, des, ara, abans: T, bombo: 3 });
+        const seu = tallDe(S, { viu, des, ara, abans: T, bombo: 3, roda: [T, T >= 16 ? 4 : 2] });
         if (seu === null) return null;
         const bombo = canten(S.bombo, seu - T, seu);
         if (bombo < .6) return null;

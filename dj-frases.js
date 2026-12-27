@@ -122,7 +122,11 @@
                 }
                 if (g > .7) p.fort = t;
                 p.g = g; p.ant = c;
-                if (p.toca) { p.pos += D * p.k; if (p.volta && p.pos >= p.volta[0] + p.volta[1] - 1e-6) { p.pos -= p.volta[1]; p.salta = true; } }
+                if (p.toca) { p.pos += D * p.k; if (p.volta && p.pos >= p.volta[0] + p.volta[1] - 1e-6) {
+                    // Repetir un tros de frase també és tallar-la; i un repic de menys d'un cop ja no diu cap paraula
+                    if (sona && p.volta[1] >= 1 && p.f >= 0) apunta(t + D, 'surt', d, p.f, tall(F[d], p.volta[0] + p.volta[1]));
+                    p.pos -= p.volta[1];
+                } }
             }
             if (canta[0] && canta[1]) alhora += D * Math.min(canta[0], canta[1]);
             // Quina frase passa per sota de l'agulla, se senti o no, i com de fort hi sona l'altra

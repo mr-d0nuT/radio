@@ -47,8 +47,8 @@
         function escalada(c) {
             const { S, viu, des, ara, fix, C, repos: { A, B }, junts, dosi, atzar, curt = false } = c, meu = fix ?? (C.gota && C.gota.cop);
             if (meu === null || meu === undefined) return null;
-            let T = ara || curt ? 16 : 32, seu = tallDe(S, { viu, des, ara, abans: T, bombo: 3 });
-            if (seu === null || canten(S.bombo, seu - T, seu) < .6) { T = 16; seu = tallDe(S, { viu, des, ara, abans: T, bombo: 3 }); }
+            let T = ara || curt ? 16 : 32, seu = tallDe(S, { viu, des, ara, abans: T, bombo: 3, roda: [16, 4] });
+            if (seu === null || canten(S.bombo, seu - T, seu) < .6) { T = 16; seu = tallDe(S, { viu, des, ara, abans: T, bombo: 3, roda: [16, 4] }); }
             if (seu === null) return null;
             const bombo = canten(S.bombo, seu - T, seu);
             if (bombo < .6) return null;
@@ -87,7 +87,7 @@
             if (ara || meu === null || meu === undefined || meu - 8 * q < E.i0) return null;
             const canta = Math.max(canten(E.mel, meu - 4 * q, meu), canten(E.veu, meu - 4 * q, meu)), cos = canten(E.ple, meu - 4 * q, meu) / E.dalt;
             if (canta < .45 || cos < .25 || canten(E.bombo, meu - 4 * q, meu) > .6) return null;
-            const f = tallDe(S, { viu, des, abans: T, bombo: 3 });
+            const f = tallDe(S, { viu, des, abans: T, bombo: 3, roda: [T, 4] });
             if (f === null || f + 6 > S.i1 - 2) return null;
             const seu = f + 4, bombo = canten(S.bombo, f - T, f), o = escriu(), { mou, posa, fa } = o;
             if (bombo < .6) return null;

@@ -31,7 +31,7 @@ test('les frases: agafar aire no n\'és el final, un soroll no n\'és cap, i una
 });
 
 test('escoltar una mescla: qui es queda a mitges, qui entra començat i qui canta a sobre de qui', () => {
-    const a = plat(PISTA, [[196, 204]]), b = plat(PISTA, [[60, 70]]), quin = (l, p = {}) => escolta({ linia: l, fi: 8, p: { seu: 200, meu: 64, ...p } }, { de: a, a: b, repos: repos() });
+    const a = plat(PISTA, [[196, 204]]), b = plat(PISTA, [[60, 70]]), quin = (l, p = {}, de = a) => escolta({ linia: l, fi: 8, p: { seu: 200, meu: 64, ...p } }, { de, a: b, repos: repos() });
     const talla = quin(linia([-4, 'B', 'entra', { cop: 60 }], [0, 'A', 'vol', 0], [0, null, 'creuat', 1]));
     assert.deepEqual(talla.on.map(y => y.mena + y.plat).sort(), ['entraB', 'surtA'], JSON.stringify(talla.on)); assert.ok(talla.surt > .8 && talla.entra > .8 && talla.alhora === 0);
     const alhora = quin(linia([-8, 'B', 'entra', { cop: 56 }], [-8, null, 'creuat', .5], [6, 'A', 'vol', 0]));
@@ -39,6 +39,9 @@ test('escoltar una mescla: qui es queda a mitges, qui entra començat i qui cant
     // Amb els mitjos tancats no se la sent; i entre frase i frase es pot tallar tant com es vulgui
     const net = quin(linia([-2, 'B', 'entra', { cop: 72 }], [6, 'A', 'vol', 0], [6, null, 'creuat', 1])); assert.deepEqual([net.on.length, net.alhora], [0, 0]);
     const volta = quin(linia([-3, 'A', 'bucle', { cop: 197, temps: 1 }], [0, 'A', 'vol', 0])); assert.ok(volta.surt > .7, 'una volta a mitja frase també la talla');
+    // Un redoble que repeteix mitja frase quatre cops, i després cau on ja no canta ningú
+    const roda = quin(linia([-16, 'A', 'bucle', { cop: 184, temps: 4 }], [-8, 'A', 'bucle', { cop: 184, temps: 2 }], [0, 'A', 'vol', 0]), {}, plat(PISTA, [[185, 192]])); assert.ok(roda.surt > .7 && roda.on.length === 1, JSON.stringify(roda.on));
+    assert.equal(quin(linia([-16, 'A', 'bucle', { cop: 184, temps: 4 }], [0, 'A', 'vol', 0]), {}, plat(PISTA, [[185, 187.8]])).surt, 0, 'una frase que hi cap sencera es pot repetir');
 });
 
 test('arreglar-la: el que no toca calla, i els mitjos tornen on eren', () => {
