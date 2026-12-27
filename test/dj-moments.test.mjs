@@ -85,6 +85,33 @@ test('després de la caiguda, el vent baixa encara que la cançó que el duia ja
     assert.ok(forca(toca(x, .5)) > .01);
 });
 
+// ---- La festa: el redoble de caixa i l'esclat de la caiguda, fets a la taula
+const cops = (so, llindar = .003) => { const E = []; for (let i = 0; i + 240 <= so.length; i += 240) E.push(forca(so.subarray(i, i + 240))); return E.map((v, i) => (v > llindar && v > 1.6 * (E[i - 1] ?? 0) ? i * 240 : -1)).filter(i => i >= 0).filter((i, k, l) => !k || i - l[k - 1] > 480); };
+test('el redoble de caixa: a sobre de la graella, cada cop més espès i més fort, i callat quan toca', () => {
+    const x = taula([[new Float32Array(SR * 30), 120]]);
+    engega(x); toca(x, 1);                                               // al cop 2
+    x.ordre({ k: 'linia', id: 1, ref: 0, seu: 12, fi: 4, linia: [{ t: -8, d: -1, fes: 'caixa', de: .3, fins: 1, dura: 7.9, corba: 'lineal' }, { t: -8, d: -1, fes: 'caixaN', val: 1 }, { t: -4, d: -1, fes: 'caixaN', val: 2 }, { t: -1, d: -1, fes: 'caixa', val: 0 }] });
+    const so = toca(x, 6), zero = 5 * SR, on = cops(so).map(i => (i - zero) / PER);
+    const toquen = [-8, -7, -6, -5, -4, -3.5, -3, -2.5, -2, -1.5];
+    assert.equal(on.length, toquen.length, on.map(v => v.toFixed(2)).join(' '));
+    toquen.forEach((t, i) => assert.ok(Math.abs(on[i] - t) < .02, `${on[i]} i no ${t}`));
+    const f = t => forca(so.subarray(zero + t * PER, zero + t * PER + 2400));
+    assert.ok(f(-2) > 2 * f(-8), `${f(-8)} → ${f(-2)}`); assert.ok(forca(so.subarray(zero - .4 * PER, zero)) < .004, 'el buit és buit');
+    assert.ok(Math.max(...so) < .6, `${Math.max(...so)}`);
+});
+test('l\'esclat: just a la caiguda, sense greus, i se\'n va sol; i si s\'atura la mescla, el redoble calla', () => {
+    const x = taula([[new Float32Array(SR * 30), 120]]);
+    engega(x); toca(x, 1);
+    x.ordre({ k: 'linia', id: 1, ref: 0, seu: 4, fi: 1, linia: [{ t: 0, d: -1, fes: 'esclat', val: 1 }] });
+    const so = toca(x, 5), c = cops(so);
+    assert.equal(c.length, 1); assert.ok(Math.abs(c[0] - SR) <= 240, `${c[0]}`);
+    let y = 0; const greus = so.map(v => (y += (v - y) * .013));          // per sota d'uns 100 Hz
+    assert.ok(forca(greus.subarray(SR, SR + 9600)) < .05 * forca(so.subarray(SR, SR + 9600)));
+    assert.ok(forca(so.subarray(SR, SR + 4800)) > .04); assert.ok(forca(so.subarray(4 * SR)) < .001);
+    x.ordre({ k: 'linia', id: 2, ref: 0, seu: 30, fi: 4, linia: [{ t: -20, d: -1, fes: 'caixa', val: 1 }, { t: -20, d: -1, fes: 'caixaN', val: 4 }] });
+    assert.ok(forca(toca(x, 1)) > .02); x.ordre({ k: 'linia', id: 0 }); toca(x, .6); assert.ok(forca(toca(x, 1)) < 1e-4);
+});
+
 // ---- La mà al disc
 const { rasca, RASCADES, FRASES } = req('../dj-patrons.js');
 test('els scratches: tot lliga amb el compàs, el fader s\'obre i es tanca per parelles, i la mà no corre més que una mà', () => {

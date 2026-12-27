@@ -208,8 +208,42 @@
             }
         }
 
+        /**
+         * La festa: el que un DJ dispara des dels pads i que no surt de cap de les dues cançons. Una caixa que redobla cap a la
+         * caiguda, i l'esclat de plats quan cau. Res per sota de 150 Hz: allà hi ha el bombo que ve.
+         */
+        class Festa {
+            constructor(sr) {
+                this.sr = sr; this.dau = 777; this.v = [0, 1].map(() => ({ n: 1e9, f: 0, to: 1, a: 0, b: 0 })); this.q = 0;
+                this.e = { n: 1e9, f: 0 }; this.kP = 1 - Math.exp(-2 * Math.PI * 1500 / sr); this.kE = 1 - Math.exp(-2 * Math.PI * 2600 / sr); this.h = new Float64Array(4); this.viu = 0;
+            }
+            caixa(f, to) { const v = this.v[this.q ^= 1]; v.n = 0; v.f = f; v.to = Math.pow(2, to / 12); v.a = v.b = 0; this.viu = this.sr; }
+            esclat(f) { this.e.n = 0; this.e.f = f; this.viu = this.sr * 4; }
+            fes(E, D, i0, n) {
+                if (this.viu <= 0) return;
+                this.viu -= n;
+                const { sr, h, e } = this, w = 2 * Math.PI / sr, soroll = () => { this.dau = (Math.imul(this.dau, 1103515245) + 12345) & 0x7fffffff; return this.dau / 0x3fffffff - 1; };
+                for (let i = 0; i < n; i++) {
+                    const s = [soroll(), soroll()];
+                    let cos = 0, fil = 0;
+                    for (const v of this.v) {
+                        if (v.n++ > sr * .5) continue;
+                        const t = v.n / sr, puja = Math.min(1, t * 2000);
+                        v.a += w * 188 * v.to * (1 + .5 * Math.exp(-t * 90)); v.b += w * 334 * v.to;
+                        cos += v.f * puja * (Math.sin(v.a) * .55 + Math.sin(v.b) * .3) * Math.exp(-t * 26); fil += v.f * puja * Math.exp(-t * 17);
+                    }
+                    let plat = 0;
+                    if (e.n++ < sr * 4) { const t = e.n / sr; plat = e.f * Math.min(1, t * 1500) * (.6 * Math.exp(-t * 7) + .4 * Math.exp(-t * 1.9)); }
+                    for (let c = 0; c < 2; c++) {
+                        h[c] += (s[c] - h[c]) * this.kP; h[c + 2] += (s[c] - h[c + 2]) * this.kE;
+                        (c ? D : E)[i0 + i] += (cos + (s[c] - h[c]) * fil * .75) * .34 + (s[c] - h[c + 2]) * plat * .3;
+                    }
+                }
+            }
+        }
+
         class Plats {
-            constructor(sr) { this.sr = sr; this.p = [nou(), nou()]; this.c = [new Canal(sr), new Canal(sr)]; this.creuat = .5; this.corba = 0; this.linia = null; this.fet = 0; this.bo = [1, 1]; this.base = [[0, 0, sr / 2]]; }
+            constructor(sr) { this.sr = sr; this.festa = new Festa(sr); this.caixa = 0; this.caixaN = 4; this.caixaTo = 0; this.p = [nou(), nou()]; this.c = [new Canal(sr), new Canal(sr)]; this.creuat = .5; this.corba = 0; this.linia = null; this.fet = 0; this.bo = [1, 1]; this.base = [[0, 0, sr / 2]]; }
             /** Mostres per cop, allà on és. */
             per(i) { const d = this.p[i]; return d.mapa ? tram(d.mapa, d.pos, 0)[2] : 0; }
             /** Una graella dita amb bpm i primer cop és un mapa d'un sol tram. */
@@ -344,8 +378,8 @@
             nova(m) {
                 const d = this.p[m.ref], l = { id: m.id, ref: m.ref, k: 1, off: -m.seu - d.salts, t: 0, ritme: 0, fi: m.fi, i: 0, cedits: new Set(), q: new Map() };
                 d.rampa = null;
-                l.fets = m.linia.filter(e => ['entra', 'salta', 'bucle', 'para', 'rampa', 'enrere', 'scratch'].includes(e.fes)).sort((x, y) => x.t - y.t);
-                for (const e of m.linia) if (!l.fets.includes(e)) { const n = e.fes === 'creuat' || e.fes === 'corba' ? -1 : e.d, k = n + '.' + e.fes; if (!l.q.has(k)) l.q.set(k, { d: n, q: e.fes, i: -1, des: 0, e: [] }); l.q.get(k).e.push({ ...e }); }
+                l.fets = m.linia.filter(e => ['entra', 'salta', 'bucle', 'para', 'rampa', 'enrere', 'scratch', 'esclat'].includes(e.fes)).sort((x, y) => x.t - y.t);
+                for (const e of m.linia) if (!l.fets.includes(e)) { const n = e.d ?? -1, k = n + '.' + e.fes; if (!l.q.has(k)) l.q.set(k, { d: n, q: e.fes, i: -1, des: 0, e: [] }); l.q.get(k).e.push({ ...e }); }
                 for (const x of l.q.values()) x.e.sort((a, b) => a.t - b.t);
                 return l;
             }
@@ -379,11 +413,21 @@
                     const e = x.e[x.i], v = e.dura ? x.des + (e.fins - x.des) * (CORBES[e.corba] || CORBES.lineal)(lim((t - e.t) / e.dura, 0, 1)) : e.val ?? e.fins;
                     if (x.d < 0) this[x.q] = v; else this.c[x.d].m[x.q] = v;
                 }
+                this.redobla(l, t, n);
                 if (t >= l.fi) { this.fet = l.id; this.linia = null; }
+            }
+
+            /** Els cops de caixa que acaben de tocar: mai abans d'hora, i com a molt un tros tard, que és menys d'un mil·lisegon. Els sencers, més forts. */
+            redobla(l, t, n) {
+                const N = this.caixaN, k = Math.floor(t * N + 1e-6);
+                if (this.caixa < .01 || t - k / N > 1.01 * n * (l.ritme || 0) || k / N === l.cop) return;
+                l.cop = k / N;
+                this.festa.caixa(this.caixa * this.caixa * (k % N ? k * 2 % N ? .68 : .82 : 1), this.caixaTo);
             }
 
             /** Una cosa de la línia. `tard`: quants cops fa que tocava; hi cau com si hagués estat a l'hora. */
             passa(e, tard, l) {
+                if (e.fes === 'esclat') { this.festa.esclat(e.val ?? 1); return; }
                 const d = this.p[e.d], altre = this.p[1 - e.d];
                 if (!d.canals) return;
                 if (e.fes === 'entra') {
@@ -565,6 +609,7 @@
                 for (let i0 = 0; i0 < n; i0 += TROS) {
                     const m = Math.min(TROS, n - i0);
                     this.segueixLinia(m);
+                    if (!this.linia) this.caixa = 0;
                     const cr = guanyCreuat(this.creuat, this.corba), k = 1 - Math.exp(-m / (this.sr * (this.linia ? .004 : .015)));
                     // Un tall de fader ha de tenir pegada: uns quatre mil·lisegons, prou perquè no faci clic
                     const kf = this.linia ? 1 - Math.exp(-m / (this.sr * .0014)) : k;
@@ -580,6 +625,7 @@
                             if (viu) { g += dg; sala[0][i0 + i] += (c.vE[i] * g + c.wE[i]) * p; sala[1][i0 + i] += (c.vD[i] * g + c.wD[i]) * p; }
                         }
                     }
+                    if (sala) this.festa.fes(sala[0], sala[1], i0, m);
                 }
             }
 
@@ -1119,7 +1165,7 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
         function enviaLinia(p, de, a, finals) {
             linia = { id: ++ids, cedits: new Set(), finals };
             const gira = v => (v === undefined || a === 1 ? v : 1 - v), plat = { A: de, B: a };
-            envia({ k: 'linia', id: linia.id, ref: de, seu: p.seu, fi: p.fi, linia: p.linia.map(e => (e.fes === 'creuat' ? { ...e, d: -1, de: gira(e.de), fins: gira(e.fins), val: gira(e.val) } : e.fes === 'corba' ? { ...e, d: -1 } : { ...e, d: plat[e.plat] })) });
+            envia({ k: 'linia', id: linia.id, ref: de, seu: p.seu, fi: p.fi, linia: p.linia.map(e => (e.fes === 'creuat' ? { ...e, d: -1, de: gira(e.de), fins: gira(e.fins), val: gira(e.val) } : !e.plat ? { ...e, d: -1 } : { ...e, d: plat[e.plat] })) });
         }
 
         /**

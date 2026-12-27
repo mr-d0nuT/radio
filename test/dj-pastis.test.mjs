@@ -10,7 +10,7 @@ const tema = (i, b, mes = {}) => ({ id: 'c' + i, titol: `Nom${i} Tema${i}`, sub:
 const biblioteca = [...Array(60)].map((_, i) => tema(i, 134 + dau() * 12)).concat([...Array(12)].map((_, i) => tema(100 + i, 148 + dau() * 16)));
 
 test('hi entra el que li va, i res més', () => {
-    const xs = [...biblioteca, tema(200, 128), tema(201, 150, { p: .1 }), tema(202, 150, { c: .1 }), tema(203, 150, { s: 30 }), tema(204, 148, { genere: 'rock' }), tema(205, 150, { p: undefined })];
+    const xs = [...biblioteca, tema(200, 110), tema(201, 150, { p: .1 }), tema(202, 150, { c: .1 }), tema(203, 150, { s: 30 }), tema(204, 148, { genere: 'rock' }), tema(205, 150, { p: undefined })];
     const l = llista(xs, { llavor: 1 }), ids = new Set(l.map(x => x.id));
     for (const n of [200, 201, 202, 203, 204, 205]) assert.ok(!ids.has('c' + n), 'c' + n);
     assert.ok(l.length >= 30 && l.length <= 40 && ids.size === l.length, `${l.length}`);
@@ -64,12 +64,14 @@ test('coneix el seu gust: els seus temes passen davant, però ni sempre ni en el
     assert.ok(ordre.every(o => o.some((x, i) => i && x < o[i - 1])), 'no és la seva sessió, calcada');
 });
 
-test('ho demanen les cançons: si la majoria són de pista i ràpides; el pop i el rock, no', () => {
-    const rapides = [0, 1, 2, 3].map(i => tema(800 + i, 150)), pop = [0, 1, 2, 3].map(i => tema(820 + i, 150, { p: .1 })), lentes = [0, 1, 2, 3].map(i => tema(840 + i, 126));
+test('ho demanen les cançons: vuit de ballables, o tres si són la majoria; el pop i el rock, no', () => {
+    const rapides = [0, 1, 2, 3].map(i => tema(800 + i, 150)), pop = [0, 1, 2, 3].map(i => tema(820 + i, 150, { p: .1 })), lentes = [0, 1, 2, 3].map(i => tema(840 + i, 104)), house = [0, 1, 2, 3].map(i => tema(860 + i, 124 + i));
     assert.equal(esSeva(rapides), true);
     assert.equal(esSeva([...rapides, ...pop.slice(0, 2)]), true);
     assert.equal(esSeva([...rapides, ...pop]), false);
     assert.equal(esSeva(pop), false); assert.equal(esSeva(lentes), false);
+    assert.equal(esSeva(house), true, 'el house també');
+    assert.equal(esSeva([...rapides, ...house, ...Array(90).fill(pop[0])]), true, 'una biblioteca de tot: amb vuit ja es munta la festa');
     assert.equal(esSeva(rapides.slice(0, 2)), false, 'amb dues no n\'hi ha prou'); assert.equal(esSeva([]), false);
     assert.equal(llista([...rapides, ...lentes], { llarg: Infinity }).length, 4);
 });
@@ -82,4 +84,16 @@ test('un acte segueix des del pols on s\'és: si hi arriben poques, baixa a poc 
     }
     assert.equal(new Set(l.map(x => x.id)).size, l.length);
     assert.ok(llista(xs.slice(0, 10), { llavor: 3, llarg: 10, des: 158 })[0].tempo < 150, 'si no hi ha per on baixar, es torna a començar');
+});
+
+test('del house al rave sense cap salt: cap tema no es frena ni s\'accelera més del compte, i cada pas és curt', () => {
+    const xs = [...Array(120)].map((_, i) => tema(1000 + i, 119 + dau() * 42));
+    for (const llavor of [1, 2, 3, 4, 5, 6]) {
+        const l = llista(xs, { llavor, llarg: 10 });
+        assert.ok(l.length >= 5, `${l.length}`);
+        l.forEach((x, i) => {
+            assert.ok(x.tempo >= x.b * .95 && x.tempo <= x.b * 1.0701, `${x.b} a ${x.tempo}`);
+            if (i) assert.ok(x.tempo >= l[i - 1].tempo && x.tempo <= l[i - 1].tempo * 1.0251, `${l[i - 1].tempo} → ${x.tempo}`);
+        });
+    }
 });

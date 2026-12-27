@@ -371,12 +371,12 @@
     /** Un número 0…1 per a cada cançó i cada llista: sempre el mateix, i així afegir-ne una no ho remena tot. */
     function sort(llavor, id) { let h = 2166136261; for (const c of llavor + '·' + id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return ((h ^ h >>> 15) >>> 0) / 4294967296; }
 
-    /** Li va, a la firma? Bombo seguit, ritme clar, i prou de pressa perquè es pugui portar al seu pols. */
+    /** Es pot punxar amb tots els recursos? Bombo seguit i ritme clar, del house en amunt. El pols de cada tram el posa llista(). */
     function hiVa(x) {
         if (!x.b || !(x.c >= .3) || !(x.s >= 90 && x.s <= 900)) return false;
         const b = x.b < 100 ? x.b * 2 : x.b;
         if (['makina', 'trance'].includes(x.genere)) return b >= 130 && b <= 190;       // dit a mà
-        return !['pop', 'rock', 'disco'].includes(x.genere) && x.p > .36 && b >= 133 && b <= 190;
+        return !['pop', 'rock'].includes(x.genere) && x.p > .36 && x.b >= 118 && x.b <= 190;
     }
 
     /**
@@ -389,7 +389,7 @@
         const ponts = [];
         if (des) {
             const fins = x => (x.b < 100 ? x.b * 2 : x.b) * SEP[1], van = xs.filter(hiVa).sort((a, b) => fins(b) - fins(a)), prou = Math.min(llarg, 8, van.length);
-            const base = prou && des >= 133 ? Math.min(des, fins(van[prou - 1])) : 0;
+            const base = prou && des >= 118 ? Math.min(des, fins(van[prou - 1])) : 0;
             let ara = des;
             while (base && ara > base + BAIXA && ponts.length < 3) {
                 // De pont, la més justa que encara hi arribi: les altres faran falta per pujar
@@ -401,10 +401,12 @@
             if (base && ara <= base + BAIXA) { des = ara; llarg -= ponts.length; const hi = new Set(ponts.map(p => p.id)); xs = van.filter(x => !hi.has(x.id) && fins(x) >= ara - BAIXA); }
             else { des = 0; ponts.length = 0; }
         }
+        // Un acte té el seu pols: unes nits s'obre amb house, d'altres ja amb trance, i des d'allà es puja
+        const acte = llarg <= 12, zona = acte && !des ? 126 + 20 * sort(llavor, 'zona') : 0, rapida = b => (zona ? -.06 * Math.max(0, Math.abs(b - zona) - 7) : .9 * lim((b - 134) / 22, 0, 1));
         const bons = [];
         for (const x of xs) if (hiVa(x)) {
             const seu = delSeuGust(x.titol, x.sub), b = x.b < 100 ? x.b * 2 : x.b, vist = abans.reduce((n, l, i) => n + (l.includes(x.id) ? .55 / (i + 1) : 0), 0);
-            bons.push({ ...x, b, dau: sort(llavor, x.id), nota: .9 * lim((b - 134) / 22, 0, 1) + .25 * (x.p || 0) + .3 * (x.e || 0) + (seu ? 1.1 : SEUS.test(mots(x.titol + ' ' + (x.sub || '')).join(' ')) ? .6 : 0) + 1.1 * sort(llavor, x.id) - vist });
+            bons.push({ ...x, b, dau: sort(llavor, x.id), nota: rapida(b) + .25 * (x.p || 0) + .3 * (x.e || 0) + (seu ? 1.1 : SEUS.test(mots(x.titol + ' ' + (x.sub || '')).join(' ')) ? .6 : 0) + 1.1 * sort(llavor, x.id) - vist });
         }
         bons.sort((a, b) => b.nota - a.nota);
         const tria = [], noms = ponts.map(p => Sessio.paraules(p.titol));
@@ -425,21 +427,23 @@
         // El pols de cadascuna: puja fins al de la sessió, sense estirar cap tema més del compte ni tornar enrere
         const dalt = tria.map(x => Math.min(TEMPO, x.b * SEP[1]));
         for (let i = n - 2; i >= 0; i--) dalt[i] = Math.min(dalt[i], dalt[i + 1]);
-        const fi = n ? dalt[n - 1] : 0;
+        const fi = n ? Math.min(dalt[n - 1], acte ? tria[n - 1].b * 1.035 : Infinity) : 0;
         // Es comença a prop d'on són els primers: estirar-los tots del tot, sense que calgui, només els gasta
-        const peu = des || (n ? Math.min(150, tria[0].b * 1.04) : 0);
+        const peu = des || (n ? Math.min(150, tria[0].b * (acte ? 1.015 : 1.04)) : 0);
         let ara = des ? des - BAIXA : 0;
-        return ponts.concat(tria.map((x, i) => {
-            const vol = peu + (fi - peu) * Math.min(1, 1.25 * i / Math.max(1, n - 1));
-            const t = i || des ? lim(Math.max(vol, x.b * SEP[0]), ara, Math.min(dalt[i], i ? ara * 1.025 : Math.max(ara * 1.045, x.b * SEP[0]))) : lim(vol, x.b * SEP[0], dalt[0]);
+        return ponts.concat(tria.flatMap((x, i) => {
+            const vol = peu + (fi - peu) * Math.min(1, 1.25 * i / Math.max(1, n - 1)), baix = x.b * SEP[0];
+            const t = ara ? lim(Math.max(vol, baix), ara, Math.min(dalt[i], ara * (i ? 1.025 : 1.045))) : lim(vol, baix, dalt[0]);
+            // Encara massa lluny: frenar-la fins aquí la deixaria sense força. Ja sortirà quan s'hi hagi pujat
+            if (acte && ara && t < baix * .99) return [];
             ara = t;
             const { nota, dau, ...net } = x;
-            return { ...net, tempo: Math.round(t * 100) / 100 };
+            return [{ ...net, tempo: Math.round(t * 100) / 100 }];
         }));
     }
 
-    /** Si unes cançons, juntes, demanen aquesta manera de punxar: almenys tres que hi van, i són la majoria. */
-    const esSeva = xs => { const n = xs.filter(hiVa).length; return n >= 3 && n >= xs.length * .6; };
+    /** Si n'hi ha prou de ballables per fer-ne una sessió com cal: vuit, o tres si són la majoria. La resta sona després. */
+    const esSeva = xs => { const n = xs.filter(hiVa).length; return n >= 8 || (n >= 3 && n >= xs.length * .6); };
 
     const api = { TEMPO, GUST, delSeuGust, hiVa, esSeva, llista, DOSIS, AJUST, perfil, dosifica, escull, rutines };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-const { creaMemoria, triaSeguent, filtra, TEXTOS, llegeixCanco, creaBucle, htmlHW } = createRequire(import.meta.url)('../dj.js');
+const { creaMemoria, triaSeguent, aCegues, filtra, TEXTOS, llegeixCanco, creaBucle, htmlHW } = createRequire(import.meta.url)('../dj.js');
 const Taules = createRequire(import.meta.url)('../dj-skins.js');
 const llegeix = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const html = llegeix('index.html');
@@ -144,4 +144,12 @@ test('amb una taula de debò no hi ha cap tira a sota: la intensitat és un mand
     const codi = readFileSync(new URL('../dj.js', import.meta.url), 'utf8');
     assert.match(codi, /if \(!hw\(\)\) el\.insertAdjacentHTML\('beforeend', Cabina\.html\(\)\)/);
     for (const t of Taules.TAULES) assert.match(htmlHW(t), /data-hw="energia"/, t.nom);
+});
+
+test('sense res marcat, AUTO posa el que es balla; el que no ha sentit, després; i les lentes, si no queda res més', () => {
+    const O = { a: { b: 128, c: 1, p: .8, s: 240 }, b: { b: 90, c: 1, p: .7, s: 240 }, c: { b: 140, c: 1, p: .1, s: 240 }, d: { b: 145, c: 1, p: .8, s: 240 } }, xs = ['b', 'x', 'a', 'c', 'y', 'd'].map(id => ({ id }));
+    const mena = l => l.map(x => ({ a: 'balla', d: 'balla', x: '?', y: '?', b: 'lenta', c: 'lenta' })[x.id]).join(' ');
+    const ordres = new Set();
+    for (let llavor = 1; llavor < 20; llavor++) { const l = aCegues(xs, id => O[id], llavor); assert.equal(mena(l), 'balla balla ? ? lenta lenta'); ordres.add(l.map(x => x.id).join('')); }
+    assert.ok(ordres.size > 3, 'i no sempre la mateixa');
 });

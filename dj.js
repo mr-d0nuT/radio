@@ -48,6 +48,12 @@
      * Amb `bpm` (el que sona) i `bpmDe` (id → tempo, si ja s'ha vist), entre les sis que vindrien
      * passa al davant la que hi lliga: la que caldria estirar massa espera el seu torn.
      */
+    const GRAPAT = 40;                                    // quantes de la Biblioteca s'escolten d'una tirada, si no s'ha marcat res
+    /** Un ordre quan gairebé no se'n sap res: primer les ballables, després les que no s'han sentit, i al final les altres. A cada lloc, a sorts. */
+    function aCegues(xs, oida, llavor) {
+        const lloc = x => { const o = oida(x.id); return !o ? 1 : Pastis.hiVa(o) ? 0 : 2; }, n = new Map(xs.map(x => [x.id, lloc(x) + Assaig.daus(llavor, x.id, 'a cegues')()]));
+        return [...xs].sort((a, b) => n.get(a.id) - n.get(b.id));
+    }
     function triaSeguent(llista, darrera, alsPlats, posades, bpm = 0, bpmDe = () => 0) {
         const lliures = llista.filter(c => !alsPlats.includes(c.id));
         if (!lliures.length) return null;
@@ -433,14 +439,14 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         const bytes = (c, ambApp) => (carpeta && carpeta.te(c.id) ? carpeta.llegeix(c.id) : llegeixCanco(() => fetch(url(c.id)), ambApp && desperta && (() => { toast(t().djMotor, 6000); return desperta(); })));
         let catalegFet = null, veuOrdre = false, plaFet = null, posadaSola = '', rellotgeOida = null, rellotgePinta = null;
         /** De les lentes, amb el tempo ja n'hi ha prou; de les ràpides cal saber també si porten bombo seguit. */
-        const sap = o => Boolean(o) && (o.p !== undefined || !((o.b < 100 ? o.b * 2 : o.b) >= 132));
+        const sap = o => Boolean(o) && (o.p !== undefined || !((o.b < 100 ? o.b * 2 : o.b) >= 118));
+        const sapTot = (o, id) => sap(o) && (!Pastis.hiVa(o) || mapes.te(id));      // de les que s'han d'assajar, també el mapa
         const orella = Sessio.creaOida({
-            llegeix: c => bytes(c, false), memoria: oides,
-            sap: (o, id) => sap(o) && (!Pastis.hiVa(o) || mapes.te(id)),            // de les que s'han d'assajar, també el mapa
+            llegeix: c => bytes(c, false), memoria: oides, sap: sapTot,
             repassa: id => mapes.vell(id),
             onSentida: (id, { a, veu, durada }) => { mapes.desa(id, Assaig.resumeix(a, veu, durada)); },
             alhora: (root.navigator && navigator.hardwareConcurrency >= 8 && !/Android|iPhone|iPad/i.test(navigator.userAgent)) ? 2 : 1,
-            onCanvi: () => { revisio++; brut = true; if (!rellotgePinta) rellotgePinta = setTimeout(() => { rellotgePinta = null; llistaBruta = true; assaja(); }, orella.falten() ? 900 : 0); },
+            onCanvi: () => { revisio++; brut = true; if (!rellotgePinta) rellotgePinta = setTimeout(() => { rellotgePinta = null; llistaBruta = true; assaja(); if (!triades.size && !orella.falten() && motor && motor.taula.auto && motor.sona()) escolta(); }, orella.falten() ? 900 : 0); },
         });
 
         /**
@@ -548,7 +554,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             }
             if (plaFet && plaFet.clau === clau) return plaFet.ordre;
             const des = de && de.canco ? { t: 0, m: 1, a: 0, k: 0, e: .6, b: de.bpm, c: de.confianca, ...oides.llegeix(de.canco.id), titol: de.canco.titol } : null;
-            const ordre = Sessio.sessio(xs, id => oides.llegeix(id), des, id => orella.falla(id));
+            // Sense res marcat, AUTO posa el que es balla; el que encara no ha sentit, a sorts; i la resta, si no queda res més
+            const ordre = triades.size ? Sessio.sessio(xs, id => oides.llegeix(id), des, id => orella.falla(id)) : aCegues(xs, id => oides.llegeix(id), llavor);
             plaFet = { clau, ordre };
             return ordre;
         }
@@ -557,20 +564,23 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         function seguent(bpm, queda = 0) {
             const alsPlats = motor.plats.map(p => p.canco && p.canco.id).filter(Boolean), llista = perTriar(), lliures = llista.filter(c => !alsPlats.includes(c.id));
             if (!lliures.length) return null;
-            if (triades.size && queda > 90 && perEscoltar()) return null;
+            if (queda > 90 && (triades.size ? perEscoltar() : orella.falten())) return null;
             if (lliures.every(c => posades.has(c.id))) altraVolta();
-            const ordre = ordreSessio(), c = ordre.length && oides.llegeix(ordre[0].id) ? ordre[0] : triaSeguent(llista, darrera, alsPlats, posades, bpm, id => (mem.llegeix(id) || {}).vist);
-            if (c) { apuntaSentida(c.id, darrera); darrera = posadaSola = c.id; posades.add(c.id); llistaBruta = true; setTimeout(assaja, 1500); }
+            const ordre = ordreSessio(), c = ordre.length && (!triades.size || oides.llegeix(ordre[0].id)) ? ordre[0] : triaSeguent(llista, darrera, alsPlats, posades, bpm, id => (mem.llegeix(id) || {}).vist);
+            if (c) { apuntaSentida(c.id, darrera); darrera = posadaSola = c.id; posades.add(c.id); llistaBruta = true; setTimeout(assaja, 1500); if (!triades.size && !orella.falten()) escolta(); }
             return c;
         }
 
-        /** Escolta les triades que falten: de seguida, però no a cada clic. */
+        /** Escolta les triades que falten: de seguida, però no a cada clic. Sense res marcat, unes quantes de la Biblioteca, a sorts; mentre punxa AUTO, totes. */
         function escolta(espera = 700) {
             clearTimeout(rellotgeOida);
             rellotgeOida = setTimeout(() => {
-                const c = cataleg(), xs = triades.size ? perTriar().filter(x => triades.has(x.id)) : [];
+                const c = cataleg();
                 if (!c.perId.size) return;                       // la Biblioteca encara no ha arribat
-                mapes.obre().then(() => { orella.demana(xs); assaja(); llistaBruta = true; });
+                mapes.obre().then(() => {
+                    orella.demana(triades.size ? perTriar().filter(x => triades.has(x.id)) : aCegues(perTriar().filter(x => !sapTot(oides.llegeix(x.id), x.id) && !orella.falla(x.id)), id => oides.llegeix(id), llavor).slice(0, GRAPAT));
+                    assaja(); llistaBruta = true;
+                });
             }, espera);
         }
 
@@ -1578,7 +1588,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         };
     }
 
-    const api = { createUI, htmlHW, creaBucle, llegeixCanco, creaMemoria, triaSeguent, filtra, TEXTOS };
+    const api = { createUI, htmlHW, creaBucle, llegeixCanco, creaMemoria, triaSeguent, aCegues, filtra, TEXTOS };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJ = api;
 })(typeof window !== 'undefined' ? window : globalThis);
