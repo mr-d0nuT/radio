@@ -97,12 +97,85 @@
             return fets;
         }
 
+        // Festival: la base d'A aguanta la frase sencera de B. Busquem les dues
+        // frases juntes: una bona sortida sola pot trepitjar la veu que entra.
+        function baseIMelodia({ S, E, des, viu, k, xoc, repos: { A, B }, trucs, calma, atzar, de }) {
+            if (!S.sap || !E.sap || Math.abs(k - 1) > .001 || xoc > .45) return null;
+            const [inici, fi] = viu ? finestra(S, des + 34, viu) : [Math.max(Math.ceil(des) + 34, S.fi - 128), S.fi];
+            const entrades = [];
+            for (let b = E.i0 + 32; b <= Math.min(E.fi - 32, E.i0 + 224); b++) {
+                if (E.pos(b) % 16 || E.pos(b - 32) % 16 || !E.bombo(b) || canten(E.bombo, b, b + 32) < .9 || plena(E, b) < PLENA) continue;
+                const mel = canten(E.mel, b - 32, b), puja = 1 - canten(E.bombo, b - 8, b);
+                if (mel < .42 || canten(E.ple, b - 8, b) < .28 * E.dalt) continue;
+                entrades.push({ b, valor: mel + .6 * puja + (E.pos(b) === 0 ? .2 : 0) - .001 * (b - E.i0) });
+            }
+            let millor = null;
+            for (let a = inici; a <= fi; a++) {
+                if (S.pos(a) % 16 || S.pos(a - 32) % 16 || canten(S.bombo, a - 32, a) < .92 || canten(S.veu, a - 4, a) > .18) continue;
+                for (const { b, valor } of entrades) {
+                    let xerrada = 0, melodies = 0, buit = false;
+                    for (let i = 1; i <= 32; i++) {
+                        xerrada += Math.min(S.veu(a - i), E.veu(b - i));
+                        melodies += Math.min(S.mel(a - i), E.mel(b - i));
+                        if (!S.bombo(a - i) && E.ple(b - i) < .2 * E.dalt) buit = true;
+                    }
+                    if (buit || xerrada > .7 || melodies > 9) continue;
+                    const v = valor + (S.pos(a) === 0 ? .25 : 0) - .07 * melodies - .5 * xerrada - .002 * (fi - a);
+                    if (!millor || v > millor.v) millor = { a, b, v };
+                }
+            }
+            if (!millor || millor.v < .75) return null;
+            const { a, b, v } = millor, o = escriu(), { linia, mou, posa, fa } = o;
+            comenca(o, 32, { cop: b - 32 });
+            posa(-32.05, 'B', { baix: 0, mig: B.mig, alt: B.alt * .78, bomba: .28 });
+            mou(-32, null, 'creuat', 0, .5, 4, 's');
+            mou(-32, 'B', 'vol', 0, B.vol * .94, 6, 's');
+            mou(-32, 'A', 'mig', A.mig, A.mig * .63, 6, 's');
+            mou(-24, 'A', 'alt', A.alt, A.alt * .75, 8, 's');
+            mou(-24, 'B', 'alt', B.alt * .78, B.alt, 8, 's');
+            // Resposta de bombos 4+4, 2+2, 1+1. Sense bombo o amb veu
+            // respectem la pujada original, sense posar-hi una caixa de sèrie.
+            const dialog = !calma && !trucs.slice(0, 3).some(t => t.includes('relleu')) && canten(E.bombo, b - 16, b - 2) === 1
+                && canten(S.bombo, a - 16, a - 2) === 1 && canten(E.veu, b - 16, b) < .15;
+            if (dialog) {
+                posa(-16, 'B', { bomba: 0 });
+                for (const [t, cada] of [[-16, 4], [-8, 2], [-4, 1]]) linia.push(...relleu({ t, dura: 2 * cada, cada, A: A.baix, B: B.baix }));
+            }
+            mou(-4, 'B', 'vol', B.vol * .94, B.vol, 4, 's');
+            // Si la melodia sosté l'últim compàs, repica amb un bombo net
+            // del disc que surt. B no salta ni un cop i l'1 li queda sencer.
+            const espai = !dialog && !calma && !trucs.slice(0, 4).some(t => t.includes('pica') || t.includes('redoble'))
+                && canten(E.veu, b - 8, b) < .08 && canten(E.bombo, b - 4, b) < .25
+                && canten(E.mel, b - 4, b) > .55 && canten(S.veu, a - 8, a) < .08;
+            const cop = espai ? cues(de).bombo : null;
+            const remat = cop != null && S.veu(cop) < .1 && S.mel(cop) < .2 && atzar() < .65;
+            if (remat) {
+                const tocs = atzar() < .5 ? [-2, -1.25, -1, -.5, -.25] : [-2, -1.5, -1, -2/3, -1/3];
+                linia.push(...pica({ plat: 'A', cop, tocs, vol: A.vol }));
+                mou(-2, 'A', 'hp', A.hp, .42, 1.92, 'exp');
+                mou(-.22, null, 'creuat', .5, 1, .2, 's');
+            } else {
+                mou(-2, 'A', 'hp', A.hp, .32, 1.75, 's');
+                mou(-1, 'A', 'vol', A.vol, 0, .98, 's');
+                mou(-1, null, 'creuat', .5, 1, .98, 's');
+            }
+            posa(0, 'B', { baix: B.baix, bomba: 0 });
+            fa(.25, 'A', 'para');
+            return { rutina: 'capes', junts: true, linia, p: { seu: a, meu: b, llarg: 0, baix: 0, bucle: 0 },
+                fi: 1, va: Math.min(1.25, .65 + .35 * v), trucs: remat ? ['pica'] : dialog ? ['relleu'] : ['net'],
+                motiu: remat ? 'base i melodia, repic del bombo abans de caure' : dialog ? 'base i melodia, resposta de bombos 4+2+1' : 'base i melodia, pujada natural de vuit compassos' };
+        }
+
         /**
          * Capes: la base d'A amb la melodia de B, dialogant; després els bombos van d'una mà a l'altra, una ràfega de
          * fader, el remat, i B cau clavada. Setze compassos, o vuit. Neta, no hi ha cap truc: els bombos canvien de mans
          * i A segueix a sobre de B, sense greus, vuit compassos més, fins que s'esvaeix.
          */
         function capes(c) {
+            if (c.pastis && c.dosi === 2 && !c.ara && !c.curt && c.fix === null && c.segur >= .8) {
+                const duet = baseIMelodia(c);
+                if (duet) return duet;
+            }
             const { S, E, de, des, ara, viu, fix, C, repos: { A, B }, k, xoc, dosi, trucs, atzar, pastis = true, calma = false, curt = false } = c, meu = fix ?? (C.gota && C.gota.cop);
             if (meu === null || meu === undefined) return null;
             let T = ara || curt ? 32 : 64, seu = tallDe(S, { des, ara, viu, abans: T, bombo: 3 });

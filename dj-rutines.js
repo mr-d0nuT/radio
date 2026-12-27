@@ -67,12 +67,16 @@
                 if (bucle && L <= bucle) continue;
                 const llarg = Math.min(L, queda), m = c => meu + (c - seu) * k;
                 const fi = seu + llarg;
-                let xoc = 0, perd = 0, salta = 0, veus = 0, forat = 0;
+                let xoc = 0, perd = 0, salta = 0, veus = 0, seguides = 0, pitjor = 0, forat = 0;
                 for (let c = seu; c < fi; c++) {
                     xoc += Math.max(0, pleS(c) + E.ple(m(c)) - 1.25);
                     forat += Math.max(0, .45 - pleS(c) - E.ple(m(c)));
                     // Dos que canten alhora no s'entenen; dues melodies, només si els tons no lliguen
-                    veus += Math.min(S.veu(s(c)), E.veu(m(c))) + .5 * tons * Math.min(S.mel(s(c)), E.mel(m(c)));
+                    // Una paraula tapada durant dos cops no s'ha de diluir en una mitjana de 64.
+                    const dobleVeu = Math.min(S.veu(s(c)), E.veu(m(c)));
+                    seguides = dobleVeu > .45 ? seguides + dobleVeu : 0;
+                    pitjor = Math.max(pitjor, seguides);
+                    veus += dobleVeu + .5 * tons * Math.min(S.mel(s(c)), E.mel(m(c)));
                 }
                 for (let c = bucle ? seu + bucle : fi; c < S.fi; c++) perd += S.ple(c);
                 for (let c = E.i0; c < meu; c++) salta += E.ple(c);
@@ -84,7 +88,7 @@
                     const baix = llarg < 16 ? llarg / 2 : b, gir = seu + baix;
                     const v = 2 * val(S.pos(seu)) + 2 * val(E.pos(meu)) + val(S.pos(s(gir))) + 1.5 * val(E.pos(Math.round(m(gir))))
                         + 3.5 * mit(bomboS, seu, gir) + 3 * mit(E.bombo, Math.round(m(gir)), Math.round(m(fi))) + 2 * mit(E.bombo, Math.round(m(fi)), Math.round(m(fi)) + 16) + mit(E.ple, Math.round(m(fi)), Math.round(m(fi)) + 16)
-                        + (L > 16 ? .6 : 0) - 1.6 * tons * L / 32 - 3 * xoc / llarg - 5 * veus / llarg - 6 * forat / llarg - (ara || viu ? 0 : .02 * perd) - .012 * salta - buida
+                        + (L > 16 ? .6 : 0) - 1.6 * tons * L / 32 - 3 * xoc / llarg - 5 * veus / llarg - Math.min(3, .85 * pitjor) - 6 * forat / llarg - (ara || viu ? 0 : .02 * perd) - .012 * salta - buida
                         - (bucle ? .6 + .4 * (1 - volta.get(seu)) + .25 * (llarg / bucle - 2) : 5 * Math.max(0, fi - S.fi - 2) / llarg);
                     if (!bo || v > bo.v) bo = { v, seu, meu, llarg, baix, bucle };
                     if (llarg < 16) break;
@@ -417,6 +421,7 @@
 
     function tria(c, pesos, atzar, nomes) {
         const xs = [];
+        const festival = c.pastis && c.dosi === 2 && !nomes;
         for (const r in RUTINES) {
             if (nomes ? r !== mena(nomes) && r !== 'rescat' : !pesos[r] && r !== 'rescat') continue;
             if (!c.junts && JUNTES.has(r)) continue;
@@ -432,10 +437,13 @@
             const inici = Math.min(0, ...x.linia.map(e => e.t)), mut = c.fix === null && x.p.meu !== null ? muts({ p: x.p, inici }, c) : 0;
             x.p.brillo = brilloDe({ p: x.p, inici }, c);
             const fosc = c.fix === null ? 1 - .85 * lim((-x.p.brillo - FOSC[0]) / (FOSC[1] - FOSC[0]), 0, 1) : 1;
-            xs.push({ ...x, punts: Math.max(.05, pesos[r] || 0) * Math.max(0, x.va) * repetida * sorpresa * fosc * (mut ? Math.max(.05, .4 - .1 * mut) : 1) });
+            // Després d'un efecte gros, torna a posar la música al davant.
+            const musical = ['capes', 'respir', 'flota', 'bandes', 'alhora', 'blend'].includes(r);
+            const pes = !festival ? 1 : musical ? (c.calma ? 1.65 : 1.2) : VISTOSES.has(r) && c.passat.slice(0, 3).some(q => VISTOSES.has(q)) ? .65 : 1;
+            xs.push({ ...x, punts: pes * Math.max(.05, pesos[r] || 0) * Math.max(0, x.va) * repetida * sorpresa * fosc * (mut ? Math.max(.05, .4 - .1 * mut) : 1) });
         }
         if (nomes && xs[0].rutina === nomes) return { ...xs[0], candidats: [] };
-        const dalt = Math.max(...xs.map(x => x.punts)), bones = xs.filter(x => x.punts >= dalt * .4), tot = bones.reduce((n, x) => n + x.punts ** 1.5, 0);
+        const dalt = Math.max(...xs.map(x => x.punts)), bones = xs.filter(x => x.punts >= dalt * (festival ? .7 : .4)), tot = bones.reduce((n, x) => n + x.punts ** 1.5, 0);
         let q = atzar() * tot, bo = bones[bones.length - 1];
         for (const x of bones) { q -= x.punts ** 1.5; if (q <= 0) { bo = x; break; } }
         return { ...bo, candidats: xs.map(x => ({ rutina: x.rutina, punts: Math.round(x.punts * 100) / 100 })).sort((x, y) => y.punts - x.punts) };
@@ -474,7 +482,8 @@
             return surt('blend', p, blend({ p, x0, repos, xoc, k, ja, girat }), { junts: lluny <= MAX_AUTO });
         }
         // Dues de màkina, o la firma triada a mà: a l'atac
-        const pastis = firma || (de.genere === 'makina' && a.genere === 'makina'), perfil = pastis ? Pastis.perfil(firma) : ajunta(de.genere, a.genere), max = perfil.estira;
+        const parellaRapida = dosi === 2 && [de, a].every(x => ['makina', 'trance'].includes(x.genere) && (x.bpm < 100 ? 2 * x.bpm : x.bpm) >= 130);
+        const pastis = firma || parellaRapida || (de.genere === 'makina' && a.genere === 'makina'), perfil = pastis ? Pastis.perfil(firma) : ajunta(de.genere, a.genere), max = perfil.estira;
         // Fins a `max` ho posa tot B; una mica més enllà, A s'hi va acostant abans; més, no es barregen
         const junts = lluny <= (ara ? MAX_AUTO : Math.min(MAX_AUTO, max + .05));
         const familia = [de.genere, a.genere].some(g => g === 'pop' || g === 'rock') ? 'canco' : 'pista';

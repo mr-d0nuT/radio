@@ -303,7 +303,9 @@
         // Una pujada omple més que un tema: si no s'aguanta per sota, la caiguda queda petita
         if (x.rull) { const [a, z] = x.rull, t = z > -.5 ? 0 : z; linia.push({ t: a, plat: null, fes: 'mestre', de: 1, fins: AJUST.aguanta[dosi], dura: z - a, corba: 'lineal' }, { t, plat: null, fes: 'mestre', val: 1 }); }
         const esclat = AJUST.esclat[dosi][gran ? 1 : 0];
-        if (esclat) linia.push({ t: t0, plat: null, fes: 'esclat', val: esclat });
+        // Al blend B entra sense greus. L'accent va al relleu, no a l'entrada inaudible.
+        const accent = x.rutina === 'blend' ? x.p.baix : t0;
+        if (esclat && (x.rutina !== 'blend' || E.bombo(Math.round(cop + accent * (q || 1))))) linia.push({ t: accent, plat: null, fes: 'esclat', val: esclat });
         let fi = x.fi;
         if (gran && fi < 27 && fix === null && !trucs.includes('tall') && atzar() < AJUST.epileg[dosi] && q && mitjana(E.bombo, Math.round(cop + 16 * q), Math.round(cop + 40 * q)) >= .9) {
             linia.push({ t: 28, plat: 'B', fes: 'baix', val: 0 }, { t: 31.98, plat: 'B', fes: 'baix', val: baix });
