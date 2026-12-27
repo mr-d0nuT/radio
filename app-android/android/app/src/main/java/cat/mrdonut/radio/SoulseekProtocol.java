@@ -71,6 +71,7 @@ final class SoulseekProtocol {
     static final int P_PLACE_IN_QUEUE = 44;
     static final int P_UPLOAD_FAILED = 46;
     static final int P_UPLOAD_DENIED = 50;
+    static final int P_PLACE_IN_QUEUE_REQUEST = 51;
 
     static final int TRANSFER_DOWNLOAD = 0;
     static final int TRANSFER_UPLOAD = 1;
@@ -496,6 +497,10 @@ final class SoulseekProtocol {
 
     static byte[] encodeQueueUpload(String filename) {
         return new ByteWriter().str(filename).frame32(P_QUEUE_UPLOAD);
+    }
+
+    static byte[] encodePlaceInQueueRequest(String filename) {
+        return new ByteWriter().str(filename).frame32(P_PLACE_IN_QUEUE_REQUEST);
     }
 
     static byte[] encodeTransferRequest(int direction, int token, String filename, long size) {

@@ -7,6 +7,8 @@ import {
     normalizeTrackKey,
 } from '../tracks-engine/ranking.mjs';
 import { ShareIndex } from '../tracks-engine/shares.mjs';
+import { StateStore } from '../tracks-engine/state.mjs';
+import { TracksEngine } from '../tracks-engine/client.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -145,6 +147,71 @@ test('ShareIndex.search matches across accents, apostrophes, and exclusions', ()
         assert.equal(hits.length, 1);
         assert.match(hits[0].filename, /Don't Stop/);
     } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+    }
+});
+
+test('nextFallbackPeer prioritizes free slots and shorter upload queues over deep-queued lossless peers', () => {
+    const candidates = [
+        { username: 'deep_flac', filename: 'x\\Song.flac', bitrate: 980, slotFree: false, queueLen: 45, avgSpeed: 900000 },
+        { username: 'short_mp3', filename: 'x\\Song.mp3', bitrate: 320, slotFree: false, queueLen: 2, avgSpeed: 400000 },
+        { username: 'free_mp3', filename: 'x\\Song.mp3', bitrate: 256, slotFree: true, queueLen: 0, avgSpeed: 300000 },
+    ];
+    const tried = new Set();
+    const first = nextFallbackPeer(candidates, tried);
+    assert.equal(first.username, 'free_mp3');
+    tried.add('free_mp3\0x\\Song.mp3');
+    const second = nextFallbackPeer(candidates, tried);
+    assert.equal(second.username, 'short_mp3');
+});
+
+test('TracksEngine switches away from deep queues to free peers, and holds living queue spots instead of failing', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'trk-queue-smart-'));
+    const store = new StateStore(tmp);
+    const engine = new TracksEngine(store);
+    engine.queueProbeMs = 30;
+    engine.queuePollMs = 200;
+    engine._kickDownload = dl => { dl._queuedSince = 0; engine._setDownloadState(dl, 'connecting', { reason: '' }); };
+
+    try {
+        // 1. Deep queue (#12) with an untried free-slot fallback -> switches immediately to free_peer!
+        const pub1 = engine.enqueueDownload({
+            username: 'busy_peer',
+            filename: 'Music\\Song1.flac',
+            size: 1000,
+            fallbacks: [
+                { username: 'busy_peer', filename: 'Music\\Song1.flac', slotFree: false, queueLen: 12 },
+                { username: 'free_peer', filename: 'Music\\Song1.mp3', bitrate: 320, slotFree: true, queueLen: 0 },
+            ],
+        });
+        const dl1 = engine.downloads.get(pub1.id);
+        engine._onDownloadQueued(dl1, 12, 'Queued');
+        assert.equal(dl1.username, 'free_peer', 'immediately jumps from queue #12 to free-slot fallback');
+
+        // 2. Short queue (#2) probes untried peer after queueProbeMs; if untried peer fails ("File not shared"),
+        // engine returns to living queued peer #2 and holds the spot instead of marking failed!
+        const pub2 = engine.enqueueDownload({
+            username: 'queued_alive',
+            filename: 'Music\\Song2.flac',
+            size: 1000,
+            fallbacks: [
+                { username: 'queued_alive', filename: 'Music\\Song2.flac', slotFree: false, queueLen: 2 },
+                { username: 'dead_peer', filename: 'Music\\Song2.flac', slotFree: true, queueLen: 0 },
+            ],
+        });
+        const dl2 = engine.downloads.get(pub2.id);
+        engine._onDownloadQueued(dl2, 2, 'Queued');
+        assert.equal(dl2.state, 'queued');
+        await new Promise(r => setTimeout(r, 50));
+        assert.equal(dl2.username, 'dead_peer', 'probes untried free peer after probe window');
+        engine._handleDownloadFailure(dl2, 'File not shared.');
+        assert.equal(dl2.username, 'queued_alive', 'returns to living queued peer when other peer fails');
+        assert.notEqual(dl2.state, 'failed');
+        engine._onDownloadQueued(dl2, 2, 'Queued');
+        await new Promise(r => setTimeout(r, 60));
+        assert.equal(dl2.state, 'queued', 'holds queue spot patiently without self-destructing');
+    } finally {
+        engine.shutdown();
         fs.rmSync(tmp, { recursive: true, force: true });
     }
 });

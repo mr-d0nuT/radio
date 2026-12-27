@@ -822,11 +822,10 @@
 
     /**
      * Picks the best untried peer from search result groups, skipping users that
-     * already failed or stopped sharing this track. When `trk` is provided, verifies
-     * that the file itself matches the requested track (avoiding wrong tracks from a
-     * same-named album folder, karaoke/nightcore covers, or unrequested remixes).
+     * already failed or stopped sharing this track, prioritizing immediately free slots,
+     * shortest upload queues (`queueLen`), and peers not already busy downloading for us (`busyUsers`).
      */
-    function pickFreshCandidate(groups, excludedUsers = new Set(), trk = null) {
+    function pickFreshCandidate(groups, excludedUsers = new Set(), trk = null, busyUsers = null) {
         if (!Array.isArray(groups)) return null;
         const volCanco = Boolean(trk && (trk.title || trk.query));
         let clausTitol = [], totesTitol = [], exactesTitol = [], artistes = [];
@@ -902,13 +901,18 @@
             }
         }
         if (pool.length === 0) return null;
-        pool.sort((a, b) => {
-            const sa = (a.p.slotFree ? 1000 : 0) + (Number(a.p.score) || 0) + a.rel;
-            const sb = (b.p.slotFree ? 1000 : 0) + (Number(b.p.score) || 0) + b.rel;
-            return sb - sa;
-        });
+        const peerRank = x => {
+            const busy = (busyUsers && busyUsers.get(x.p.username)) || 0;
+            const qLen = Math.max(0, Number(x.p.queueLen) || 0);
+            return (x.p.slotFree ? 1200 : 0)
+                - Math.min(700, qLen * 18)
+                - busy * 650
+                + (Number(x.p.score) || 0)
+                + x.rel;
+        };
+        pool.sort((a, b) => peerRank(b) - peerRank(a));
         const ordenats = pool.map(x => x.p);
-        return { best: ordenats[0], peers: ordenats.slice(0, 15) };
+        return { best: ordenats[0], peers: ordenats.slice(0, 25) };
     }
 
     function tr(lang) {
@@ -983,7 +987,7 @@
 
     // ---------- Browser UI Controller ----------
 
-    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, onPreferides = () => {}, onPortada = () => {}, onNom = () => {}, demanaDeezer = deezerAillat, tornaEnMs = 5000, portadesCadaMs = 400, cercaCadaMs = 2400, pollCercaMs = 1100, carpeta = null, desaFitxer = null, getLang, toast }) {
+    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, onPreferides = () => {}, onPortada = () => {}, onNom = () => {}, demanaDeezer = deezerAillat, tornaEnMs = 5000, portadesCadaMs = 400, cercaCadaMs = 2400, pollCercaMs = 1100, cuaCanviMs = 35000, reintentLlistaMs = 22000, carpeta = null, desaFitxer = null, getLang, toast }) {
         const native = getNativePlugin();
         const LS_KEY = 'radioTracksConn';
         const LS_PL_KEY = 'radioTracksPlaylist';
@@ -1711,9 +1715,13 @@
 
         function handleWsEvent(event, data) {
             if (event === 'status') {
+                const abans = state.status;
                 state.engineInfo = data;
                 state.status = data.status || 'disconnected';
                 miraEntrada(data);
+                if (state.status === 'connected' && abans !== 'connected') {
+                    for (const pl of state.playlists) if (persistents.has(pl.id)) programaReintentLlista(pl, true);
+                }
                 render();
             } else if (event === 'search_results') {
                 if (data && data.token === state.searchToken) {
@@ -1734,24 +1742,33 @@
                         trk.speed = data.speed || 0;
                         const prevSt = trk.status;
                         if (data.state === 'completed') {
+                            aturaMilloraCua(trk);
                             trk.progress = 1;
                             trk.speed = 0;
                             if (trk.status !== 'playing') trk.status = 'ready';
                             if (state.queue.active && state.playlist === pl) prefetchAhead(state.queue.cursor, state.queue.runId);
+                            programaReintentLlista(pl);
                         } else if (data.state === 'failed' || data.state === 'cancelled') {
+                            aturaMilloraCua(trk);
                             trk.speed = 0;
                             if (!trk.failedUsers) trk.failedUsers = new Set();
-                            if (data.username) trk.failedUsers.add(data.username);
-                            if (data.state === 'failed' && !trk._resolving && (trk.reSearches || 0) < 2 && state.playlist === pl) {
+                            if (!trk.hardFailedUsers) trk.hardFailedUsers = new Set();
+                            if (data.username) {
+                                trk.failedUsers.add(data.username);
+                                if (/not\s*shared|banned|denied|share|leech/i.test(data.reason || '')) {
+                                    trk.hardFailedUsers.add(data.username);
+                                }
+                            }
+                            if (data.state === 'failed' && !trk._resolving && (trk.reSearches || 0) < 2) {
                                 trk.dlId = null;
                                 oblida(data.id); // la que ha fallat ja no compta: se'n busca una altra
                                 trk.reSearches = (trk.reSearches || 0) + 1;
-                                const wasCurrent = state.queue.active && state.queue.currentDlId === data.id;
+                                const wasCurrent = state.queue.active && state.playlist === pl && state.queue.currentDlId === data.id;
                                 const idx = pl.tracks.indexOf(trk);
                                 const runId = state.queue.runId;
-                                resolvePlaylistTrack(idx, runId, true).then(newDl => {
-                                    if (runId !== state.queue.runId || trk.status === 'cancelled') return;
-                                    if (newDl && wasCurrent) {
+                                resolvePlaylistTrack(idx, runId, true, pl).then(newDl => {
+                                    if (trk.status === 'cancelled') return;
+                                    if (newDl && wasCurrent && runId === state.queue.runId) {
                                         state.queue.currentDlId = newDl.id;
                                         trk.status = 'playing';
                                         if (!newDl.state || newDl.state === 'completed' || (newDl.downloaded || 0) >= streamStartThreshold(newDl)) {
@@ -1762,11 +1779,13 @@
                                             armAutoPlayWatchdog(newDl);
                                         }
                                         scheduleRender();
-                                    } else if (!newDl && wasCurrent) {
-                                        playQueueAt(state.queue.cursor + 1);
+                                    } else if (!newDl) {
+                                        if (wasCurrent && runId === state.queue.runId) playQueueAt(state.queue.cursor + 1);
+                                        programaReintentLlista(pl);
                                     }
                                 }).catch(() => {
-                                    if (wasCurrent) playQueueAt(state.queue.cursor + 1);
+                                    if (wasCurrent && runId === state.queue.runId) playQueueAt(state.queue.cursor + 1);
+                                    programaReintentLlista(pl);
                                 });
                             } else if (data.state === 'cancelled' && !trk._resolving) {
                                 if (trk.status !== 'playing') trk.status = 'missing'; // l'app l'ha deixat córrer
@@ -1777,9 +1796,15 @@
                                 } else if (state.queue.active && state.playlist === pl) {
                                     prefetchAhead(state.queue.cursor, state.queue.runId);
                                 }
+                                programaReintentLlista(pl);
                             }
-                        } else if (trk.status !== 'playing') {
-                            trk.status = 'downloading';
+                        } else {
+                            if (trk.status !== 'playing') trk.status = 'downloading';
+                            if (data.state === 'queued' && !(data.downloaded > 0)) {
+                                armaMilloraCua(pl, trk, data.id);
+                            } else if (data.downloaded > 0) {
+                                aturaMilloraCua(trk);
+                            }
                         }
                         if (trk.status !== prevSt) plStateChanged = true;
                     }
@@ -2757,6 +2782,9 @@
         function removePlaylist(plId) {
             const idx = state.playlists.findIndex(p => p.id === plId);
             if (idx === -1) return;
+            const removing = state.playlists[idx];
+            aturaPersistencia(plId);
+            for (const trk of (removing && removing.tracks) || []) aturaMilloraCua(trk);
             const removingActive = state.playlist && state.playlist.id === plId;
             state.playlists.splice(idx, 1);
             if (removingActive) {
@@ -2827,6 +2855,7 @@
         function cancelaCancons(pl, cancons) {
             const actual = state.queue.active && state.playlist === pl ? pl.tracks[state.queue.order[state.queue.cursor]] : null;
             for (const trk of cancons) {
+                aturaMilloraCua(trk);
                 Object.assign(trk, { status: 'cancelled', speed: 0 });
                 if (trk.dlId) cancelaBaixada(trk.dlId);
             }
@@ -2842,12 +2871,13 @@
             const q = state.queue, deLaCua = state.playlist === pl;
             const cua = deLaCua ? q.order.map(i => pl.tracks[i]) : [];
             const abans = cua.slice(0, q.cursor).filter(x => !cancons.includes(x)).length;
-            cancons.forEach(deixa);
+            cancons.forEach(x => { aturaMilloraCua(x); deixa(x); });
             pl.tracks = pl.tracks.filter(x => !cancons.includes(x));
             if (deLaCua) {
                 q.order = cua.filter(x => !cancons.includes(x)).map(x => pl.tracks.indexOf(x));
                 q.cursor = abans;
             }
+            if (pl.tracks.every(x => esDesada(x) || x.status === 'cancelled')) aturaPersistencia(pl.id);
             if (!pl.tracks.length && pl.type !== 'propia') return removePlaylist(pl.id);
             savePlaylistLocal();
             render();
@@ -3082,6 +3112,7 @@
         function cancelaLlista(pl) {
             if (state.bulkPlId === pl.id) { state.bulkDownloading = false; state.bulkPlId = null; }
             demanades.delete(pl.id);
+            aturaPersistencia(pl.id);
             cancelaCancons(pl, pl.tracks.filter(x => !esDesada(x)));
         }
 
@@ -3125,22 +3156,224 @@
             }
         }
 
-        const demanades = new Set(); // llistes on s'ha premut descarregar
+        const demanades = new Set(); // llistes on s'ha premut descarregar (visibilitat del botó durant la passada activa)
+        const persistents = new Set(); // llistes que s'han d'anar reintentant soles fins a tenir-les senceres
+        const reintentsLlista = new Map(); // pl.id -> timer de la propera passada automàtica
+        const cuaTimers = new Map(); // trk -> timer que busca una font sense cua mentre espera a 0%
+        const cercantMillora = new Set(); // trk que ja estan buscant una font més ràpida en segon pla
+        const instanciaMorta = () => Boolean(native && getNativePlugin() !== native);
+
+        function aturaPersistencia(plId) {
+            persistents.delete(plId);
+            const tm = reintentsLlista.get(plId);
+            if (tm) { clearTimeout(tm); reintentsLlista.delete(plId); }
+        }
+
+        function aturaMilloraCua(trk) {
+            const tm = cuaTimers.get(trk);
+            if (tm) { clearTimeout(tm); cuaTimers.delete(trk); }
+        }
+
+        /** Quantes baixades actives o en cua tenim ara mateix amb cada usuari de Soulseek, per repartir la càrrega. */
+        function usuarisOcupats(ignoraDlId = null) {
+            const m = new Map();
+            for (const d of state.downloads) {
+                if (!d || !d.username || d.id === ignoraDlId) continue;
+                if (d.state === 'connecting' || d.state === 'downloading' || d.state === 'queued') {
+                    m.set(d.username, (m.get(d.username) || 0) + 1);
+                }
+            }
+            return m;
+        }
+
+        /**
+         * Mentre una cançó d'una llista espera en cua a 0% en un usuari ocupat, busca en segon pla
+         * una altra font amb slot lliure o amb una cua força més curta, sense perdre el lloc actual
+         * si no apareix ningú millor.
+         */
+        function armaMilloraCua(pl, trk, dlId, multiplicador = 1) {
+            if (!pl || !trk || !dlId || cuaTimers.has(trk) || cercantMillora.has(trk)) return;
+            const esperaMs = Math.max(20, cuaCanviMs * multiplicador);
+            const tm = setTimeout(async () => {
+                cuaTimers.delete(trk);
+                if (instanciaMorta() || !state.playlists.includes(pl)) return;
+                if (trk.dlId !== dlId || trk.status === 'cancelled' || esDesada(trk) || state.status !== 'connected') return;
+                const dl = state.downloads.find(d => d.id === dlId);
+                if (!dl || dl.state !== 'queued' || (dl.downloaded || 0) > 0) return;
+
+                cercantMillora.add(trk);
+                let tornarAArmar = false;
+                try {
+                    const aturat = () => instanciaMorta() || trk.dlId !== dlId || trk.status === 'cancelled' || esDesada(trk)
+                        || !(() => { const ara = state.downloads.find(d => d.id === dlId); return ara && ara.state === 'queued' && !(ara.downloaded > 0); })();
+                    const queries = consultesSoulseek(trk);
+                    const exclosos = new Set([...(trk.failedUsers || []), dl.username]);
+                    const totsGrups = [];
+                    let picked = null;
+
+                    for (let qi = 0; qi < queries.length; qi++) {
+                        if (aturat()) return;
+                        const srch = await pacedSearch(queries[qi], aturat);
+                        if (!srch || !srch.token || aturat()) return;
+                        let darrers = [];
+                        for (let attempt = 0; attempt < 3; attempt++) {
+                            await new Promise(r => setTimeout(r, pollCercaMs));
+                            if (aturat()) return;
+                            const res = await api('/api/search/' + srch.token + '?limit=80');
+                            darrers = res.groups || [];
+                            const cand = pickFreshCandidate([...totsGrups, ...darrers], exclosos, trk, usuarisOcupats(dlId));
+                            if (cand && cand.best && cand.best.slotFree && !(usuarisOcupats(dlId).get(cand.best.username) > 0)) {
+                                picked = cand;
+                                break;
+                            }
+                        }
+                        totsGrups.push(...darrers);
+                        if (!picked) picked = pickFreshCandidate(totsGrups, exclosos, trk, usuarisOcupats(dlId));
+                        if (picked && picked.best && picked.best.slotFree && !(usuarisOcupats(dlId).get(picked.best.username) > 0)) break;
+                    }
+
+                    if (aturat() || !picked || !picked.best) {
+                        if (!aturat()) tornarAArmar = true;
+                        return;
+                    }
+
+                    const millor = picked.best;
+                    const ocupats = usuarisOcupats(dlId);
+                    const ocupat = (ocupats.get(millor.username) || 0) > 0;
+                    const llocActual = Number(dl.queuePlace) > 0 ? Number(dl.queuePlace) : 6;
+                    const llocNou = millor.slotFree ? 0 : (Number(millor.queueLen) > 0 ? Number(millor.queueLen) : 50);
+                    const esMillor = !ocupat && (millor.slotFree || llocNou + 2 < llocActual);
+
+                    if (!esMillor) {
+                        tornarAArmar = true;
+                        return;
+                    }
+
+                    const reservaActual = { username: dl.username, filename: dl.filename, size: dl.size, bitrate: dl.bitrate, slotFree: false, queueLen: llocActual };
+                    const nouDl = await api('/api/downloads', {
+                        method: 'POST',
+                        body: {
+                            username: millor.username,
+                            filename: millor.filename,
+                            size: millor.size,
+                            bitrate: millor.bitrate,
+                            duration: millor.duration || trk.duration || 0,
+                            fallbacks: [...(picked.peers || []), reservaActual],
+                        },
+                    });
+                    if (trk.status === 'cancelled' || esDesada(trk)) { oblida(nouDl.id); return; }
+                    upsertDownload(nouDl);
+                    const eraActual = state.queue.active && state.playlist === pl && state.queue.currentDlId === dlId;
+                    cancelades.delete(dlId);
+                    state.downloads = state.downloads.filter(d => d.id !== dlId || d.id === nouDl.id);
+                    if (nouDl.id !== dlId) oblida(dlId);
+                    trk.dlId = nouDl.id;
+                    trk.trackUuid = 'trk-' + nouDl.id;
+                    trk.badge = formatBadge(millor);
+                    trk.progress = nouDl.progress || 0;
+                    if (eraActual) {
+                        state.queue.currentDlId = nouDl.id;
+                        if (pendingAutoPlay.delete(dlId)) {
+                            clearAutoPlayTimer(dlId);
+                            pendingAutoPlay.add(nouDl.id);
+                            armAutoPlayWatchdog(nouDl);
+                        }
+                    }
+                    if (trk.status !== 'playing') {
+                        trk.status = nouDl.state === 'completed' ? 'ready' : 'downloading';
+                    }
+                    if (nouDl.state === 'queued' && !(nouDl.downloaded > 0)) {
+                        cercantMillora.delete(trk);
+                        armaMilloraCua(pl, trk, nouDl.id, 1);
+                    }
+                    scheduleRender();
+                } catch {
+                    if (trk.dlId === dlId && trk.status !== 'cancelled' && !esDesada(trk)) {
+                        tornarAArmar = true;
+                    }
+                } finally {
+                    cercantMillora.delete(trk);
+                    if (tornarAArmar) armaMilloraCua(pl, trk, dlId, Math.min(3, multiplicador + 1));
+                }
+            }, esperaMs);
+            if (tm.unref) tm.unref();
+            cuaTimers.set(trk, tm);
+        }
+
+        /**
+         * Si una llista on s'ha demanat «Baixar llista» encara té cançons pendents o no trobades,
+         * programa una nova passada automàtica fins que tota la llista estigui descarregada.
+         */
+        function programaReintentLlista(pl, aviat = false) {
+            if (!pl || !persistents.has(pl.id) || instanciaMorta() || !state.playlists.includes(pl)) return;
+            if (pl.tracks.every(x => esDesada(x) || x.status === 'cancelled')) {
+                aturaPersistencia(pl.id);
+                return;
+            }
+            if (reintentsLlista.has(pl.id)) return;
+            if (state.bulkDownloading && state.bulkPlId === pl.id) return;
+            const queden = pl.tracks.some(x => !esDesada(x) && x.status !== 'cancelled' && !enMarxa(x));
+            if (!queden || state.status !== 'connected') return;
+
+            const rondes = pl._rondes || 0;
+            const retard = aviat ? Math.min(1500, reintentLlistaMs) : Math.round(reintentLlistaMs * Math.min(5, Math.pow(1.6, rondes)));
+            const tm = setTimeout(() => {
+                reintentsLlista.delete(pl.id);
+                if (instanciaMorta() || !persistents.has(pl.id) || !state.playlists.includes(pl)) return;
+                if (state.status !== 'connected' || state.bulkDownloading) {
+                    if (state.bulkDownloading) programaReintentLlista(pl);
+                    return;
+                }
+                pl._rondes = (pl._rondes || 0) + 1;
+                for (const trk of pl.tracks) {
+                    if (esDesada(trk) || trk.status === 'cancelled' || enMarxa(trk)) continue;
+                    trk.reSearches = 0;
+                    trk.failedUsers = (pl._rondes % 3 === 0) ? new Set() : new Set(trk.hardFailedUsers || []);
+                }
+                downloadEntirePlaylist(pl, true);
+            }, Math.max(15, retard));
+            if (tm.unref) tm.unref();
+            reintentsLlista.set(pl.id, tm);
+        }
+
         /** El botó només hi sobra mentre baixa: en acabar, si en falta alguna, torna. */
         const baixantLlista = pl => {
             if (!llistaEnMarxa(pl)) demanades.delete(pl.id);
             return demanades.has(pl.id);
         };
 
-        async function downloadEntirePlaylist() {
-            const pl = state.playlist;
+        async function downloadEntirePlaylist(plTarget = state.playlist, esReintent = false) {
+            const pl = plTarget;
             if (!pl || !pl.tracks.length) return;
-            if (state.bulkDownloading) return;
+            if (state.bulkDownloading) {
+                if (pl.id) persistents.add(pl.id);
+                return;
+            }
             if (state.status !== 'connected') {
-                if (potEntrarSol()) { notify(lang().connecting); despertaEntrada(); return; }
-                state.subTab = 'settings';
-                render();
-                notify(lang().loginHint);
+                if (!esReintent) {
+                    if (potEntrarSol()) { notify(lang().connecting); despertaEntrada(); return; }
+                    state.subTab = 'settings';
+                    render();
+                    notify(lang().loginHint);
+                }
+                return;
+            }
+            persistents.add(pl.id);
+            const prevTm = reintentsLlista.get(pl.id);
+            if (prevTm) { clearTimeout(prevTm); reintentsLlista.delete(pl.id); }
+            if (!esReintent) {
+                pl._rondes = 0;
+                recupera(pl);
+                for (const trk of pl.tracks) {
+                    if (!esDesada(trk) && !enMarxa(trk) && trk.status !== 'cancelled') {
+                        trk.reSearches = 0;
+                        trk.failedUsers = new Set(trk.hardFailedUsers || []);
+                    }
+                }
+            }
+            const falten = pl.tracks.filter(x => !esDesada(x) && x.status !== 'ready' && x.status !== 'playing' && x.status !== 'cancelled' && !enMarxa(x));
+            if (!falten.length) {
+                programaReintentLlista(pl);
                 return;
             }
             state.bulkDownloading = true;
@@ -3148,15 +3381,32 @@
             demanades.add(pl.id);
             const runId = state.queue.runId;
             render();
-            notify(lang().spDownloadingAll);
-            recupera(pl);
-            const falten = pl.tracks.filter(x => x.status !== 'ready' && x.status !== 'playing');
+            if (!esReintent) notify(lang().spDownloadingAll);
+
+            const MAX_ACTIVES = 4, MAX_EN_VOL = 10;
+            const esperaLloc = async () => {
+                const pas = Math.min(250, Math.max(10, pollCercaMs));
+                while (state.bulkDownloading && state.bulkPlId === pl.id && !instanciaMorta()) {
+                    let actives = 0, enVol = 0;
+                    for (const d of state.downloads) {
+                        if (!d) continue;
+                        if (d.state === 'connecting' || d.state === 'downloading') { actives++; enVol++; }
+                        else if (d.state === 'queued') enVol++;
+                    }
+                    if (actives < MAX_ACTIVES && enVol < MAX_EN_VOL) break;
+                    await new Promise(r => setTimeout(r, pas));
+                }
+            };
+
             let nextPtr = 0;
             const worker = async () => {
-                while (state.bulkDownloading && state.bulkPlId === pl.id && nextPtr < falten.length) {
+                while (state.bulkDownloading && state.bulkPlId === pl.id && nextPtr < falten.length && !instanciaMorta()) {
+                    await esperaLloc();
+                    if (!state.bulkDownloading || state.bulkPlId !== pl.id) break;
                     const trk = falten[nextPtr++];
+                    if (!trk) break;
                     const idx = pl.tracks.indexOf(trk);
-                    if (idx < 0 || ['ready', 'playing', 'cancelled'].includes(trk.status)) continue;
+                    if (idx < 0 || esDesada(trk) || ['ready', 'playing', 'cancelled'].includes(trk.status) || enMarxa(trk)) continue;
                     await resolvePlaylistTrack(idx, runId, false, pl).catch(() => {});
                 }
             };
@@ -3166,6 +3416,10 @@
                 if (state.bulkPlId === pl.id) {
                     state.bulkDownloading = false;
                     state.bulkPlId = null;
+                }
+                programaReintentLlista(pl);
+                for (const altre of state.playlists) {
+                    if (altre !== pl && persistents.has(altre.id)) programaReintentLlista(altre);
                 }
                 render();
             }
@@ -3187,7 +3441,7 @@
                         trk.trackUuid = 'trk-' + libHit.id;
                         trk.progress = libHit.state === 'completed' || !libHit.state ? 1 : (libHit.progress || 0);
                         trk.badge = trk.badge || formatBadge({ ext: String(libHit.filename || '').split('.').pop(), bitrate: libHit.bitrate });
-                        if (trk.status !== 'playing') trk.status = libHit.state === 'downloading' ? 'downloading' : 'ready';
+                        if (trk.status !== 'playing') trk.status = (libHit.state === 'downloading' || libHit.state === 'connecting' || libHit.state === 'queued') ? 'downloading' : 'ready';
                         scheduleRender();
                         return libHit;
                     }
@@ -3195,26 +3449,36 @@
                 if (trk.status !== 'playing') trk.status = 'searching';
                 scheduleRender();
                 try {
-                    const aturat = () => trk.status === 'cancelled' || (runId !== state.queue.runId && !(state.bulkDownloading && state.bulkPlId === pl.id));
+                    const aturat = () => instanciaMorta() || trk.status === 'cancelled' || (runId !== state.queue.runId && !(state.bulkDownloading && state.bulkPlId === pl.id));
                     const queries = consultesSoulseek(trk);
+                    const totsGrups = [];
                     let picked = null;
-                    for (let qi = 0; qi < queries.length && !picked; qi++) {
+                    for (let qi = 0; qi < queries.length; qi++) {
                         if (aturat()) return null;
                         const srch = await pacedSearch(queries[qi], aturat);
                         if (!srch || !srch.token || aturat()) return null;
                         const maxAttempts = qi === 0 ? (freshSearch ? 7 : 6) : 4;
+                        let darrers = [];
                         for (let attempt = 0; attempt < maxAttempts; attempt++) {
                             await new Promise(r => setTimeout(r, pollCercaMs));
                             if (aturat()) return null;
                             const res = await api('/api/search/' + srch.token + '?limit=80');
-                            picked = pickFreshCandidate(res.groups, trk.failedUsers, trk);
-                            if (picked && picked.best && picked.best.slotFree && attempt >= 1) break;
+                            darrers = res.groups || [];
+                            const ocupats = usuarisOcupats();
+                            picked = pickFreshCandidate([...totsGrups, ...darrers], trk.failedUsers, trk, ocupats);
+                            if (picked && picked.best && picked.best.slotFree && !(ocupats.get(picked.best.username) > 0) && attempt >= 1) break;
                             if (qi < queries.length - 1 && attempt >= 2 && (!res.totalRaw || (!picked && attempt >= 3))) break;
                         }
+                        totsGrups.push(...darrers);
+                        const ocupats = usuarisOcupats();
+                        picked = pickFreshCandidate(totsGrups, trk.failedUsers, trk, ocupats);
+                        // Si ja tenim una font amb slot lliure (o una cua curtíssima), no cal provar més variants; si només hi ha cues llargues, provem la següent variant per trobar una font lliure
+                        if (picked && picked.best && (picked.best.slotFree || (Number(picked.best.queueLen) || 0) <= 2) && !(ocupats.get(picked.best.username) > 1)) break;
                     }
                     if (trk.status === 'cancelled') return null;
                     if (!picked || !picked.best) {
                         trk.status = 'missing';
+                        programaReintentLlista(pl);
                         scheduleRender();
                         return null;
                     }
@@ -3239,10 +3503,16 @@
                     if (trk.status !== 'playing') {
                         trk.status = dl.state === 'completed' ? 'ready' : 'downloading';
                     }
+                    if (dl.state === 'queued' && !(dl.downloaded > 0)) {
+                        armaMilloraCua(pl, trk, dl.id);
+                    }
                     scheduleRender();
                     return dl;
                 } catch {
-                    if (trk.status !== 'cancelled') trk.status = 'missing';
+                    if (trk.status !== 'cancelled') {
+                        trk.status = 'missing';
+                        programaReintentLlista(pl);
+                    }
                     scheduleRender();
                     return null;
                 }
@@ -4155,10 +4425,12 @@
                     pl.tracks.forEach((tr, i) => {
                         if (esDesada(tr)) return;
                         const isCurr = Boolean(isPlayingThis && q.order[q.cursor] === i);
+                        const dl = tr.dlId && state.downloads.find(d => d.id === tr.dlId);
+                        const enCua = Boolean(dl && dl.state === 'queued' && !(dl.downloaded > 0));
                         const pct = Math.round((tr.progress || 0) * 100);
-                        const showBar = (tr.status === 'downloading' || (isCurr && tr.progress > 0 && tr.progress < 1)) && tr.dlId;
+                        const showBar = !enCua && (tr.status === 'downloading' || (isCurr && tr.progress > 0 && tr.progress < 1)) && tr.dlId;
                         const nota = tr.status === 'cancelled' ? '<span>' + esc(t.cancelled) + '</span>' : tr.dlId && (tr.status === 'downloading' || (isCurr && tr.progress < 1))
-                            ? '<span data-dl-meta="' + esc(tr.dlId) + '" class="text-sky-300">' + pct + '%' + (tr.speed ? ' · ' + esc(fmtSpeed(tr.speed)) : '') + '</span>'
+                            ? '<span data-dl-meta="' + esc(tr.dlId) + '" class="' + (enCua ? 'text-amber-300' : 'text-sky-300') + '">' + (enCua ? esc((t.queued || 'Queued') + (dl.queuePlace ? ' #' + dl.queuePlace : '')) : pct + '%' + (tr.speed ? ' · ' + esc(fmtSpeed(tr.speed)) : '')) + '</span>'
                             : tr.status === 'searching' || (isCurr && tr._resolving) ? '<span class="text-[#ffd600]">' + esc(t.searching) + '</span>'
                             : tr.status === 'missing' ? '<span class="text-rose-300">' + esc(t.spMissing) + '</span>' : '';
                         // Sense botons: tocant la fila, sona

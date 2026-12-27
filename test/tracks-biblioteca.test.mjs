@@ -1712,3 +1712,177 @@ test('una llista feta des del DJ és a la Biblioteca, i s\'hi mouen cançons', a
     assert.deepEqual(ui.perDJ.grups().find(x => x.id === id).items.map(x => x.id), ['b']);
     assert.ok(Object.values(ui.perDJ.llistes.textos()).every(Boolean));
 });
+
+// ---------- Cues de Soulseek, canvi a font més ràpida i reintent fins a completar la llista ----------
+
+test('pickFreshCandidate prioritza cues més curtes i reparteix les baixades entre diferents usuaris per no fer cua amb un mateix', () => {
+    const mk = (username, filename, slotFree, queueLen, score = 85) => ({
+        username, filename, title: '01 - Mar Endins', album: 'Disc', slotFree, queueLen, score, playable: true,
+    });
+    const nomesEnCua = [{
+        peers: [
+            mk('cua_llarga', 'Music\\Banda Blava\\01 - Mar Endins.flac', false, 35, 95),
+            mk('cua_curta', 'Music\\Banda Blava\\01 - Mar Endins.mp3', false, 2, 80),
+        ],
+    }];
+    assert.equal(
+        Tracks.pickFreshCandidate(nomesEnCua, new Set(), { title: 'Mar Endins', artist: 'Banda Blava' }).best.username,
+        'cua_curta'
+    );
+
+    const ambOcupat = [{
+        peers: [
+            mk('ja_ocupat', 'Music\\Banda Blava\\01 - Mar Endins.flac', true, 0, 95),
+            mk('lliure_nou', 'Music\\Banda Blava\\01 - Mar Endins.mp3', true, 0, 82),
+        ],
+    }];
+    const ocupats = new Map([['ja_ocupat', 1]]);
+    assert.equal(
+        Tracks.pickFreshCandidate(ambOcupat, new Set(), { title: 'Mar Endins', artist: 'Banda Blava' }, ocupats).best.username,
+        'lliure_nou'
+    );
+});
+
+test('una cançó en cua a Soulseek no surt «No encontrada»: si apareix una font sense cua hi salta, i si no, conserva el torn', async () => {
+    let apareixLliure = false;
+    const canceladesMotor = [];
+    const encolades = [];
+    let seq = 0;
+
+    const motor = {
+        items: [],
+        avisa: () => {},
+        status: async () => ({ status: 'connected' }),
+        config: async () => ({}),
+        downloads: async () => ({ downloads: [] }),
+        library: async () => ({ items: [...motor.items] }),
+        wishlist: async () => ({ wishlist: [] }),
+        friends: async () => ({ friends: [] }),
+        addListener: (_, fn) => { motor.avisa = (event, data) => fn({ event, data }); },
+        search: async () => ({ token: ++seq }),
+        searchResults: async () => {
+            const peers = [{
+                username: 'peer_cua', filename: 'Music\\Banda Blava\\Mar Endins.flac', title: 'Mar Endins',
+                size: 8e6, bitrate: 900, slotFree: false, queueLen: 9, playable: true, score: 80,
+            }];
+            if (apareixLliure) {
+                peers.push({
+                    username: 'peer_lliure', filename: 'Music\\Banda Blava\\Mar Endins.mp3', title: 'Mar Endins',
+                    size: 6e6, bitrate: 320, slotFree: true, queueLen: 0, playable: true, score: 85,
+                });
+            }
+            return { groups: [{ key: 'g1', title: 'Mar Endins', album: 'Disc', peerCount: peers.length, best: peers[0], peers }], totalRaw: peers.length };
+        },
+        enqueueDownload: async body => {
+            const id = 'dl-' + (++seq);
+            encolades.push({ id, ...body });
+            const esCua = body.username === 'peer_cua';
+            return { id, ...body, state: esCua ? 'queued' : 'downloading', queuePlace: esCua ? 9 : 0, downloaded: 0, progress: 0 };
+        },
+        cancelDownload: async ({ id }) => { canceladesMotor.push(id); },
+    };
+
+    globalThis.window = { Capacitor: { isNativePlatform: () => true, Plugins: { Tracks: motor } } };
+    desat.set('radioTracksPlaylist', JSON.stringify([llista('pl1', 'Llista en Cua', [
+        { title: 'Mar Endins', artist: 'Banda Blava', query: 'Banda Blava Mar Endins' },
+    ])]));
+
+    const p = pantalla();
+    Tracks.createUI({
+        onPlayTrack() {}, onStopTrack() {}, demanaDeezer: cami => deezer(cami),
+        cercaCadaMs: 5, pollCercaMs: 5, cuaCanviMs: 25, reintentLlistaMs: 40, portadesCadaMs: 5, getLang: () => 'es', toast() {},
+    }).mount(p);
+    await espera();
+    await p.prem('data-trk-tab', 'library');
+    await p.prem('data-trk-pl-all', 'pl1');
+    for (let i = 0; i < 30 && encolades.length < 1; i++) await pausa(10);
+    assert.equal(encolades[0].username, 'peer_cua');
+
+    await p.prem('data-trk-tab', 'transfers');
+    assert.ok(p.innerHTML.includes('En cola #9'), 'mostra el lloc a la cua i no «No encontrada»');
+    assert.ok(!p.innerHTML.includes('No encontrada'));
+
+    // Mentre no hi ha ningú millor, conserva el seu lloc a peer_cua sense cancel·lar-lo
+    await pausa(60);
+    assert.equal(encolades.length, 1);
+    assert.deepEqual(canceladesMotor, []);
+
+    // Ara es connecta peer_lliure amb slot lliure -> canvia sol de font i cancel·la la cua antiga!
+    apareixLliure = true;
+    for (let i = 0; i < 40 && encolades.length < 2; i++) await pausa(15);
+    assert.equal(encolades.length, 2);
+    assert.equal(encolades[1].username, 'peer_lliure');
+    assert.deepEqual(canceladesMotor, [encolades[0].id]);
+});
+
+test('baixar una llista va reintentant les que fallen o no hi eren fins a tenir tota la llista completa', async () => {
+    let ronda = 0;
+    const completades = [];
+    let seq = 0;
+
+    const motor = {
+        items: [],
+        avisa: () => {},
+        status: async () => ({ status: 'connected' }),
+        config: async () => ({}),
+        downloads: async () => ({ downloads: [] }),
+        library: async () => ({ items: [...motor.items] }),
+        wishlist: async () => ({ wishlist: [] }),
+        friends: async () => ({ friends: [] }),
+        addListener: (_, fn) => { motor.avisa = (event, data) => fn({ event, data }); },
+        search: async ({ query }) => {
+            const token = ++seq;
+            motor._q = motor._q || new Map();
+            motor._q.set(token, query);
+            return { token };
+        },
+        searchResults: async ({ token }) => {
+            const q = (motor._q.get(token) || '').toLowerCase();
+            // «Nit Clara» no té cap usuari connectat a l'inici; apareix quan avança el reintent!
+            if (q.includes('nit') && ronda < 2) return { groups: [], totalRaw: 0 };
+            const title = q.includes('mar') ? 'Mar Endins' : 'Nit Clara';
+            const peer = {
+                username: 'veina_' + ronda,
+                filename: `Music\\Banda Blava\\${title}.mp3`,
+                title, size: 5e6, bitrate: 320, slotFree: true, queueLen: 0, playable: true, score: 88,
+            };
+            return { groups: [{ key: 'g' + token, title, album: 'Disc', peerCount: 1, best: peer, peers: [peer] }], totalRaw: 1 };
+        },
+        enqueueDownload: async body => {
+            const id = 'dl-' + (++seq);
+            const item = { id, title: 'Banda Blava - ' + body.filename.split('\\').pop().replace('.mp3', ''), album: 'Disc', username: body.username, filename: body.filename, size: body.size, bitrate: body.bitrate };
+            setTimeout(() => {
+                motor.items.push(item);
+                completades.push(item.title);
+                motor.avisa('download', { id, ...body, state: 'completed', downloaded: body.size, progress: 1 });
+                motor.avisa('library', [...motor.items]);
+            }, 10);
+            return { id, ...body, state: 'downloading', downloaded: 0, progress: 0 };
+        },
+    };
+
+    const timerRonda = setInterval(() => { ronda++; }, 45);
+    try {
+        globalThis.window = { Capacitor: { isNativePlatform: () => true, Plugins: { Tracks: motor } } };
+        desat.set('radioTracksPlaylist', JSON.stringify([llista('pl1', 'Fins al Final', [
+            { title: 'Mar Endins', artist: 'Banda Blava', query: 'Banda Blava Mar Endins' },
+            { title: 'Nit Clara', artist: 'Banda Blava', query: 'Banda Blava Nit Clara' },
+        ])]));
+
+        const p = pantalla();
+        Tracks.createUI({
+            onPlayTrack() {}, onStopTrack() {}, demanaDeezer: cami => deezer(cami),
+            cercaCadaMs: 5, pollCercaMs: 5, reintentLlistaMs: 30, portadesCadaMs: 5, getLang: () => 'ca', toast() {},
+        }).mount(p);
+        await espera();
+        await p.prem('data-trk-tab', 'library');
+        await p.prem('data-trk-pl-all', 'pl1');
+
+        for (let i = 0; i < 60 && motor.items.length < 2; i++) await pausa(20);
+        assert.equal(motor.items.length, 2, 'acaba descarregant tota la llista sola: ' + JSON.stringify(completades));
+        await p.prem('data-trk-tab', 'transfers');
+        assert.ok(!p.innerHTML.includes('Fins al Final'), 'quan ja hi és sencera, marxa de Descàrregues');
+    } finally {
+        clearInterval(timerRonda);
+    }
+});

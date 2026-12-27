@@ -94,6 +94,12 @@ public class SoulseekEngineTest {
                 "u2", "Music\\Banda Blava\\Mar Endins\\03 - Mar Endins.flac", 25_000_000, 950, 210, false, 16, true, 500_000, 0);
         assertTrue(SoulseekRanking.score(titleTrack, "banda blava mar endins")
                 > SoulseekRanking.score(albumIntro, "banda blava mar endins"));
+
+        SoulseekRanking.Candidate deepFlac = new SoulseekRanking.Candidate(
+                "deep", "x\\Song.flac", 28_000_000, 980, 200, false, 16, false, 900_000, 45);
+        SoulseekRanking.Candidate shortMp3 = new SoulseekRanking.Candidate(
+                "short", "x\\Song.mp3", 8_000_000, 320, 200, false, 0, false, 400_000, 2);
+        assertEquals("short", SoulseekRanking.nextFallback(Arrays.asList(deepFlac, shortMp3), new HashSet<>()).username);
     }
 
     @Test

@@ -108,10 +108,10 @@ export function scoreResult(item, query = '') {
     // Slot availability & queue length (classic Soulseek UX killer)
     if (item.slotFree) score += 26;
     const queue = Math.max(0, Number(item.queueLen) || 0);
-    if (queue === 0) score += 10;
-    else if (queue <= 5) score += 4;
-    else if (queue <= 20) score -= 4;
-    else score -= Math.min(24, Math.log2(queue) * 4);
+    if (item.slotFree && queue === 0) score += 10;
+    else if (queue === 0) score += 6;
+    else if (queue <= 2) score += 4 - queue * 2;
+    else score -= Math.min(48, Math.round(queue * 1.8));
 
     // Peer speed (bytes/s)
     const speedKB = (Number(item.avgSpeed) || 0) / 1024;
@@ -211,10 +211,14 @@ export function groupAndRankResults(results, { query = '', audioOnly = true, for
 }
 
 /**
- * Picks the next untried peer for the same track when a transfer fails or stalls.
+ * Picks the next untried peer for the same track when a transfer fails or is queued,
+ * strictly prioritizing peers with an immediately free slot or the shortest upload queue.
  */
 export function nextFallbackPeer(candidates, triedKeys = new Set()) {
-    const sorted = [...candidates].sort((a, b) => scoreResult(b) - scoreResult(a));
+    const fallbackRank = c => (c.slotFree ? 1000 : 0)
+        - Math.min(600, Math.max(0, Number(c.queueLen) || 0) * 15)
+        + scoreResult(c);
+    const sorted = [...candidates].sort((a, b) => fallbackRank(b) - fallbackRank(a));
     for (const c of sorted) {
         const id = `${c.username}\0${c.filename}`;
         if (!triedKeys.has(id)) return c;

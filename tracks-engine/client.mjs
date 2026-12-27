@@ -49,6 +49,7 @@ import {
     encodeTransferReply,
     encodeQueueUpload,
     encodePlaceInQueue,
+    encodePlaceInQueueRequest,
     encodeUploadDenied,
     encodeUploadFailed,
     encodeTransferTicket,
@@ -760,7 +761,8 @@ export class TracksEngine extends EventEmitter {
                         dl.size = msg.size || dl.size;
                         dl.transferToken = msg.token;
                         this.downloadsByToken.set(msg.token, dl.id);
-                        this._setDownloadState(dl, 'connecting');
+                        this._armConnectingWatchdog(dl);
+                        this._setDownloadState(dl, 'connecting', { queuePlace: 0 });
                         sock.write(encodeTransferReply(msg.token, true));
                     } else {
                         sock.write(encodeTransferReply(msg.token, false, 'File not queued.'));
@@ -793,7 +795,7 @@ export class TracksEngine extends EventEmitter {
                 } else {
                     const reason = msg.reason || 'Denied';
                     if (/queued/i.test(reason)) {
-                        this._setDownloadState(dl, 'queued', { reason });
+                        this._onDownloadQueued(dl, dl.queuePlace || 0, reason);
                     } else {
                         this._handleDownloadFailure(dl, reason);
                     }
@@ -828,8 +830,7 @@ export class TracksEngine extends EventEmitter {
                 const dlId = this._findDownloadByPeerFile(username, msg.filename);
                 if (dlId) {
                     const dl = this.downloads.get(dlId);
-                    dl.queuePlace = msg.place;
-                    this._setDownloadState(dl, 'queued');
+                    this._onDownloadQueued(dl, msg.place, dl.reason || 'Queued');
                 }
                 break;
             }
@@ -1034,13 +1035,18 @@ export class TracksEngine extends EventEmitter {
             transferToken: null,
             samePeerRetries: 0,
             triedKeys: new Set([`${username}\0${filename}`]),
+            queuedPeers: new Map(),
+            requeuedKeys: new Set(),
             fallbacks: Array.isArray(fallbacks) ? fallbacks : [],
             createdAt: Date.now(),
             updatedAt: Date.now(),
+            _queuedSince: 0,
             _lastBytes: 0,
             _lastTs: Date.now(),
             _sock: null,
             _stream: null,
+            _queueTimer: null,
+            _queuePollTimer: null,
         };
         this.downloads.set(id, dl);
         this.emitState('download', this.publicDownload(dl));
@@ -1098,26 +1104,130 @@ export class TracksEngine extends EventEmitter {
         return this.publicDownload(dl);
     }
 
-    _closeDownloadHandles(dl) {
+    _clearQueueTimers(dl) {
         if (dl._queueTimer) { clearTimeout(dl._queueTimer); dl._queueTimer = null; }
+        if (dl._queuePollTimer) { clearInterval(dl._queuePollTimer); dl._queuePollTimer = null; }
+    }
+
+    _closeDownloadHandles(dl) {
+        this._clearQueueTimers(dl);
         if (dl._sock) { try { dl._sock.destroy(); } catch {} dl._sock = null; }
         if (dl._stream) { try { dl._stream.end(); } catch {} dl._stream = null; }
     }
 
-    async _kickDownload(dl) {
-        if (dl.state === 'cancelled' || dl.state === 'completed') return;
-        this._setDownloadState(dl, 'connecting', { reason: '' });
-        const startToken = dl.transferToken;
-        // Watchdog: if a peer never starts sending bytes within 14s (stuck queued/connecting at 0%), auto-fallback!
-        if (dl._queueTimer) clearTimeout(dl._queueTimer);
+    _untriedFallbacks(dl) {
+        if (!this.store.data.autoFallback || !Array.isArray(dl.fallbacks) || dl.fallbacks.length === 0) return [];
+        const now = Date.now();
+        return dl.fallbacks.filter(f => {
+            if (!f || !f.username || !f.filename) return false;
+            const key = `${f.username}\0${f.filename}`;
+            if (dl.triedKeys.has(key)) return false;
+            const blockedAt = this.shareDeniedPeers.get(f.username);
+            if (blockedAt && now - blockedAt < 30 * 60_000) return false;
+            return true;
+        });
+    }
+
+    _armConnectingWatchdog(dl) {
+        this._clearQueueTimers(dl);
+        const waitMs = this.connectTimeoutMs || 14_000;
+        const startUser = dl.username;
+        const startFile = dl.filename;
         dl._queueTimer = setTimeout(() => {
+            dl._queueTimer = null;
             if (dl.state === 'cancelled' || dl.state === 'completed' || dl.state === 'failed') return;
-            if (dl.transferToken !== startToken && dl.downloaded > 0) return;
-            if ((dl.state === 'connecting' || dl.state === 'queued') && dl.downloaded === 0) {
+            if (dl.username !== startUser || dl.filename !== startFile || dl.downloaded > 0) return;
+            if (dl.state === 'connecting') {
                 this._handleDownloadFailure(dl, 'Peer stalled at 0% (timeout)');
             }
-        }, 14_000);
+        }, waitMs);
         if (dl._queueTimer.unref) dl._queueTimer.unref();
+    }
+
+    _onDownloadQueued(dl, place = 0, reason = 'Queued') {
+        if (!dl || dl.state === 'cancelled' || dl.state === 'completed' || dl.downloaded > 0) return;
+        if (place > 0) dl.queuePlace = place;
+        if (!dl._queuedSince) dl._queuedSince = Date.now();
+        const key = `${dl.username}\0${dl.filename}`;
+        dl.queuedPeers.set(key, {
+            username: dl.username,
+            filename: dl.filename,
+            size: dl.size,
+            bitrate: dl.bitrate,
+            place: dl.queuePlace > 0 ? dl.queuePlace : 50,
+        });
+        this._setDownloadState(dl, 'queued', { reason, queuePlace: dl.queuePlace });
+
+        // 1. If we landed in a non-trivial queue (place > 2) and have an untried fallback with a free slot or shorter queue, switch immediately!
+        const untried = this._untriedFallbacks(dl);
+        if (dl.queuePlace > 2 && untried.some(f => f.slotFree || (Number(f.queueLen) || 0) + 2 < dl.queuePlace)) {
+            this._handleDownloadFailure(dl, `Queued #${dl.queuePlace}`);
+            return;
+        }
+
+        this._clearQueueTimers(dl);
+        const startUser = dl.username;
+        const startFile = dl.filename;
+
+        // 2. If there are still untried fallbacks, give this peer a short window (15s) to start; if still queued at 0%, probe the next fallback!
+        if (untried.length > 0) {
+            const probeMs = this.queueProbeMs || 15_000;
+            dl._queueTimer = setTimeout(() => {
+                dl._queueTimer = null;
+                if (dl.state !== 'queued' || dl.downloaded > 0 || dl.username !== startUser || dl.filename !== startFile) return;
+                if (this._untriedFallbacks(dl).length > 0) {
+                    this._handleDownloadFailure(dl, dl.queuePlace ? `Queued #${dl.queuePlace}` : 'Queued');
+                } else {
+                    this._armPatientQueueHold(dl);
+                }
+            }, probeMs);
+            if (dl._queueTimer.unref) dl._queueTimer.unref();
+            return;
+        }
+
+        // 3. No untried fallbacks left: hold our place in this living peer's queue patiently instead of self-destructing!
+        this._armPatientQueueHold(dl);
+    }
+
+    _armPatientQueueHold(dl) {
+        this._clearQueueTimers(dl);
+        const startUser = dl.username;
+        const startFile = dl.filename;
+        const pollMs = this.queuePollMs || 35_000;
+        const maxWaitMs = this.maxQueueWaitMs || 10 * 60_000;
+        if (!dl._queuedSince) dl._queuedSince = Date.now();
+
+        dl._queuePollTimer = setInterval(async () => {
+            if (dl.state !== 'queued' || dl.downloaded > 0 || dl.username !== startUser || dl.filename !== startFile) {
+                this._clearQueueTimers(dl);
+                return;
+            }
+            if (Date.now() - dl._queuedSince > maxWaitMs) {
+                this._clearQueueTimers(dl);
+                this._handleDownloadFailure(dl, 'Queue wait timeout');
+                return;
+            }
+            try {
+                const sock = await this.ensurePeerConnection(dl.username, 6000);
+                if (dl.state === 'queued' && dl.username === startUser) {
+                    sock.write(encodeQueueUpload(dl.filename));
+                    sock.write(encodePlaceInQueueRequest(dl.filename));
+                }
+            } catch {
+                // Peer went offline while we waited in queue -> fall back or fail
+                if (dl.state === 'queued' && dl.username === startUser) {
+                    this._handleDownloadFailure(dl, 'Queued peer disconnected');
+                }
+            }
+        }, pollMs);
+        if (dl._queuePollTimer.unref) dl._queuePollTimer.unref();
+    }
+
+    async _kickDownload(dl) {
+        if (dl.state === 'cancelled' || dl.state === 'completed') return;
+        dl._queuedSince = 0;
+        this._setDownloadState(dl, 'connecting', { reason: '' });
+        this._armConnectingWatchdog(dl);
         try {
             const sock = await this.ensurePeerConnection(dl.username);
             if (dl.state === 'cancelled') return;
@@ -1191,6 +1301,7 @@ export class TracksEngine extends EventEmitter {
 
     _receiveFileOnSocket(dl, sock, token, leadingData = null, skipTicket = false) {
         if (dl.state === 'cancelled') { sock.destroy(); return; }
+        this._clearQueueTimers(dl);
         dl._sock = sock;
         if (!skipTicket) sock.write(encodeTransferTicket(token));
         const resumeOffset = fs.existsSync(dl.localPath) ? fs.statSync(dl.localPath).size : 0;
@@ -1312,6 +1423,9 @@ export class TracksEngine extends EventEmitter {
         const shareBlocked = this._isShareBlockReason(rStr);
         if (shareBlocked) {
             this.shareDeniedPeers.set(dl.username, Date.now());
+            dl.queuedPeers.delete(`${dl.username}\0${dl.filename}`);
+        } else if (/not\s*shared|denied|offline|disconnected|unreachable|queue wait timeout/i.test(rStr)) {
+            dl.queuedPeers.delete(`${dl.username}\0${dl.filename}`);
         }
 
         // Transient mid-transfer drop: retry the SAME peer with resume offset up to 2 times before switching
@@ -1327,6 +1441,24 @@ export class TracksEngine extends EventEmitter {
             return;
         }
 
+        const switchToCandidate = (next, tag) => {
+            try { if (dl.localPath && fs.existsSync(dl.localPath)) fs.unlinkSync(dl.localPath); } catch {}
+            const { name } = splitVirtualPath(next.filename);
+            dl.localPath = ensureUniquePath(this.store.data.downloadDir, name);
+            dl.mime = mimeForFile(name);
+            dl.username = next.username;
+            dl.filename = next.filename;
+            dl.size = next.size || dl.size;
+            dl.bitrate = next.bitrate || dl.bitrate;
+            dl.downloaded = 0;
+            dl.queuePlace = 0;
+            dl.samePeerRetries = 0;
+            dl.reason = `Fallback → ${next.username} (${tag})`;
+            dl.updatedAt = Date.now();
+            this.emitState('download', this.publicDownload(dl));
+            this._kickDownload(dl);
+        };
+
         if (this.store.data.autoFallback && dl.fallbacks.length > 0) {
             // Skip any peer that recently denied us for sharing/leech rules
             const now = Date.now();
@@ -1339,25 +1471,25 @@ export class TracksEngine extends EventEmitter {
             const next = nextFallbackPeer(dl.fallbacks, dl.triedKeys);
             if (next) {
                 dl.triedKeys.add(`${next.username}\0${next.filename}`);
-                // CRITICAL: remove old peer's partial file so we NEVER send a stale resume offset to a different peer!
-                try { if (dl.localPath && fs.existsSync(dl.localPath)) fs.unlinkSync(dl.localPath); } catch {}
-                const { name } = splitVirtualPath(next.filename);
-                dl.localPath = ensureUniquePath(this.store.data.downloadDir, name);
-                dl.mime = mimeForFile(name);
-                dl.username = next.username;
-                dl.filename = next.filename;
-                dl.size = next.size || dl.size;
-                dl.bitrate = next.bitrate || dl.bitrate;
-                dl.downloaded = 0;
-                dl.samePeerRetries = 0;
-                const tag = shareBlocked ? 'peer exige compartir' : rStr;
-                dl.reason = `Fallback → ${next.username} (${tag})`;
-                dl.updatedAt = Date.now();
-                this.emitState('download', this.publicDownload(dl));
-                this._kickDownload(dl);
+                switchToCandidate(next, shareBlocked ? 'peer exige compartir' : rStr);
                 return;
             }
         }
+
+        // All untried fallbacks exhausted: if an earlier peer actually accepted us into a living upload queue,
+        // return to the peer with the shortest queue and wait patiently instead of failing!
+        if (this.store.data.autoFallback && dl.queuedPeers && dl.queuedPeers.size > 0) {
+            const livingQueued = [...dl.queuedPeers.entries()]
+                .filter(([k, q]) => !dl.requeuedKeys.has(k) && !this.shareDeniedPeers.has(q.username))
+                .sort((a, b) => (a[1].place || 50) - (b[1].place || 50));
+            if (livingQueued.length > 0) {
+                const [bestKey, bestQueued] = livingQueued[0];
+                dl.requeuedKeys.add(bestKey);
+                switchToCandidate(bestQueued, bestQueued.place ? `cola más corta #${bestQueued.place}` : 'en cola');
+                return;
+            }
+        }
+
         this._setDownloadState(dl, 'failed', { reason: rStr, speed: 0 });
     }
 

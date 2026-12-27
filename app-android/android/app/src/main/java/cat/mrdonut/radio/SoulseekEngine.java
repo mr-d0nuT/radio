@@ -95,8 +95,12 @@ final class SoulseekEngine {
         volatile int queuePlace;
         volatile String reason = "";
         volatile int transferToken;
+        volatile long queuedSince;
         volatile ScheduledFuture<?> queueWatchdog;
+        volatile ScheduledFuture<?> queuePoller;
         final Set<String> triedKeys = ConcurrentHashMap.newKeySet();
+        final Set<String> requeuedKeys = ConcurrentHashMap.newKeySet();
+        final ConcurrentHashMap<String, SoulseekRanking.Candidate> queuedPeers = new ConcurrentHashMap<>();
         final List<SoulseekRanking.Candidate> fallbacks = new ArrayList<>();
         final long createdAt = System.currentTimeMillis();
         volatile long updatedAt = createdAt;
@@ -871,7 +875,7 @@ final class SoulseekEngine {
             try { prev.close(); } catch (IOException ignored) {}
         }
         try {
-            sock.setSoTimeout(90_000);
+            sock.setSoTimeout(300_000);
             SoulseekProtocol.FrameDecoder dec = new SoulseekProtocol.FrameDecoder();
             if (leading != null && leading.length > 0) {
                 for (byte[] f : dec.push(leading, leading.length)) handlePeerFrame(username, sock, f);
@@ -939,6 +943,7 @@ final class SoulseekEngine {
                             if (size > 0) dl.size = size;
                             dl.transferToken = token;
                             downloadsByToken.put(token, dl.id);
+                            armConnectingWatchdog(dl);
                             setDownloadState(dl, "connecting", "", 0);
                             sendPeer(sock, SoulseekProtocol.encodeTransferReply(token, true, null));
                         } else {
@@ -969,7 +974,7 @@ final class SoulseekEngine {
                     } else {
                         String reason = r.remaining() >= 4 ? r.str() : "Denied";
                         if (reason.toLowerCase(Locale.US).contains("queued")) {
-                            setDownloadState(dl, "queued", reason, dl.queuePlace);
+                            onDownloadQueued(dl, dl.queuePlace, reason);
                         } else {
                             handleDownloadFailure(dl, reason);
                         }
@@ -980,7 +985,7 @@ final class SoulseekEngine {
                     String filename = r.str();
                     int place = r.i32();
                     DownloadEntry dl = findActiveDownload(username, filename);
-                    if (dl != null) setDownloadState(dl, "queued", dl.reason, place);
+                    if (dl != null) onDownloadQueued(dl, place, dl.reason.isEmpty() ? "Queued" : dl.reason);
                     break;
                 }
                 case SoulseekProtocol.P_UPLOAD_DENIED: {
@@ -1123,6 +1128,11 @@ final class SoulseekEngine {
         return dl;
     }
 
+    private void clearQueueTimers(DownloadEntry dl) {
+        if (dl.queueWatchdog != null) { dl.queueWatchdog.cancel(false); dl.queueWatchdog = null; }
+        if (dl.queuePoller != null) { dl.queuePoller.cancel(false); dl.queuePoller = null; }
+    }
+
     void cancelDownload(String id) {
         DownloadEntry dl = downloads.get(id);
         if (dl == null) return;
@@ -1130,7 +1140,7 @@ final class SoulseekEngine {
         dl.updatedAt = System.currentTimeMillis();
         Socket s = dl.activeSocket;
         if (s != null) { try { s.close(); } catch (IOException ignored) {} }
-        if (dl.queueWatchdog != null) { dl.queueWatchdog.cancel(false); dl.queueWatchdog = null; }
+        clearQueueTimers(dl);
         listener.onDownloadUpdated(dl);
     }
 
@@ -1139,25 +1149,111 @@ final class SoulseekEngine {
         if (dl == null || "completed".equals(dl.state)) return null;
         Socket s = dl.activeSocket;
         if (s != null) { try { s.close(); } catch (IOException ignored) {} dl.activeSocket = null; }
+        clearQueueTimers(dl);
         dl.samePeerRetries = 0;
         dl.reason = "";
         kickDownload(dl);
         return dl;
     }
 
-    private void kickDownload(DownloadEntry dl) {
-        if ("cancelled".equals(dl.state) || "completed".equals(dl.state)) return;
-        setDownloadState(dl, "connecting", "", 0);
-        // Watchdog: if a peer stays stuck at 0% (connecting/queued) for 14s, automatically fall back to another peer!
-        if (dl.queueWatchdog != null) dl.queueWatchdog.cancel(false);
+    private List<SoulseekRanking.Candidate> untriedFallbacks(DownloadEntry dl) {
+        if (!config.autoFallback || dl.fallbacks.isEmpty()) return Collections.emptyList();
+        long now = System.currentTimeMillis();
+        List<SoulseekRanking.Candidate> out = new ArrayList<>();
+        for (SoulseekRanking.Candidate f : dl.fallbacks) {
+            if (f == null || f.username == null || f.filename == null) continue;
+            if (dl.triedKeys.contains(f.username + "\0" + f.filename)) continue;
+            Long blocked = shareDeniedPeers.get(f.username);
+            if (blocked != null && now - blocked < 30L * 60_000L) continue;
+            out.add(f);
+        }
+        return out;
+    }
+
+    private void armConnectingWatchdog(DownloadEntry dl) {
+        clearQueueTimers(dl);
         final String startUser = dl.username;
         final String startFile = dl.filename;
         dl.queueWatchdog = scheduler.schedule(() -> {
             if (!startUser.equals(dl.username) || !startFile.equals(dl.filename)) return;
-            if (("connecting".equals(dl.state) || "queued".equals(dl.state)) && dl.downloaded == 0) {
+            if ("connecting".equals(dl.state) && dl.downloaded == 0) {
                 handleDownloadFailure(dl, "Peer stalled at 0% (timeout)");
             }
         }, 14, TimeUnit.SECONDS);
+    }
+
+    private void onDownloadQueued(DownloadEntry dl, int place, String reason) {
+        if ("cancelled".equals(dl.state) || "completed".equals(dl.state) || dl.downloaded > 0) return;
+        if (place > 0) dl.queuePlace = place;
+        if (dl.queuedSince == 0) dl.queuedSince = System.currentTimeMillis();
+        String key = dl.username + "\0" + dl.filename;
+        dl.queuedPeers.put(key, new SoulseekRanking.Candidate(
+                dl.username, dl.filename, dl.size, dl.bitrate, dl.duration,
+                false, 0, false, 0, dl.queuePlace > 0 ? dl.queuePlace : 50
+        ));
+        setDownloadState(dl, "queued", reason, dl.queuePlace);
+
+        List<SoulseekRanking.Candidate> untried = untriedFallbacks(dl);
+        if (dl.queuePlace > 2) {
+            for (SoulseekRanking.Candidate f : untried) {
+                if (f.slotFree || Math.max(0, f.queueLen) + 2 < dl.queuePlace) {
+                    handleDownloadFailure(dl, "Queued #" + dl.queuePlace);
+                    return;
+                }
+            }
+        }
+
+        clearQueueTimers(dl);
+        final String startUser = dl.username;
+        final String startFile = dl.filename;
+        if (!untried.isEmpty()) {
+            dl.queueWatchdog = scheduler.schedule(() -> {
+                if (!"queued".equals(dl.state) || dl.downloaded > 0
+                        || !startUser.equals(dl.username) || !startFile.equals(dl.filename)) return;
+                if (!untriedFallbacks(dl).isEmpty()) {
+                    handleDownloadFailure(dl, dl.queuePlace > 0 ? ("Queued #" + dl.queuePlace) : "Queued");
+                } else {
+                    armPatientQueueHold(dl);
+                }
+            }, 15, TimeUnit.SECONDS);
+            return;
+        }
+        armPatientQueueHold(dl);
+    }
+
+    private void armPatientQueueHold(DownloadEntry dl) {
+        clearQueueTimers(dl);
+        final String startUser = dl.username;
+        final String startFile = dl.filename;
+        if (dl.queuedSince == 0) dl.queuedSince = System.currentTimeMillis();
+        dl.queuePoller = scheduler.scheduleAtFixedRate(() -> {
+            if (!"queued".equals(dl.state) || dl.downloaded > 0
+                    || !startUser.equals(dl.username) || !startFile.equals(dl.filename)) {
+                clearQueueTimers(dl);
+                return;
+            }
+            if (System.currentTimeMillis() - dl.queuedSince > 10L * 60_000L) {
+                clearQueueTimers(dl);
+                handleDownloadFailure(dl, "Queue wait timeout");
+                return;
+            }
+            ensurePeerSocket(dl.username).whenComplete((sock, err) -> {
+                if (!"queued".equals(dl.state) || !startUser.equals(dl.username)) return;
+                if (err != null || sock == null) {
+                    handleDownloadFailure(dl, "Queued peer disconnected");
+                    return;
+                }
+                sendPeer(sock, SoulseekProtocol.encodeQueueUpload(dl.filename));
+                sendPeer(sock, SoulseekProtocol.encodePlaceInQueueRequest(dl.filename));
+            });
+        }, 35, 35, TimeUnit.SECONDS);
+    }
+
+    private void kickDownload(DownloadEntry dl) {
+        if ("cancelled".equals(dl.state) || "completed".equals(dl.state)) return;
+        dl.queuedSince = 0;
+        setDownloadState(dl, "connecting", "", 0);
+        armConnectingWatchdog(dl);
         ensurePeerSocket(dl.username).whenComplete((sock, err) -> {
             if (err != null) {
                 handleDownloadFailure(dl, err.getMessage());
@@ -1224,6 +1320,7 @@ final class SoulseekEngine {
             try { sock.close(); } catch (IOException ignored) {}
             return;
         }
+        clearQueueTimers(dl);
         dl.activeSocket = sock;
         try {
             sock.setSoTimeout(22_000);
@@ -1293,13 +1390,20 @@ final class SoulseekEngine {
 
     private void handleDownloadFailure(DownloadEntry dl, String reason) {
         if ("cancelled".equals(dl.state) || "completed".equals(dl.state)) return;
+        clearQueueTimers(dl);
         Socket oldSock = dl.activeSocket;
         if (oldSock != null) { try { oldSock.close(); } catch (IOException ignored) {} dl.activeSocket = null; }
         String rStr = reason == null ? "Failed" : reason;
         boolean shareBlocked = isShareBlockReason(rStr);
-        if (shareBlocked) shareDeniedPeers.put(dl.username, System.currentTimeMillis());
-
         String rl = rStr.toLowerCase(Locale.US);
+        if (shareBlocked) {
+            shareDeniedPeers.put(dl.username, System.currentTimeMillis());
+            dl.queuedPeers.remove(dl.username + "\0" + dl.filename);
+        } else if (rl.contains("not shared") || rl.contains("denied") || rl.contains("offline")
+                || rl.contains("disconnected") || rl.contains("unreachable") || rl.contains("queue wait timeout")) {
+            dl.queuedPeers.remove(dl.username + "\0" + dl.filename);
+        }
+
         boolean isTransient = !shareBlocked && (rl.contains("premature") || rl.contains("socket")
                 || rl.contains("timeout") || rl.contains("reset") || rl.contains("upload failed"));
         if (isTransient && dl.downloaded > 0 && dl.samePeerRetries < 2) {
@@ -1322,25 +1426,48 @@ final class SoulseekEngine {
             SoulseekRanking.Candidate next = SoulseekRanking.nextFallback(dl.fallbacks, dl.triedKeys);
             if (next != null) {
                 dl.triedKeys.add(next.username + "\0" + next.filename);
-                // Remove old peer's partial file so we NEVER send a stale resume offset to a different peer!
-                if (dl.localFile != null && dl.localFile.exists()) dl.localFile.delete();
-                String newName = SoulseekProtocol.splitVirtualPath(next.filename)[1];
-                dl.localFile = uniqueFile(downloadDir, newName);
-                dl.mime = SoulseekProtocol.mimeForFile(newName);
-                dl.username = next.username;
-                dl.filename = next.filename;
-                if (next.size > 0) dl.size = next.size;
-                if (next.bitrate > 0) dl.bitrate = next.bitrate;
-                dl.downloaded = 0;
-                dl.samePeerRetries = 0;
-                String tag = shareBlocked ? "peer exige compartir" : rStr;
-                setDownloadState(dl, "queued", "Fallback → " + next.username + " (" + tag + ")", 0);
-                kickDownload(dl);
+                switchToCandidate(dl, next, shareBlocked ? "peer exige compartir" : rStr);
                 return;
             }
         }
+
+        if (config.autoFallback && !dl.queuedPeers.isEmpty()) {
+            SoulseekRanking.Candidate bestQueued = null;
+            String bestKey = null;
+            for (Map.Entry<String, SoulseekRanking.Candidate> e : dl.queuedPeers.entrySet()) {
+                if (dl.requeuedKeys.contains(e.getKey())) continue;
+                if (shareDeniedPeers.containsKey(e.getValue().username)) continue;
+                if (bestQueued == null || e.getValue().queueLen < bestQueued.queueLen) {
+                    bestQueued = e.getValue();
+                    bestKey = e.getKey();
+                }
+            }
+            if (bestQueued != null) {
+                dl.requeuedKeys.add(bestKey);
+                String tag = bestQueued.queueLen > 0 ? ("cola más corta #" + bestQueued.queueLen) : "en cola";
+                switchToCandidate(dl, bestQueued, tag);
+                return;
+            }
+        }
+
         dl.speed = 0;
         setDownloadState(dl, "failed", rStr, 0);
+    }
+
+    private void switchToCandidate(DownloadEntry dl, SoulseekRanking.Candidate next, String tag) {
+        if (dl.localFile != null && dl.localFile.exists()) dl.localFile.delete();
+        String newName = SoulseekProtocol.splitVirtualPath(next.filename)[1];
+        dl.localFile = uniqueFile(downloadDir, newName);
+        dl.mime = SoulseekProtocol.mimeForFile(newName);
+        dl.username = next.username;
+        dl.filename = next.filename;
+        if (next.size > 0) dl.size = next.size;
+        if (next.bitrate > 0) dl.bitrate = next.bitrate;
+        dl.downloaded = 0;
+        dl.queuePlace = 0;
+        dl.samePeerRetries = 0;
+        setDownloadState(dl, "queued", "Fallback → " + next.username + " (" + tag + ")", 0);
+        kickDownload(dl);
     }
 
     private void handleIncomingSearch(String requester, int token, String query) {

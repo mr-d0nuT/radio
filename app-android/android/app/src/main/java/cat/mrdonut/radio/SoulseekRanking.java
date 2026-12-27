@@ -161,10 +161,10 @@ final class SoulseekRanking {
 
         if (c.slotFree) s += 26;
         int q = Math.max(0, c.queueLen);
-        if (q == 0) s += 10;
-        else if (q <= 5) s += 4;
-        else if (q <= 20) s -= 4;
-        else s -= Math.min(24, (Math.log(q) / Math.log(2)) * 4);
+        if (c.slotFree && q == 0) s += 10;
+        else if (q == 0) s += 6;
+        else if (q <= 2) s += 4 - q * 2;
+        else s -= Math.min(48, Math.round(q * 1.8));
 
         double speedKB = Math.max(0, c.avgSpeed) / 1024.0;
         if (speedKB > 0) s += Math.min(18, Math.log10(speedKB + 1) * 5);
@@ -249,10 +249,16 @@ final class SoulseekRanking {
         return out;
     }
 
+    private static double fallbackRank(Candidate c) {
+        return (c.slotFree ? 1000.0 : 0.0)
+                - Math.min(600.0, Math.max(0, c.queueLen) * 15.0)
+                + score(c, "");
+    }
+
     static Candidate nextFallback(List<Candidate> candidates, Set<String> triedKeys) {
         if (candidates == null || candidates.isEmpty()) return null;
         List<Candidate> sorted = new ArrayList<>(candidates);
-        sorted.sort((a, b) -> Double.compare(score(b, ""), score(a, "")));
+        sorted.sort((a, b) -> Double.compare(fallbackRank(b), fallbackRank(a)));
         for (Candidate c : sorted) {
             String key = c.username + "\0" + c.filename;
             if (!triedKeys.contains(key)) return c;
