@@ -79,7 +79,7 @@ beforeEach(() => {
 });
 
 let deezer = async () => ({ data: [] }), arribades = [], logos = [];
-async function obre({ cancons, llistes, falla = new Set() }) {
+async function obre({ cancons, llistes, falla = new Set(), ...mes }) {
     const motor = {
         items: [...cancons],
         avisa: () => {},
@@ -105,7 +105,7 @@ async function obre({ cancons, llistes, falla = new Set() }) {
     const p = pantalla();
     const ui = Tracks.createUI({ onPlayTrack(x) { engegades.push(x.stationuuid); logos.push(x.favicon); }, onStopTrack() { aturades++; },
         demanaDeezer: cami => deezer(cami), tornaEnMs: 300, portadesCadaMs: 5, onPortada: (id, url) => arribades.push([id, url]),
-        onResumeTrack(id) { represes.push(id); return true; }, getLang: () => 'ca', toast() {} });
+        onResumeTrack(id) { represes.push(id); return true; }, getLang: () => 'ca', toast() {}, ...mes });
     ui.mount(p);
     await espera();
     await p.prem('data-trk-tab', 'library');
@@ -452,7 +452,7 @@ test('eliminar una llista de Descàrregues no toca les cançons que ja hi són',
     await p.esborra('data-trk-pl-treu', 'pl1');
     assert.ok(!p.innerHTML.includes('Estiu al Port'));
     await p.prem('data-trk-tab', 'library');
-    assert.ok(p.innerHTML.includes(t.libOf.replace('{n}', 2).replace('{total}', 2)));
+    assert.ok(p.innerHTML.includes('<small>' + t.enllacN.replace('{n}', 2) + '</small>'), 'ja hi són totes');
     assert.deepEqual(esborrades, []);
 });
 
@@ -709,8 +709,7 @@ test('si ja hi era, no es repeteix; i una llista buida es queda, també en torna
     assert.deepEqual(zones(p).pl3, ['a', 'd']);
     const altre = await obre({ cancons: QUATRE, llistes: JSON.parse(desat.get('radioTracksPlaylist')) });
     assert.ok(altre.p._html.includes('Hivern'), 'la llista buida hi és');
-    altre.ui.mouCanco('pl3', 'd', null, 'pl2');
-    await altre.p.prem('data-trk-lib-toggle', 'pl2');
+    altre.ui.mouCanco('pl3', 'd', null, 'pl2');      // les que s'havien deixat obertes ho segueixen sent
     assert.deepEqual(zones(altre.p).pl2, ['d']);
 });
 
@@ -898,7 +897,9 @@ test('a la lupa també s\'hi pot carregar un fitxer: ensenya què hi ha i, si es
     await p.retorn();
     const desada = JSON.parse(desat.get('radioTracksPlaylist'))[0];
     assert.deepEqual([desada.name, desada.type, desada.tracks.map(x => [x.artist, x.title, x.duration])], ['Les <meves>', 'fitxer', [['Banda Blava', 'Mar Endins', 200], ['Gel', 'Boira', 240]]]);
-    assert.ok(p._html.includes(' data-trk-lib-order="') && !p.te('data-trk-pl-enllac', desada.id), 'no té cap enllaç per copiar');
+    assert.ok(p._html.includes(' data-trk-lib-order="'));
+    await p.prem('data-trk-pl-enllac', desada.id);
+    assert.ok(p.te('data-trk-pl-csv', desada.id) && !p.te('data-trk-pl-url', desada.id), 'no té cap enllaç per copiar, però es pot exportar');
     assert.deepEqual(cerques, [], 'el nom del fitxer no es busca');
 });
 
@@ -1372,7 +1373,6 @@ test('el «+» de la Biblioteca crea una llista amb el nom que se li posa, i s\'
     ui.onTrackEnded(EN('a')); await espera();
     assert.deepEqual(engegades, ['trk-a', 'trk-s']);
     const altre = await obre({ cancons: QUATRE, llistes: desades() });
-    await altre.p.prem('data-trk-lib-toggle', nova.id);
     assert.deepEqual(zones(altre.p)[nova.id], ['a', 's'], 'en tornar a obrir, igual');
 });
 
@@ -1387,12 +1387,12 @@ test('treure una llista pròpia no esborra cap cançó; entre dues de pròpies, 
     assert.ok(zones(p)[''].includes('a') && zones(p)[''].includes('s'), 'queden soltes');
 });
 
-test('tocant el títol es canvia el nom; Escape i buit el deixen com era', async () => {
+test('amb el llapis es canvia el nom; Escape i buit el deixen com era', async () => {
     const { p, escriu, desades } = await obreAmbCamps({ cancons: QUATRE, llistes: DUES() });
     await p.prem('data-trk-pl-nom', 'pl1');
     assert.ok(p._html.includes('value="Estiu"') && p.te('data-trk-pl-foto', 'pl1'));
     await escriu('#trk-pl-nom', 'Agost');
-    assert.ok(p._html.includes('>Agost</button>') && !p._html.includes('trk-pl-nom"'));
+    assert.ok(p._html.includes('<b>Agost</b>') && !p._html.includes('trk-pl-nom"'));
     assert.equal(desades()[0].name, 'Agost');
     await p.prem('data-trk-pl-nom', 'pl1');
     await escriu('#trk-pl-nom', '  ');
@@ -1421,20 +1421,94 @@ test('copiar l\'enllaç: el d\'importar-la; d\'una d\'abans, el de Deezer es ret
         const pls = [...DUES(), { ...llista('pl3', 'Del Deezer', [{ title: 'Gel', artist: 'Trio Nord' }]), cover: foto }];
         const { p, motor, desades } = await obreAmbCamps({ cancons: QUATRE, llistes: pls });
         deezer = async cami => ({ data: cami.startsWith('search/playlist') ? [{ id: 7, picture_medium: 'https://x/images/playlist/' + 'c2'.repeat(16) + '/2.jpg' }, { id: 42, picture_medium: foto }] : [] });
-        await p.prem('data-trk-pl-enllac', 'pl3');
+        const copia = async id => { await p.prem('data-trk-pl-enllac', id); await p.prem('data-trk-pl-url', id); };
+        await copia('pl3');
         assert.deepEqual([copiats, desades()[2].url], [['https://www.deezer.com/playlist/42'], 'https://www.deezer.com/playlist/42']);
-        await p.prem('data-trk-pl-enllac', 'pl1');
+        await copia('pl1');
         assert.equal(copiats.length, 1, 'encara no se sap');
         motor.spotifyParse = async () => ({ name: 'Estiu', type: 'playlist', cover: '', tracks: DUES()[0].tracks });
         await p.prem('data-trk-tab', 'search');
         await p.escriu(U);
         await p.prem('data-trk-tab', 'library');
-        await p.prem('data-trk-pl-enllac', 'pl1');
+        await copia('pl1');
         assert.deepEqual([copiats[1], desades()[1].url], [U, undefined], 'només la que té les mateixes cançons');
         await p.prem('data-trk-tab', 'search');
         await p.importa(U);
         assert.equal(desades()[0].url, U, 'les noves ja el duen');
     } finally { if (nav) Object.defineProperty(globalThis, 'navigator', nav); else delete globalThis.navigator; }
+});
+
+test('la icona de copiar ensenya dues opcions: la URL i el CSV, que es pot tornar a carregar', async () => {
+    const { llegeix } = require('../llista-fitxer.js'), fets = [], dits = [];
+    const pl = { ...llista('pl1', 'Estiu: "90s" / Port', [{ title: 'Mar, Endins', artist: 'Banda "Blava"', durationMs: 200000 }, { title: 'Boira', artist: '', duration: 61 }]), url: 'https://open.spotify.com/playlist/x' };
+    const { p } = await obre({ cancons: QUATRE, llistes: [pl], desaFitxer: async (nom, text) => { fets.push([nom, text]); return true; }, toast: x => dits.push(x) });
+    assert.ok(!p.te('data-trk-pl-csv', 'pl1'));
+    await p.prem('data-trk-pl-enllac', 'pl1');
+    assert.ok(p.te('data-trk-pl-url', 'pl1') && p.te('data-trk-pl-csv', 'pl1') && p._html.includes(t.copiaUrl) && p._html.includes(t.copiaCsv));
+    await p.prem('data-trk-pl-enllac', 'pl1');
+    assert.ok(!p.te('data-trk-pl-csv', 'pl1'), 'un segon toc el tanca');
+    await p.prem('data-trk-pl-enllac', 'pl1');
+    await p.prem('data-trk-pl-csv', 'pl1');
+    assert.ok(!p.te('data-trk-pl-csv', 'pl1') && dits.some(x => x.includes(t.csvFet)));
+    const [[nom, text]] = fets;
+    assert.equal(nom, 'Estiu 90s Port.csv', 'sense res que un ordinador no vulgui en un nom de fitxer');
+    assert.ok(text.startsWith('\ufeffTrack Name,Artist Name(s),Track Duration (ms)\r\n"Mar, Endins","Banda ""Blava""",200000\r\nBoira,,61000'));
+    assert.deepEqual(llegeix(text, nom).tracks.map(x => [x.title, x.artist, x.duration]), [['Mar, Endins', 'Banda "Blava"', 200], ['Boira', '', 61]]);
+});
+
+test('a l\'app d\'Android el fitxer el desa ella; una de vella diu que s\'ha d\'actualitzar, i deixar-ho córrer no diu res', async () => {
+    const dits = [], { p, motor } = await obre({ cancons: QUATRE, llistes: DUES(), toast: x => dits.push(x) });
+    const exporta = async () => { await p.prem('data-trk-pl-enllac', 'pl1'); await p.prem('data-trk-pl-csv', 'pl1'); };
+    let vist = null;
+    motor.desaFitxer = async x => { vist = x; return { desat: true }; };
+    await exporta();
+    assert.deepEqual([vist.nom, vist.tipus, dits.pop()], ['Estiu.csv', 'text/csv', '✓ ' + t.csvFet]);
+    motor.desaFitxer = async () => ({ desat: false });
+    await exporta();
+    assert.deepEqual(dits, []);
+    motor.desaFitxer = async () => { throw Object.assign(new Error(), { code: 'UNIMPLEMENTED' }); };
+    await exporta();
+    assert.ok(dits.pop().includes(t.csvApp));
+    motor.desaFitxer = async () => { throw new Error('ple'); };
+    await exporta();
+    assert.ok(dits.pop().includes(t.csvNo));
+});
+
+// ---------- Com la llista «Cançons» del DJ ----------
+test('les seccions es pleguen, també les soltes, i en tornar a obrir segueixen com estaven', async () => {
+    const { p } = await obreDues();
+    assert.ok(p._html.includes('class="bib-cap obert"') && p.te('data-trk-lib-toggle', 'soltes') && p.te('data-trk-lib-del', 's'));
+    await p.prem('data-trk-lib-toggle', 'soltes');
+    await p.prem('data-trk-lib-toggle', 'pl2');
+    const altre = await obre({ cancons: QUATRE, llistes: DUES() });
+    assert.deepEqual(zones(altre.p), { pl1: ['a', 'b'] });
+});
+
+test('les cançons d\'una carpeta teva: amb les de dins, i sonen una darrere l\'altra', async () => {
+    const { fitxaDe } = require('../carpeta.js'), adreces = [], items = ['Vells/Ona.wav', 'Gel.mp3', 'Zero.mp3'].map(fitxaDe), dits = [];
+    let g = null, dolenta = '';
+    const carpeta = { grup: () => g, te: id => Boolean(g) && items.some(x => x.id === id), recorda: async () => false, tria: async () => { g = { id: 'carpeta', nom: 'Trance', items }; return 'be'; },
+        fitxer: async id => { if (id === dolenta) throw new Error('ja no hi és'); return id; } };
+    const crea = URL.createObjectURL, treu = URL.revokeObjectURL;
+    URL.createObjectURL = x => 'blob:' + x; URL.revokeObjectURL = x => adreces.push(x);
+    try {
+        const { p, ui } = await obre({ cancons: QUATRE, llistes: DUES(), carpeta, toast: x => dits.push(x) });
+        assert.ok(!p.te('data-trk-lib-toggle', 'dir:'));
+        await p.prem('data-trk-carpeta', 'tria');
+        assert.ok(p._html.includes('<b>Trance</b>') && p.te('data-trk-lib-toggle', 'dir:Vells/') && p.te('data-trk-lib-play', 'carpeta:Gel.mp3') && !p._html.includes('<b>Ona</b>'));
+        await p.prem('data-trk-lib-play', 'carpeta:Vells/Ona.wav');
+        assert.deepEqual(engegades, ['trk-carpeta:Vells/Ona.wav'], 'el play de la carpeta comença per dalt de tot');
+        assert.ok(ui.estatFitxer({ stationuuid: 'trk-carpeta:Vells/Ona.wav' }).sencera);
+        ui.onTrackEnded(EN('carpeta:Vells/Ona.wav')); await espera();
+        assert.deepEqual([engegades.at(-1), adreces], ['trk-carpeta:Gel.mp3', ['blob:carpeta:Vells/Ona.wav']], 'i deixa anar la que ja no sona');
+        dolenta = 'carpeta:Zero.mp3';
+        ui.onTrackEnded(EN('carpeta:Gel.mp3')); await espera();
+        assert.ok(engegades.length === 2 && dits.at(-1).includes(t.playFail));
+        assert.equal(ui.commutaPreferida({ stationuuid: 'trk-carpeta:Gel.mp3', name: 'Gel' }), false);
+        assert.ok(dits.at(-1).includes(t.carpetaCor) && !desat.get('radioTracksFavs')?.includes('carpeta'));
+        assert.equal(ui.onTrackError({ stationuuid: 'trk-carpeta:Gel.mp3', name: 'Gel' }, true), false);
+        assert.deepEqual(esborrades, []);
+    } finally { URL.createObjectURL = crea; URL.revokeObjectURL = treu; }
 });
 
 // ---------- Les llistes, des del DJ ----------

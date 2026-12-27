@@ -92,7 +92,17 @@
         return tracks.length ? { name: name || net(nom.replace(/\.\w{2,5}$/, '')), tracks } : { error: 'fitxerNo' };
     }
 
-    const api = { llegeix, text };
+    /**
+     * Les cançons d'una llista en CSV, amb les columnes d'Exportify: les entenen Excel, els que passen
+     * llistes d'un lloc a un altre, i `llegeix`. La marca del principi és perquè Excel hi vegi els accents.
+     */
+    function escriu(tracks) {
+        const camp = v => { const x = String(v ?? ''); return /[",\r\n]/.test(x) || x !== x.trim() ? '"' + x.replace(/"/g, '""') + '"' : x; };
+        const files = tracks.map(x => [x.title, x.artist, x.durationMs || (x.duration || 0) * 1000 || ''].map(camp).join(','));
+        return '\ufeff' + ['Track Name,Artist Name(s),Track Duration (ms)', ...files].join('\r\n') + '\r\n';
+    }
+
+    const api = { llegeix, text, escriu };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.LlistaFitxer = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -7,6 +7,7 @@
     'use strict';
 
     const Botons = root.Botons || (typeof require !== 'undefined' ? require('./botons.js') : null);
+    const DJSessio = root.DJSessio || (typeof require !== 'undefined' ? require('./dj-sessio.js') : null);
     const LlistaFitxer = root.LlistaFitxer || (typeof require !== 'undefined' ? require('./llista-fitxer.js') : null);
 
     // ---------- Pure helpers (unit-tested in Node) ----------
@@ -329,8 +330,9 @@
 
     const TRACKS_I18N = {
         ca: {
-            novaLlista: 'Crear una llista', novaNom: 'Nom de la llista', novaCrea: 'Crear', novaBuida: 'Mantén premuda una cançó i arrossega-la fins aquí.', canviaNom: 'Canviar el nom i la imatge', triaFoto: 'Triar una imatge', fotoNo: 'Aquesta imatge no s\'ha pogut obrir. Prova-ho amb una altra.', noDesa: 'No s\'ha pogut desar: no queda espai.',
-            copiaEnllac: 'Copiar l\'enllaç de la llista', enllacCopiat: 'Enllaç copiat', enllacFalta: 'D\'aquesta llista no se\'n va desar l\'enllaç. Enganxa\'l un cop al cercador i ja el recordaré.', libDelPropia: 'Treure la llista', libAskPropia: 'Treure la llista? Les cançons es queden a la Biblioteca. Toca un altre cop el botó.',
+            novaLlista: 'Crear una llista', novaNom: 'Nom de la llista', novaCrea: 'Crear', novaBuida: 'Mantén premuda una cançó i arrossega-la fins aquí.', triaFoto: 'Triar una imatge', fotoNo: 'Aquesta imatge no s\'ha pogut obrir. Prova-ho amb una altra.', noDesa: 'No s\'ha pogut desar: no queda espai.',
+            copiaEnllac: 'Copiar o exportar la llista', copiaUrl: 'Copiar la URL al porta-retalls', copiaCsv: 'Exportar la llista en CSV', csvFet: 'Llista exportada', csvNo: 'No s\'ha pogut desar el fitxer.', csvApp: 'Per desar fitxers cal l\'app 1.8: actualitza-la.', canviaLlista: 'Canviar el nom i la imatge',
+            carpetaTria: 'Triar una carpeta teva', carpetaBuida: 'En aquesta carpeta no hi ha cap cançó.', carpetaNom: 'La meva carpeta', carpetaObre: 'Toca per obrir la carpeta', carpetaCor: 'Les cançons d\'una carpeta no es poden desar a preferides.', enllacCopiat: 'Enllaç copiat', enllacFalta: 'D\'aquesta llista no se\'n va desar l\'enllaç. Enganxa\'l un cop al cercador i ja el recordaré.', libDelPropia: 'Treure la llista', libAskPropia: 'Treure la llista? Les cançons es queden a la Biblioteca. Toca un altre cop el botó.',
             tab: 'Spotyseek', searchPh: 'Cançó, àlbum, llista o enllaç', cercaTitol: 'Què vols escoltar?', cercaCanco: 'Cançó, àlbum o artista', cercaEnllac: 'Enllaç de Spotify', cercaLlista: 'Nom d\'una llista', cercaFitxer: 'Un fitxer de llista',
             enllacLlegint: 'Llegint l\'enllaç…', enllacNo: 'Aquest enllaç no és d\'una cançó, un àlbum ni una llista de Spotify.', enllacCancoNo: 'No s\'ha pogut llegir la cançó de l\'enllaç. Escriu-ne el nom i l\'artista.',
             fitxerNo: 'En aquest fitxer no hi ha cap llista de cançons. Serveixen els CSV, els M3U i els textos amb «Artista - Títol» a cada línia.', fitxerEnllacos: 'Aquest fitxer només té enllaços, sense el nom de cap cançó. Carrega el CSV de la llista.',
@@ -406,8 +408,9 @@
             queued: 'A la cua', downloading: 'Baixant', completed: 'Completat', failed: 'Error', cancelled: 'Cancel·lat',
         },
         es: {
-            novaLlista: 'Crear una lista', novaNom: 'Nombre de la lista', novaCrea: 'Crear', novaBuida: 'Mantén pulsada una canción y arrástrala hasta aquí.', canviaNom: 'Cambiar el nombre y la imagen', triaFoto: 'Elegir una imagen', fotoNo: 'No se ha podido abrir esta imagen. Prueba con otra.', noDesa: 'No se ha podido guardar: no queda espacio.',
-            copiaEnllac: 'Copiar el enlace de la lista', enllacCopiat: 'Enlace copiado', enllacFalta: 'De esta lista no se guardó el enlace. Pégalo una vez en el buscador y ya lo recordaré.', libDelPropia: 'Quitar la lista', libAskPropia: '¿Quitar la lista? Las canciones se quedan en la Biblioteca. Toca otra vez el botón.',
+            novaLlista: 'Crear una lista', novaNom: 'Nombre de la lista', novaCrea: 'Crear', novaBuida: 'Mantén pulsada una canción y arrástrala hasta aquí.', triaFoto: 'Elegir una imagen', fotoNo: 'No se ha podido abrir esta imagen. Prueba con otra.', noDesa: 'No se ha podido guardar: no queda espacio.',
+            copiaEnllac: 'Copiar o exportar la lista', copiaUrl: 'Copiar la URL al portapapeles', copiaCsv: 'Exportar la lista en CSV', csvFet: 'Lista exportada', csvNo: 'No se ha podido guardar el archivo.', csvApp: 'Para guardar archivos hace falta la app 1.8: actualízala.', canviaLlista: 'Cambiar el nombre y la imagen',
+            carpetaTria: 'Elegir una carpeta tuya', carpetaBuida: 'En esta carpeta no hay ninguna canción.', carpetaNom: 'Mi carpeta', carpetaObre: 'Toca para abrir la carpeta', carpetaCor: 'Las canciones de una carpeta no se pueden guardar en favoritas.', enllacCopiat: 'Enlace copiado', enllacFalta: 'De esta lista no se guardó el enlace. Pégalo una vez en el buscador y ya lo recordaré.', libDelPropia: 'Quitar la lista', libAskPropia: '¿Quitar la lista? Las canciones se quedan en la Biblioteca. Toca otra vez el botón.',
             tab: 'Spotyseek', searchPh: 'Canción, álbum, lista o enlace', cercaTitol: '¿Qué quieres escuchar?', cercaCanco: 'Canción, álbum o artista', cercaEnllac: 'Enlace de Spotify', cercaLlista: 'Nombre de una lista', cercaFitxer: 'Un archivo de lista',
             enllacLlegint: 'Leyendo el enlace…', enllacNo: 'Este enlace no es de una canción, un álbum ni una lista de Spotify.', enllacCancoNo: 'No se ha podido leer la canción del enlace. Escribe su nombre y el artista.',
             fitxerNo: 'En este archivo no hay ninguna lista de canciones. Sirven los CSV, los M3U y los textos con «Artista - Título» en cada línea.', fitxerEnllacos: 'Este archivo solo tiene enlaces, sin el nombre de ninguna canción. Carga el CSV de la lista.',
@@ -483,8 +486,9 @@
             queued: 'En cola', downloading: 'Descargando', completed: 'Completado', failed: 'Error', cancelled: 'Cancelado',
         },
         en: {
-            novaLlista: 'Create a playlist', novaNom: 'Playlist name', novaCrea: 'Create', novaBuida: 'Press and hold a song, then drag it here.', canviaNom: 'Change name and image', triaFoto: 'Choose an image', fotoNo: 'This image could not be opened. Try another one.', noDesa: 'Could not save: no space left.',
-            copiaEnllac: 'Copy playlist link', enllacCopiat: 'Link copied', enllacFalta: 'The link of this playlist was not saved. Paste it once in the search box and I will remember it.', libDelPropia: 'Remove playlist', libAskPropia: 'Remove the playlist? The songs stay in the Library. Tap the button again.',
+            novaLlista: 'Create a playlist', novaNom: 'Playlist name', novaCrea: 'Create', novaBuida: 'Press and hold a song, then drag it here.', triaFoto: 'Choose an image', fotoNo: 'This image could not be opened. Try another one.', noDesa: 'Could not save: no space left.',
+            copiaEnllac: 'Copy or export the playlist', copiaUrl: 'Copy the URL to the clipboard', copiaCsv: 'Export the playlist as CSV', csvFet: 'Playlist exported', csvNo: 'The file could not be saved.', csvApp: 'Saving files needs app 1.8: please update it.', canviaLlista: 'Change the name and the picture',
+            carpetaTria: 'Choose a folder of yours', carpetaBuida: 'There are no songs in this folder.', carpetaNom: 'My folder', carpetaObre: 'Tap to open the folder', carpetaCor: 'Songs from a folder can\'t be saved to favourites.', enllacCopiat: 'Link copied', enllacFalta: 'The link of this playlist was not saved. Paste it once in the search box and I will remember it.', libDelPropia: 'Remove playlist', libAskPropia: 'Remove the playlist? The songs stay in the Library. Tap the button again.',
             tab: 'Spotyseek', searchPh: 'Song, album, playlist or link', cercaTitol: 'What do you want to hear?', cercaCanco: 'Song, album or artist', cercaEnllac: 'Spotify link', cercaLlista: 'Name of a playlist', cercaFitxer: 'A playlist file',
             enllacLlegint: 'Reading the link…', enllacNo: 'That link is not a Spotify song, album or playlist.', enllacCancoNo: 'Could not read the song from that link. Type its name and artist.',
             fitxerNo: 'There is no playlist in this file. CSV and M3U files work, and so does text with “Artist - Title” on each line.', fitxerEnllacos: 'This file only has links, without any song names. Load the CSV of the playlist.',
@@ -967,7 +971,7 @@
 
     // ---------- Browser UI Controller ----------
 
-    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, onPreferides = () => {}, onPortada = () => {}, demanaDeezer = deezerAillat, tornaEnMs = 5000, portadesCadaMs = 400, cercaCadaMs = 2400, pollCercaMs = 1100, getLang, toast }) {
+    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, onPreferides = () => {}, onPortada = () => {}, demanaDeezer = deezerAillat, tornaEnMs = 5000, portadesCadaMs = 400, cercaCadaMs = 2400, pollCercaMs = 1100, carpeta = null, desaFitxer = null, getLang, toast }) {
         const native = getNativePlugin();
         const LS_KEY = 'radioTracksConn';
         const LS_PL_KEY = 'radioTracksPlaylist';
@@ -1020,7 +1024,8 @@
             nova: null, // la llista que s'està creant: { nom, cover }
             edita: null, // la que canvia de nom: { id, nom }
             copiat: '', // la que s'acaba de copiar
-            libOpen: new Set(), // llistes desplegades a la Biblioteca
+            menuCopia: '', // la que ensenya què se'n pot copiar
+            libOpen: new Set(), // seccions desplegades a la Biblioteca (les soltes ho són si no hi ha «-soltes»)
             playingId: null,
             pausedId: null, // en pausa: el mateix botó la continua
             rooms: { joined: [], available: [] },
@@ -1058,6 +1063,16 @@
             if (state.playlists.length > 0) state.playlist = state.playlists[0];
         } catch {}
 
+        const LS_OBERTES = 'radioBibObertes';
+        try { state.libOpen = new Set([].concat(JSON.parse(localStorage.getItem(LS_OBERTES) || '[]') || [])); } catch {}
+        const clauOberta = id => (id === SOLTES ? '-' + id : id);
+        const esOberta = id => state.libOpen.has(clauOberta(id)) !== (id === SOLTES);
+        /** Desplega o plega una secció, i ho recorda per a l'altre dia. */
+        function obreSeccio(id, si = !esOberta(id)) {
+            if (si === (id !== SOLTES)) state.libOpen.add(clauOberta(id)); else state.libOpen.delete(clauOberta(id));
+            try { localStorage.setItem(LS_OBERTES, JSON.stringify([...state.libOpen])); } catch {}
+        }
+
         function savePlaylistLocal() {
             try {
                 localStorage.setItem(LS_PL_KEY, JSON.stringify(state.playlists.map(pl => ({
@@ -1080,7 +1095,7 @@
         // Les cançons es desen aquí i les llistes porten la marca `fav`. No tenen res a
         // veure amb les emissores preferides de la ràdio, ni el seu límit.
         const LS_FAVS = 'radioTracksFavs';
-        const PREFERIDES = 'preferides';
+        const PREFERIDES = 'preferides', SOLTES = 'soltes', CARPETA = 'dir:';
         let favs = [];                                   // [{ id, title }], la darrera al davant
         try { favs = (JSON.parse(localStorage.getItem(LS_FAVS) || '[]') || []).filter(f => f && f.id); } catch {}
         const prefs = { id: PREFERIDES, name: '', tracks: [] };   // fa de llista, per poder-la fer sonar
@@ -1110,6 +1125,7 @@
         /** El cor d'una cançó. Torna si ha quedat com a preferida. */
         function commutaPreferida(station) {
             const id = idDe(station.stationuuid), hiEra = esPreferida(id);
+            if (esDeCarpeta(id)) { notify(lang().carpetaCor); return false; }
             const item = state.library.find(x => x.id === id);
             favs = hiEra ? favs.filter(f => f.id !== id) : [{ id, title: (item && item.title) || station.name || '' }, ...favs];
             desaFavs();
@@ -1933,6 +1949,48 @@
         }
 
         /** El que fa el botó de play d'una cançó: pausa, continua o comença. */
+        // ---------- Les cançons d'una carpeta de l'ordinador o del mòbil (carpeta.js), la mateixa que al DJ ----------
+        const esDeCarpeta = id => Boolean(carpeta && carpeta.te(id));
+        const deCarpeta = () => { const g = carpeta && carpeta.grup(); return g ? g.items : []; };
+        let tornCarpeta = 0, adrecaCarpeta = '';
+
+        /** La carpeta com a seccions, amb les de dins; null si no se n'ha triat cap. */
+        function arbreCarpeta(t) {
+            const g = carpeta && carpeta.grup();
+            return g && { ...DJSessio.arbre(g.items, g.nom || t.carpetaNom, CARPETA), tancada: g.tancada };
+        }
+        /** Les cançons en l'ordre en què es veuen: primer les de les carpetes de dins. */
+        const enFila = s => [...s.dins.flatMap(enFila), ...s.seves];
+
+        async function sonaDeCarpeta(item) {
+            const torn = ++tornCarpeta;
+            segueix = 'carpeta';
+            state.playingId = item.id;
+            state.pausedId = null;
+            let nova = '';
+            try { nova = URL.createObjectURL(await carpeta.fitxer(item.id)); } catch {}
+            if (torn !== tornCarpeta) { if (nova) URL.revokeObjectURL(nova); return; }
+            if (!nova) { state.playingId = null; notify('⚠ ' + item.titol + ' — ' + lang().playFail); return render(); }
+            if (adrecaCarpeta) URL.revokeObjectURL(adrecaCarpeta);
+            adrecaCarpeta = nova;
+            onPlayTrack({ stationuuid: 'trk-' + item.id, name: item.titol, url_resolved: nova, country: item.sub || '', favicon: '', episodi: true });
+        }
+
+        /** Tria una carpeta, o torna a obrir la que es recordava, i n'ensenya les cançons. */
+        async function obreCarpeta(com) {
+            const r = await carpeta[com]().catch(() => 'buida');
+            if (r === 'buida') notify(lang().carpetaBuida);
+            if (r !== 'be') return;
+            state.libFilter = '';
+            obreSeccio(CARPETA, true);
+            render();
+            const cap = [...(container.querySelectorAll('[data-trk-lib-toggle]') || [])].find(x => x.dataset.trkLibToggle === CARPETA);
+            if (cap && cap.scrollIntoView) cap.scrollIntoView({ block: 'nearest' });
+        }
+
+        /** Una cançó de les que es veuen, sigui d'on sigui. */
+        const troba = id => state.library.find(x => x.id === id) || state.downloads.find(x => x.id === id) || deCarpeta().find(x => x.id === id);
+
         function toggleItem(item, on = null) {
             if (!item) return;
             if (state.playingId === item.id) pauseTrack(item.id);
@@ -1953,7 +2011,7 @@
             }
         }
 
-        const sencera = id => state.library.some(x => x.id === id) || state.downloads.some(d => d.id === id && d.state === 'completed');
+        const sencera = id => esDeCarpeta(id) || state.library.some(x => x.id === id) || state.downloads.some(d => d.id === id && d.state === 'completed');
 
         /** Com és el fitxer del que sona: si ja hi és tot, i si es va engegar abans d'hora. */
         function estatFitxer(station) {
@@ -2017,6 +2075,7 @@
         function enOrdre(on = segueix) {
             const hiEs = id => state.library.find(x => x.id === id);
             if (on === 'favs') return prefs.tracks.map(x => hiEs(x.dlId)).filter(Boolean);
+            if (on === 'carpeta') { const a = arbreCarpeta(lang()); return a ? enFila(a) : []; }
             if (!on) return [];
             const { groups, loose } = groupLibrary(state.library, state.playlists);
             return [...new Set([...groups.flatMap(g => g.items), ...ordenaSoltes(loose)])];
@@ -2042,7 +2101,7 @@
             const xs = enOrdre(on);
             if (!xs.length) return false;
             if (id.startsWith('trk-') && sencera(id.slice(4))) {
-                segueix = xs.some(x => x.id === id.slice(4)) ? on : 'library';
+                segueix = esDeCarpeta(id.slice(4)) ? 'carpeta' : xs.some(x => x.id === id.slice(4)) ? on : 'library';
                 return false;
             }
             playItem(xs[0], on);
@@ -2051,6 +2110,8 @@
         }
 
         function playItem(item, on = null) {
+            tornCarpeta++;
+            if (esDeCarpeta(item.id)) return void sonaDeCarpeta(item);
             const url = adrecaDe(item);
             if (!url) return;
             segueix = on;
@@ -2075,6 +2136,12 @@
         function onTrackError(station, falta = false) {
             if (!station || !String(station.stationuuid || '').startsWith('trk-')) return false;
             const id = String(station.stationuuid).slice(4);
+            if (esDeCarpeta(id)) {
+                state.playingId = state.pausedId = null;
+                notify('⚠ ' + station.name + ' — ' + lang().playFail);
+                scheduleRender();
+                return false;
+            }
             const dl = state.downloads.find(d => d.id === id);
             // A mig baixar no sona (el format no ho permet, o s'ha tallat): s'espera que
             // hi sigui sencera. Tornar-ho a provar a cada avís de progrés feia
@@ -2461,6 +2528,29 @@
             return fet;
         }
 
+        /** Té enllaç, o en pot tenir: les fetes aquí i les d'un fitxer, no. */
+        const potTenirUrl = pl => pl.type !== 'propia' && (pl.type !== 'fitxer' || Boolean(pl.url));
+
+        /** La llista en un fitxer CSV, d'Excel, de Spotify (Exportify) i que la lupa sap tornar a llegir. */
+        async function exportaCsv(pl) {
+            const nom = (pl.name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+/, '') || 'llista') + '.csv';
+            const csv = LlistaFitxer.escriu(pl.tracks);
+            const t = lang();
+            try {
+                const r = desaFitxer ? await desaFitxer(nom, csv) : native ? (await native.desaFitxer({ nom, text: csv, tipus: 'text/csv' })).desat : baixaFitxer(nom, csv);
+                if (r) notify('✓ ' + t.csvFet);
+            } catch (e) { notify('⚠ ' + (e && e.code === 'UNIMPLEMENTED' ? t.csvApp : t.csvNo)); }
+        }
+
+        /** Al navegador, a les baixades. A l'app per a Mac surt el quadre de desar, i no cal dir res més. */
+        function baixaFitxer(nom, text) {
+            const a = document.createElement('a'), url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+            a.href = url; a.download = nom; a.style.display = 'none';
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+            return !(root.__RADIO_MAC__ || root.__TRACKS_BOOTSTRAP__);
+        }
+
         async function copiaEnllac(pl) {
             if (!pl.url) {
                 pl.url = await buscaEnllac(pl).catch(() => '');
@@ -2537,7 +2627,7 @@
         function afegeixPropia(name, cover = '') {
             const pl = { id: 'pl-' + Date.now(), name, cover, url: '', type: 'propia', expanded: false, tracks: [] };
             state.playlists.unshift(pl);
-            state.libOpen.add(pl.id);     // oberta: es veu on s'han de deixar les cançons
+            obreSeccio(pl.id, true);      // oberta: es veu on s'han de deixar les cançons
             if (!savePlaylistLocal()) notify('⚠ ' + lang().noDesa);
             render();
             return pl.id;
@@ -2731,7 +2821,7 @@
          * `corre()`: el que fa córrer; `obre(id)`: desplega una llista ('' són les soltes) i la repinta;
          * `pinta()`: després de moure'n una. Sense res, la Biblioteca de Spoty; també la fa servir la del DJ.
          */
-        function escoltaArrossega(el, { corre: caixaQueCorre = () => el, ample = 700, obre = id => { state.libOpen.add(id); render(); }, pinta = () => {} } = {}) {
+        function escoltaArrossega(el, { corre: caixaQueCorre = () => el, ample = 700, obre = id => { obreSeccio(id || SOLTES, true); render(); }, pinta = () => {} } = {}) {
             if (!el.addEventListener || el.__mou) return;
             el.__mou = true;
             let espera = null, x0 = 0, y0 = 0, x = 0, y = 0, acabada = false, bucle = 0;
@@ -3509,136 +3599,178 @@
         const sonaLlista = pl => Boolean(state.queue.active && state.playlist && state.playlist.id === pl.id);
         /** En cua però ni sona ni està en pausa: encara es prepara. */
         const preparaLlista = pl => sonaLlista(pl) && !(state.queue.currentDlId && (state.playingId === state.queue.currentDlId || state.pausedId === state.queue.currentDlId));
-        /** Play i aleatori d'una llista. */
-        function botonsLlista(pl, t) {
-            const sona = sonaLlista(pl), barreja = sona && state.queue.shuffle;
-            return (sona
-                ? botoPlay(state.queue.currentDlId, {}, t, { espera: preparaLlista(pl), atura: { 'trk-pl-stop': pl.id } })
-                : boto({ cristall: true, ico: 'play', titol: t.spPlayOrder, dades: { 'trk-lib-order': pl.id }, inactiu: !pl.tracks.length })) +
-                boto({ led: barreja ? 'or' : '', ico: 'barreja', titol: t.spPlayShuffle, dades: { 'trk-lib-shuffle': pl.id }, inactiu: !pl.tracks.length, premut: barreja, classe: barreja ? 'encen viu ple' : '' });
-        }
-
         const cor = (dades, posat, t, classe = 'led-m') => boto({ led: 'rosa', ico: 'cor', titol: posat ? t.favTreu : t.favPosa, dades, premut: posat, classe: classe + (posat ? ' encen' : '') });
 
-        /** La fila d'una cançó desada. A les preferides no hi ha paperera. */
+        /** El que envolta una fila que sona. */
+        const arc = id => (state.playingId === id || state.pausedId === id ? '<span class="arc-sona' + (state.pausedId === id ? ' quiet' : '') + '" aria-hidden="true"><i></i><b></b></span>' : '');
+        const sonaFila = id => (state.playingId === id || state.pausedId === id ? ' fila-sona' : '');
+        const imatge = src => (src ? '<img src="' + esc(src) + '" alt="" loading="lazy">' : '<s></s>');
+
+        /** La fila d'una cançó desada, com les del DJ. A les preferides no hi ha paperera. */
         function filaCanco(item, t, preferida = false) {
-            const isPlayingRow = state.playingId === item.id, enPausa = state.pausedId === item.id;
-            return '<div data-fila="' + esc(item.id) + '"' + (preferida ? '' : ' data-trk-mou="' + esc(item.id) + '"') + ' class="rounded-lg border px-2.5 py-1 leading-tight flex items-center gap-2 transition-colors ' +
-                (isPlayingRow || enPausa ? 'fila-sona' : 'bg-white/[0.04] border-white/10 hover:border-white/25') + '">' +
-                '<div data-trk-lib-play="' + esc(item.id) + '" class="min-w-0 flex-1 cursor-pointer">' +
-                '<div class="text-[13px] font-semibold text-white truncate flex items-center gap-1.5">' +
-                (isPlayingRow ? '<span class="text-[#ffd600] text-xs shrink-0">♪</span>' : '') +
-                '<span class="truncate">' + esc(item.title || item.filename) + '</span></div>' +
-                '<div class="text-[10.5px] text-white/50 truncate">' + esc(item.album || item.username || '') + ' · ' + esc(fmtSize(item.size)) + (item.bitrate ? ' · ' + item.bitrate + 'k' : '') + '</div>' +
-                '</div>' +
-                '<div class="flex items-center gap-1.5 shrink-0">' +
-                botoPlay(item.id, { 'trk-lib-play': item.id }, t, { classe: 'led-m' }) +
+            const sub = [String(item.album || item.username || '').trim(), item.bitrate ? item.bitrate + 'k' : '', fmtSize(item.size)].filter(Boolean).join(' · ');
+            return '<div data-fila="' + esc(item.id) + '"' + (preferida ? '' : ' data-trk-mou="' + esc(item.id) + '"') + ' class="bib-fila' + sonaFila(item.id) + '">' +
+                botoPlay(item.id, { 'trk-lib-play': item.id }, t, { classe: 'led-m' }) + imatge(portadaDe(item.id)) +
+                '<div data-trk-lib-play="' + esc(item.id) + '"><b>' + esc(item.title || item.filename) + '</b><small>' + esc(sub) + '</small></div>' +
                 cor({ 'trk-fav': item.id }, esPreferida(item.id), t) +
                 (preferida ? '' : confirma('can:' + item.id, { 'trk-lib-del': item.id }, { titol: t.del, segur: t.sure, classe: 'led-m' })) +
-                '</div>' + (isPlayingRow || enPausa ? '<span class="arc-sona' + (enPausa ? ' quiet' : '') + '" aria-hidden="true"><i></i><b></b></span>' : '') + '</div>';
+                arc(item.id) + '</div>';
         }
 
+        /** La d'una carpeta: només es fa sonar. */
+        const filaCarpeta = (item, t) => '<div data-fila="' + esc(item.id) + '" class="bib-fila' + sonaFila(item.id) + '">' +
+            botoPlay(item.id, { 'trk-lib-play': item.id }, t, { classe: 'led-m' }) + imatge('') +
+            '<div data-trk-lib-play="' + esc(item.id) + '"><b>' + esc(item.titol) + '</b><small>' + esc(item.sub) + '</small></div>' + arc(item.id) + '</div>';
+
+        /**
+         * La capçalera d'una secció, com les del DJ: es toca i es desplega. `ico`: el dibuix si no hi ha
+         * portada; `davant`: el play; `darrere`: els botons de sempre; `mes`: els que en un mòbil només
+         * surten amb la secció oberta.
+         */
+        function capSeccio({ id, nom, sota, portada = '', ico = '', davant = '', darrere = '', mes = '', obert, fons = 0, menu = '' }) {
+            const plega = ' data-trk-lib-toggle="' + esc(id) + '"';
+            return '<div class="bib-cap' + (obert ? ' obert' : '') + (menu ? ' amb-menu' : '') + '"' + (fons ? ' style="margin-left:' + Math.min(fons, 6) * 14 + 'px"' : '') + '>' + davant +
+                '<button type="button" class="bib-plega"' + plega + ' aria-expanded="' + Boolean(obert) + '">' + (portada ? imatge(portada) : '<s>' + ico + '</s>') +
+                '<span><b>' + esc(nom) + '</b><small>' + sota + '</small></span></button>' + darrere + (mes ? '<div class="bib-mes">' + mes + '</div>' : '') +
+                '<button type="button" class="bib-fletxa"' + plega + ' tabindex="-1" aria-hidden="true">' + FLETXA + '</button>' + menu + '</div>';
+        }
+        const FLETXA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg>';
+
+        const MAX_SECCIO = 600;                     // pintar-ne milers encallaria el mòbil
+        const mesAvis = (n, t) => (n > 0 ? '<p data-fila="mes" class="bib-avis">' + esc(t.enllacMes.replace('{n}', n)) + '</p>' : '');
+
         /** La imatge d'una llista: la seva; en una de pròpia sense imatge, la de la primera cançó que en tingui. */
+        const imatgeDe = pl => pl.cover || (pl.type === 'propia' && (pl.tracks || []).map(x => portades[x.dlId]).find(Boolean)) || '';
         function quadre(pl, mes = '') {
-            const src = pl.cover || (pl.type === 'propia' && (pl.tracks || []).map(x => portades[x.dlId]).find(Boolean)) || '';
-            return src ? '<img src="' + esc(src) + '" alt="" class="w-11 h-11 rounded-lg object-cover shrink-0 bg-black/40' + mes + '">'
-                : '<span class="llista-sense w-11 h-11 rounded-lg shrink-0' + mes + '">' + ICO_NOTA + '</span>';
+            const src = imatgeDe(pl);
+            return src ? '<img src="' + esc(src) + '" alt="" class="w-9 h-9 rounded-lg object-cover shrink-0 bg-black/40' + mes + '">'
+                : '<span class="llista-sense w-9 h-9 rounded-lg shrink-0' + mes + '">' + ICO_NOTA + '</span>';
         }
 
         /** El quadre d'escriure el nom, amb la imatge al costat per canviar-la. Per crear i per editar. */
         const campNom = (pl, camp, nom, t) => '<button type="button" data-trk-pl-foto="' + esc(pl.id) + '" title="' + esc(t.triaFoto) + '" aria-label="' + esc(t.triaFoto) + '" class="llista-foto shrink-0">' + quadre(pl) + '<i>' + Botons.ICO.foto + '</i></button>' +
             '<input id="' + camp + '" type="text" maxlength="120" autocomplete="off" enterkeyhint="done" value="' + esc(nom) + '" placeholder="' + esc(t.novaNom) + '" aria-label="' + esc(t.novaNom) + '" class="llista-nom min-w-0 flex-1">';
 
-        const formNova = t => !state.nova ? '' : '<div data-fila="nova" class="rounded-xl bg-white/[0.04] border border-emerald-400/20 px-2.5 py-2 mb-2 flex items-center gap-2">' +
+        const formNova = t => !state.nova ? '' : '<div data-fila="nova" class="bib-cap mb-2">' +
             campNom({ id: 'nova', cover: state.nova.cover }, 'trk-nova-nom', state.nova.nom, t) +
             boto({ led: 'verd', text: t.novaCrea, dades: { 'trk-nova-crea': '1' }, classe: 'led-m' }) + '</div>';
 
-        /** Una llista: portada, botons i, si és oberta, les seves cançons. */
+        /** El play i l'aleatori d'una llista, per a la seva capçalera. */
+        function playLlista(pl, t) {
+            const sona = sonaLlista(pl);
+            return sona ? botoPlay(state.queue.currentDlId, {}, t, { espera: preparaLlista(pl), atura: { 'trk-pl-stop': pl.id }, classe: 'led-m' })
+                : boto({ cristall: true, ico: 'play', titol: t.spPlayOrder, dades: { 'trk-lib-order': pl.id }, inactiu: !pl.tracks.length, classe: 'led-m' });
+        }
+        function barrejaLlista(pl, t) {
+            const barreja = sonaLlista(pl) && state.queue.shuffle;
+            return boto({ led: barreja ? 'or' : '', ico: 'barreja', titol: t.spPlayShuffle, dades: { 'trk-lib-shuffle': pl.id }, inactiu: !pl.tracks.length, premut: barreja, classe: 'led-m' + (barreja ? ' encen viu ple' : '') });
+        }
+
+        /** Què se'n pot copiar: la URL, si en té, i el CSV. */
+        const menuCopia = (pl, t) => '<div class="bib-menu" role="menu">' +
+            (potTenirUrl(pl) ? boto({ text: t.copiaUrl, dades: { 'trk-pl-url': pl.id }, classe: 'led-m' }) : '') +
+            boto({ text: t.copiaCsv, dades: { 'trk-pl-csv': pl.id }, classe: 'led-m' }) + '</div>';
+
+        /** Una llista: la capçalera i, si és oberta, les seves cançons. */
         function targetaLlista(pl, items, shown, open, t, groups) {
-            const propia = pl.type === 'propia', buida = propia && !items.length;
-            let html = '<div data-fila="' + esc(pl.id) + '" data-trk-cau="' + esc(pl.id) + '" class="' + (open ? 'oberta ' : '') + 'rounded-xl bg-white/[0.04] border border-emerald-400/20 overflow-hidden">' +
-                '<div class="px-2.5 py-2 flex flex-col gap-1.5">' +
-                (state.edita && state.edita.id === pl.id
-                    ? '<div class="flex items-center gap-2 min-w-0 w-full">' + campNom(pl, 'trk-pl-nom', state.edita.nom, t) + '</div>'
-                    : '<div class="flex items-center gap-2 min-w-0 w-full group">' +
-                    '<button type="button" data-trk-lib-toggle="' + esc(pl.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-label="' + esc(pl.name) + '" class="flex items-center gap-2 shrink-0">' +
-                    '<span class="text-white/50 group-hover:text-white text-xs w-3 text-center shrink-0">' + (open ? '▾' : '▸') + '</span>' + quadre(pl) + '</button>' +
-                    '<div data-trk-lib-toggle="' + esc(pl.id) + '" class="min-w-0 flex-1 cursor-pointer">' +
-                    '<button type="button" data-trk-pl-nom="' + esc(pl.id) + '" title="' + esc(t.canviaNom) + '" class="llista-titol dues-linies text-sm font-bold leading-tight text-white break-words text-left">' + esc(pl.name) + '</button>' +
-                    '<div class="text-[11px] text-white/50 truncate">' + esc(propia && !pl.tracks.length ? t.enllacN.replace('{n}', 0) : t.libOf.replace('{n}', items.length).replace('{total}', pl.tracks.length)) + '</div>' +
-                    '</div></div>') +
-                '<div class="flex items-center justify-center gap-4">' + botonsLlista(pl, t) +
-                (pl.tracks.every(esDesada) || baixantLlista(pl) ? '' : boto({ led: 'blau', ico: 'baixa', titol: t.spDownloadAll, dades: { 'trk-pl-all': pl.id } })) +
-                (propia || (pl.type === 'fitxer' && !pl.url) ? '' : boto({ led: state.copiat === pl.id ? 'verd' : '', ico: state.copiat === pl.id ? 'fet' : 'enllac', titol: t.copiaEnllac, dades: { 'trk-pl-enllac': pl.id }, classe: state.copiat === pl.id ? 'encen' : '' })) +
-                cor({ 'trk-pl-fav': pl.id }, Boolean(pl.fav), t, '') +
-                confirma('llista:' + pl.id, { 'trk-lib-del-list': pl.id }, { titol: propia ? t.libDelPropia : t.libDelList, segur: items.length && !propia ? t.sure : t.sureList }) +
-                '</div></div>';
+            const propia = pl.type === 'propia', buida = propia && !items.length, copiada = state.copiat === pl.id, menu = state.menuCopia === pl.id && pl.tracks.length > 0;
+            let html = '<div data-fila="' + esc(pl.id) + '" data-trk-cau="' + esc(pl.id) + '" class="bib-sec' + (open ? ' oberta' : '') + '">';
+            if (state.edita && state.edita.id === pl.id) html += '<div class="bib-cap obert">' + campNom(pl, 'trk-pl-nom', state.edita.nom, t) + '</div>';
+            else html += capSeccio({
+                id: pl.id, nom: pl.name, portada: imatgeDe(pl), ico: ICO_NOTA, obert: open,
+                sota: (pl.fav ? '<i class="bib-cor">♥</i> ' : '') + esc(items.length === pl.tracks.length ? t.enllacN.replace('{n}', items.length) : t.libOf.replace('{n}', items.length).replace('{total}', pl.tracks.length)),
+                davant: playLlista(pl, t),
+                darrere: barrejaLlista(pl, t) +
+                    (pl.tracks.every(esDesada) || baixantLlista(pl) ? '' : boto({ led: 'blau', ico: 'baixa', titol: t.spDownloadAll, dades: { 'trk-pl-all': pl.id }, classe: 'led-m' })),
+                mes: boto({ ico: 'llapis', titol: t.canviaLlista, dades: { 'trk-pl-nom': pl.id }, classe: 'led-m' }) +
+                    (pl.tracks.length ? boto({ led: copiada ? 'verd' : '', ico: copiada ? 'fet' : 'enllac', titol: t.copiaEnllac, dades: { 'trk-pl-enllac': pl.id }, premut: menu, classe: 'led-m' + (copiada || menu ? ' encen' : '') }) : '') +
+                    cor({ 'trk-pl-fav': pl.id }, Boolean(pl.fav), t) +
+                    confirma('llista:' + pl.id, { 'trk-lib-del-list': pl.id }, { titol: propia ? t.libDelPropia : t.libDelList, segur: items.length && !propia ? t.sure : t.sureList, classe: 'led-m' }),
+                menu: menu ? menuCopia(pl, t) : '',
+            });
             if (armat.es('llista:' + pl.id)) {
                 const shared = items.filter(x => groups.some(g => g.playlist !== pl && g.items.includes(x))).length;
-                html += '<div class="px-3 py-2.5 border-t border-rose-500/40 bg-rose-500/15 text-xs text-rose-100" role="status">' +
+                html += '<div class="bib-segur" role="status">' +
                     esc(propia ? t.libAskPropia : !items.length ? t.sureList : items.length === 1 ? t.libAskOne : t.libAsk.replace('{n}', items.length)) +
                     (shared && !propia ? ' ' + esc(t.libShared.replace('{n}', shared)) : '') + '</div>';
             }
-            if (open) html += '<div data-trk-mou-pl="' + esc(pl.id) + '" class="trk-files px-2 py-1.5 border-t border-white/10 flex flex-col gap-1">' + shown.map(x => filaCanco(x, t)).join('') + (buida ? '<p data-fila="buida" class="llista-buida">' + esc(t.novaBuida) + '</p>' : '') + '</div>';
+            if (open) html += '<div data-trk-mou-pl="' + esc(pl.id) + '" class="bib-dins">' + shown.map(x => filaCanco(x, t)).join('') + (buida ? '<p data-fila="buida" class="llista-buida">' + esc(t.novaBuida) + '</p>' : '') + '</div>';
             return html + '</div>';
+        }
+
+        /** La carpeta triada, amb les de dins una sota l'altra. Cercant, només el que lliga. */
+        function targetaCarpeta(s, t, fons = 0, tot = false) {
+            const hiEs = tot || !state.libFilter.trim() || teParaules({ title: s.nom }, state.libFilter), surt = x => hiEs || teParaules({ title: x.titol, album: x.sub }, state.libFilter);
+            const items = s.items.filter(surt), buscant = Boolean(state.libFilter.trim());
+            if (!items.length && !s.tancada) return '';
+            const obert = !s.tancada && ((buscant && !hiEs) || esOberta(s.id)), ara = items.find(x => x.id === state.playingId || x.id === state.pausedId);
+            const cap = capSeccio({ id: s.id, nom: s.nom, ico: '📁', obert, fons, sota: esc(s.tancada ? t.carpetaObre : t.enllacN.replace('{n}', items.length)),
+                davant: s.tancada ? boto({ ico: 'carpeta', led: 'or', titol: t.carpetaObre, dades: { 'trk-carpeta': 'obre' }, classe: 'led-m' }) : botoPlay((ara || enFila(s)[0]).id, { 'trk-lib-play': (ara || enFila(s)[0]).id }, t, { classe: 'led-m' }) });
+            if (!obert) return '<div data-fila="' + esc(s.id) + '" class="bib-sec">' + cap + '</div>';
+            const seves = s.seves.filter(surt);
+            return '<div data-fila="' + esc(s.id) + '" class="bib-sec oberta">' + cap + '<div class="bib-dins">' + s.dins.map(x => targetaCarpeta(x, t, fons + 1, hiEs && buscant)).join('') +
+                seves.slice(0, MAX_SECCIO).map(x => filaCarpeta(x, t)).join('') + mesAvis(seves.length - MAX_SECCIO, t) + '</div></div>';
         }
 
         function renderPreferides(t) {
             const cans = prefs.tracks.map(x => state.library.find(y => y.id === x.dlId)).filter(Boolean);
             const llistes = state.playlists.filter(pl => pl.fav);
             if (!cans.length && !llistes.length) return '<p class="text-xs text-white/50 py-8 px-4 text-center">' + esc(t.noFavs) + '</p>';
-            let html = '<div class="trk-graella flex flex-col gap-2">';
+            let html = '<div class="bib">';
             // Les cançons d'una llista només són a la Biblioteca: aquí hi ha la drecera, i no es repeteix res
             for (const pl of llistes) {
-                html += '<div data-fila="' + esc(pl.id) + '" class="rounded-xl bg-white/[0.04] border border-rose-400/25 px-2.5 py-2 flex items-center gap-2.5">' +
-                    '<button type="button" data-trk-fav-obre="' + esc(pl.id) + '" title="' + esc(t.favObre) + '" class="min-w-0 flex-1 flex items-center gap-2.5 text-left">' +
-                    quadre(pl) +
-                    '<div class="min-w-0"><div class="dues-linies text-sm font-bold leading-tight text-white break-words">' + esc(pl.name) + '</div>' +
-                    '<div class="text-[11px] text-white/50">' + esc(t.favObre) + ' ›</div></div></button>' +
-                    botonsLlista(pl, t) + cor({ 'trk-pl-fav': pl.id }, true, t, '') + '</div>';
+                html += '<div data-fila="' + esc(pl.id) + '" class="bib-sec"><div class="bib-cap">' + playLlista(pl, t) +
+                    '<button type="button" class="bib-plega" data-trk-fav-obre="' + esc(pl.id) + '" title="' + esc(t.favObre) + '">' + (imatgeDe(pl) ? imatge(imatgeDe(pl)) : '<s>' + ICO_NOTA + '</s>') +
+                    '<span><b>' + esc(pl.name) + '</b><small>' + esc(t.favObre) + ' ›</small></span></button>' +
+                    barrejaLlista(pl, t) + cor({ 'trk-pl-fav': pl.id }, true, t) + '</div></div>';
             }
             if (cans.length) {
-                html += '<div data-fila="' + PREFERIDES + '" class="oberta rounded-xl bg-white/[0.04] border border-rose-400/25 overflow-hidden">' +
-                    '<div class="px-2.5 py-2 flex items-center gap-2.5">' +
-                    '<div class="min-w-0 flex-1 text-sm font-bold leading-tight text-white">' + esc(t.favCancons) + ' <span class="text-white/50 font-semibold">' + cans.length + '</span></div>' +
-                    botonsLlista(prefs, t) + '</div>' +
-                    '<div class="trk-files px-2 py-1.5 border-t border-white/10 flex flex-col gap-1">' + cans.map(x => filaCanco(x, t, true)).join('') + '</div></div>';
+                html += '<div data-fila="' + PREFERIDES + '" class="bib-sec oberta"><div class="bib-cap obert">' + playLlista(prefs, t) +
+                    '<div class="bib-plega"><s>♥</s><span><b>' + esc(t.favCancons) + '</b><small>' + esc(t.enllacN.replace('{n}', cans.length)) + '</small></span></div>' + barrejaLlista(prefs, t) + '</div>' +
+                    '<div class="bib-dins">' + cans.map(x => filaCanco(x, t, true)).join('') + '</div></div>';
             }
             return html + '</div>';
         }
 
+        /** La Biblioteca, com la llista «Cançons» del DJ: cada llista, les soltes i la carpeta, que es despleguen. */
         function renderLibrary(t) {
-            if (state.library.length === 0 && state.playlists.length === 0) {
-                return formNova(t) + '<p class="text-xs text-white/40 py-8 text-center">' + esc(t.noLibrary) + '</p>';
+            const arbre = arbreCarpeta(t), res = state.library.length === 0 && state.playlists.length === 0;
+            const botoCarpeta = carpeta ? boto({ ico: 'carpeta', led: 'or', titol: t.carpetaTria, dades: { 'trk-carpeta': 'tria' }, classe: 'led-m' }) : '';
+            if (res && !arbre) {
+                return formNova(t) + (botoCarpeta ? '<div class="flex justify-end mb-2">' + botoCarpeta + '</div>' : '') + '<p class="text-xs text-white/40 py-8 text-center">' + esc(t.noLibrary) + '</p>';
             }
             const matches = x => teParaules(x, state.libFilter);
             const { groups: ambCancons, loose } = groupLibrary(state.library, state.playlists);
             // Les acabades d'importar també hi són, encara que no en tinguin cap de baixada
             const groups = state.playlists.map(pl => ambCancons.find(g => g.playlist === pl) || { playlist: pl, items: [] });
             let html = formNova(t);
-            if (state.library.length >= 6) {
-                html += '<div class="relative mb-2">' +
+            if (state.library.length >= 6 || botoCarpeta) {
+                html += '<div class="flex items-center gap-1.5 mb-2"><div class="relative flex-1 min-w-0">' +
                     '<input id="trk-lib-filter" type="text" value="' + esc(state.libFilter) + '" placeholder="' + esc(t.subSearch + ' ' + t.subLibrary.toLowerCase() + '…') + '" class="w-full bg-black/30 border border-white/10 rounded-xl pl-3.5 pr-8 py-1.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#ffd600]/50">' +
                     (state.libFilter ? '<button type="button" id="trk-lib-clear" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 btn-led led-xs">×</button>' : '') +
-                    '</div>';
+                    '</div>' + botoCarpeta + '</div>';
             }
-            const row = item => filaCanco(item, t);
 
-            html += '<div class="trk-graella flex flex-col gap-2">';
+            html += '<div class="bib">';
             for (const { playlist: pl, items } of groups) {
                 // Si el que es busca és el nom de la llista, hi surten totes
                 const byName = teParaules({ title: pl.name }, state.libFilter);
                 const shown = byName ? items : items.filter(matches);
                 if (shown.length === 0 && !byName) continue;
-                const open = shown.length > 0 ? state.libOpen.has(pl.id) || !byName : pl.type === 'propia' && state.libOpen.has(pl.id);
+                const open = shown.length > 0 ? esOberta(pl.id) || !byName : pl.type === 'propia' && esOberta(pl.id);
                 html += targetaLlista(pl, items, shown, open, t, groups);
             }
-            const looseShown = ordenaSoltes(loose).filter(matches);
-            if (!groups.length && !looseShown.length) return html + '</div>';
+            const looseShown = ordenaSoltes(loose).filter(matches), sola = !groups.length && !arbre;
+            const obertes = sola || Boolean(state.libFilter.trim()) || esOberta(SOLTES);
             // Sense cap de solta no es veu fins que se n'arrossega una: és on es treuen de la llista
-            return html + '<div data-fila="soltes" data-trk-cau="" class="soltes flex flex-col gap-1' + (looseShown.length ? '' : ' buida') + '">' +
-                (groups.length ? '<div class="text-[11px] font-semibold text-white/50 px-1 pt-1">' + esc(looseShown.length ? t.libLoose : t.libTreu) + '</div>' : '') +
-                '<div data-trk-mou-pl="" class="trk-files flex flex-col gap-1">' + looseShown.map(row).join('') + '</div></div></div>';
+            if (groups.length || looseShown.length) {
+                const ara = looseShown.find(x => x.id === state.playingId || x.id === state.pausedId) || looseShown[0];
+                html += '<div data-fila="soltes" data-trk-cau="" class="bib-sec soltes' + (obertes ? ' oberta' : '') + (looseShown.length ? '' : ' buida') + '">' +
+                    (sola ? '' : capSeccio({ id: SOLTES, nom: t.libLoose, ico: '♪', obert: obertes, sota: esc(looseShown.length ? t.enllacN.replace('{n}', looseShown.length) : t.libTreu),
+                        davant: ara ? botoPlay(ara.id, { 'trk-lib-play': ara.id }, t, { classe: 'led-m' }) : '' })) +
+                    (obertes ? '<div data-trk-mou-pl="" class="bib-dins">' + looseShown.map(x => filaCanco(x, t)).join('') + '</div>' : '') + '</div>';
+            }
+            return html + (arbre ? targetaCarpeta(arbre, t) : '') + '</div>';
         }
 
         function renderBrowse(t) {
@@ -4251,7 +4383,7 @@
             clic('data-trk-pl-treu', id => { if (armat.toca('pendents:' + id)) llista(id, pl => treuCancons(pl, pl.tracks.filter(x => !esDesada(x)))); });
             container.querySelectorAll('[data-trk-lib-play]').forEach(btn => {
                 btn.onclick = () => {
-                    toggleItem(state.library.find(x => x.id === btn.dataset.trkLibPlay), aVista());
+                    toggleItem(troba(btn.dataset.trkLibPlay), aVista());
                 };
             });
             // En obrir l'app, aquesta pàgina també s'hi connecta sense haver-la de recarregar
@@ -4267,7 +4399,7 @@
                 btn.onclick = ev => {
                     ev.stopPropagation();
                     const id = btn.dataset.trkCont;
-                    toggleItem(state.library.find(x => x.id === id) || state.downloads.find(x => x.id === id), aVista());
+                    toggleItem(troba(id), aVista());
                 };
             });
             container.querySelectorAll('[data-trk-lib-del]').forEach(btn => {
@@ -4282,7 +4414,7 @@
             container.querySelectorAll('[data-trk-fav-obre]').forEach(btn => {
                 btn.onclick = () => {
                     const id = btn.dataset.trkFavObre;
-                    state.libOpen.add(id);
+                    obreSeccio(id, true);
                     state.libFilter = '';
                     state.subTab = 'library';
                     render();
@@ -4301,12 +4433,17 @@
             });
             container.querySelectorAll('[data-trk-lib-toggle]').forEach(btn => {
                 btn.onclick = () => {
-                    const id = btn.dataset.trkLibToggle;
-                    if (!state.libOpen.delete(id)) state.libOpen.add(id);
+                    const id = btn.dataset.trkLibToggle, g = id === CARPETA && carpeta.grup();
+                    if (g && g.tancada) return obreCarpeta('obre');
+                    obreSeccio(id);
                     render();
                 };
             });
-            clic('data-trk-pl-enllac', id => llista(id, copiaEnllac));
+            clic('data-trk-pl-enllac', id => { state.menuCopia = state.menuCopia === id ? '' : id; render(); });
+            const delMenu = fes => id => { state.menuCopia = ''; render(); return llista(id, fes); };
+            clic('data-trk-pl-url', delMenu(copiaEnllac));
+            clic('data-trk-pl-csv', delMenu(exportaCsv));
+            clic('data-trk-carpeta', obreCarpeta);
             clic('data-trk-nova', () => { state.nova = state.nova ? null : { nom: '', cover: '' }; render(); enfoca('#trk-nova-nom'); });
             clic('data-trk-nova-crea', creaLlista);
             clic('data-trk-pl-nom', id => llista(id, pl => { state.edita = { id, nom: pl.name }; render(); enfoca('#trk-pl-nom', true); }));
@@ -4513,8 +4650,19 @@
             };
         }
 
+        /** El menú de copiar es tanca tocant a qualsevol altre lloc, o amb Escape. */
+        function escoltaMenu(el) {
+            if (typeof document === 'undefined' || !document.addEventListener || el.__menu) return;
+            el.__menu = true;
+            const tanca = () => { if (state.menuCopia) { state.menuCopia = ''; render(); } };
+            document.addEventListener('click', ev => { if (!ev.target.closest || !ev.target.closest('.bib-menu, [data-trk-pl-enllac]')) tanca(); });
+            document.addEventListener('keydown', ev => { if (ev.key === 'Escape') tanca(); });
+        }
+
         function mount(el) {
             container = el;
+            escoltaMenu(el);
+            if (carpeta) carpeta.recorda().then(hiEs => { if (hiEs) render(); }).catch(() => {});
             escoltaArrossega(el);
             escoltaRemenar(el);
             render();

@@ -152,8 +152,8 @@
         @media (min-width: 700px) {
             #tracks-panel :is(.trk-graella, .trk-files) { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); align-items: start; grid-auto-flow: dense; }
             #tracks-panel .trk-graella { gap: 10px; }
-            /* Una llista oberta i les cançons soltes ocupen tota la fila, i són elles les que fan columnes */
-            #tracks-panel .trk-graella > :is(.oberta, .soltes) { grid-column: 1 / -1; }
+            /* Una llista oberta ocupa tota la fila, i són les seves cançons les que fan columnes */
+            #tracks-panel .trk-graella > .oberta { grid-column: 1 / -1; }
         }
         @media (min-width: 900px) {
             #stations-list { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
@@ -356,22 +356,52 @@
         [data-trk-mou].copia { position: fixed; z-index: 400; margin: 0; pointer-events: none; }
         [data-trk-mou].forat { opacity: .4; border: 1px dashed rgba(255, 214, 0, .9); }
         [data-trk-mou].forat > * { visibility: hidden; }
-        [data-trk-cau]:not(.soltes) { transition: box-shadow .15s ease, border-color .15s ease; }
-        .movent [data-trk-cau].cau:not(.soltes) { border-color: rgba(255, 214, 0, .75); box-shadow: 0 0 18px rgba(255, 214, 0, .22); }
-        .soltes.buida { display: none; }
+        .bib-sec.soltes.buida { display: none; }
+        .movent .bib-sec.soltes.buida { display: block; }
+        /* La Biblioteca: la mateixa llista que «Cançons» del DJ (.dj-cap, .dj-fila) */
+        .bib { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 4px 8px; align-content: start; user-select: none; -webkit-user-select: none; }
+        .bib-sec { min-width: 0; border-radius: 11px; }
+        .bib-sec.oberta { grid-column: 1 / -1; }
+        .bib-cap { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 42px; padding: 3px 4px 3px 6px; border-radius: 10px; background: linear-gradient(90deg, rgba(86, 196, 255, .2), rgba(255, 255, 255, .05)); border: 1px solid rgba(86, 196, 255, .28); transition: box-shadow .15s ease, border-color .15s ease; }
+        .bib-sec > .bib-cap.obert { position: sticky; top: 0; z-index: 3; background: linear-gradient(90deg, rgb(24, 46, 64), rgb(26, 27, 38)); }
+        .bib-sec > .bib-cap.amb-menu { z-index: 6; }
+        .bib-sec.cau > .bib-cap { border-color: rgba(255, 214, 0, .85); box-shadow: 0 0 18px rgba(255, 214, 0, .25); }
+        .bib-plega { flex: 1; min-width: 0; min-height: 36px; display: flex; align-items: center; gap: 8px; text-align: left; }
+        .bib-plega > :is(img, s), .bib-fila > :is(img, s) { width: 34px; height: 34px; flex: none; border-radius: 7px; object-fit: cover; background: rgba(255, 255, 255, .08); display: grid; place-items: center; text-decoration: none; font-size: 17px; }
+        .bib-plega > span, .bib-fila > div { flex: 1; min-width: 0; line-height: 1.2; }
+        .bib-plega b, .bib-plega small, .bib-fila b, .bib-fila small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .bib-plega b { font-size: 13px; font-weight: 700; color: #fff; }
+        .bib-fila b { font-size: 13px; font-weight: 600; color: #fff; }
+        .bib-plega small, .bib-fila small { font-size: 10.5px; color: rgba(255, 255, 255, .5); }
+        .bib-cor { font-style: normal; color: #fb7185; }
+        .bib-mes { display: flex; align-items: center; gap: 6px; }
+        .bib-fletxa { flex: none; width: 26px; height: 34px; display: grid; place-items: center; color: rgba(255, 255, 255, .6); }
+        .bib-fletxa svg { width: 18px; height: 18px; transition: transform .16s ease; }
+        .bib-cap.obert > .bib-fletxa svg { transform: rotate(180deg); }
+        .bib-dins { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 4px 8px; margin-top: 4px; align-items: start; }
+        .bib-dins:empty { min-height: 42px; }
+        .bib-fila { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 6px; border-radius: 9px; background: rgba(255, 255, 255, .05); content-visibility: auto; contain-intrinsic-size: auto 42px; }
+        .bib-fila.fila-sona { content-visibility: visible; background: none; }
+        .bib-fila > div { cursor: pointer; }
+        .bib-avis { grid-column: 1 / -1; padding: 14px 12px; text-align: center; font-size: 12px; color: rgba(255, 255, 255, .6); }
+        .bib-segur { margin-top: 4px; padding: 9px 12px; border-radius: 10px; font-size: 12px; color: #ffe4e6; background: rgba(244, 63, 94, .16); border: 1px solid rgba(244, 63, 94, .4); }
+        .bib-menu { position: absolute; z-index: 7; top: calc(100% + 5px); right: 4px; display: grid; gap: 6px; padding: 8px; border-radius: 12px; background: rgb(20, 20, 32); border: 1px solid rgba(86, 196, 255, .45); box-shadow: 0 14px 34px rgba(0, 0, 0, .6); }
+        .bib-menu .btn-led { justify-content: flex-start; height: 38px; padding: 0 14px; font-size: 13px; }
+        /* Al mòbil, els botons que es fan servir poc surten en desplegar la secció */
+        @media (max-width: 699px) {
+            .bib-cap { flex-wrap: wrap; }
+            .bib-mes { display: none; order: 9; flex-basis: 100%; justify-content: flex-end; gap: 10px; padding: 1px 4px 3px 0; }
+            .bib-cap.obert > .bib-mes { display: flex; }
+        }
         .llista-sense { display: grid; place-items: center; color: rgba(255, 255, 255, .6); background: linear-gradient(145deg, rgba(52, 211, 153, .28), rgba(255, 255, 255, .06)); }
         .llista-sense svg { width: 20px; height: 20px; }
-        .llista-titol { cursor: text; border-radius: 6px; max-width: 100%; }
-        @media (hover: hover) { .llista-titol:hover { background: rgba(255, 255, 255, .1); box-shadow: 0 0 0 4px rgba(255, 255, 255, .1); } }
         .llista-foto { position: relative; border-radius: 10px; box-shadow: 0 0 0 1.5px rgba(255, 214, 0, .7); }
         .llista-foto > i { position: absolute; right: -5px; bottom: -5px; width: 20px; height: 20px; padding: 3px; border-radius: 50%; color: #18181b; background: #ffd600; }
         .llista-foto > i svg { display: block; width: 14px; height: 14px; }
         .llista-nom { height: 40px; padding: 0 10px; font-size: 16px; font-weight: 700; color: #fff; border-radius: 10px; background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 214, 0, .5); outline: none; }
         .llista-nom:focus { border-color: #ffd600; }
-        .trk-files:has(> .forat) > .llista-buida { display: none; }
+        .bib-dins:has(> .forat) > .llista-buida { display: none; }
         .llista-buida { grid-column: 1 / -1; margin: 4px; padding: 16px 10px; text-align: center; font-size: 12px; color: rgba(255, 255, 255, .65); border: 1px dashed rgba(255, 255, 255, .3); border-radius: 10px; }
-        .movent .soltes.buida { display: flex; min-height: 56px; padding: 6px 8px; border: 1px dashed rgba(255, 255, 255, .3); border-radius: 12px; }
-        .movent .soltes.buida.cau { border-color: rgba(255, 214, 0, .85); }
         /* Amb :where les utilitats (hidden, absolute, w-…) sempre guanyen */
         :where(.btn-led) {
             position: relative; flex-shrink: 0;
@@ -3635,6 +3665,10 @@
         const savePods = () => localStorage.setItem('radioPodsCustom', JSON.stringify(customPods));
         let currentPodcast = null;
 
+        /** La carpeta de cançons que es tria: la mateixa a la Biblioteca i al DJ. */
+        let laCarpeta = null;
+        const carpetaMeva = () => laCarpeta || (laCarpeta = window.Carpeta ? Carpeta.crea() : null);
+
         function ensureTracksUI() {
             if (!tracksUI && window.Tracks) {
                 tracksUI = window.Tracks.createUI({
@@ -3647,6 +3681,7 @@
                         return true;
                     },
                     onPreferides: () => updateFavIcons(),
+                    carpeta: carpetaMeva(),
                     // Ha arribat la portada de la que sona: cap al disc
                     onPortada: (id, url) => {
                         if (djUI) djUI.portada(id);
@@ -3682,7 +3717,7 @@
                     taula: taulaUsb(),
                     dorm: () => { if (djCtx && djCtx.state === 'running') djCtx.suspend().catch(() => {}); },
                     mostra: () => setMode('dj'),
-                    grups: tr.perDJ.grups, llistes: tr.perDJ.llistes, recarrega: tr.perDJ.carrega, url: tr.perDJ.url, portada: tr.perDJ.portada, desperta: tr.perDJ.desperta, tancat: tr.perDJ.tancat, carpeta: window.Carpeta ? Carpeta.crea() : null,
+                    grups: tr.perDJ.grups, llistes: tr.perDJ.llistes, recarrega: tr.perDJ.carrega, url: tr.perDJ.url, portada: tr.perDJ.portada, desperta: tr.perDJ.desperta, tancat: tr.perDJ.tancat, carpeta: carpetaMeva(),
                     surt: () => setMode(abansDelDJ),
                     onSona: sona => { byId('mode-dj').classList.toggle('sona', sona); if (mode === 'dj') pintaModeActual(); if (sona) aturaTot(); },
                     lang: () => currentLang,
@@ -7910,7 +7945,7 @@
             // Recupera l'última emissora (sense reproduir: cal un gest de l'usuari)
             try {
                 const last = JSON.parse(localStorage.getItem('radioLast') || 'null');
-                if (last && last.url_resolved) playStation(last, false);
+                if (last && last.url_resolved && !/^blob:/.test(last.url_resolved)) playStation(last, false);   // la d'una carpeta ja no hi és
             } catch (e) {}
 
             renderFavorites();

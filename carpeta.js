@@ -1,5 +1,5 @@
 /*
- * CARPETA — les cançons d'una carpeta de l'ordinador o del mòbil, per als plats de DJ
+ * CARPETA — les cançons d'una carpeta de l'ordinador o del mòbil, per als plats de DJ i la Biblioteca
  *
  * Es llegeixen aquí mateix, sense pujar res enlloc ni passar pel motor de l'app Ràdio.
  * Hi ha tres maneres de triar-la, segons què sàpiga fer el navegador:
@@ -116,6 +116,7 @@
             /** Com un grup més de la Biblioteca; null si no se n'ha triat cap. */
             grup: () => (items.length || tancada ? { id: 'carpeta', nom, items, tancada } : null),
             te: id => fonts.has(id),
+            fitxer: async id => fonts.get(id)(),
             llegeix: async id => (await fonts.get(id)()).arrayBuffer(),
         };
     }
