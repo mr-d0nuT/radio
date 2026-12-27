@@ -34,7 +34,7 @@
             empenta: 0, signe: 1, slip: false, ombra: null, rampa: null, gira: null,
             salts: 0,                                     // cops que ha saltat: amb ells, el compte no s'atura en un bucle
             cap: 0, ant: 0, antPas: 0, fos: 0, fosN: FOS, sem: 1,       // per on es llegeix, el tros que s'apaga, i com s'assemblen
-            clau: false, enClau: false, mira: 0,
+            clau: false, enClau: false, mira: 0, atac: null, pica: false,       // l'últim cop que s'ha mirat, i si hi pica res
         });
         const lim = (x, a, b) => Math.max(a, Math.min(b, x));
         const frac = x => x - Math.floor(x);
@@ -209,7 +209,7 @@
             /** Mostres per cop, allà on és. */
             per(i) { const d = this.p[i]; return d.mapa ? tram(d.mapa, d.pos, 0)[2] : 0; }
             /** Una graella dita amb bpm i primer cop és un mapa d'un sol tram. */
-            graella(d, m) { d.bpm = m.bpm || 0; d.primer = m.primer || 0; d.mapa = m.mapa && m.mapa.length ? m.mapa : d.bpm ? [[d.primer, 0, 60 / d.bpm * this.sr]] : null; d.salts = 0; }
+            graella(d, m) { d.atac = null; d.bpm = m.bpm || 0; d.primer = m.primer || 0; d.mapa = m.mapa && m.mapa.length ? m.mapa : d.bpm ? [[d.primer, 0, 60 / d.bpm * this.sr]] : null; d.salts = 0; }
             solta(d) { d.segueix = null; d.corr = 0; }
             /** Per quin cop va, comptant també els que ha tornat enrere: no s'atura mai. Sense ritme, a 120. */
             compte(d) { const t = tram(d.mapa || this.base, d.pos, 0); return t[1] + (d.pos - t[0]) / t[2] + d.salts; }
@@ -412,14 +412,28 @@
                 return b + .5 * f * (x - a + f * (2 * a - 5 * b + 4 * x - y + f * (3 * (b - x) + y - a)));
             }
 
+            /** Quantes mostres falten per al cop més proper, si és un cop que ataca; Infinity, si no pica res. */
+            atac(d) {
+                if (!d.mapa) return Infinity;
+                const c = Math.round(copDe(d, d.pos)), g = llocDe(d, c);
+                if (d.atac !== c) {
+                    const E = d.canals[0], D = d.canals[1] || E, u = this.sr / 48000, n = Math.round(816 * u), forca = des => { let t = 1e-6; for (let i = Math.max(1, Math.floor(des)), f = Math.min(d.len, i + n); i < f; i++) { const x = E[i] + D[i] - E[i - 1] - D[i - 1]; t += x * x; } return t; };
+                    d.atac = c; d.pica = forca(g - 288 * u) > 2 * forca(g - 1250 * u);
+                }
+                return d.pica ? g - d.pos : Infinity;
+            }
+
             /**
              * El to no es mou encara que el tempo sí. Es llegeix a la velocitat de sempre i, quan ja
              * s'ha allunyat uns mil·lisegons d'on toca, s'empalma amb un tros de prop que hi casi: l'ona
-             * segueix com si res. Si no en troba cap de bo, s'espera una mica.
+             * segueix com si res. Si no en troba cap de bo, s'espera una mica. Els bombos no s'empalmen mai:
+             * just abans de cadascun es torna a ser on toca, i pica clavat i sencer.
              */
             empalma(d) {
                 const u = this.sr / 48000, T = 50 * u, H = 420 * u, lluny = d.cap - d.pos, cap = d.v > 1 ? 1 : -1;
-                if (d.fos > 0 || lluny * cap > -T) return;
+                if (d.fos > 0) return;
+                const falten = this.atac(d), clava = falten > 670 * u && falten <= 860 * u;
+                if (clava ? Math.abs(lluny) < 12 * u : lluny * cap > -T || (falten > -1200 * u && falten < 1250 * u)) return;
                 const E = d.canals[0], D = d.canals[1] || E, N = Math.round(480 * u), q = Math.floor(d.cap), p = Math.floor(d.pos);
                 if (q < 1 || p - H < 1 || Math.max(p, q) + H + N >= d.len) { this.fon(d); d.cap = d.pos; return; }
                 const va = (i, pas) => {
@@ -427,6 +441,11 @@
                     for (let k = 0; k < N; k += pas) { const a = E[q + k] + D[q + k], b = E[i + k] + D[i + k]; ab += a * b; aa += a * a; bb += b * b; }
                     return ab / Math.sqrt(aa * bb);
                 };
+                if (clava) {                              // on ha de ser ara perquè a l'atac no hi hagi ni un pèl
+                    const on = d.pos + (falten - 144 * u) * (1 - 1 / d.v), sem = lim(va(Math.floor(on), 4), 0, 1);
+                    this.fon(d, Math.round(190 * u)); d.sem = sem; d.cap = on;
+                    return;
+                }
                 let bo = -2, on = 0;                      // en silenci, tot casa
                 const prova = (e, pas) => { const v = va(p + e, pas) - .08 * Math.abs(e) / H; if (v > bo) { bo = v; on = e; } };
                 for (let e = Math.round(-T / 2); e <= H; e += 5) prova(e * cap, 7);

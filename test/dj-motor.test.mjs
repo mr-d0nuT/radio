@@ -54,6 +54,16 @@ test('la forta es baixa i la fluixa es puja', () => {
     assert.ok(analitza(fluixa, SR).guany > analitza(x, SR).guany * 2);
 });
 
+test('dues cançons sonen igual de fortes a l\'orella, i no segons quant baix porten', () => {
+    // El mateix bombo, i a sobre un to greu o un d'agut amb la mateixa força: l'agut se sent molt més
+    const amb = (hz, q = .25) => bateria(120, 20).map((v, i) => v * .3 + q * Math.sin(2 * Math.PI * hz * i / SR));
+    const greu = analitza(amb(55), SR).guany, agut = analitza(amb(2500), SR).guany;
+    assert.ok(agut < greu * .72, `${greu} ${agut}`);
+    // Una de molt forta també es baixa prou
+    const forta = analitza(amb(2500, .36), SR).guany;
+    assert.ok(Math.abs(forta * .36 / (agut * .25) - 1) < .1, `${forta} ${agut}`);
+});
+
 const surt = n => [[new Float32Array(n), new Float32Array(n)], [new Float32Array(n), new Float32Array(n)]];
 const corre = (x, mostres) => { const o = surt(128); for (let i = 0; i < mostres; i += 128) x.omple(o, 128); return o; };
 const plats = (bpms = [120, 125], sr = 48000) => {
@@ -482,6 +492,14 @@ test('el baix a contratemps, encara que ataqui més fort, no es pren pel bombo',
     assert.ok(pitjor(r, lloc, 300) < 12, `${pitjor(r, lloc, 300)} ms`);
 });
 
+test('si el bombo ataca i el seu cos ve cinquanta mil·lisegons després, el cop és on ataca', () => {
+    const per = 60 / 140, lloc = k => .3 + k * per, x = new Float32Array(SR * 90);
+    let llavor = 5; const soroll = () => { llavor = (llavor * 16807) % 2147483647; return llavor / 1073741823 - 1; };
+    for (let k = 0; lloc(k) < 89; k++) for (const [des, amp, clic] of [[0, .3, .3], [.048, .8, .5]]) { const i0 = Math.round((lloc(k) + des) * SR); for (let i = 0; i < SR * .12; i++) { const s = i / SR; x[i0 + i] += amp * Math.sin(2 * Math.PI * (50 * s + 4 * (1 - Math.exp(-s * 30)))) * Math.exp(-s * 20) + (s < .006 ? clic * soroll() : 0); } }
+    const r = analitza(x, SR), c = copDe(r.mapa, lloc(100));
+    assert.ok(Math.abs(segonsDe(r.mapa, Math.round(c)) - lloc(100)) < .015, `${(segonsDe(r.mapa, Math.round(c)) - lloc(100)) * 1000} ms`);
+});
+
 test('sap on comencen els compassos i les frases', () => {
     // Trencament del 128 al 192, i melodia a partir del 64: tot de 32 en 32, començant al cop 4
     const des = 4, k0 = k => k - des, lloc = k => .3 + k * 60 / 140;
@@ -740,4 +758,30 @@ test('AUTO: una de llarga sense ritme clar tampoc no s\'espera al final', async 
     if (!dj.estat(0).toca) dj.fes('a.play');
     for (let i = 0; i < 70 && !dj.mesclant(); i++) await passa(1);
     assert.ok(dj.mesclant() && dj.pos(0) > 35 && dj.pos(0) < 46, `mescla al segon ${dj.pos(0)}`);
+});
+
+/** Un acord sostingut i, si es vol, un bombo a cada cop, amb el to bloquejat i a una altra velocitat: el que en surt. */
+function bloquejat(v, bombo, clau = true) {
+    const sr = 48000, per = 60 / 140 * sr, c = new Float32Array(sr * 20), x = new Plats(sr), o = surt(128), y = new Float32Array(Math.floor(sr * 16 / 128) * 128);
+    for (let i = 0; i < c.length; i++) for (const hz of [220, 277.2, 329.6]) c[i] += .08 * Math.sin(2 * Math.PI * hz * i / sr);
+    for (let k = 0; bombo && sr / 10 + k * per < c.length - sr; k++) { const a = Math.round(sr / 10 + k * per); for (let i = 0; i < sr * .2; i++) { const s = i / sr; c[a + i] += .7 * Math.sin(2 * Math.PI * (48 * s + 6 * (1 - Math.exp(-s * 32)))) * Math.exp(-s * 14) + (i < 96 ? .3 * ((i * 7919 % 101) / 50 - 1) * (1 - i / 96) : 0); } }
+    x.ordre({ k: 'carrega', d: 0, canals: [c], bpm: 140, primer: sr / 10 }); x.ordre({ k: 'clau', d: 0, on: clau }); x.ordre({ k: 'vel', d: 0, v }); x.ordre({ k: 'toca', d: 0, on: true });
+    for (let i = 0; i < y.length; i += 128) { x.omple(o, 128); y.set(o[0][0], i); }
+    return { y, sr, per, salt: i => Math.abs(y[i] - 2 * y[i - 1] + y[i - 2]) };
+}
+
+test('amb el to bloquejat, cada bombo cau al seu lloc i no uns mil·lisegons abans o després', () => {
+    // Sense bloquejar, el disc gira i prou: és la referència
+    const atacs = (v, clau) => { const { sr, per, salt } = bloquejat(v, true, clau), r = []; for (let k = 8; k < 30; k++) { const t = (sr / 10 + k * per) / v; for (let i = Math.round(t - 900); i < t + 900; i++) if (salt(i) > .12) { r.push((i - t) / sr * 1000); break; } } return r; };
+    for (const v of [1.03, 1.07, .95]) {
+        const net = atacs(v, false), fora = atacs(v, true).map((x, i) => x - net[i]);
+        assert.equal(fora.length, 22);
+        assert.ok(Math.max(...fora.map(Math.abs)) < 1.5, `${v}: ${fora.map(x => x.toFixed(1))}`);
+    }
+});
+
+test('i on no hi ha cap bombo, el to bloquejat no fa cap clic', () => {
+    const { y, salt } = bloquejat(1.07, false);
+    let m = 0; for (let i = 9600; i < y.length; i++) m = Math.max(m, salt(i));
+    assert.ok(m < .004, `${m}`);
 });

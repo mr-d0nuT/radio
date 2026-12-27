@@ -204,6 +204,69 @@ test('la firma: cada rutina, a cada intensitat i amb cada remat, tot a temps i a
     for (const t of ['pingpong', 'trossejat', 'contratemps', 'creixent', 'tresets', 'redoble', 'pica', 'llanca', 'enrere', 'relleu', 'net', 'tall']) assert.ok(vistos.has(t), `no surt mai: ${t}`);
 });
 
+/** A: al respir hi canta sola una melodia (192-256), i al 256 cau. */
+const ambRespir = () => ({ ...canta(plat(TEMA), [[64, 128, 0, 30], [192, 64, 0, 85]]), genere: 'makina' });
+/** B: vuit compassos de ritme sense melodia, i la caiguda al 64. */
+const ambEntrada = () => ({ ...canta(plat([[32, 1, .5], [32, 1, .55], [256, 1, 1], [64, 1, .5]], 143), [[64, 200, 0, 60]]), genere: 'makina' });
+
+test('un respir llarg vol prou cos, i no es queda buit: quan A ja no hi és, B hi porta els seus greus', () => {
+    // El respir de B, amb més o menys cos: 64 cops, i la caiguda al 256
+    const B = cos => ({ ...canta(plat([[32, 1, .5], [32, 1, .7], [128, 1, 1], [64, 0, cos], [320, 1, 1], [64, 1, .5]], 143), [[192, 64, 0, 80]]), genere: 'makina' });
+    const respir = (cos, q) => prepara(vella('makina'), B(cos), { des: 60, nomes: 'respir', firma: true, dosi: 0, viu: { des: 150, fins: 250 }, atzar: () => q, repos: { A: REPOS, B: REPOS } });
+    const compassos = p => +/respir de ([\d.]+)/.exec(p.motius.join())[1], tots = cos => [.01, .2, .4, .6, .8, .99].map(q => compassos(respir(cos, q)));
+    assert.ok(tots(.75).includes(16), `amb cos, el llarg també: ${tots(.75)}`);
+    assert.ok(tots(.5).every(n => n < 16), `amb mig cos, curt: ${tots(.5)}`);
+    const p = respir(.75, .01), R = compassos(p) * 4, x = taula([[GREU, 140], [GREU, 143]]);
+    x.ordre({ k: 'ves', d: 0, pos: (p.seu - R - 24) * 60 / 140 * SR });
+    engega(x); x.ordre(linia(p));
+    let abans = 1, despres = 0;
+    toca(x, (R + 22) * 60 / 140, () => { const t = x.linia && x.linia.t; if (t > -R + 1 && t < -R / 2 - 1) abans = Math.min(abans, 1 - x.c[1].m.baix); if (t > -4 && t < -2) despres = x.c[1].m.baix; });
+    assert.ok(abans > .95 && despres > .4, `greus de B: ${1 - abans} a la primera meitat, ${despres} just abans de caure`);
+});
+
+test('flota, alhora i bandes: a temps, un sol baix, i cada cosa al seu lloc', () => {
+    for (const quina of ['flota', 'alhora', 'bandes']) for (const dosi of [0, 1, 2]) for (const xoc of [0, .3]) {
+        const p = prepara(ambRespir(), ambEntrada(), { des: 60, xoc, nomes: quina, firma: true, dosi, viu: { des: 150, fins: 250 }, atzar: () => .5, repos: { A: REPOS, B: REPOS } }), on = `${quina} ${dosi} ${xoc}`;
+        assert.equal(p.rutina, quina);
+        assert.equal(p.inici < 0, true);
+        const x = taula([[GREU, 140], [GREU, 143]]);
+        x.ordre({ k: 'ves', d: 0, pos: (p.seu - 48) * 60 / 140 * SR });
+        engega(x); x.ordre(linia(p));
+        let dos = 0, mitjos = 0, fora = 0, a = 0, calla = 0, buit = 0;
+        toca(x, (52 + p.fi) * 60 / 140, () => {
+            if (!x.linia) return;
+            const t = x.linia.t, cr = Plats.guanyCreuat(x.creuat, x.corba), v = x.c.map((c, d) => c.m.vol ** 2 * cr[d] * x.p[d].toca), g = x.c.map((c, d) => v[d] * (c.m.baix > .3 && c.m.hp < .3));
+            dos = Math.max(dos, Math.min(...g)); mitjos = Math.max(mitjos, Math.min(...x.c.map((c, d) => v[d] * (c.m.mig > .4))));
+            calla = Math.max(...g) < .02 && t < -.7 ? calla + 128 / SR * 140 / 60 : 0; buit = Math.max(buit, calla);
+            if (x.p[0].toca && x.p[1].toca && t > p.inici + 1) { const c = x.compte(x.p[0]) - x.compte(x.p[1]); fora = Math.max(fora, Math.abs(c - Math.round(c)) * 420); }
+            if (!a && t >= .5) a = x.p[1].pos / (60 / 143 * SR) - t;
+        });
+        assert.ok(dos < .05, `${on}: dos greus ${dos}`);
+        if (quina === 'bandes') assert.ok(mitjos < .1, `${on}: dos mitjos ${mitjos}`);
+        assert.ok(fora < 2, `${on}: ${fora} ms`);
+        assert.ok(buit < .2, `${on}: ${buit} cops sense ningú que porti el baix`);
+        assert.ok(Math.abs(a - p.meu) < .03, `${on}: B cau al ${a}, i no al ${p.meu}`);
+        assert.deepEqual([x.fet, x.p[0].toca, x.p[1].toca, x.creuat, x.p[1].bucle], [1, false, true, 1, null], on);
+        assert.deepEqual(['baix', 'mig', 'alt', 'vol', 'hp', 'lp', 'eco', 'rev', 'aire'].map(k => +x.c[1].m[k].toFixed(6)), [.5, .5, .5, 1, 0, 0, 0, 0, 0], on);
+    }
+});
+
+test('la melodia d\'A flota a sobre del ritme de B: just quan A es queda sense bombo, i s\'acaba on B cau', () => {
+    const op = { des: 60, nomes: 'flota', firma: true, viu: { des: 150, fins: 250 }, repos: { A: REPOS, B: REPOS } }, p = prepara(ambRespir(), ambEntrada(), op);
+    assert.deepEqual([p.seu, p.meu + p.llarg], [192, 64], JSON.stringify({ ...p, linia: 0 }));
+    // Sense melodia al respir no hi ha res que floti; i si els tons no lliguen i B també canta, tampoc
+    assert.notEqual(prepara({ ...canta(plat(TEMA), [[192, 64, 0, 10]]), genere: 'makina' }, ambEntrada(), op).rutina, 'flota');
+    assert.notEqual(prepara(ambRespir(), { ...canta(plat(TEMA, 143), [[0, 384, 0, 80]]), genere: 'makina' }, { ...op, xoc: 1 }).rutina, 'flota');
+});
+
+test('la doble caiguda: totes dues cauen al mateix cop, només si els tons lliguen i no canten alhora', () => {
+    const op = { des: 60, nomes: 'alhora', firma: true, viu: { des: 150, fins: 250 }, repos: { A: REPOS, B: REPOS } }, p = prepara(ambRespir(), ambEntrada(), op);
+    assert.deepEqual([p.seu, p.meu], [256, 64]);
+    assert.notEqual(prepara(ambRespir(), ambEntrada(), { ...op, xoc: .8 }).rutina, 'alhora');
+    const canten = x => canta(x, [[0, 384, 90, 40]]);
+    assert.notEqual(prepara({ ...canten(plat(TEMA)), genere: 'makina' }, { ...canten(plat(TEMA, 143)), genere: 'makina' }, op).rutina, 'alhora');
+});
+
 test('la firma es tria sola entre dues de màkina, no repeteix trucs, i la intensitat es nota', () => {
     const op = { des: 60, repos: { A: REPOS, B: REPOS } };
     assert.ok(prepara(vella('makina'), nova(143, 'makina'), op).firma && !prepara(vella('house'), nova(138, 'house'), op).firma);
@@ -238,9 +301,9 @@ test('la veu mana: no es barregen dues persones cantant, ni es talla una paraula
 test('es tria pel gènere, no es repeteix, i entre dos mons hi ha un pont', () => {
     const op = { des: 100, repos: { A: REPOS, B: REPOS } }, compta = (g, h, bpm = 138) => { const n = {}; for (let i = 0; i < 60; i++) { const p = prepara(vella(g), nova(bpm, h), { ...op, atzar: () => (i + .5) / 60 }), k = mena(p.rutina); n[k] = (n[k] || 0) + 1; } return n; };
     const house = compta('house', 'house'), rock = compta('rock', 'rock'), makina = compta('makina', 'makina');
-    assert.ok(house.blend + house.doble > 45, JSON.stringify(house));
+    assert.ok(['blend', 'doble', 'capes', 'bandes', 'flota'].reduce((t, r) => t + (house[r] || 0), 0) > 45 && !house.rescat && !house.talls, JSON.stringify(house));
     assert.ok(rock.rescat > 40, JSON.stringify(rock));
-    assert.ok((makina.capes || 0) + (makina.respir || 0) > 25 && !makina.rescat, JSON.stringify(makina));
+    assert.ok(['capes', 'respir', 'flota', 'alhora', 'bandes'].reduce((t, r) => t + (makina[r] || 0), 0) > 35 && !makina.rescat, JSON.stringify(makina));
     const pont = compta('house', 'pop');
     assert.ok(!pont.doble && prepara(vella('house'), nova(138, 'pop'), op).pont);
     // Una nit sencera: mai dos cops seguits la mateixa
@@ -387,6 +450,25 @@ test('cap barreja no deixa sonant sola una cançó que encara és buida', () => 
         const m = mira(a), sola = p.meu + p.llarg;
         assert.ok(plena(m, Math.round(sola)) >= PLENA, p.nom + ' ' + JSON.stringify([p.meu, p.llarg]));
     }
+});
+
+test('ni en entrar ni en sortir no se sent cap pou: el d\'aviat pesa més que el de lluny, i A no el travessa', () => {
+    const op = { des: 60, firma: true, dosi: 2, viu: { des: 150, fins: 250 }, atzar: () => .5, repos: { A: REPOS, B: REPOS } };
+    // B té dos pous, tots dos amb bombo pelat: un de seguida, i l'altre quan ja se n'haurà pogut sortir
+    const B = ambOnes([[32, 1, .5, 1], [80, 1, 1, 1], [32, 1, .1, .1], [192, 1, 1, 1], [32, 1, .1, .1], [160, 1, 1, 1]]);
+    assert.ok(cues(B, true).gota.cop >= 144, `la gota, després del primer pou: ${cues(B, true).gota.cop}`);
+    const p = req('../dj-rutines.js').planifica(plat(TEMA), B, { des: 100, viu: { des: 180, fins: 260 } });
+    assert.ok(p.meu + p.llarg >= 143, `la mescla llarga s'acaba al ${p.meu + p.llarg}`);
+    // Un pou cada dos minuts, i un de tan a prop que no hi ha temps de sortir-ne: es cau passat aquest, encara que després n'hi hagi un altre
+    const C = ambOnes([[32, 1, .5, 1], [96, 1, .7, .7], [32, 0, .05, .1], [160, 1, 1, 1], [32, 0, .05, .1], [160, 1, 1, 1]]), r = req('../dj-rutines.js').planifica(plat(TEMA), C, { des: 100, viu: { des: 180, fins: 260 } });
+    assert.ok(r.meu + r.llarg >= 160, `amb dos pous, s'acaba al ${r.meu + r.llarg}`);
+    // El respir d'A sense res a dins: cauen totes dues alhora, però abans hi hauria un forat
+    const muda = { ...canta(plat([[32, 1, .5], [32, 1, .7], [128, 1, 1], [64, 0, .1], [128, 1, 1], [64, 1, .5]]), [[64, 128, 0, 30]]), genere: 'makina' };
+    assert.equal(prepara(ambRespir(), ambEntrada(), { ...op, nomes: 'alhora' }).rutina, 'alhora');
+    assert.notEqual(prepara(muda, ambEntrada(), { ...op, nomes: 'alhora' }).rutina, 'alhora');
+    // Capes: la base és d'A fins a l'últim cop, i no s'acaba quatre compassos abans
+    const curta = llarg => prepara({ ...canta(plat([[32, 1, .5], [32, 1, .7], [llarg, 1, 1], [64, 0, .4], [256, 1, 1]]), []), genere: 'makina' }, ambEntrada(), { ...op, nomes: 'capes', viu: { des: 190, fins: 194 } }).rutina;
+    assert.deepEqual([curta(160) === 'capes', curta(112) === 'capes'], [true, false]);
 });
 
 test('els pous d\'una cançó: el tros que s\'enfonsa sí, el respir amb melodia no', () => {

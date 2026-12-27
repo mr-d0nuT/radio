@@ -22,12 +22,19 @@
         const k1 = pas(130), k2 = pas(700), k3 = pas(1800), k4 = pas(6500);
         // Dos passabanda seguits a 95 Hz: hi passa el cop del bombo, i el baix de 40 no
         const w0 = DP * 95 / sr, al = Math.sin(w0) / 3, z0 = 1 / (1 + al), B0 = al * z0, A1 = 2 * Math.cos(w0) * z0, A2 = (1 - al) * z0;
+        // Com ho sent l'orella: els aguts una mica amunt i el més greu avall, com mesuren la sonoritat els estudis (BS.1770)
+        const kA = (() => { const K = Math.tan(DP / 2 * 1681.974 / sr), Q = .7071752, V = 1.584893, U = 1.258721, z = 1 / (1 + K / Q + K * K); return [(V + U * K / Q + K * K) * z, 2 * (K * K - V) * z, (V - U * K / Q + K * K) * z, 2 * (K * K - 1) * z, (1 - K / Q + K * K) * z]; })();
+        const kB = (() => { const K = Math.tan(DP / 2 * 38.13547 / sr), Q = .5003270, z = 1 / (1 + K / Q + K * K); return [2 * (K * K - 1) * z, (1 - K / Q + K * K) * z]; })();
+        const sona = new Float64Array(Math.ceil(n / FPS));   // energia sentida, segon a segon
+        let e1 = 0, e2 = 0, g1 = 0, g2 = 0;
         let p1 = 0, p2 = 0, q1 = 0, q2 = 0, x1 = 0, x2 = 0, a1 = 0, a2 = 0, a3 = 0, b1 = 0, b2 = 0, c1 = 0, c2 = 0, d1 = 0, d2 = 0;
         for (let f = 0; f < n; f++) {
             const i0 = Math.floor(f * hop), i1 = Math.floor((f + 1) * hop), q = i1 - i0;
-            let s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0;
+            let s0 = 0, s1 = 0, s2 = 0, s3 = 0, s4 = 0, s5 = 0;
             for (let i = i0; i < i1; i++) {
-                const x = mono[i];
+                const x = mono[i], u = kA[0] * x + e1, g = u + g1;
+                e1 = kA[1] * x - kA[3] * u + e2; e2 = kA[2] * x - kA[4] * u; g1 = -2 * u - kB[0] * g + g2; g2 = u - kB[1] * g;
+                s5 += g * g;
                 a1 += (x - a1) * k1; a2 += (a1 - a2) * k1; a3 += (a2 - a3) * k1;
                 const p = B0 * (x - x2) + A1 * p1 - A2 * p2, v0 = B0 * (p - p2) + A1 * q1 - A2 * q2;
                 x2 = x1; x1 = x; p2 = p1; p1 = p; q2 = q1; q1 = v0;
@@ -37,6 +44,7 @@
                 const v2 = b2 - a2, v3 = d2 - c2, v4 = x - d2;
                 s0 += v0 * v0; s1 += a3 * a3; s2 += v2 * v2; s3 += v3 * v3; s4 += v4 * v4;
             }
+            sona[(f / FPS) | 0] += s5 / q / FPS;
             cop90[f] = Math.sqrt(s0 / q); sub[f] = Math.sqrt(s1 / q); cos[f] = Math.sqrt(s2 / q); clic[f] = Math.sqrt(s3 / q); alt[f] = Math.sqrt(s4 / q);
         }
 
@@ -58,7 +66,11 @@
         }
         forts.sort((x, y) => x - y);
         const fort = forts.length ? forts[Math.floor(forts.length * .9)] : 0;
-        const guany = fort > 1e-4 ? Math.max(.4, Math.min(2.5, .16 / fort)) : 1;
+        // La força que se sent als trossos forts, que és on es troben dues cançons
+        const fortes = Array.from(sona).filter((_, i) => (i + 1) * FPS <= n).sort((x, y) => x - y), dalt = (fortes[Math.floor(fortes.length * .9)] || 0) / 2;
+        let suma = 0, quants = 0;
+        for (const x of fortes) if (x > dalt) { suma += x; quants++; }
+        const guany = fort > 1e-4 ? Math.max(.25, Math.min(2.5, .15 / Math.sqrt(suma / quants))) : 1;
         const res = { bpm: 0, primer: 0, confianca: 0, guany, ondes, mapa: [], frase: [], inici: 0, forca: new Uint8Array(0) };
         if (n < FPS * 6 || fort < 1e-4) return res;
 
@@ -282,7 +294,7 @@
         for (let j = 1; j < M - 1; j++) for (let b = 0; b < 3; b++) cim[j] += [1, 1, .8][b] * (marca[b * M + j] * .5 + (marca[b * M + j - 1] + marca[b * M + j + 1]) * .25);
         const alt1 = Math.max(...cim);
         let des = 0;
-        for (let j = CUA - 22; j <= CUA + 22; j++) if (cim[j] >= .6 * alt1 && cim[j] >= cim[j - 1] && cim[j] >= cim[j + 1]) { des = j - CUA; break; }
+        for (let j = CUA - 26; j <= CUA + 22; j++) if (cim[j] >= .6 * alt1 && cim[j] >= cim[j - 1] && cim[j] >= cim[j + 1]) { des = j - CUA; break; }
         for (const c of cops) { c.t += des; c.t0 += des; }
         /** Quant val dir que el cop k cau a t: tot si és allà mateix, res a partir de 7 ms. */
         const toca = (k, t) => { const d = (t - cops[k].t) / 3.5; return d > -1 && d < 1 ? cops[k].q * (1 - d * d) : 0; };

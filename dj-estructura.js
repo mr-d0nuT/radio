@@ -97,6 +97,8 @@
     }
     /** Si n'hi ha cap entre dos cops. */
     const hiHaPou = (pous, des, fins) => pous.some(f => f.cop < fins && f.cop + f.llarg > des);
+    /** Com de malament va caure en un cop, pel primer pou que vindrà, 0…1: si és a prop, segur que se sent; com més lluny, més temps de sortir-ne abans. */
+    const pesaPou = (pous, cop) => { const f = pous.find(f => f.cop + f.llarg > cop + 8), d = f ? f.cop - cop : 999; return d < 112 ? 1 : Math.max(0, (256 - d) / 288); };
 
     /** Quants segons sona un tema quan AUTO punxa, de quan comença a valer la pena deixar-lo al màxim: precís, club, festival. */
     const ESTADA = [[140, 180], [115, 170], [75, 125]];
@@ -132,7 +134,7 @@
         const millor = (a, b) => (!a || b.v > a.v ? b : a);
         for (let c = m.i0; c <= lluny; c++) if (m.pos(c) % 16 === 0) {
             const b = mitjana(m.bombo, c, c + 16), p = mitjana(m.ple, c, c + 16), puja = Math.max(0, b - mitjana(m.bombo, c - 8, c));
-            if (b > .6 && plena(m, c) >= PLENA) gota = millor(gota, { cop: c, v: Math.min(1, .35 * b + .25 * Math.min(1, p / dalt) + .25 * puja + (m.pos(c) === 0 ? .15 : 0)) - .0012 * (c - m.i0) - (hiHaPou(pous, c + 16, c + 256) ? .25 : 0) });
+            if (b > .6 && plena(m, c) >= PLENA) gota = millor(gota, { cop: c, v: Math.min(1, .35 * b + .25 * Math.min(1, p / dalt) + .25 * puja + (m.pos(c) === 0 ? .15 : 0)) - .0012 * (c - m.i0) - .8 * pesaPou(pous, c) });
         }
         // Es tasta el que ve just després de la gota: que en sentir-la sencera es reconegui
         const des = gota ? gota.cop : m.i0;
@@ -154,7 +156,7 @@
         return { gota, ganxo, frase, crit, bombo };
     }
 
-    const api = { mira, mitjana, trossos, plena, PLENA, forats, hiHaPou, sortida, ESTADA, repetible, cues };
+    const api = { mira, mitjana, trossos, plena, PLENA, forats, hiHaPou, pesaPou, sortida, ESTADA, repetible, cues };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJEstructura = api;
 })(typeof window !== 'undefined' ? window : globalThis);

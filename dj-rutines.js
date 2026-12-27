@@ -8,7 +8,7 @@
 (function (root) {
     'use strict';
     const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
-    const { mira, mitjana, repetible, cues, plena, PLENA, forats, hiHaPou } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const { mira, mitjana, repetible, cues, plena, PLENA, forats, pesaPou } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const Pastis = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
     const { ajunta } = root.DJGeneres || (typeof require !== 'undefined' ? require('./dj-generes.js') : null);
 
@@ -76,7 +76,7 @@
                 for (let c = bucle ? seu + bucle : fi; c < S.fi; c++) perd += S.ple(c);
                 for (let c = E.i0; c < meu; c++) salta += E.ple(c);
                 // Quan A ja no hi és, B s'ha d'aguantar sola
-                const buida = (hiHaPou(pous, m(fi) + 16, m(fi) + 224) ? 1.5 : 0) + 5 * Math.max(0, 1 - plena(E, Math.round(m(fi))) / PLENA);
+                const buida = 4 * pesaPou(pous, m(fi)) + 5 * Math.max(0, 1 - plena(E, Math.round(m(fi))) / PLENA);
                 // Per a cada canvi de greus possible: abans, el bombo d'una; després, el de l'altra
                 for (let b = 8; b <= Math.max(8, llarg * .75); b += 8) {
                     if (b < llarg * .25) continue;
@@ -337,17 +337,17 @@
         return { rutina: 'blend', p, ...blend({ p, x0: 0, repos, xoc, k }), junts: true, va: (.35 + .65 * bombo) * (1 - Math.min(.8, 2 * veus / L)) * (1 - .45 * xoc * Math.min(1, L / 32)) * (1 - .8 * Math.max(balla(de, seu, seu + L), balla(a, meu, meu + L * k))), motiu: n ? `A no té final: es repeteixen ${n} cops` : '' };
     }
 
-    const RUTINES = { blend: barreja, doble, tasta, veu, redoble, talls, ...Pastis.rutines({ escriu, tallDe, canten }), rescat };
-    const JUNTES = new Set(['blend', 'doble', 'tasta', 'veu', 'talls', 'respir', 'capes', 'resposta', 'anada']);
+    const RUTINES = { blend: barreja, doble, tasta, veu, redoble, talls, ...Pastis.rutines({ escriu, tallDe, canten, finestra }), rescat };
+    const JUNTES = new Set(['blend', 'doble', 'tasta', 'veu', 'talls', 'respir', 'capes', 'resposta', 'anada', 'flota', 'alhora', 'bandes']);
     /** Els trucs de cada rutina de sempre, perquè no se'n repeteixi cap de seguida. */
     const TRUCS = { redoble: ['redoble'], talls: ['pingpong'], enrere: ['enrere'] };
     /** De quina mena és una rutina: les maneres de rescatar compten com una. */
     const mena = r => (RESCATS[r] ? 'rescat' : r);
 
     // Una mala mescla pesa més que deu de bones. Com més s'hi juga una rutina, més segur ha de ser el ritme de totes dues
-    const RISC = { blend: 0, rescat: 0, doble: .5, veu: .65, respir: .7, capes: .7, tasta: .75, redoble: .8, talls: .85, resposta: .85, anada: .85 };
+    const RISC = { blend: 0, rescat: 0, doble: .75, veu: .65, respir: .7, capes: .7, flota: .7, bandes: .7, alhora: .8, tasta: .75, redoble: .8, talls: .85, resposta: .85, anada: .85 };
     /** Les que fan caure B a l'1: allà hi ha d'haver un bombo que no falli. */
-    const CAUEN = new Set(['capes', 'redoble', 'talls', 'resposta', 'anada']);
+    const CAUEN = new Set(['capes', 'redoble', 'talls', 'resposta', 'anada', 'flota', 'alhora', 'bandes']);
     /** Els que es noten: quantes mescles de descans demanen, segons la intensitat. A festival, dues seguides i para. */
     const DISCRETS = new Set(['net', 'relleu', 'tall']), VISTOSES = new Set(['redoble', 'talls', 'resposta', 'anada']), DESCANS = [4, 2, 0];
     const vistosa = t => (t || []).some(x => !DISCRETS.has(x));
