@@ -875,6 +875,46 @@ test('un enllaç de llista ensenya què hi ha, i només s\'afegeix si es tria', 
     assert.deepEqual(cerques, []);
 });
 
+/** El que fa el navegador en triar un fitxer: el camp surt, i torna amb el que s'hi ha triat. */
+async function triaFitxer(p, nom, cos) {
+    const abans = globalThis.document, camp = { style: {}, remove() {}, click() {} };
+    globalThis.document = { ...abans, createElement: () => camp, body: { appendChild() {} } };
+    try {
+        await p.prem('data-trk-fitxer', '1');
+        camp.files = [{ name: nom, size: cos.length, arrayBuffer: async () => new TextEncoder().encode(cos).buffer }];
+        await camp.onchange(); await espera();
+    } finally { globalThis.document = abans; }
+    return camp;
+}
+
+test('a la lupa també s\'hi pot carregar un fitxer: ensenya què hi ha i, si es vol, s\'afegeix', async () => {
+    const { p, cerques } = await obreCerca();
+    assert.ok(p.te('data-trk-fitxer', '1') && p._html.includes(Tracks.esc(t.cercaFitxer)));
+    const camp = await triaFitxer(p, 'Les <meves>.csv', 'Track Name,Artist Name(s),Duration\nMar Endins,Banda Blava,3:20\nBoira,Gel,4:00\n');
+    assert.ok(camp.type === 'file' && /\.csv/.test(camp.accept) && /\.m3u8/.test(camp.accept) && /\.txt/.test(camp.accept));
+    assert.ok(p._html.includes('Les &lt;meves&gt;') && p._html.includes('Mar Endins') && p._html.includes(t.enllacN.replace('{n}', 2)));
+    assert.ok(!p._html.includes(' Spotify</span>') && !desat.get('radioTracksPlaylist')?.includes('meves'), 'encara no s\'ha afegit');
+    await p.escriu('Les <meves>.csv');
+    await p.retorn();
+    const desada = JSON.parse(desat.get('radioTracksPlaylist'))[0];
+    assert.deepEqual([desada.name, desada.type, desada.tracks.map(x => [x.artist, x.title, x.duration])], ['Les <meves>', 'fitxer', [['Banda Blava', 'Mar Endins', 200], ['Gel', 'Boira', 240]]]);
+    assert.ok(p._html.includes(' data-trk-lib-order="') && !p.te('data-trk-pl-enllac', desada.id), 'no té cap enllaç per copiar');
+    assert.deepEqual(cerques, [], 'el nom del fitxer no es busca');
+});
+
+test('un fitxer que no es pot llegir ho diu, i el d\'un enllaç de llista l\'obre', async () => {
+    const { p, motor } = await obreCerca();
+    await triaFitxer(p, 'foto.csv', '\u0000\u0001');
+    assert.ok(p._html.includes(Tracks.esc(t.fitxerNo)));
+    await p.escriu('');
+    await triaFitxer(p, 'enllacos.txt', 'spotify:track:0cpTGII2PF7IjiWGy4TCWW\n');
+    assert.ok(p._html.includes(Tracks.esc(t.fitxerEnllacos)));
+    await p.escriu('');
+    motor.spotifyParse = async () => ({ name: 'Estiu al Port', cover: '', tracks: LLISTES[0].tracks });
+    await triaFitxer(p, 'una.txt', 'https://open.spotify.com/playlist/37i9dQZF1DX0000000000x\n');
+    assert.ok(p._html.includes('Estiu al Port'));
+});
+
 test('un enllaç de cançó en llegeix el nom i la busca', async () => {
     const { p, cerques } = await obreCerca();
     const abans = globalThis.fetch;

@@ -7,6 +7,7 @@
     'use strict';
 
     const Botons = root.Botons || (typeof require !== 'undefined' ? require('./botons.js') : null);
+    const LlistaFitxer = root.LlistaFitxer || (typeof require !== 'undefined' ? require('./llista-fitxer.js') : null);
 
     // ---------- Pure helpers (unit-tested in Node) ----------
 
@@ -330,8 +331,9 @@
         ca: {
             novaLlista: 'Crear una llista', novaNom: 'Nom de la llista', novaCrea: 'Crear', novaBuida: 'Mantén premuda una cançó i arrossega-la fins aquí.', canviaNom: 'Canviar el nom i la imatge', triaFoto: 'Triar una imatge', fotoNo: 'Aquesta imatge no s\'ha pogut obrir. Prova-ho amb una altra.', noDesa: 'No s\'ha pogut desar: no queda espai.',
             copiaEnllac: 'Copiar l\'enllaç de la llista', enllacCopiat: 'Enllaç copiat', enllacFalta: 'D\'aquesta llista no se\'n va desar l\'enllaç. Enganxa\'l un cop al cercador i ja el recordaré.', libDelPropia: 'Treure la llista', libAskPropia: 'Treure la llista? Les cançons es queden a la Biblioteca. Toca un altre cop el botó.',
-            tab: 'Spotyseek', searchPh: 'Cançó, àlbum, llista o enllaç', cercaTitol: 'Què vols escoltar?', cercaCanco: 'Cançó, àlbum o artista', cercaEnllac: 'Enllaç de Spotify', cercaLlista: 'Nom d\'una llista',
+            tab: 'Spotyseek', searchPh: 'Cançó, àlbum, llista o enllaç', cercaTitol: 'Què vols escoltar?', cercaCanco: 'Cançó, àlbum o artista', cercaEnllac: 'Enllaç de Spotify', cercaLlista: 'Nom d\'una llista', cercaFitxer: 'Un fitxer de llista',
             enllacLlegint: 'Llegint l\'enllaç…', enllacNo: 'Aquest enllaç no és d\'una cançó, un àlbum ni una llista de Spotify.', enllacCancoNo: 'No s\'ha pogut llegir la cançó de l\'enllaç. Escriu-ne el nom i l\'artista.',
+            fitxerNo: 'En aquest fitxer no hi ha cap llista de cançons. Serveixen els CSV, els M3U i els textos amb «Artista - Títol» a cada línia.', fitxerEnllacos: 'Aquest fitxer només té enllaços, sense el nom de cap cançó. Carrega el CSV de la llista.',
             enllacAfegeix: 'Afegir a la Biblioteca', enllacN: '{n} cançons', enllacMes: 'i {n} més', llistaNo: 'No s\'ha pogut llegir aquesta llista.', mesLlistes: 'llistes', mesAlbums: 'àlbums', etLlista: 'Llista', etAlbum: 'Àlbum', etCanco: 'Cançó', deQui: 'de {qui}',
             spPlayOrder: '▶ En ordre', spPlayShuffle: '🔀 Aleatori',
             spDownloadAll: '⬇ Baixar llista', spDownloadingAll: 'Baixant llista…',
@@ -406,8 +408,9 @@
         es: {
             novaLlista: 'Crear una lista', novaNom: 'Nombre de la lista', novaCrea: 'Crear', novaBuida: 'Mantén pulsada una canción y arrástrala hasta aquí.', canviaNom: 'Cambiar el nombre y la imagen', triaFoto: 'Elegir una imagen', fotoNo: 'No se ha podido abrir esta imagen. Prueba con otra.', noDesa: 'No se ha podido guardar: no queda espacio.',
             copiaEnllac: 'Copiar el enlace de la lista', enllacCopiat: 'Enlace copiado', enllacFalta: 'De esta lista no se guardó el enlace. Pégalo una vez en el buscador y ya lo recordaré.', libDelPropia: 'Quitar la lista', libAskPropia: '¿Quitar la lista? Las canciones se quedan en la Biblioteca. Toca otra vez el botón.',
-            tab: 'Spotyseek', searchPh: 'Canción, álbum, lista o enlace', cercaTitol: '¿Qué quieres escuchar?', cercaCanco: 'Canción, álbum o artista', cercaEnllac: 'Enlace de Spotify', cercaLlista: 'Nombre de una lista',
+            tab: 'Spotyseek', searchPh: 'Canción, álbum, lista o enlace', cercaTitol: '¿Qué quieres escuchar?', cercaCanco: 'Canción, álbum o artista', cercaEnllac: 'Enlace de Spotify', cercaLlista: 'Nombre de una lista', cercaFitxer: 'Un archivo de lista',
             enllacLlegint: 'Leyendo el enlace…', enllacNo: 'Este enlace no es de una canción, un álbum ni una lista de Spotify.', enllacCancoNo: 'No se ha podido leer la canción del enlace. Escribe su nombre y el artista.',
+            fitxerNo: 'En este archivo no hay ninguna lista de canciones. Sirven los CSV, los M3U y los textos con «Artista - Título» en cada línea.', fitxerEnllacos: 'Este archivo solo tiene enlaces, sin el nombre de ninguna canción. Carga el CSV de la lista.',
             enllacAfegeix: 'Añadir a la Biblioteca', enllacN: '{n} canciones', enllacMes: 'y {n} más', llistaNo: 'No se ha podido leer esta lista.', mesLlistes: 'listas', mesAlbums: 'álbumes', etLlista: 'Lista', etAlbum: 'Álbum', etCanco: 'Canción', deQui: 'de {qui}',
             spPlayOrder: '▶ En orden', spPlayShuffle: '🔀 Aleatorio',
             spDownloadAll: '⬇ Bajar lista', spDownloadingAll: 'Bajando lista…',
@@ -482,8 +485,9 @@
         en: {
             novaLlista: 'Create a playlist', novaNom: 'Playlist name', novaCrea: 'Create', novaBuida: 'Press and hold a song, then drag it here.', canviaNom: 'Change name and image', triaFoto: 'Choose an image', fotoNo: 'This image could not be opened. Try another one.', noDesa: 'Could not save: no space left.',
             copiaEnllac: 'Copy playlist link', enllacCopiat: 'Link copied', enllacFalta: 'The link of this playlist was not saved. Paste it once in the search box and I will remember it.', libDelPropia: 'Remove playlist', libAskPropia: 'Remove the playlist? The songs stay in the Library. Tap the button again.',
-            tab: 'Spotyseek', searchPh: 'Song, album, playlist or link', cercaTitol: 'What do you want to hear?', cercaCanco: 'Song, album or artist', cercaEnllac: 'Spotify link', cercaLlista: 'Name of a playlist',
+            tab: 'Spotyseek', searchPh: 'Song, album, playlist or link', cercaTitol: 'What do you want to hear?', cercaCanco: 'Song, album or artist', cercaEnllac: 'Spotify link', cercaLlista: 'Name of a playlist', cercaFitxer: 'A playlist file',
             enllacLlegint: 'Reading the link…', enllacNo: 'That link is not a Spotify song, album or playlist.', enllacCancoNo: 'Could not read the song from that link. Type its name and artist.',
+            fitxerNo: 'There is no playlist in this file. CSV and M3U files work, and so does text with “Artist - Title” on each line.', fitxerEnllacos: 'This file only has links, without any song names. Load the CSV of the playlist.',
             enllacAfegeix: 'Add to Library', enllacN: '{n} songs', enllacMes: 'and {n} more', llistaNo: 'Could not read this playlist.', mesLlistes: 'playlists', mesAlbums: 'albums', etLlista: 'Playlist', etAlbum: 'Album', etCanco: 'Song', deQui: 'by {qui}',
             spPlayOrder: '▶ In order', spPlayShuffle: '🔀 Shuffle',
             spDownloadAll: '⬇ Grab all', spDownloadingAll: 'Grabbing all…',
@@ -2178,8 +2182,9 @@
         /** Cada lletra que s'escriu, o el que s'enganxa. `ja`: s'ha premut Retorn. */
         function escriu(valor, ja = false) {
             aturaPausa();
-            const q = valor.trim(), enllac = llegeixEnllac(valor);
+            const q = valor.trim(), enllac = llegeixEnllac(valor), obert = state.enllac;
             if (!q) { netejaCerca(); return render(); }
+            if (obert && obert.tipus === 'fitxer' && valor === state.searchQuery) return ja && obert.dades ? afegeixLlista(obert.dades) : render();
             state.searchQuery = valor;
             if (enllac) return obreEnllac(enllac, ja);
             if (/^(https?:|spotify:|www\.)/i.test(q)) {
@@ -2229,6 +2234,16 @@
                     return { title, artist, duration, durationMs: duration * 1000, query: (artist + ' ' + title).trim(), ...(/^https:/.test(cover) ? { cover } : {}) };
                 }).filter(y => y.title);
             } catch { x.error = true; }
+            render();
+        }
+
+        /** Una llista desada en un fitxer: s'ensenya igual que la d'un enllaç. */
+        async function obreFitxer(f) {
+            let x = { error: 'fitxerNo' };
+            try { if (f.size < 5e6) x = LlistaFitxer.llegeix(LlistaFitxer.text(await f.arrayBuffer()), f.name); } catch {}
+            if (x.enllac) return escriu(x.enllac);
+            netejaCerca();
+            Object.assign(state, { searchQuery: f.name, enllac: { tipus: 'fitxer', url: '', dades: x.tracks && { ...x, type: 'fitxer' }, error: x.error || '' } });
             render();
         }
 
@@ -2477,23 +2492,27 @@
             } finally { URL.revokeObjectURL(src); }
         }
 
-        /** Tria una imatge del dispositiu per a la llista `id`, o per a la que s'està creant. */
-        function triaFoto(id) {
+        /** Tria un fitxer del dispositiu. */
+        function triaUn(accept, fes) {
             const camp = document.createElement('input');
-            Object.assign(camp, { type: 'file', accept: 'image/*' });
+            Object.assign(camp, { type: 'file', accept });
             camp.style.display = 'none';
             camp.oncancel = () => camp.remove();
             camp.onchange = async () => {
                 const f = camp.files && camp.files[0];
                 camp.remove();
-                if (!f) return;
-                let foto;
-                try { foto = await fotoPetita(f); } catch { return notify('⚠ ' + lang().fotoNo); }
-                posaFoto(id, foto);
+                if (f) await fes(f);
             };
             document.body.appendChild(camp);
             camp.click();
         }
+
+        /** Tria una imatge del dispositiu per a la llista `id`, o per a la que s'està creant. */
+        const triaFoto = id => triaUn('image/*', async f => {
+            let foto;
+            try { foto = await fotoPetita(f); } catch { return notify('⚠ ' + lang().fotoNo); }
+            posaFoto(id, foto);
+        });
 
         function posaFoto(id, foto) {
             const pl = state.playlists.find(x => x.id === id);
@@ -3223,6 +3242,7 @@
         const ICO_LIB = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16M8.5 4v16"/><path d="M14.5 17.5V6l6-1.6v11.2"/><circle cx="12.7" cy="17.6" r="1.9"/><circle cx="18.7" cy="15.8" r="1.9"/></svg>';
         const ICO_NOTA = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2.2v12"/><circle cx="6.6" cy="18" r="2.4"/><circle cx="16.6" cy="15.8" r="2.4"/></svg>';
         const ICO_CADENA = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3.3-3.3a4 4 0 0 0-5.7-5.7L12 6.3M14 10a4 4 0 0 0-5.7 0L5 13.3A4 4 0 0 0 10.7 19L12 17.7"/></svg>';
+        const ICO_FITXER = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8.5z"/><path d="M13.5 3.5v5h5M9 13h6M9 16.5h4"/></svg>';
         const ICO_HEART = '<svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/></svg>';
 
         function renderSubNav(t) {
@@ -3349,7 +3369,8 @@
             if (buit) {
                 const pista = (ico, text, to) => '<label for="trk-q" class="pista" style="--h:' + to + '">' + ico + '<span>' + esc(text) + '</span></label>';
                 return html + '<div data-fila="cerca-pistes">' + ones('') + '<div class="trk-pistes flex flex-col gap-2 max-w-xs mx-auto">' +
-                    pista(ICO_NOTA, t.cercaCanco, 48) + pista(ICO_LIB, t.cercaLlista, 285) + pista(ICO_CADENA, t.cercaEnllac, 190) + '</div></div>';
+                    pista(ICO_NOTA, t.cercaCanco, 48) + pista(ICO_LIB, t.cercaLlista, 285) + pista(ICO_CADENA, t.cercaEnllac, 190) + '</div>' +
+                    '<div class="flex justify-center mt-3"><button type="button" data-trk-fitxer="1" class="w-full max-w-xs h-11 btn-led led-text led-verd">' + ICO_FITXER + '<span class="ml-2">' + esc(t.cercaFitxer) + '</span></button></div></div>';
             }
             if (state.enllac && state.enllac.tipus !== 'track') return html;
             if (state.enllac && (state.enllac.error || state.enllac.carrega)) return html;
@@ -3548,7 +3569,7 @@
                     '</div></div>') +
                 '<div class="flex items-center justify-center gap-4">' + botonsLlista(pl, t) +
                 (pl.tracks.every(esDesada) || baixantLlista(pl) ? '' : boto({ led: 'blau', ico: 'baixa', titol: t.spDownloadAll, dades: { 'trk-pl-all': pl.id } })) +
-                (propia ? '' : boto({ led: state.copiat === pl.id ? 'verd' : '', ico: state.copiat === pl.id ? 'fet' : 'enllac', titol: t.copiaEnllac, dades: { 'trk-pl-enllac': pl.id }, classe: state.copiat === pl.id ? 'encen' : '' })) +
+                (propia || (pl.type === 'fitxer' && !pl.url) ? '' : boto({ led: state.copiat === pl.id ? 'verd' : '', ico: state.copiat === pl.id ? 'fet' : 'enllac', titol: t.copiaEnllac, dades: { 'trk-pl-enllac': pl.id }, classe: state.copiat === pl.id ? 'encen' : '' })) +
                 cor({ 'trk-pl-fav': pl.id }, Boolean(pl.fav), t, '') +
                 confirma('llista:' + pl.id, { 'trk-lib-del-list': pl.id }, { titol: propia ? t.libDelPropia : t.libDelList, segur: items.length && !propia ? t.sure : t.sureList }) +
                 '</div></div>';
@@ -3770,7 +3791,7 @@
             const que = llista ? (e.tipus === 'album' ? t.etAlbum : t.etLlista) : t.etCanco;
             const cap = '<div class="flex items-center gap-3">' +
                 (d.cover ? '<img src="' + esc(d.cover) + '" alt="" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-black/40 shadow-lg">' : '') +
-                '<div class="min-w-0">' + etiqueta(que + ' Spotify', 141) + '<div class="text-base font-extrabold leading-tight text-white break-words mt-1">' + esc(d.name) + '</div>' +
+                '<div class="min-w-0">' + etiqueta(e.tipus === 'fitxer' ? que : que + ' Spotify', 141) + '<div class="text-base font-extrabold leading-tight text-white break-words mt-1">' + esc(d.name) + '</div>' +
                 (llista ? '<div class="text-xs text-white/70 mt-0.5">' + esc(t.enllacN.replace('{n}', cancons.length)) + '</div>' : '') + '</div></div>';
             if (!llista) return '<div data-fila="enllac" class="targeta-enllac mb-3">' + cap + '</div>';
             return '<div data-fila="enllac" data-trk-enllac-afegeix="1" class="targeta-enllac mb-3 cursor-pointer">' + cap + dinsLlista(cancons, t) + '</div>';
@@ -4055,6 +4076,9 @@
             });
             container.querySelectorAll('[data-trk-llistes-totes]').forEach(btn => {
                 btn.onclick = () => { state.totesLlistes += btn.dataset.trkLlistesTotes; render(); };
+            });
+            container.querySelectorAll('[data-trk-fitxer]').forEach(btn => {
+                btn.onclick = () => triaUn('.csv,.tsv,.txt,.m3u,.m3u8,text/*,application/vnd.ms-excel,audio/x-mpegurl', obreFitxer);
             });
             container.querySelectorAll('[data-trk-enllac-afegeix]').forEach(el => {
                 el.onclick = () => { if (state.enllac && state.enllac.dades) afegeixLlista({ ...state.enllac.dades, url: state.enllac.url }); };
