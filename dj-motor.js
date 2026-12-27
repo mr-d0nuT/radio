@@ -247,7 +247,7 @@
             constructor(sr) { this.sr = sr; this.festa = new Festa(sr); this.caixa = 0; this.caixaN = 4; this.caixaTo = 0; this.mestre = this.mestreAra = 1; this.p = [nou(), nou(), nou()]; this.c = [new Canal(sr), new Canal(sr), new Canal(sr)]; this.c[2].m.vol = 0; this.creuat = .5; this.corba = 0; this.linia = null; this.fet = 0; this.bo = [1, 1, 1]; this.base = [[0, 0, sr / 2]]; }
             /** El tercer plat, d'amagat: hi van trossos d'altres cançons, i només sona dins d'una línia. Segueix el que marca el pols. */
             altre(i) { return this.p[i === 2 ? (this.linia ? this.linia.ref : this.p[1].toca && !this.p[0].toca ? 1 : 0) : 1 - i]; }
-            guarda() { this.p[2].toca = false; this.p[2].bucle = null; Object.assign(this.c[2].m, MANDOS, { vol: 0 }); }
+            guarda() { this.caixa = this.caixaTo = 0; this.caixaN = 4; this.p[2].toca = false; this.p[2].bucle = null; Object.assign(this.c[2].m, MANDOS, { vol: 0 }); }
             /** Mostres per cop, allà on és. */
             per(i) { const d = this.p[i]; return d.mapa ? tram(d.mapa, d.pos, 0)[2] : 0; }
             /** Una graella dita amb bpm i primer cop és un mapa d'un sol tram. */
@@ -1131,6 +1131,7 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
                 // En silenci, prémer-lo és demanar que comenci la festa, encara que ja fos encès
                 const quiet = mana() < 0 && !mescla && !plats.some(p => p.carregant);
                 taula.auto = valor === undefined ? quiet || !taula.auto : Boolean(valor);
+                if (!taula.auto) { aturaToc(); for (const x of plats) x.tocs = null; }
                 if (taula.auto && quiet) mesclaAra();
             }
             else if (qui === 'calla') { aturaMescla(); callat = true; [0, 1].forEach(d => { if (ultim.p[d].toca) { envia({ k: 'toca', d, on: false }); ultim.p[d].toca = false; } }); }
@@ -1207,13 +1208,17 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
          * A mitja cançó, quan en sona una de sola, la mà hi fa alguna cosa: poques, on toca, i acabades abans de la mescla que ve.
          * Qualsevol cosa que es toqui a la taula, mana.
          */
-        function tocSol(d, c) {
-            const x = plats[d], fi = pla.seu + pla.inici - 8;
-            if (!x.tocs) {
-                if (!x.veu) return;                       // encara no se sap on canta
-                const { dosi = 1 } = estil(x.canco) || {};
+        function tocSol(d, c, fi) {
+            const x = plats[d];
+            if (!x.veu || fi - c < 4 || x.reves || x.previ || x.vol < .1) return;
+            const { dosi = 1 } = estil(x.canco) || {};
+            // Canviar d'intensitat, de posició o de pla invalida els gestos pendents.
+            const clau = [dosi, Math.round(fi), x.bpm, ...REPOS.map(k => x[k])].join();
+            if (!x.tocs || x.clauTocs !== clau || c < x.ultimCop - 1) {
+                x.clauTocs = clau;
                 x.tocs = Moments.tocs(x, { des: c + (x.tocat ? 48 : 24), fins: fi, A: reposDe(d), dosi, darrers: darrersTocs, mostres: mostresPer(d, dosi) });
             }
+            x.ultimCop = c;
             while (x.tocs.length && x.tocs[0].seu + x.tocs[0].inici < c + .3) x.tocs.shift();
             const q = x.tocs[0];
             if (!q || c < q.seu + q.inici - 3) return;
@@ -1400,10 +1405,15 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
                     const c = cop(d), clau = [x.meva, y.meva, Boolean(x.veu), Boolean(y.veu), x.genere, y.genere, x.bpm, y.bpm, vel.toFixed(2), triat(lliure), taula.creuat, JSON.stringify(estil(x.canco, y.canco) || 0), ...REPOS.map(q => x[q] + ',' + y[q])].join();
                     if (!pla || pla.clau !== clau || c > pla.seu + .5) pla = { ...escriuMescla(d, lliure, { des: Math.max(c, espera(d)) }), clau };
                     if (c > pla.seu + pla.inici - 6) { noAbans = null; mesclaAra(pla); }
-                    else if (!linia && !deute) tocSol(d, c);
+                    else if (!linia && !deute) tocSol(d, c, pla.seu + pla.inici - 8);
                 } else {
                     pla = null;                               // el que hi havia era per a una altra: el compte enrere diria mentida
                     if (queda < COPS_MESCLA * 60 / (x.bpm || 120) + 6 || jaNhiHaProu(d)) mesclaAra();
+                    else if (!linia && !deute && teRitme(x)) {
+                        // Fins i tot sense cançó següent. Reserva la cua per a una possible fosa.
+                        const marge = COPS_MESCLA + Math.ceil(x.bpm / 60 * 6) + 8;
+                        tocSol(d, cop(d), Ritme.copDe(x.mapa, x.durada) - marge);
+                    }
                 }
             } else if (d < 0 && !callat && ultim.p.some(p => p.fi) && !plats.some(p => p.carregant)) mesclaAra();
         }
