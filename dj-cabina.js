@@ -75,7 +75,18 @@
         return { text: quan + com, titol: `${t.ve}: ${x.b}. ${x.small}`, ara: Boolean(p.ara) };
     }
 
-    const api = { TEXTOS, RUTINES, DOSIS, creaEstat, html, ESTIL, diu, curt };
+    /**
+     * El compte enrere que surt dins d'AUTO: els mateixos compassos que diu la pantalla. `fase` diu com s'encén:
+     * lluny, prop (8), ja (4) i ultim, on la corona s'apaga cop a cop. Quan l'altra ja ha caigut i encara es mescla, MIX.
+     */
+    function compte(p) {
+        if (!p || !p.rutina || !Number.isFinite(p.cops)) return null;
+        if (p.cops <= 0) return p.ara ? { text: 'MIX', fase: 'mix', cops: 0 } : null;
+        const n = Math.ceil(p.cops / 4);
+        return { text: String(n), fase: n > 8 ? 'lluny' : n > 4 ? 'prop' : n > 1 ? 'ja' : 'ultim', cops: Math.ceil(p.cops) };
+    }
+
+    const api = { TEXTOS, RUTINES, DOSIS, creaEstat, html, ESTIL, diu, curt, compte };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJCabina = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -29,7 +29,7 @@
         `<div class="hw-r hw-roda hw-enc ${e}" style="${lloc(x, y, r * 2)}${led ? ';--led:' + led : ''}" data-hw-gira="${gira}" data-hw-prem="${prem}"${d === '' ? '' : ` data-d="${d}"`}${llum ? ` data-llum="${llum}"` : ''} role="slider" tabindex="0" aria-label="${esc(nom || gira)}"><u></u><i></i><b></b></div>${nom ? txt(x, y + r * dy, nom, m) : ''}`;
     /** Un botó gros de debò: anell de metall tornejat, corona de leds i una cúpula de vidre que s'encén. */
     const joia = (que, x, y, r, dins, { e = '', led = C.verd, llum = '', nom = '', m = r * .46 } = {}) =>
-        `<button type="button" class="hw-r hw-b hw-joia ${e}" style="${lloc(x, y, r * 2)};--led:${led};--m:${m.toFixed(1)}" data-hw="${que}"${llum ? ` data-llum="${llum}"` : ''} aria-label="${esc(nom)}"><span>${dins}</span><i class="j-halo"></i><i class="j-metall"></i><i class="j-corona"></i><i class="j-vidre"><u></u></i><i class="j-lluis"></i></button>`;
+        `<button type="button" class="hw-r hw-b hw-joia ${e}" style="${lloc(x, y, r * 2)};--led:${led};--m:${m.toFixed(1)}" data-hw="${que}"${llum ? ` data-llum="${llum}"` : ''} aria-label="${esc(nom)}"><span>${dins}</span><i class="j-halo"></i><i class="j-metall"></i><i class="j-corona"></i><i class="j-vidre"><u></u></i><i class="j-lluis"></i>${que === 'auto' ? '<b class="j-compte" aria-hidden="true"><em></em></b>' : ''}</button>`;
     const auto = (x, y, r, led, e = '') => joia('auto', x, y, r, 'AUTO', { e, led, nom: 'AUTO' });
     /**
      * MIX: una fletxa de llum a cada punta del crossfader, del color del plat cap on porta. S'encén la
@@ -725,6 +725,7 @@
                 if (b.matches('.hw-joia,.hw-mix')) {      // el text, a la mida de la cúpula o del vidre
                     const W = b.offsetWidth, H = b.offsetHeight, mix = b.matches('.hw-mix'), fs = Math.min(Math.max(mix ? H * .4 : (v(b, '--m') / v(b, '--w')) * H, 8), W * (mix ? .8 : .5) / s._k, H * .5 / s._h);
                     b.classList.toggle('mut', fs < 5); s.style.setProperty('--fs', fs.toFixed(2) + 'px');
+                    if (!mix) b.style.setProperty('--fn', (Math.min(W, H) * .43).toFixed(1) + 'px');      // el compte enrere d'AUTO
                     continue;
                 }
                 const W = v(b, '--w') * (b.classList.contains('hw-r') ? u * .92 : ux), H = (b.classList.contains('hw-r') ? W : v(b, '--h') * uy), m = v(b, '--m') || 8;

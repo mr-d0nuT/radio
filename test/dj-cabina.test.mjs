@@ -43,3 +43,14 @@ test('a la pantalla d\'una taula, el que ve hi cap en una ratlla: quan, i com', 
     assert.deepEqual([C.curt(t, { ...p, ara: true }).text, C.curt(t, { ...p, ara: true }).ara], ['Mesclant · redoble', true]);
     assert.equal(C.curt(t, { a: 'Tema' }).text, t.espera);
 });
+
+test('el compte enrere d\'AUTO: compassos fins a l\'últim, que va a cops; després, MIX', () => {
+    const q = (cops, ara = false) => C.compte({ rutina: 'capes', cops, ara });
+    assert.equal(C.compte(null), null);
+    assert.equal(C.compte({ a: 'Una' }), null, 'encara sense pla');
+    assert.deepEqual([q(220), q(33), q(32), q(16.1), q(16), q(4.1)].map(x => [x.text, x.fase]), [['55', 'lluny'], ['9', 'lluny'], ['8', 'prop'], ['5', 'prop'], ['4', 'ja'], ['2', 'ja']]);
+    assert.deepEqual([4, 3.2, 3, 2, 1, .1].map(x => [q(x).text, q(x).fase, q(x).cops]), [['1', 'ultim', 4], ['1', 'ultim', 4], ['1', 'ultim', 3], ['1', 'ultim', 2], ['1', 'ultim', 1], ['1', 'ultim', 1]]);
+    assert.equal(q(12, true).text, '3', 'si la mescla ja ha començat, compta fins que l\'altra cau');
+    assert.deepEqual([q(0, true).text, q(-9, true).fase], ['MIX', 'mix']);
+    assert.equal(q(0), null, 'el moment ha passat i no mescla: no diu res');
+});

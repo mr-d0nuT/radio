@@ -1355,13 +1355,13 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             registre: () => registre,
             /** El que ha fet a mitja cançó, el més nou davant: { quan, canco, nom }. */
             tocs: () => fets,
-            /** El que ve: { a, rutina, compassos (fins que B cau), ara, bpm, tempo, lliguen, pont, firma }. Sense pla encara, null o només `a`. */
+            /** El que ve: { a, rutina, compassos i cops (fins que B cau), ara, bpm, tempo, lliguen, pont, firma }. Sense pla encara, null o només `a`. */
             proxima() {
                 const p = mescla ? mescla.pla : pla, de = mescla ? mescla.de : mana();
                 if (de < 0 || (mescla && !p)) return null;
                 const y = plats[1 - de];
                 if (!p) return taula.auto && y.canco && !y.gastat && !ultim.p[1 - de].toca ? { a: y.canco.titol } : null;
-                return { a: y.canco ? y.canco.titol : '', rutina: p.rutina, compassos: Math.max(0, Math.ceil((p.seu - compteDe(de)) / 4)), ara: Boolean(mescla), bpm: plats[de].bpm * (ultim.p[de].vel || 1), tempo: p.tempo ?? null, lliguen: p.lliguen !== false, pont: p.pont, firma: p.firma };
+                return { a: y.canco ? y.canco.titol : '', rutina: p.rutina, compassos: Math.max(0, Math.ceil((p.seu - compteDe(de)) / 4)), cops: p.seu - compteDe(de), ara: Boolean(mescla), bpm: plats[de].bpm * (ultim.p[de].vel || 1), tempo: p.tempo ?? null, lliguen: p.lliguen !== false, pont: p.pont, firma: p.firma };
             },
             bpmAra: d => plats[d].bpm * (ultim.p[d].vel || 1),
             tanca() { if (node) { node.port.onmessage = null; node.disconnect(); } },

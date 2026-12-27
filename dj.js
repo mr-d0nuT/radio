@@ -1109,6 +1109,31 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         }
 
         // ---------------------------------------------------------- les taules
+        /** Dins d'AUTO, el compte enrere: la corona es buida fins a l'últim compàs i, allà, s'apaga cop a cop. */
+        let comptant = { clau: '', total: 1 };
+        const FASES = ['lluny', 'prop', 'ja', 'ultim', 'mix'], quiet = root.matchMedia ? root.matchMedia('(prefers-reduced-motion:reduce)') : { matches: false };
+        const anima = (e, com, ms) => { if (!quiet.matches && e.animate) e.animate(com, { duration: ms, easing: 'cubic-bezier(.2,1.4,.4,1)' }); };
+        function pintaCompte(b) {
+            const p = motor && motor.taula.auto && motor.sona() ? motor.proxima() : null, c = Cabina.compte(p), n = b.querySelector('.j-compte em'), fase = c ? c.fase : '';
+            posaClasse(b, 'compta', Boolean(c));
+            if (b._fase !== fase) {
+                for (const f of FASES) posaClasse(b, 'c-' + f, f === fase);
+                // Ha caigut: una ona de llum
+                if (fase === 'mix' && b._fase === 'ultim') anima(b.querySelector('.j-halo'), [{ transform: 'scale(.9)', opacity: 1 }, { transform: 'scale(2.1)', opacity: 0 }], 700);
+                b._fase = fase;
+            }
+            if (!c) { posaText(n, ''); return; }
+            const clau = motor.vaCap() + '|' + p.a;
+            if (comptant.clau !== clau) comptant = { clau, total: 1 };
+            comptant.total = Math.max(comptant.total, p.cops);
+            const tros = (fase === 'mix' ? 1 : fase === 'ultim' ? c.cops / 4 : p.cops / comptant.total).toFixed(3);
+            if (b._tros !== tros) { b._tros = tros; b.style.setProperty('--tros', tros); }
+            if (n.textContent !== c.text) {
+                n.textContent = c.text; n.dataset.n = c.text.length;
+                segonCabina = 0;      // la ratlla de la pantalla, alhora
+                anima(n, [{ transform: 'translateY(-45%) scale(1.5)', opacity: .4 }, { transform: 'none', opacity: 1 }], 280);
+            }
+        }
         /** AUTO batega amb el bombo del que sona i, mentre mescla, la corona corre amb els colors dels dos plats. */
         function pintaAuto() {
             const b = grossos.find(x => x.dataset.hw === 'auto'), en = grossos.find(x => x.dataset.hw === 'energia');
@@ -1116,7 +1141,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             const g = Motor.guanyCreuat(motor ? motor.taula.creuat : .5), sonen = motor ? [0, 1].filter(d => motor.estat(d).toca && motor.plats[d].bpm) : [];
             const d = sonen.sort((x, y) => agulles[y] * g[y] - agulles[x] * g[x])[0], viu = d !== undefined && b.classList.contains('on');
             posaClasse(b, 'viu', viu);
-            posaClasse(b, 'mescla', Boolean(motor && motor.mesclant()));
+            pintaCompte(b);
+            posaClasse(b, 'mescla', Boolean(motor && motor.mesclant()) && (!b._fase || b._fase === 'mix'));
             const cop = viu ? (motor.cop(d) % 1 + 1) % 1 : 1, v = Math.pow(1 - cop, 2).toFixed(2);
             if (b._cop !== v) { b._cop = v; b.style.setProperty('--cop', v); en.style.setProperty('--cop', v); }
             posaClasse(en, 'viu', viu);

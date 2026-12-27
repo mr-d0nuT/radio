@@ -267,6 +267,23 @@
 .hw-joia.on:not(.viu) .j-vidre u{animation:jrespira 2.8s ease-in-out infinite}
 .hw-joia.on:not(.viu) .j-halo{animation:jhalo 2.8s ease-in-out infinite}
 .hw-joia.mescla .j-corona::before{background:conic-gradient(rgb(var(--a)),rgba(var(--a),.12) 46%,rgb(var(--b)) 50%,rgba(var(--b),.12) 96%,rgb(var(--a)));animation-duration:.75s;animation-direction:reverse}
+/* El compte enrere: la cúpula fa de pantalla fosca, el nombre s'encén i la corona és el temps que queda */
+.hw-joia .j-compte{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;font-weight:800;font-size:var(--fn,20px);line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.hw-joia .j-compte em{display:block;font-style:normal;color:color-mix(in srgb,rgb(var(--led)) 30%,#fff);text-shadow:0 0 .12em rgb(var(--led)),0 0 .4em rgb(var(--led)),0 0 .9em rgba(var(--led),.7)}
+.hw-joia .j-compte em[data-n="1"]{font-size:1.2em}.hw-joia .j-compte em[data-n="3"]{font-size:.72em}
+.hw-b.hw-joia.compta>span{opacity:0}.hw-joia.compta .j-compte{opacity:1;transform:scale(calc(1 + var(--cop)*.09))}
+.hw-joia.compta .j-vidre{background:radial-gradient(circle at 50% 62%,color-mix(in srgb,rgb(var(--led)) 30%,#07080a),#050507 72%)}
+.hw-joia.compta .j-vidre u{animation:none;opacity:calc(var(--cop)*.16)}.hw-joia.compta .j-lluis{opacity:.28}
+.hw-joia.compta .j-corona::before{animation:none;opacity:1;background:conic-gradient(rgb(var(--led)) 0 calc(var(--tros)*1turn - 9deg),#fff calc(var(--tros)*1turn),rgba(var(--led),.1) calc(var(--tros)*1turn) 1turn)}
+.hw-b.hw-joia.c-prop{--led:255,186,24!important}.hw-b.hw-joia:is(.c-ja,.c-ultim){--led:255,46,40!important}
+.hw-joia:is(.c-ja,.c-ultim) .j-compte em{color:#fff;text-shadow:0 0 .1em #300,0 0 .35em rgb(var(--led)),0 0 .9em rgb(var(--led))}
+.hw-joia.c-ja .j-compte{opacity:calc(.3 + var(--cop)*.9);transform:scale(calc(1 + var(--cop)*.16))}
+.hw-joia.c-ultim .j-compte{opacity:calc(.25 + var(--cop)*1.2);transform:scale(calc(1.05 + var(--cop)*.3))}
+.hw-joia:is(.c-ja,.c-ultim) .j-vidre u{opacity:calc(var(--cop)*.5)}.hw-joia.c-ultim .j-vidre u{opacity:calc(var(--cop)*.85)}
+.hw-joia.c-ultim .j-corona::before{background:conic-gradient(#fff 0 calc(var(--tros)*1turn),rgba(var(--led),.16) 0)}
+.hw-joia.c-mix .j-compte em{font-size:.66em;letter-spacing:.02em}
+.hw-joia.c-mix .j-corona::before{animation:jgira .75s linear infinite reverse}
+.hw-joia.c-mix.mescla .j-corona::before{background:conic-gradient(rgb(var(--a)),rgba(var(--a),.12) 46%,rgb(var(--b)) 50%,rgba(var(--b),.12) 96%,rgb(var(--a)))}
 .hw-joia.discos svg path{animation:jfila 2.4s ease-in-out infinite}.hw-joia.discos svg path:nth-of-type(2){animation-delay:.22s}.hw-joia.discos svg path:nth-of-type(3){animation-delay:.44s}.hw-joia.discos svg path.nota{animation:none}
 .hw-b.hw-joia:active,.hw-b.hw-joia.prem{transform:scale(.965);filter:none;box-shadow:0 ${U(1)} ${U(3)} rgba(0,0,0,.85)}
 .hw-joia:active .j-vidre,.hw-joia.prem .j-vidre,.hw-joia:active .j-lluis,.hw-joia.prem .j-lluis{transform:translateY(${U(1)}) scale(.94)}
