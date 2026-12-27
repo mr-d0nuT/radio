@@ -405,7 +405,7 @@
             pause: 'Pausa', resume: 'Continuar', sure: 'Toca un altre cop per esborrar',
             libLoose: 'Cançons soltes', libTreu: 'Deixa-la anar aquí per treure-la de la llista', libOf: '{n} de {total} baixades',
            
-            libShared: 'També en una altra llista: {n}.', libDelFail: 'No s\'han pogut esborrar: {n}',
+            libShared: 'També en una altra llista: {n}.', libQueda: '{n} també són en una altra llista: es queden.', libQueda1: 'Una també és en una altra llista: es queda.', libDelFail: 'No s\'han pogut esborrar: {n}',
             rooms: 'Salas', join: 'Entrar', leave: 'Sortir', send: 'Enviar',
             friends: 'Amics', wishlist: 'Wishlist', addWish: 'Afegir a Wishlist',
             pm: 'Missatges privats',
@@ -487,7 +487,7 @@
             pause: 'Pausa', resume: 'Continuar', sure: 'Toca otra vez para borrar',
             libLoose: 'Canciones sueltas', libTreu: 'Suéltala aquí para sacarla de la lista', libOf: '{n} de {total} descargadas',
            
-            libShared: 'También en otra lista: {n}.', libDelFail: 'No se han podido borrar: {n}',
+            libShared: 'También en otra lista: {n}.', libQueda: '{n} también están en otra lista: se quedan.', libQueda1: 'Una también está en otra lista: se queda.', libDelFail: 'No se han podido borrar: {n}',
             rooms: 'Salas', join: 'Entrar', leave: 'Salir', send: 'Enviar',
             friends: 'Amigos', wishlist: 'Wishlist', addWish: 'Añadir a Wishlist',
             pm: 'Mensajes privados',
@@ -569,7 +569,7 @@
             pause: 'Pause', resume: 'Resume', sure: 'Tap again to delete',
             libLoose: 'Other songs', libTreu: 'Drop it here to take it out of the list', libOf: '{n} of {total} downloaded',
            
-            libShared: 'Also in another list: {n}.', libDelFail: 'Could not delete: {n}',
+            libShared: 'Also in another list: {n}.', libQueda: '{n} are also in another playlist: they stay.', libQueda1: 'One is also in another playlist: it stays.', libDelFail: 'Could not delete: {n}',
             rooms: 'Rooms', join: 'Join', leave: 'Leave', send: 'Send',
             friends: 'Friends', wishlist: 'Wishlist', addWish: 'Save to Wishlist',
             pm: 'Direct messages',
@@ -4098,11 +4098,13 @@
             return html + '</div>';
         }
 
-        /** Treure la llista i prou, o amb els fitxers de les seves cançons. */
+        /** Les cançons que només són en aquesta llista: esborrar-la no pot deixar cap altra coixa. */
+        const nomesSeves = (g, groups) => g.items.filter(x => !groups.some(y => y.playlist !== g.playlist && y.items.some(z => z.id === x.id)));
+        /** Treure la llista i prou, o amb els fitxers de les cançons que no són en cap altra. */
         function menuLlista(pl, items, groups, t) {
-            const altres = items.filter(x => groups.some(g => g.playlist !== pl && g.items.includes(x))).length;
+            const seves = nomesSeves({ playlist: pl, items }, groups).length, altres = items.length - seves, queda = altres ? quants('libQueda', altres, t) : '';
             return menu(boto({ text: t.treuLlista, dades: { 'trk-lib-treu-list': pl.id }, classe: 'led-m' }) +
-                (items.length ? opEsborra('llista:' + pl.id, { 'trk-lib-del-list': pl.id }, quants('esbLlista', items.length, t), avisEsborra(items.length, t) + (altres ? ' ' + t.libShared.replace('{n}', altres) : ''), t) : ''));
+                (seves ? opEsborra('llista:' + pl.id, { 'trk-lib-del-list': pl.id }, quants('esbLlista', seves, t), avisEsborra(seves, t) + (queda ? ' ' + queda : ''), t) : queda ? '<p>' + esc(queda) + '</p>' : ''));
         }
 
         /** Una carpeta, amb les de dins una sota l'altra. Cercant, només el que lliga. */
@@ -4915,7 +4917,7 @@
             if (titolObert) titolObert.onblur = () => acabaTitol(true);
             /** Treu la llista. Les cançons s'hi queden, soltes, si no es demana d'esborrar-ne els fitxers. */
             const treuLlista = async (plId, ambFitxers) => {
-                const g = groupLibrary(state.library, state.playlists).groups.find(x => x.playlist.id === plId);
+                const { groups } = groupLibrary(state.library, state.playlists), g = groups.find(x => x.playlist.id === plId), seves = g ? nomesSeves(g, groups).map(x => x.id) : [];
                 state.menu = '';
                 if (state.bulkPlId === plId) { state.bulkDownloading = false; state.bulkPlId = null; }
                 // El que encara estava baixant tampoc no ha d'arribar
@@ -4923,10 +4925,9 @@
                     if (!esDesada(x)) { x.status = 'cancelled'; deixa(x); }
                 }
                 if (!ambFitxers) return removePlaylist(plId);
-                if (g) await deleteFromLibrary(g.items.map(x => x.id));
+                if (seves.length) await deleteFromLibrary(seves);
                 // Si alguna no s'ha pogut esborrar, la llista es queda amb ella
-                const pl = state.playlists.find(x => x.id === plId);
-                if (pl && !pl.tracks.some(esDesada)) removePlaylist(plId);
+                if (!state.library.some(x => seves.includes(x.id))) removePlaylist(plId);
             };
             clic('data-trk-lib-treu-list', id => treuLlista(id, false));
             clic('data-trk-lib-del-list', id => { if (armat.toca('llista:' + id)) return treuLlista(id, true); });

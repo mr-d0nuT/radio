@@ -202,12 +202,25 @@ test('esborrar la llista ho pregunta abans, i deixa en pau les altres cançons',
     assert.ok(!p.innerHTML.includes('Estiu al Port'), 'ni a Descàrregues: la llista també s\'ha esborrat');
 });
 
-test('abans d\'esborrar una llista avisa de les cançons que també són en una altra', async () => {
+test('en esborrar una llista amb els fitxers, el que també és en una altra es queda al disc i a l\'altra', async () => {
     const altra = llista('pl2', 'Compartida', [{ title: 'Nit Clara', artist: 'Banda Blava' }]);
     const { p } = await obre({ cancons: CANCONS, llistes: [...LLISTES, altra] });
     await p.obreMenu('data-trk-lib-del-list', 'pl1');
+    assert.ok(p.innerHTML.includes(Tracks.esc(t.esbLlista1)), 'el botó només compta el que s\'esborrarà');
     await p.prem('data-trk-lib-del-list', 'pl1');
-    assert.ok(p.innerHTML.includes(t.libShared.replace('{n}', 1)));
+    assert.ok(p.innerHTML.includes(Tracks.esc(t.esbAvis1)) && p.innerHTML.includes(Tracks.esc(t.libQueda1)), 'i diu què es queda');
+    rellotge += 1000;
+    await p.prem('data-trk-lib-del-list', 'pl1');
+    assert.equal(esborrades.length, 1); assert.ok(!p.innerHTML.includes('Estiu al Port'), 'la llista se\'n va');
+    const queda = ['a', 'b'].find(id => !esborrades.includes(id));
+    await p.prem('data-trk-lib-toggle', 'pl2'); assert.ok(p.fila(queda), 'i l\'altra llista la segueix tenint');
+});
+
+test('si totes són també en una altra llista, no hi ha cap fitxer per esborrar: es treu i prou', async () => {
+    const altra = llista('pl2', 'Compartida', [{ title: 'Nit Clara', artist: 'Banda Blava' }, { title: 'Mar Endins', artist: 'Banda Blava' }]);
+    const { p } = await obre({ cancons: CANCONS, llistes: [...LLISTES, altra] });
+    await p.obreMenu('data-trk-lib-treu-list', 'pl1');
+    assert.ok(!p.te('data-trk-lib-del-list', 'pl1')); assert.ok(p.innerHTML.includes(Tracks.esc(t.libQueda.replace('{n}', 2))));
 });
 
 test('si una no es pot esborrar, es queda a la llista i les altres se\'n van', async () => {
