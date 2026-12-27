@@ -220,6 +220,16 @@ test('una cançó que no es pot llegir ho diu i no trenca l\'altre plat', async 
     assert.equal(dj.estat(0).toca, true);
 });
 
+test('sap cap a quin plat va la mescla, o cap on aniria', async () => {
+    const { dj, passa } = await taula({ seguents: [{ id: 'y' }] });
+    await dj.carrega(1, { id: 'x' });
+    assert.equal(dj.vaCap(), -1, 'en silenci, cap enlloc');
+    dj.fes('creuat', 1); dj.fes('b.play'); await passa(1);
+    assert.equal(dj.vaCap(), 0);
+    dj.fes('automix'); await passa(.4);
+    assert.ok(dj.mesclant()); assert.equal(dj.vaCap(), 0);
+});
+
 test('AUTOMIX NOW: quadra, creua, canvia els baixos, atura l\'antiga i torna al tempo', async () => {
     const { dj, passa } = await taula({ seguents: [{ id: 'y' }] });
     await dj.carrega(0, { id: 'x' });

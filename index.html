@@ -137,7 +137,8 @@
 
         .hidden-app { display: none !important; }
 
-        /* DJ: tota la finestra per als plats */
+        /* DJ: tota la finestra per als plats. Triar taula només hi és quan n'hi ha */
+        body:not(.al-dj) #btn-taula { display: none; }
         body.al-dj :is(#player-bar, #seek-row, #viz-main, #fav-bar) { display: none !important; }
         /* Amb els plats, res desenfocat al darrere: no es veu i al mòbil feia parpellejar la taula */
         body.al-dj #main-view { background: #0b0b11; backdrop-filter: none; -webkit-backdrop-filter: none; }
@@ -944,9 +945,9 @@
             #main-title { gap: 6px; }
             #btn-mode { font-size: 13.5px; letter-spacing: .05em; padding: 0 9px 0 6px; gap: 6px; }
             #btn-mode .ocell { display: none; }
-            /* Amb la velocitat del podcast són cinc botons: més junts, que hi càpiguen */
-            #header-utils:has(#btn-velocitat:not(.hidden)) { gap: 3px; }
-            #header-utils:has(#btn-velocitat:not(.hidden)) .btn-led { width: 27px; min-width: 27px; height: 27px; padding: 0; }
+            /* Amb la velocitat del podcast, o amb els plats, són cinc botons: més junts, que hi càpiguen */
+            #header-utils:has(#btn-velocitat:not(.hidden)), .al-dj #header-utils { gap: 3px; }
+            #header-utils:has(#btn-velocitat:not(.hidden)) .btn-led, .al-dj #header-utils .btn-led { width: 27px; min-width: 27px; height: 27px; padding: 0; }
             #header-utils #btn-velocitat.btn-led { width: 34px; }
         }
         @media (max-width: 370px) {
@@ -1002,6 +1003,9 @@
                 <div id="header-utils" class="flex items-center gap-1.5 pr-0.5 pt-0.5">
                     <button id="btn-pantalla" onclick="tocaPantalla()" class="hidden-app btn-led led-m" title="Pantalla completa">
                         <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 9V5a1 1 0 011-1h4M20 9V5a1 1 0 00-1-1h-4M4 15v4a1 1 0 001 1h4M20 15v4a1 1 0 01-1 1h-4"/></svg>
+                    </button>
+                    <button id="btn-taula" onclick="if (djUI) djUI.taules()" class="btn-led led-m" title="Tria la teva taula">
+                        <svg class="w-[17px] h-[17px] pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="7.7" cy="12" r="2.7"/><circle cx="16.3" cy="12" r="2.7"/><path d="M12 8.5v7"/></svg>
                     </button>
                     <button id="btn-altaveus" onclick="obreAltaveus(event)" class="hidden-app btn-led led-m" title="Altaveus">
                         <svg class="w-[17px] h-[17px] pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><circle cx="12" cy="14.5" r="3.6"/><circle cx="12" cy="7" r="1" fill="currentColor"/></svg>
@@ -2313,7 +2317,7 @@
             if (etiq) etiq.textContent = x.short;
             pintaModeActual();
             if (tracksUI && mode === 'tracks') tracksUI.render();
-            if (djUI) djUI.textos();
+            if (djUI) { djUI.textos(); byId('btn-taula').title = djUI.nomTaules(); }
             byId('search-input').placeholder = mode === 'podcasts' ? x.searchPod : x.search;
             byId('lbl-detached-title').innerText = x.floatTitle;
             byId('lbl-detached-desc').innerHTML = x.floatDesc;
@@ -3824,7 +3828,7 @@
             document.body.classList.toggle('al-dj', isDJ);
             barresDelMobil();
             byId('dj-panel').classList.toggle('hidden', !isDJ);
-            if (isDJ && ensureDJ()) djUI.mount(byId('dj-panel')); else if (djUI) djUI.fora();
+            if (isDJ && ensureDJ()) { djUI.mount(byId('dj-panel')); byId('btn-taula').title = djUI.nomTaules(); } else if (djUI) djUI.fora();
 
             const isTracks = mode === 'tracks';
             const sRow = byId('search-row'), fBar = byId('fav-bar'), grid = byId('stations-grid'), panel = byId('tracks-panel'), addForm = byId('add-form');

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
-const { TAULES, ORIGINAL, taulaDe, idDe, esTaula, htmlTaula, encaixa, creaMans, colloca, agrupa } = createRequire(import.meta.url)('../dj-skins.js');
+const { TAULES, ORIGINAL, taulaDe, idDe, esTaula, htmlTaula, encaixa, creaMans, colloca, agrupa, aprop, creix } = createRequire(import.meta.url)('../dj-skins.js');
 const atributs = (h, re) => [...h.matchAll(re)].map(m => m[0]);
 const dada = (tros, nom) => (new RegExp(`data-${nom}="([^"]*)"`).exec(tros) || [])[1];
 
@@ -112,4 +112,93 @@ test('el nom d\'una roda, si a sota no hi cap, va al costat; i cap rètol surt d
     const roda = { x0: 40, x1: 60, y0: 10, y1: 30 }, marc = { x0: 0, y0: 5, x1: 200, y1: 35 };
     const [r] = colloca([retol(50, 34, 3, { roda, marc })], [[0]], [roda], 200, 100);
     assert.ok(50 + r.dx - 1.5 * r.fs >= 60 && Math.abs(34 + r.dy - 20) < .01);
+});
+
+test('totes les taules tenen una peça que obre la llista i un sol botó AUTO, dels grossos', () => {
+    for (const t of TAULES) {
+        const h = htmlTaula(t);
+        assert.match(h, /data-hw(-prem)?="(tria|llista)"/, t.nom);
+        const autos = atributs(h, /<button[^>]*data-hw="auto"[^>]*>/g);
+        assert.equal(autos.length, 1, t.nom);
+        assert.match(autos[0], /hw-joia/, t.nom);
+    }
+});
+
+test('els botons grossos no trepitgen cap altra peça, ni surten de la taula', () => {
+    for (const t of TAULES) {
+        const peces = [...t.fMescla().matchAll(/class="(hw-[ervh]) ([^"]*)"[^>]*?--x:([\d.-]+);--y:([\d.-]+);--w:([\d.-]+);--h:([\d.-]+)/g)].map(([, mena, e, ...n]) => {
+            const [x, y, w, h] = n.map(Number), alt = mena === 'hw-r' ? w : h;
+            return { e, w, x0: 'rv'.includes(mena[3]) ? x - w / 2 : x, y0: 'rh'.includes(mena[3]) ? y - alt / 2 : y, x1: ('rv'.includes(mena[3]) ? x - w / 2 : x) + w, y1: ('rh'.includes(mena[3]) ? y - alt / 2 : y) + alt };
+        });
+        const joies = peces.filter(p => p.e.includes('hw-joia')), mixos = peces.filter(p => p.e.includes('hw-mix'));
+        assert.ok(joies.length, t.nom);
+        assert.equal(mixos.length, 2, t.nom);
+        for (const m of mixos) {
+            assert.ok(m.x0 >= 3 && m.y0 >= 3 && m.x1 <= t.mescla[0] - 3 && m.y1 <= t.mescla[1] - 3, t.nom + ': MIX surt');
+            for (const p of peces) if (p !== m && !/hw-placa|hw-malla/.test(p.e)) assert.ok(m.x1 <= p.x0 || p.x1 <= m.x0 || m.y1 <= p.y0 || p.y1 <= m.y0, `${t.nom}: MIX sobre ${p.e}`);
+        }
+        for (const j of joies) {
+            const cx = (j.x0 + j.x1) / 2, cy = (j.y0 + j.y1) / 2, r = j.w / 2;
+            assert.ok(j.x0 >= 3 && j.y0 >= 3 && j.x1 <= t.mescla[0] - 3 && j.y1 <= t.mescla[1] - 3, t.nom + ': surt');
+            for (const p of peces) {
+                if (p === j || /hw-placa|hw-malla/.test(p.e)) continue;
+                const lluny = Math.hypot(Math.max(p.x0 - cx, 0, cx - p.x1), Math.max(p.y0 - cy, 0, cy - p.y1));
+                assert.ok(lluny >= r + 1, `${t.nom}: ${p.e} a ${Math.round(lluny - r)}`);
+            }
+        }
+    }
+});
+
+test('un dit que cau just al costat d\'un giratori petit també el toca; una mica més enllà, no', () => {
+    const petit = { left: 100, top: 100, width: 17, height: 17 }, gran = { left: 300, top: 100, width: 80, height: 80 };
+    assert.equal(aprop([petit, gran], 108, 108), 0);
+    assert.equal(aprop([petit, gran], 126, 110), 0, 'a 17 píxels del centre');
+    assert.equal(aprop([petit, gran], 140, 110), -1);
+    assert.equal(aprop([petit, gran], 296, 140), -1, 'un de gran no creix: ja s\'encerta');
+    assert.equal(aprop([petit, { ...petit, left: 124 }], 123, 108), 1, 'entre dos, el més proper');
+    assert.equal(aprop([{ left: 0, top: 0, width: 0, height: 0 }], 4, 4), -1, 'el que no es veu no es toca');
+});
+
+test('en una pantalla petita, els botons grossos creixen fins on hi ha lloc, sense trepitjar ningú', () => {
+    const boto = { x0: 90, y0: 90, x1: 110, y1: 110 }, toca = (r, p) => Math.min(r.x + r.w / 2, p.x1) - Math.max(r.x - r.w / 2, p.x0) > 0 && Math.min(r.y + r.h / 2, p.y1) - Math.max(r.y - r.h / 2, p.y0) > 0;
+    const sol = creix(boto, [], 200, 200);
+    assert.ok(sol.w === sol.h && sol.w >= 44 && sol.x === 100 && sol.y === 100, 'amb tot l\'espai, rodó i al seu lloc');
+    // Amb un veí a dalt i un a sota: més ample que alt, i sense tocar-los
+    const veins = [{ x0: 60, x1: 140, y0: 60, y1: 84 }, { x0: 60, x1: 140, y0: 116, y1: 140 }], r = creix(boto, veins, 200, 200);
+    assert.ok(r.h > 20 && r.w >= r.h * 1.4, JSON.stringify(r));
+    assert.ok(veins.every(v => !toca(r, v)));
+    // Tancat pels quatre costats, es queda com era; i un que ja és gros no es toca
+    assert.equal(creix(boto, [...veins, { x0: 70, x1: 88, y0: 80, y1: 120 }, { x0: 112, x1: 130, y0: 80, y1: 120 }].map(v => ({ ...v, y0: v.y0 === 60 ? 60 : v.y0, y1: v.y1 === 84 ? 88 : v.y1 })).map(v => v.y0 === 116 ? { ...v, y0: 112 } : v), 200, 200), null);
+    assert.equal(creix({ x0: 0, y0: 0, x1: 60, y1: 60 }, [], 200, 200), null);
+});
+
+test('les fletxes del crossfader: s\'encén la del plat on anirà la mescla; mentre mescla, l\'altra la deixa', () => {
+    const { fets, motor, mans } = banc();
+    let cap = -1, mescla = false;
+    motor.vaCap = () => cap; motor.mesclant = () => mescla;
+    assert.deepEqual([0, 1].map(d => mans.llum('ara', d)), [1, 1], 'en silenci, totes dues conviden');
+    cap = 1;
+    assert.deepEqual([0, 1].map(d => mans.llum('ara', d)), [0, 1]);
+    mans.prem('ara', 1, undefined, true); mans.prem('ara', 1, undefined, false);
+    assert.deepEqual(fets.splice(0).map(f => f[0]), ['automix'], 'un toc, una mescla');
+    mescla = true;
+    mans.prem('ara', 1, undefined, true); mans.prem('ara', 1, undefined, false);
+    assert.deepEqual(fets.splice(0), [], 'la que ja corre no la talla');
+    assert.equal(mans.llum('ara', 0), 0);
+    mans.prem('ara', 0, undefined, true);
+    assert.deepEqual(fets.map(f => f[0]), ['automix'], 'STOP');
+});
+
+test('els MIX, allargats, creixen fins a la mida d\'un dit i es fan enllà de la vora', () => {
+    const r = creix({ x0: 6, y0: 95, x1: 46, y1: 105 }, [{ x0: 70, x1: 200, y0: 85, y1: 115 }], 260, 200, { alts: 34, amples: [64, 56, 48, 40], dx: [0, 2, 4, 6, 8] });
+    assert.ok(r.h === 34 && r.w >= 48 && r.x - r.w / 2 >= 3 && r.x + r.w / 2 <= 68, JSON.stringify(r));
+});
+
+test('un rètol no queda mai a mig tapar per un botó que ha crescut: es fa a un costat o s\'amaga', () => {
+    const mogut = { x0: 0, x1: 100, y0: 20, y1: 60, mogut: true };
+    for (const m of [6, 11]) {
+        assert.equal(colloca([retol(50, 58, m)], [[0]], [mogut], 100, 66)[0], null, 'mida ' + m);
+        const [r] = colloca([retol(50, 90, m)], [[0]], [mogut], 100, 120);
+        assert.ok(r, 'lluny, hi és');
+    }
 });

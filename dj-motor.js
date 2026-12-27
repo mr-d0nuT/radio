@@ -1347,6 +1347,8 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             /** Tots dos sonen, a la mateixa velocitat. */
             quadrat: d => ultim.p.every(p => p.toca) && Math.abs(plats[0].bpm * ultim.p[0].vel - plats[1].bpm * ultim.p[1].vel) < .05 && Boolean(plats[d].bpm),
             estat: d => ultim.p[d], sona: () => ultim.p.some(p => p.toca), mesclant: () => Boolean(mescla),
+            /** El plat cap on va la mescla o, si no n'hi ha cap, cap on aniria ara. -1: no sona res. */
+            vaCap: () => (mescla ? mescla.a : mana() < 0 ? -1 : 1 - mana()),
             /** La mescla que sona, o la que ve: { rutina, motius, t, llarg… }. t, en cops; negatiu, el que falta. */
             mescla: () => (mescla && mescla.pla ? { ...mescla.pla, linia: undefined, de: mescla.de, a: mescla.a, t: ultim.l ? ultim.l.t : 0 } : pla ? { ...pla, linia: undefined, t: cop(mana()) - pla.seu } : null),
             /** El que ha anat fent, la més nova davant: { quan, de, a, rutina, trucs, motius, pont, firma }. */

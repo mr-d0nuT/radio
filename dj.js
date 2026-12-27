@@ -143,11 +143,12 @@
 
     const htmlCanal = d => { const p = LLETRA[d]; return `<div class="dj-canal dj-${p}"><div class="dj-rodes">${roda(p + '.alt', 'HIGH')}${roda(p + '.mig', 'MID')}${roda(p + '.baix', 'LOW')}${roda(p + '.filtre', 'FILTER')}${roda(p + '.eco', 'ECHO')}</div>${fader(p + '.vol', 'vert', 'VOLUME', '<em></em>')}</div>`; };
 
-    const htmlBarra = () => `<div class="dj-barra">
+    /** `taula`: amb una de debò, la llista, AUTO i MIX són peces seves, i aquí no es repeteixen. */
+    const htmlBarra = (taula = false) => `<div class="dj-barra">
             ${boto({ ico: 'creu', titol: '', dades: { 'dj-surt': '1' }, classe: 'led-m dj-surt' })}
-            ${boto({ text: '♫', led: 'or', dades: { 'dj-llista': '1' }, classe: 'led-m dj-obre' })}
-            ${boto({ text: 'AUTOMIX NOW!', led: 'verd', dades: { 'dj-fes': 'automix' }, classe: 'led-m dj-ara' })}
-            ${boto({ text: 'AUTO', led: 'verd', dades: { 'dj-fes': 'auto' }, classe: 'led-m dj-auto' })}
+            ${taula ? '' : boto({ text: '♫', led: 'or', dades: { 'dj-llista': '1' }, classe: 'led-m dj-obre' })}
+            ${taula ? '' : boto({ text: 'AUTOMIX NOW!', led: 'verd', dades: { 'dj-fes': 'automix' }, classe: 'led-m dj-ara' })}
+            ${taula ? '' : boto({ text: 'AUTO', led: 'verd', dades: { 'dj-fes': 'auto' }, classe: 'led-m dj-auto' })}
             ${boto({ text: 'S2', titol: 'Traktor Kontrol S2 MK3', led: 'blau', dades: { 'dj-mesa': '1' }, classe: 'led-m dj-mesa' })}
             ${boto({ ico: 'taula', titol: '', led: 'blau', dades: { 'dj-taules': '1' }, classe: 'led-m dj-skin' })}
         </div>`;
@@ -169,7 +170,7 @@
             <div class="hw-ritme" data-plat="${d}"><canvas class="hw-esp"></canvas><button type="button" class="dj-bpm" data-dj-fes="${LLETRA[d]}.tap"><b>–</b><small></small></button></div>`;
         const tot = d => `<div data-plat="${d}"><div class="dj-tot" data-dj-tot="${d}"><canvas></canvas><i></i></div></div>`;
         return `<div id="dj" class="hw" dir="ltr">
-        ${htmlBarra()}
+        ${htmlBarra(true)}
         <div class="hw-pantalla">${info(0)}<div class="hw-ona">${tot(0)}<div class="dj-ones"><canvas></canvas></div>${tot(1)}</div>${info(1)}</div>
         <div class="hw-lloc">${Skins.htmlTaula(t)}</div>
         ${htmlLlista()}
@@ -199,7 +200,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
 #dj .btn-led:not(.btn-3d):is(.encen,.viu,:active:not(:disabled))::after{box-shadow:0 0 8px 1px rgba(var(--led),.9),0 0 22px 4px rgba(var(--led),.5)}
 #dj .btn-led:not(.btn-3d):is(.encen,:active:not(:disabled)):not(.viu)::after{opacity:.75}
 .dj-barra{grid-area:barra;display:flex;align-items:center;justify-content:center;gap:10px}
-.dj-barra .dj-surt{margin-right:auto;display:none}
+.dj-barra .dj-surt{margin-right:auto;display:none}.dj-barra .dj-skin{display:none}
 .dj-barra .dj-ara{min-width:150px;letter-spacing:.06em}
 @media (max-width:350px){.dj-barra{gap:6px}.dj-barra .dj-ara{min-width:0;letter-spacing:0}}
 .dj-ones{grid-area:ones;position:relative;min-height:0;border-radius:10px;overflow:hidden;background:#06060c;border:1px solid rgba(255,255,255,.1);touch-action:none;cursor:ew-resize}
@@ -354,7 +355,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
 }
 /* De costat, al telèfon i a la tauleta, sense capçalera: cada píxel d'alçada compta */
 @media (orientation:landscape) and (max-height:560px),(orientation:landscape) and (pointer:coarse){
-  .dj-barra .dj-surt{display:inline-flex}
+  .dj-barra .dj-surt,.dj-barra .dj-skin{display:inline-flex}
   .dj-barra::after{content:'';margin-left:auto;width:30px}
 }
 @media (max-width:500px){.dj-bpm b{font-size:15px}.dj-bpm{min-width:42px}.dj-nom b{font-size:12px}.dj-plat{padding:5px}}
@@ -727,7 +728,11 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         function mouLlista(que, v) {
             if (!el) return;
             const oberta = el.querySelector('.dj-llista').offsetWidth > 0;
-            if (que === 'obre') { obreLlista(!el.querySelector('#dj').classList.contains('tria')); return; }
+            if (que === 'obre') {                         // si ja s'hi veu, a sota de la taula, la fa gran
+                const tria = el.querySelector('#dj').classList.contains('tria');
+                if (oberta && !tria) el.querySelector('.dj-gran').click(); else obreLlista(!tria);
+                return;
+            }
             if (que === 'posa' && oberta && vista[marcada]) { entra(marcada, v); return; }
             if (!oberta) obreLlista(true);
             if (!vista.length) return;
@@ -773,14 +778,22 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
 
         /** Enmig d'una mescla, el botó serveix per deixar-la. */
         function pintaAra(si) {
-            const b = el.querySelector('.dj-ara'), titol = si ? t().deixa : t().ara;
+            const titol = si ? t().deixa : t().ara, cap = si && motor ? motor.vaCap() : -1;
+            for (const x of el.querySelectorAll('.hw-cos .hw-mix')) {       // a la taula: la que deixa la mescla diu STOP
+                const para = si && Number(x.dataset.d) !== cap, diu = para ? t().deixa : t().ara, b = x.querySelector('b');
+                posaClasse(x, 'para', para); posaClasse(x, 'corre', si && !para);
+                if (x.title !== diu) { x.title = diu; x.setAttribute('aria-label', diu); b.textContent = para ? 'STOP' : 'MIX'; }
+            }
+            const b = el.querySelector('.dj-ara');
+            if (!b) return;
             posaClasse(b, 'viu', si);
             if (b.title !== titol) { b.title = titol; b.setAttribute('aria-label', titol); b.textContent = si ? '✕ STOP MIX' : 'AUTOMIX NOW!'; }
         }
         function pintaMesa() {
             if (!el || !mesa) return;
             const { estat, canals, control } = mesa.info, hiEs = ['connectada', 'permis', 'senseperm', 'error'].includes(estat), f = el.querySelector('.dj-fitxa');
-            el.querySelector('#dj').classList.toggle('amb-mesa', hiEs);
+            const dj = el.querySelector('#dj');
+            if (dj.classList.contains('amb-mesa') !== hiEs) { dj.classList.toggle('amb-mesa', hiEs); encaixaTaula(); }
             posaClasse(el.querySelector('.dj-mesa'), 'viu', estat === 'connectada');
             if (!hiEs) f.hidden = true;
             if (f.hidden) return;
@@ -939,7 +952,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                 const v = valorDe(c.dataset.ctl).toFixed(3);
                 if (c.dataset.v !== v) { c.dataset.v = v; c.style.setProperty('--v', v); c.setAttribute('aria-valuenow', Math.round(v * 100)); }
             }
-            posaClasse(el.querySelector('.dj-auto'), 'encen', !motor || motor.taula.auto);
+            const auto = el.querySelector('.dj-auto');
+            if (auto) posaClasse(auto, 'encen', !motor || motor.taula.auto);
             posaClasse(el.querySelector('.dj-comenca'), 'hidden', Boolean(motor && motor.sona()));
             pintaAra(Boolean(motor && motor.mesclant()));
             if (!motor) return;
@@ -1075,6 +1089,17 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         }
 
         // ---------------------------------------------------------- les taules
+        /** AUTO batega amb el bombo del que sona i, mentre mescla, la corona corre amb els colors dels dos plats. */
+        function pintaAuto() {
+            const b = grossos.find(x => x.dataset.hw === 'auto');
+            if (!b) return;
+            const g = Motor.guanyCreuat(motor ? motor.taula.creuat : .5), sonen = motor ? [0, 1].filter(d => motor.estat(d).toca && motor.plats[d].bpm) : [];
+            const d = sonen.sort((x, y) => agulles[y] * g[y] - agulles[x] * g[x])[0], viu = d !== undefined && b.classList.contains('on');
+            posaClasse(b, 'viu', viu);
+            posaClasse(b, 'mescla', Boolean(motor && motor.mesclant()));
+            const cop = viu ? (motor.cop(d) % 1 + 1) % 1 : 1, v = Math.pow(1 - cop, 2).toFixed(2);
+            if (b._cop !== v) { b._cop = v; b.style.setProperty('--cop', v); }
+        }
         /** Els llums, un fotograma sí i un no: amb trenta per segon n'hi ha de sobres. */
         function pintaLlums() {
             if (++passada % 2) return;
@@ -1083,6 +1108,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                 const q = mans.llum(l.que, l.d, l.i, l.alt), v = q === 2 ? (ences ? 1 : 4) : q;
                 if (v !== l.v) { l.v = v; l.e.classList.toggle('on', v === 1); l.e.classList.toggle('mig', v === 3); }
             }
+            pintaAuto();
             const g = Motor.guanyCreuat(motor ? motor.taula.creuat : .5), sala = motor ? Math.max(agulles[0] * g[0], agulles[1] * g[1]) * motor.taula.volum : 0;
             for (const v of vus) {
                 const n = v.q === 'm' ? sala : agulles[v.q], k = n < .015 ? 0 : Math.round(lim(1 + 20 * Math.log10(n) / 34, 0, 1) * v.leds.length);
@@ -1099,7 +1125,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             }
         }
         const SEGMENTS = { 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 6: 'afgedc', 8: 'abcdefg' };
-        let vus = [];
+        let vus = [], grossos = [];
 
         /** La taula, a tota l'amplada. Si a sota hi cap la llista, hi és sempre; si no, s'obre a sobre. */
         function encaixaTaula() {
@@ -1108,7 +1134,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             const W = dj.clientWidth - 16, H = dj.clientHeight, dret = W < H, mobil = !dret && root.innerHeight <= 560, t = Skins.taulaDe(skin);
             let ambLlista = false;
             if (!mobil && !(dret && W < 684)) {
-                const hp = Math.round(lim(H * .16, 92, 158)), lliure = H - hp - 38 - 40, vol = W / Skins.proporcio(t);
+                const hp = Math.round(lim(H * .16, 92, 158)), barra = dj.querySelector('.dj-barra'), lliure = H - hp - 40 - (barra.offsetHeight && barra.offsetWidth > 200 ? 38 : 0), vol = W / Skins.proporcio(t);
                 ambLlista = !dret && lliure - vol > 120;
                 dj.style.setProperty('--hp', hp + 'px'); dj.style.setProperty('--ht', Math.round(vol) + 'px');
             } else dj.style.removeProperty('--hp');
@@ -1145,6 +1171,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             el.querySelector('.dj-nova').addEventListener('submit', e => { e.preventDefault(); creaNova(); });
             for (const d of [0, 1]) { peca(d, '.dj-disc').classList.add('buit'); estatPlats[d] = {}; }
             const n = x => (x === undefined ? null : Number(x));
+            grossos = [...el.querySelectorAll('.hw-cos .hw-joia')];
             llums = hw() ? [...el.querySelectorAll('.hw-cos [data-hw],.hw-cos [data-llum]')].map(e => ({ e, que: e.dataset.llum || e.dataset.hw, d: n(e.dataset.d), i: e.dataset.i, alt: e.dataset.alt || '', v: 0 })) : [];
             vus = hw() ? [...el.querySelectorAll('.hw-vu')].map(e => ({ q: e.dataset.vu === 'm' ? 'm' : Number(e.dataset.vu), leds: [...e.children], k: 0 })) : [];
             signe = '';
@@ -1221,9 +1248,18 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         const repos = ordre => { const k = ordre.split('.').pop(); return k === 'pitch' ? .5 : REPOS[k]; };
         let ultimToc = { ordre: '', quan: 0 };
 
+        /** Al telèfon, el giratori de la llista i AUTO són més petits que un dit: si el toc cau just al costat, també val. */
+        function pecaAprop(e) {
+            const cos = hw() && e.target.closest('.hw-cos');
+            if (!cos) return null;
+            const xs = [...cos.querySelectorAll('[data-hw-gira="llista"],.hw-joia,.hw-mix')];
+            return xs[Skins.aprop(xs.map(x => x.getBoundingClientRect()), e.clientX, e.clientY)] || null;
+        }
+
         function baixa(e) {
             const ctl = e.target.closest('[data-ctl]'), disc = e.target.closest('[data-dj-disc]'), tot = e.target.closest('[data-dj-tot]'), ones = e.target.closest('.dj-ones'), punt = e.target.closest('.dj-punt');
-            const b = e.target.closest('[data-hw]'), gira = e.target.closest('[data-hw-gira]'), mut = e.target.closest('[data-hw-mut]');
+            const lliure = !ctl && !disc && !e.target.closest('[data-hw],[data-hw-gira],[data-hw-mut]'), veina = lliure ? pecaAprop(e) : null, on = veina || e.target;
+            const b = on.closest('[data-hw]'), gira = on.closest('[data-hw-gira]'), mut = on.closest('[data-hw-mut]');
             if (b || gira || mut) {
                 e.preventDefault();
                 if (e.button) return;
@@ -1466,7 +1502,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             titol('.dj-surt', x.surt); titol('.dj-tanca', x.surt); titol('.dj-obre', x.cancons); titol('.dj-gran', x.cancons); titol('.dj-skin', x.taules); titol('.dj-carpeta', x.carpeta); titol('.dj-auto', x.auto);
             titol('.dj-magic', x.magic); titol('.dj-bpm', x.tap); titol('.dj-punt', x.treu);
             if (llistes) { const y = llistes.textos(), camp = el.querySelector('.dj-nova input'); titol('.dj-mes', y.nova); camp.placeholder = y.nom; camp.setAttribute('aria-label', y.nom); const b = el.querySelector('[data-dj-crea]'); b.textContent = y.crea; b.setAttribute('aria-label', y.crea); }
-            el.querySelector('.dj-obre').innerHTML = '♫<span>&nbsp;' + esc(x.cancons) + '</span>';
+            const obre = el.querySelector('.dj-obre');
+            if (obre) obre.innerHTML = '♫<span>&nbsp;' + esc(x.cancons) + '</span>';
             llistaBruta = true;
         }
 
@@ -1474,6 +1511,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
 
         return {
             mount, textos, tecla,
+            /** Triar taula: el botó és a la capçalera de l'app. */
+            taules: () => { if (el) obreTaules(); }, nomTaules: () => t().taules,
             /** S'ha canviat de pestanya. */
             fora() { tancaTaules(); revisaSo(); },
             /** Ha arribat la portada d'una cançó que ja era al plat. */
@@ -1490,7 +1529,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         };
     }
 
-    const api = { createUI, creaBucle, llegeixCanco, creaMemoria, triaSeguent, filtra, TEXTOS };
+    const api = { createUI, htmlHW, creaBucle, llegeixCanco, creaMemoria, triaSeguent, filtra, TEXTOS };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJ = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-const { creaMemoria, triaSeguent, filtra, TEXTOS, llegeixCanco, creaBucle } = createRequire(import.meta.url)('../dj.js');
+const { creaMemoria, triaSeguent, filtra, TEXTOS, llegeixCanco, creaBucle, htmlHW } = createRequire(import.meta.url)('../dj.js');
+const Taules = createRequire(import.meta.url)('../dj-skins.js');
 const llegeix = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const html = llegeix('index.html');
 const L = ['a', 'b', 'c', 'd'].map(id => ({ id, titol: 'Cançó ' + id, sub: 'Màquina' }));
@@ -127,4 +128,14 @@ test('el que fa el motor, la mida de la mesa i tornar a la finestra desperten el
     assert.match(codi, /mida\.observe\(el\.querySelector\('#dj'\)\)/);
     assert.doesNotMatch(codi, /if \(hw\(\)\) mida\.observe/, 'amb la mesa de sempre, també');
     assert.match(codi, /addEventListener\('visibilitychange', \(\) => engegaBucle\(\)\)/);
+});
+
+test('amb una taula de debò, la llista, AUTO i MIX són a la taula, i no pas repetits a la barra', () => {
+    for (const t of Taules.TAULES) assert.doesNotMatch(htmlHW(t), /class="[^"]*dj-(obre|auto|ara)\b/, t.nom);
+});
+
+test('triar taula és a dalt, al costat de la pantalla completa, i només amb els plats', () => {
+    const botons = [...html.slice(html.indexOf('id="header-utils"')).matchAll(/<button id="([^"]+)"/g)].map(m => m[1]);
+    assert.equal(botons[botons.indexOf('btn-pantalla') + 1], 'btn-taula');
+    assert.match(html, /body:not\(\.al-dj\) #btn-taula/);
 });

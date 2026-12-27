@@ -243,6 +243,57 @@
 .hw-cargol{background:radial-gradient(circle,#050506 0 22%,transparent 24%),conic-gradient(from 20deg,#0c0c0e,#4a4c52 14%,#121316 30%,#3a3c41 52%,#0c0c0e 70%,#55575d 86%,#0c0c0e);box-shadow:0 0 0 1px #000,0 1px 1px rgba(255,255,255,.18)}
 .blanc .hw-cargol{filter:brightness(1.8)}
 
+/* AUTO, i la llista a la Starlight: metall tornejat, corona de leds i una cúpula de vidre. --cop: el bombo que sona, d'1 a 0 */
+.hw-b.hw-joia{--cop:0;--m1:#4c4f56;--m2:#eef0f4;--m3:#8d9198;--m4:#3a3d43;background:none;box-shadow:0 ${U(3)} ${U(8)} ${U(1)} rgba(0,0,0,.72);isolation:isolate;z-index:3}
+.hw-b.hw-joia.negra{--m1:#17181b;--m2:#83878f;--m3:#33353a;--m4:#0a0b0d}
+.hw-b.hw-joia.quadre{border-radius:22%}.hw-b.hw-joia.allargat{border-radius:99px}.hw-b.hw-joia.allargat.quadre{border-radius:8px}
+.hw-joia i,.hw-joia u{position:absolute;display:block;border-radius:inherit;pointer-events:none}
+.hw-joia .j-halo{inset:-44%;z-index:-1;border-radius:50%;background:radial-gradient(circle closest-side,rgba(var(--led),.9) 50%,rgba(var(--led),.32) 70%,transparent);opacity:calc(var(--k)*(.3 + var(--cop)*.7));transform:scale(calc(.84 + var(--cop)*.18));will-change:transform,opacity}
+.hw-joia .j-metall{inset:0;background:conic-gradient(from 18deg,var(--m1),var(--m2) 7%,var(--m3) 14%,var(--m4) 25%,var(--m3) 35%,var(--m2) 41%,var(--m3) 50%,var(--m4) 60%,var(--m2) 72%,var(--m3) 80%,var(--m1) 90%,var(--m1));box-shadow:0 0 0 ${U(1)} #050506,inset 0 ${U(.9)} ${U(.8)} rgba(255,255,255,.7),inset 0 ${U(-1.2)} ${U(1.6)} rgba(0,0,0,.75)}
+.hw-joia .j-metall::before{content:'';position:absolute;inset:0;border-radius:inherit;background:repeating-conic-gradient(rgba(0,0,0,.55) 0 1.6deg,rgba(255,255,255,.26) 1.6deg 3.2deg,transparent 3.2deg 4deg);-webkit-mask:radial-gradient(circle closest-side,transparent 89%,#000 91%);mask:radial-gradient(circle closest-side,transparent 89%,#000 91%)}
+.hw-joia.quadre .j-metall::before{display:none}
+.hw-joia .j-metall::after{content:'';position:absolute;inset:9.5%;border-radius:inherit;background:linear-gradient(165deg,#08090b,var(--m3) 60%,var(--m2))}
+.hw-joia .j-corona{inset:12%;overflow:hidden;background:#040405;box-shadow:inset 0 ${U(1)} ${U(3)} #000}
+.hw-joia .j-corona::before{content:'';position:absolute;left:50%;top:50%;width:150%;aspect-ratio:1;margin:-75% 0 0 -75%;border-radius:50%;background:conic-gradient(rgba(var(--led),.14) 0 30%,rgba(var(--led),.55) 66%,rgb(var(--led)) 90%,#fff 99%,rgba(var(--led),.14));opacity:calc(.2 + var(--k)*.8);animation:jgira 2.6s linear infinite paused;will-change:transform}
+.hw-joia .j-corona::after{content:'';position:absolute;inset:0;background:repeating-conic-gradient(from -2.5deg,#050507 0 5deg,transparent 5deg 15deg)}
+.hw-joia .j-vidre{inset:22%;overflow:hidden;background:radial-gradient(circle at 50% 26%,color-mix(in srgb,rgb(var(--led)) 42%,#3a3c43),color-mix(in srgb,rgb(var(--led)) 20%,#0d0d10) 62%,#040405);box-shadow:0 0 0 ${U(1.2)} #070709,0 ${U(1.4)} ${U(3)} ${U(.6)} rgba(0,0,0,.85),inset 0 ${U(-2)} ${U(4)} rgba(0,0,0,.6)}
+.hw-joia .j-vidre u{inset:0;background:radial-gradient(circle at 50% 54%,color-mix(in srgb,rgb(var(--led)) 22%,#fff) 0,color-mix(in srgb,rgb(var(--led)) 58%,#fff) 34%,rgb(var(--led)) 62%,color-mix(in srgb,rgb(var(--led)) 55%,#000));opacity:calc(var(--k)*(.7 + var(--cop)*.3));will-change:opacity}
+.hw-joia .j-lluis{inset:22%;z-index:2;overflow:hidden;background:radial-gradient(ellipse 60% 30% at 50% 15%,rgba(255,255,255,.88),rgba(255,255,255,.16) 72%,transparent 76%),radial-gradient(ellipse 56% 12% at 50% 95%,rgba(255,255,255,.34),transparent)}
+.hw-joia .j-lluis::after{content:'';position:absolute;inset:-10%;background:linear-gradient(108deg,transparent 40%,rgba(255,255,255,.8) 50%,transparent 60%);transform:translateX(-130%)}
+.hw-b.hw-joia span{z-index:1;font-weight:800;letter-spacing:.03em;color:rgba(255,255,255,.82);text-shadow:0 0 .3em rgba(0,0,0,.8)}
+.hw-b.hw-joia.on span{color:#08090c;text-shadow:0 .05em .02em rgba(255,255,255,.6)}
+.hw-joia.on .j-corona::before{animation-play-state:running}
+.hw-joia.on .j-lluis::after{animation:jllisca 5.2s ease-in-out infinite}
+.hw-joia.on:not(.viu) .j-vidre u{animation:jrespira 2.8s ease-in-out infinite}
+.hw-joia.on:not(.viu) .j-halo{animation:jhalo 2.8s ease-in-out infinite}
+.hw-joia.mescla .j-corona::before{background:conic-gradient(rgb(var(--a)),rgba(var(--a),.12) 46%,rgb(var(--b)) 50%,rgba(var(--b),.12) 96%,rgb(var(--a)));animation-duration:.75s;animation-direction:reverse}
+.hw-joia.discos svg path{animation:jfila 2.4s ease-in-out infinite}.hw-joia.discos svg path:nth-of-type(2){animation-delay:.22s}.hw-joia.discos svg path:nth-of-type(3){animation-delay:.44s}.hw-joia.discos svg path.nota{animation:none}
+.hw-b.hw-joia:active,.hw-b.hw-joia.prem{transform:scale(.965);filter:none;box-shadow:0 ${U(1)} ${U(3)} rgba(0,0,0,.85)}
+.hw-joia:active .j-vidre,.hw-joia.prem .j-vidre,.hw-joia:active .j-lluis,.hw-joia.prem .j-lluis{transform:translateY(${U(1)}) scale(.94)}
+.hw-joia.prem .j-halo{animation:none!important;opacity:.95;transform:scale(1.1)}
+/* MIX, a les puntes del crossfader: vidre fumat amb les lletres il·luminades per darrere, del color del plat on va */
+.hw-b.hw-mix{border-radius:${U(6)};background:none;box-shadow:0 ${U(2)} ${U(5)} ${U(.6)} rgba(0,0,0,.7);isolation:isolate;z-index:3;--m1:#17181b;--m2:#878b93;--m3:#383a40;--m4:#0a0b0d}
+.hw-b.hw-mix.esquerra{border-radius:99px ${U(6)} ${U(6)} 99px}.hw-b.hw-mix.dreta{border-radius:${U(6)} 99px 99px ${U(6)}}
+.hw-mix i{position:absolute;display:block;border-radius:inherit;pointer-events:none}
+.hw-mix .j-metall{inset:0;background:linear-gradient(178deg,var(--m2),var(--m3) 22%,var(--m1) 55%,var(--m4) 78%,var(--m3));box-shadow:0 0 0 ${U(1)} #050506,inset 0 ${U(.8)} ${U(.6)} rgba(255,255,255,.55),inset 0 ${U(-1)} ${U(1.4)} rgba(0,0,0,.8),0 0 ${U(16)} rgba(var(--led),calc(var(--k)*.6))}
+.hw-mix .m-vidre{inset:max(2px,${U(2.8)});background:radial-gradient(ellipse 80% 120% at 50% 60%,rgba(var(--led),calc(var(--k)*.55)),transparent 78%),linear-gradient(180deg,#1b1c21,#060608 58%,#0f1013);box-shadow:0 0 0 ${U(.8)} #000,inset 0 ${U(1)} ${U(3)} #000,inset 0 0 0 ${U(1)} rgba(var(--led),calc(.14 + var(--k)*.6))}
+.hw-mix .j-lluis{inset:max(2px,${U(2.8)});background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.07) 42%,transparent 43%)}
+.hw-b.hw-mix span{z-index:1;display:flex;align-items:center;gap:.28em;font-weight:800;letter-spacing:.04em;color:rgba(var(--led),calc(.5 + var(--k)*.5))}
+.hw-mix span b{font-weight:800;min-width:1.9em;text-align:center}.hw-mix span svg{height:.92em}.hw-mix.esquerra svg{transform:scaleX(-1)}
+.hw-b.hw-mix.on span{color:color-mix(in srgb,rgb(var(--led)) 52%,#fff);text-shadow:0 0 .35em rgb(var(--led)),0 0 .9em rgba(var(--led),.8)}
+.hw-mix path{opacity:.5}.hw-mix.on path{animation:mcorre 1.5s linear infinite}.hw-mix.on path:nth-child(2){animation-delay:.18s}.hw-mix.on path:nth-child(3){animation-delay:.36s}
+.hw-mix.corre path{animation-duration:.5s!important}.hw-mix.corre path:nth-child(2){animation-delay:.08s}.hw-mix.corre path:nth-child(3){animation-delay:.16s}
+.hw-b.hw-mix.para{--led:255,58,58!important;--k:.8}.hw-mix.para svg{display:none}
+.hw-mix.para .m-vidre{background:radial-gradient(ellipse 80% 130% at 50% 55%,#ff5a5a,#d0121c 60%,#6d040b)}.hw-b.hw-mix.para span{color:#fff;text-shadow:0 .04em .12em rgba(60,0,0,.9)}
+.hw-b.hw-mix:active,.hw-b.hw-mix.prem{transform:translateY(${U(1)}) scale(.97);filter:brightness(1.25);box-shadow:0 ${U(.6)} ${U(2)} rgba(0,0,0,.9)}
+@keyframes mcorre{0%,60%,100%{opacity:.28}18%{opacity:1}}
+@keyframes jgira{to{transform:rotate(1turn)}}
+@keyframes jllisca{0%,58%{transform:translateX(-130%)}86%,100%{transform:translateX(130%)}}
+@keyframes jrespira{0%,100%{opacity:.66}50%{opacity:1}}
+@keyframes jhalo{0%,100%{opacity:.3;transform:scale(.86)}50%{opacity:.72;transform:scale(.98)}}
+@keyframes jfila{0%,45%,100%{opacity:1}20%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.hw-joia *,.hw-joia *::before,.hw-joia *::after,.hw-mix path{animation:none!important}}
+
 /* Panells */
 .hw-placa{border-radius:${U(4)}}
 .hw-placa.marc{border:1px solid rgba(235,238,245,.34)}.hw-placa.marc.suau{border-color:rgba(255,255,255,.05);background:rgba(0,0,0,.2);box-shadow:inset 0 1px 6px rgba(0,0,0,.6)}
@@ -439,29 +490,34 @@ ${Object.entries({ vinil: 43.2, inpulse: 38.7, negre: 41.5, negre2: 41.6, alu: 4
 .hw-mini.dj-disc{width:auto;height:88%;aspect-ratio:1;flex:none;box-shadow:0 0 0 1.5px rgba(var(--c),.7)}
 .hw-mini .dj-posa{display:none!important}.hw-mini .dj-vinil>b{font-size:14px}
 
-#dj.hw{grid-template:"barra" 34px "panta" var(--hp,92px) "taula" minmax(0,1fr)/minmax(0,1fr);gap:8px;background:radial-gradient(ellipse 70% 60% at 50% 0,rgba(74,92,150,.34),transparent),linear-gradient(180deg,#0c0d13,#050507)}
-#dj.hw.amb-llista{grid-template:"barra" 38px "panta" var(--hp,92px) "taula" var(--ht,50%) "l" minmax(0,1fr)/minmax(0,1fr)}
+/* La barra de dalt només hi és si cal: amb una mesa endollada, o sense la capçalera de l'app (llavors, una columna al costat de les ones) */
+#dj.hw .dj-barra{display:none}#dj.hw.amb-mesa .dj-barra{display:flex}
+#dj.hw{grid-template:"panta" var(--hp,92px) "taula" minmax(0,1fr)/minmax(0,1fr);gap:8px;background:radial-gradient(ellipse 70% 60% at 50% 0,rgba(74,92,150,.34),transparent),linear-gradient(180deg,#0c0d13,#050507)}
+#dj.hw.amb-mesa{grid-template:"barra" 34px "panta" var(--hp,92px) "taula" minmax(0,1fr)/minmax(0,1fr)}
+#dj.hw.amb-llista{grid-template:"panta" var(--hp,92px) "taula" var(--ht,50%) "l" minmax(0,1fr)/minmax(0,1fr)}
+#dj.hw.amb-llista.amb-mesa{grid-template:"barra" 38px "panta" var(--hp,92px) "taula" var(--ht,50%) "l" minmax(0,1fr)/minmax(0,1fr)}
 #dj.hw .dj-llista{position:absolute;inset:6px 8px;z-index:20;display:none;background:rgba(14,14,24,.97)}
 #dj.hw.tria .dj-llista{display:flex}
 #dj.hw.amb-llista .dj-llista{position:static;display:flex;background:rgba(255,255,255,.045)}
-#dj.hw:not(.amb-llista) .dj-obre,#dj.hw:not(.amb-llista) .dj-tanca{display:inline-flex!important}
-#dj.hw.amb-llista .dj-obre,#dj.hw.amb-llista .dj-tanca{display:none!important}
+#dj.hw:not(.amb-llista) .dj-tanca{display:inline-flex!important}
+#dj.hw.amb-llista .dj-tanca{display:none!important}
 .hw-lloc{grid-area:taula;min-width:0;min-height:0;display:grid;place-items:center;overflow:visible}
-@media (orientation:landscape) and (max-height:560px){
-  #dj.hw{grid-template:"barra panta" 76px "taula taula" minmax(0,1fr)/146px minmax(0,1fr);gap:7px;padding-top:5px;padding-bottom:5px}
-  #dj.hw .dj-barra{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:1fr 1fr;gap:5px}
+@media (orientation:landscape) and (max-height:560px),(orientation:landscape) and (pointer:coarse){
+  #dj.hw,#dj.hw.amb-mesa{grid-template:"barra panta" var(--hp,76px) "taula taula" minmax(0,1fr)/46px minmax(0,1fr)}
+  #dj.hw.amb-llista,#dj.hw.amb-llista.amb-mesa{grid-template:"barra panta" var(--hp,76px) "taula taula" var(--ht,50%) "l l" minmax(0,1fr)/46px minmax(0,1fr)}
+  #dj.hw.amb-mesa{grid-template-columns:92px minmax(0,1fr)!important}
+  #dj.hw .dj-barra,#dj.hw.amb-mesa .dj-barra{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr);gap:5px}#dj.hw.amb-mesa .dj-barra{grid-template-columns:1fr 1fr}
   #dj.hw .dj-barra::after{display:none}
-  #dj.hw .dj-barra .btn-led{grid-column:span 2;width:100%;height:100%;min-width:0;min-height:0;padding:0;margin:0;font-size:10px;letter-spacing:0}
-  #dj.hw .dj-barra .dj-obre{font-size:16px}#dj.hw .dj-barra .dj-obre span{display:none}
-  #dj.hw .dj-barra .dj-ara{grid-column:span 4;order:5;white-space:nowrap}#dj.hw .dj-barra .dj-auto{order:6}
-  #dj.hw.amb-mesa .dj-barra{grid-template-columns:repeat(8,minmax(0,1fr))}#dj.hw.amb-mesa .dj-barra .dj-ara{grid-column:span 5}#dj.hw.amb-mesa .dj-barra .dj-auto{grid-column:span 3}
+  #dj.hw .dj-barra .btn-led{width:100%;height:100%;min-width:0;min-height:0;padding:0;margin:0;font-size:10px;letter-spacing:0}
+}
+@media (orientation:landscape) and (max-height:560px){
+  #dj.hw{gap:7px;padding-top:5px;padding-bottom:5px}
   .hw-pantalla{--info:26%}.hw-info .dj-nom b{font-size:11.5px;letter-spacing:-.01em}
   .hw-pantalla{padding:3px 6px;gap:0 6px}.hw-esp{width:52px!important}
   #dj.hw .dj-bpm{min-width:44px}
 }
 @media (orientation:portrait) and (max-width:699px){
-  #dj.hw{grid-template:"barra" 32px "panta" 112px "taula" minmax(0,1fr)/minmax(0,1fr)}
-  #dj.hw .dj-barra{gap:6px}#dj.hw .dj-barra .dj-ara{min-width:0;padding:0 9px;letter-spacing:0;font-size:11px}
+  #dj.hw{grid-template:"panta" 112px "taula" minmax(0,1fr)/minmax(0,1fr)}#dj.hw.amb-mesa{grid-template:"barra" 32px "panta" 112px "taula" minmax(0,1fr)/minmax(0,1fr)}
   .hw-pantalla{grid-template:"ia ra" 24px "ona ona" minmax(0,1fr) "ib rb" 24px/minmax(0,1fr) auto;gap:2px 6px;padding:4px 6px}
   .hw-info{margin:0}.hw-info .dj-nom{display:flex;gap:7px;align-items:baseline}.hw-info .dj-nom b{flex:0 1 auto}.hw-info .dj-nom small{flex:1 0 auto}
   .hw-esp{height:20px!important;width:44px!important}.hw-info .dj-nom b{font-size:12.5px;letter-spacing:-.01em}#dj.hw .dj-bpm{display:flex;gap:5px;align-items:baseline;min-width:0}
@@ -470,9 +526,9 @@ ${Object.entries({ vinil: 43.2, inpulse: 38.7, negre: 41.5, negre2: 41.6, alu: 4
 
 @media (orientation:portrait) and (min-width:700px){.hw-pantalla{--info:23%}.hw-info .dj-nom b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.15}}
 #dj.hw.costat .dj-llista{display:flex;inset:auto auto 8px 8px;width:var(--rw);height:var(--rh);background:rgba(255,255,255,.045)}
-#dj.hw.costat .dj-obre,#dj.hw.costat .dj-tanca{display:none!important}
+#dj.hw.costat .dj-tanca{display:none!important}
 #dj.hw:not(.amb-llista):not(.costat) .dj-gran{display:none}#dj.hw:is(.amb-llista,.costat) .dj-gran{display:inline-flex}
-#dj.hw.gran:is(.amb-llista,.costat) .dj-llista{position:absolute;grid-area:1/1/-1/-1;inset:46px 12px 8px;width:auto;height:auto;z-index:20;background:rgba(14,14,24,.97)}
+#dj.hw.gran:is(.amb-llista,.costat) .dj-llista{position:absolute;grid-area:1/1/-1/-1;inset:8px 12px;width:auto;height:auto;z-index:20;background:rgba(14,14,24,.97)}
 
 /* Triar taula */
 .dj-taules{position:fixed;inset:0;z-index:9998;display:flex;flex-direction:column;gap:10px;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:rgba(6,7,11,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff}
