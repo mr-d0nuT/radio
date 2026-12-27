@@ -162,7 +162,7 @@ async function taula({ bpms = { x: 120, y: 125, z: 124 }, seguents = [], durada 
         currentTime: 0, sampleRate: 48000, state: 'running', resume: async () => {}, destination: {},
         audioWorklet: { addModule: async () => {} }, createGain: peca, createBiquadFilter: peca, createAnalyser: peca, createDelay: peca, createDynamicsCompressor: peca, createChannelMerger: peca, createChannelSplitter: peca, createConvolver: peca, createOscillator: peca, createBufferSource: peca,
         createBuffer: (c, n) => ({ getChannelData: () => new Float32Array(n) }),
-        decodeAudioData: async () => ({ duration: durada, sampleRate: 48000, length: 48000 * durada, numberOfChannels: 1, getChannelData: () => (so && so(cal)) || new Float32Array(48000 * durada) }),
+        decodeAudioData: async () => { const s = typeof durada === 'function' ? durada(cal) : durada; return { duration: s, sampleRate: 48000, length: Math.round(48000 * s), numberOfChannels: 1, getChannelData: () => (so && so(cal)) || new Float32Array(Math.round(48000 * s)) }; },
     };
     const nucli = new Plats(48000), port = { onmessage: null, postMessage(m) { nucli.ordre(m); } };
     globalThis.AudioWorkletNode = class { constructor() { this.port = port; } connect(x) { return x; } disconnect() {} };
@@ -721,6 +721,66 @@ test('deixar-la abans que se senti: la nova torna on era, i AUTO ho prova més e
     assert.equal(dj.mesclant(), false, 'no hi torna de seguida');
     for (let i = 0; i < 200 && dj.estat(0).toca; i++) await passa(.2);
     assert.equal(dj.estat(1).toca, true, 'però la festa no s\'atura');
+});
+
+/** Una de llarga, a prop del final; la que ve, molt més curta; i una altra a punt. */
+async function llargaICurta() {
+    const T = { x: peca2([[32, 1, .5], [700, 1, 1], [64, 1, .5]], 140), y: peca2(TEMA, 138), z: peca2(TEMA, 142) };
+    const t = await taula({ bpms: { x: 140, y: 138, z: 142 }, seguents: [{ id: 'y' }, { id: 'z', titol: 'Zeta' }], durada: id => T[id].durada, analisi: id => T[id], mes: { mana: {}, estil: () => ({ firma: true, dosi: 2, estada: [150, 180] }) } });
+    await t.dj.carrega(0, { id: 'x' });
+    t.dj.fes('creuat', 0); t.dj.fes('auto', true); await t.passa(1);
+    if (!t.dj.estat(0).toca) t.dj.fes('a.play');
+    await t.passa(3);
+    t.dj.fes('a.ves', 640 * 60 / 140); await t.passa(.2);
+    if (!t.dj.mesclant()) t.dj.fes('automix');
+    await t.passa(1);
+    return t;
+}
+test('el compte enrere mai no passa del final de la que sona, encara que s\'hagi deixat una mescla amb una altra de més llarga', async t => {
+    const daus = Math.random; Math.random = () => .5; t.after(() => { Math.random = daus; });
+    const { dj, passa } = await llargaICurta();
+    dj.fes('automix'); await passa(1);
+    assert.equal(dj.mesclant(), false, 'deixada');
+    dj.fes('automix');                                        // i ara sí
+    for (let i = 0; i < 400 && (dj.mesclant() || dj.estat(0).toca); i++) await passa(.2);
+    assert.deepEqual([dj.estat(0).toca, dj.estat(1).toca], [false, true]);
+    let vist = 0;
+    for (let i = 0; i < 2000 && dj.estat(1).toca && !dj.mesclant(); i++) {
+        await passa(.2);
+        const p = dj.proxima();
+        if (p && p.rutina && !dj.mesclant()) { vist++; assert.ok(dj.cop(1) + p.cops < 448.1, `al cop ${dj.cop(1).toFixed(0)} de 448 n'anuncia ${p.cops.toFixed(0)} més (${p.rutina})`); }
+    }
+    assert.ok(vist > 50 && dj.mesclant(), `${vist}: i la mescla ve abans que s'acabi`);
+});
+
+test('deixar una mescla quan ja no queda gaire cançó: s\'hi torna abans del final, sense silenci', async t => {
+    const daus = Math.random; Math.random = () => .5; t.after(() => { Math.random = daus; });
+    const T = { x: peca2(TEMA, 140), y: peca2(TEMA, 136) };
+    const { dj, passa } = await taula({ bpms: { x: 140, y: 136 }, seguents: [{ id: 'y' }], durada: 448 * 60 / 140, analisi: id => T[id], mes: { mana: {} } });
+    await dj.carrega(0, { id: 'x' });
+    dj.fes('creuat', 0); dj.fes('auto', true); await passa(1);
+    if (!dj.estat(0).toca) dj.fes('a.play');
+    dj.fes('auto', false); dj.fes('a.ves', 418 * 60 / 140); await passa(.2);
+    dj.fes('automix'); await passa(.7);
+    assert.ok(dj.mesclant() && !dj.estat(1).toca, 'encara no ha entrat');
+    dj.fes('automix'); dj.fes('auto', true); await passa(.3);
+    const p = dj.proxima();
+    assert.ok(p && p.rutina && dj.cop(0) + p.cops < 448.1, JSON.stringify([dj.cop(0), p]));
+    let callat = 0;
+    for (let i = 0; i < 100 && !(dj.estat(1).toca && !dj.estat(0).toca); i++) { await passa(.2); if (!dj.sona()) callat += .2; }
+    assert.ok(callat === 0 && dj.estat(1).toca, `${callat} s de silenci`);
+});
+
+test('canviar la que ve per una sense ritme clar esborra el compte de l\'anterior', async () => {
+    const T = { x: peca2(LLARG, 140), y: peca2(LLARG, 142), z: { ...peca2(LLARG, 142), confianca: 0 } };
+    const { dj, passa } = await taula({ bpms: { x: 140, y: 142, z: 142 }, seguents: [{ id: 'y', titol: 'Igrec' }], durada: 672 * 60 / 140, analisi: id => T[id], mes: { mana: {}, estil: () => ({ firma: true, dosi: 1, estada: [150, 180] }) } });
+    await dj.carrega(0, { id: 'x' });
+    dj.fes('creuat', 0); dj.fes('auto', true); await passa(1);
+    if (!dj.estat(0).toca) dj.fes('a.play');
+    await passa(4);
+    assert.ok(dj.proxima().rutina && dj.proxima().a === 'Igrec');
+    await dj.carrega(1, { id: 'z', titol: 'Zeta' }); await passa(.5);
+    assert.deepEqual(dj.proxima(), { a: 'Zeta' });
 });
 
 test('la que entra es posa al tempo de l\'altra sense canviar de to, i després torna al seu', async () => {

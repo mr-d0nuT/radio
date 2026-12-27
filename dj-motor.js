@@ -761,7 +761,7 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
         const plats = [nouPlat(), nouPlat()];
         const taula = { creuat: .5, corba: 0, auto, volum: 1, quantitza: true, cascosMescla: 0, cascosVol: .7, quatre: false, fx: 0, volMostres: .7 };
         let node = null, peces = [], mestre = null, sostre = null, cascos = null, ultim = { t: 0, l: null, fet: 0, p: [0, 1].map(() => ({ pos: 0, v: 0, vel: 1, toca: false, ma: false, fi: false, bucle: null })) };
-        let mescla = null, pla = null, linia = null, deute = null, noAbans = 0, passat = [], trucs = [], registre = [], ids = 0, provat = -9, batut = -9, encesa = null, callat = false;
+        let mescla = null, pla = null, linia = null, deute = null, noAbans = null, passat = [], trucs = [], registre = [], ids = 0, provat = -9, batut = -9, encesa = null, callat = false;
         let darrersTocs = [], fets = [];                    // el que s'ha fet a mitja cançó
         const mobil = /Android|iPhone|iPad/i.test((root.navigator && root.navigator.userAgent) || '');
         const sac = Mostres.creaSac({ max: mobil ? Mostres.AJUST.pocs : Mostres.AJUST.sac });
@@ -916,7 +916,7 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
         const carrega = (d, canco, mes) => (plats[d].obrint = obre(d, canco, mes));
         async function obre(d, canco, { des = null } = {}) {
             const x = plats[d], meva = (x.meva = (x.meva || 0) + 1);
-            if (mescla) aturaMescla();
+            if (mescla) aturaMescla(); else pla = null;       // canvia el disc: el que hi havia previst ja no val
             Object.assign(x, { carregant: true, error: '', canco });
             canvi();
             try {
@@ -1125,7 +1125,7 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             else if (qui === 'automix') {
                 // Enmig d'una mescla, el mateix botó la deixa; i un altre cop, l'acaba des d'on és
                 if (!mescla) mesclaAra();
-                else if (!mescla.prepara && ctx.currentTime - mescla.t0 > .5) { noAbans = cop(mescla.de) + 32; aturaMescla(); }
+                else if (!mescla.prepara && ctx.currentTime - mescla.t0 > .5) { const { de } = mescla; noAbans = { d: de, meva: plats[de].meva, cop: cop(de) + 32 }; aturaMescla(); }
             }
             else if (qui === 'auto') {
                 // En silenci, prémer-lo és demanar que comenci la festa, encara que ja fos encès
@@ -1364,6 +1364,12 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             return fa > estada[1] || (fa > estada[0] && Boolean(v) && !(v.veu[Math.floor(pos(d) / v.pas)] > 50));
         }
 
+        /**
+         * Des de quin cop es pot mesclar, si fa un moment s'ha deixat una mescla. Val per a aquella cançó i prou: comptat
+         * a sobre d'una altra, queia passat el final. I sempre deixa lloc per sortir-ne.
+         */
+        const espera = d => (noAbans && noAbans.d === d && noAbans.meva === plats[d].meva ? Math.min(noAbans.cop, Ritme.copDe(plats[d].mapa, plats[d].durada) - 24) : 0);
+
         /** Unes vint-i-cinc vegades per segon: el que s'ha de decidir. El que s'ha de clavar ja ho té el nucli. */
         function batec() {
             if (linia) {
@@ -1392,10 +1398,13 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
                 if (!y.tria && y.ondes && !gastada(lliure) && teRitme(x) && teRitme(y)) {
                     // El pla es refà si es canvia de cançó, se salta endavant, es toca un mando o es mou el CUE de la que ve
                     const c = cop(d), clau = [x.meva, y.meva, Boolean(x.veu), Boolean(y.veu), x.genere, y.genere, x.bpm, y.bpm, vel.toFixed(2), triat(lliure), taula.creuat, JSON.stringify(estil(x.canco, y.canco) || 0), ...REPOS.map(q => x[q] + ',' + y[q])].join();
-                    if (!pla || pla.clau !== clau || c > pla.seu + .5) pla = { ...escriuMescla(d, lliure, { des: Math.max(c, noAbans) }), clau };
-                    if (c > pla.seu + pla.inici - 6) { noAbans = 0; mesclaAra(pla); }
+                    if (!pla || pla.clau !== clau || c > pla.seu + .5) pla = { ...escriuMescla(d, lliure, { des: Math.max(c, espera(d)) }), clau };
+                    if (c > pla.seu + pla.inici - 6) { noAbans = null; mesclaAra(pla); }
                     else if (!linia && !deute) tocSol(d, c);
-                } else if (queda < COPS_MESCLA * 60 / (x.bpm || 120) + 6 || jaNhiHaProu(d)) mesclaAra();
+                } else {
+                    pla = null;                               // el que hi havia era per a una altra: el compte enrere diria mentida
+                    if (queda < COPS_MESCLA * 60 / (x.bpm || 120) + 6 || jaNhiHaProu(d)) mesclaAra();
+                }
             } else if (d < 0 && !callat && ultim.p.some(p => p.fi) && !plats.some(p => p.carregant)) mesclaAra();
         }
 
