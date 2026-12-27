@@ -52,7 +52,7 @@ reinstal·lar res. Només cal recompilar-la si canvia el codi natiu
 
 Per instal·lar-la, descarrega [radio.apk](https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk) i obre-la al mòbil deixant que el navegador instal·li apps quan t'ho demani. És una APK de depuració, fora de la Play Store.
 
-> Les compilacions més recents de la branca `feat/tracks` (amb la pestanya **Tracks**) es generen automàticament a [GitHub Actions → Build radio.apk](https://github.com/mr-d0nuT/radio/actions/workflows/build-apk.yml) (artifact **`radio-apk`**).
+> Les compilacions més recents es generen automàticament a [GitHub Actions → Build radio.apk](https://github.com/mr-d0nuT/radio/actions/workflows/build-apk.yml) (artifact **`radio-apk`**).
 
 ## Detalls que costen de veure
 
