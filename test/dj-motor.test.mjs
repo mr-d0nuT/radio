@@ -575,6 +575,27 @@ test('AUTO de cap a cap: entra sola a la frase, els greus canvien allà mateix i
     assert.deepEqual([dj.estat(0).toca, dj.estat(1).toca, dj.taula.creuat, dj.plats[1].baix, dj.plats[1].mig], [false, true, 1, .5, .5]);
 });
 
+test('la firma: el tema no s\'espera a acabar, la que entra es queda al pols de la sessió, i se sap què ve', async () => {
+    const T = { x: peca2(TEMA, 140), y: peca2(TEMA, 145) }, compte = [];
+    const { dj, passa } = await taula({ bpms: { x: 140, y: 145 }, seguents: [{ id: 'y', titol: 'Ígrec' }], durada: 448 * 60 / 140, analisi: id => T[id],
+        mes: { estil: () => ({ firma: true, dosi: 1, viu: [96, 176], tempo: 150 }) } });
+    await dj.carrega(0, { id: 'x', titol: 'Ics' });
+    dj.fes('creuat', 0); dj.fes('auto', true);
+    assert.equal(dj.proxima(), null, 'no sona res: no ve res');
+    await passa(1);
+    if (!dj.estat(0).toca) dj.fes('a.play');
+    await passa(4);
+    const p = dj.proxima();
+    assert.deepEqual([p.a, p.rutina, p.ara, p.firma], ['Ígrec', 'blend', false, true]);
+    for (let i = 0; i < 600 && !(dj.estat(1).toca && !dj.mesclant()); i++) { await passa(.2); const q = dj.proxima(); if (q && q.rutina) compte.push(q.compassos); }
+    assert.ok(dj.pos(0) < 300 * 60 / 140, `A surt al segon ${dj.pos(0)}`);
+    assert.ok(compte.every((c, i) => !i || c <= compte[i - 1]) && compte.includes(1) && compte.at(-1) === 0, compte.join());
+    await passa(35);
+    assert.ok(Math.abs(dj.bpmAra(1) - 150) < .01, `${dj.bpmAra(1)}`);
+    const [r] = dj.registre();
+    assert.deepEqual([r.de, r.a, r.rutina, r.firma, dj.registre().length], ['Ics', 'Ígrec', 'blend', true, 1]);
+});
+
 test('AUTO amb tempos que no lliguen: canvi net amb eco, i cadascuna al seu tempo', async () => {
     const T = { x: peca2(TEMA, 140), y: peca2(TEMA, 112) };
     const { dj, passa } = await taula({ bpms: { x: 140, y: 112 }, seguents: [{ id: 'y' }], durada: 448 * 60 / 140, analisi: id => T[id] });

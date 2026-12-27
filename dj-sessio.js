@@ -89,8 +89,16 @@
         return Math.round(100 * (.35 * bombo / f.length + .25 * ple / f.length + .15 * lim(alt * 3 / a.ondes.length / 110) + .25 * lim((a.bpm - 85) / 65))) / 100;
     }
 
+    /** Quina part de la cançó, 0…1, va dins de tirades llargues de bombo a cada cop: la música de pista. */
+    function tirades(f) {
+        if (!f || !f.length) return 0;
+        let tirada = 0, llargues = 0, bons = 0;
+        for (const v of [...f, 0, 0, 0, 0]) { if (v >> 7) { tirada++; bons++; } else { if (bons < 3) { if (tirada >= 24) llargues += tirada; tirada = 0; } bons = 0; } }
+        return Math.round(100 * Math.min(1, llargues / f.length)) / 100;
+    }
+
     /** El que es desa de cada cançó escoltada: poca cosa, que n'hi caben milers. */
-    const resum = (a, o, seg) => ({ b: a.bpm || 0, c: Math.round((a.confianca || 0) * 100) / 100, t: o.to, m: o.menor ? 1 : 0, a: o.afina, k: o.clar, e: energiaDe(a), s: Math.round(seg) });
+    const resum = (a, o, seg) => ({ b: a.bpm || 0, c: Math.round((a.confianca || 0) * 100) / 100, t: o.to, m: o.menor ? 1 : 0, a: o.afina, k: o.clar, e: energiaDe(a), s: Math.round(seg), p: tirades(a.forca) });
 
     // -------------------------------------------------------------- l'ordre
     const NOMS = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
@@ -134,7 +142,7 @@
     // Dues versions del mateix tema no han d'anar seguides
     // «Vocal Mix», «Radio Edit»… diuen quina versió és, no quina cançó
     const VERSIO = /^(mix|remix|edit|radio|vocal|extended|original|club|version|versio|instrumental|remaster|remastered|remasterizado|remasterizada|feat|ft|dub|live|directo|acustico|bootleg|rework)$/;
-    const paraules = s => new Set(String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[([].*$/, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').split(' ').filter(p => p.length > 1 && !/^\d+$/.test(p) && !VERSIO.test(p)));
+    const paraules = s => new Set(String(s || '').replace(/\.(flac|mp3|m4a|aac|ogg|opus|wav|aiff?)$/i, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[([].*$/, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').split(' ').filter(p => p.length > 1 && !/^\d+$/.test(p) && !VERSIO.test(p)));
     const LLUNY = 6, TROS = 400;
     function mateixTema(a, b) {
         if (!a.size || !b.size) return false;
@@ -239,7 +247,7 @@
     }
 
     // ------------------------------------------------------------- escoltar
-    const CODI = () => `const ritme=${Ritme.analitza},oida=${oida},energiaDe=${energiaDe},resum=${resum};
+    const CODI = () => `const ritme=${Ritme.analitza},oida=${oida},energiaDe=${energiaDe},tirades=${tirades},resum=${resum};
 onmessage=e=>{const{E,D,sr,seg}=e.data;try{if(D)for(let i=0;i<E.length;i++)E[i]=(E[i]+D[i])*.5;postMessage({r:resum(ritme(E,sr),oida(E,sr),seg)})}catch(x){postMessage({mal:String(x)})}}`;
 
     /** Un fitxer que no cap a un plat (vint minuts com a molt) no es descodifica: ompliria la memòria. */
@@ -250,9 +258,9 @@ onmessage=e=>{const{E,D,sr,seg}=e.data;try{if(D)for(let i=0;i<E.length;i++)E[i]=
 
     /**
      * Escolta cançons d'una en una (o de dues en dues), sense aturar res del que sona.
-     * `llegeix(canco)`: els bytes. `memoria`: { llegeix(id), desa(id, dades) }. `onCanvi()`: n'hi ha una de nova.
+     * `llegeix(canco)`: els bytes. `memoria`: { llegeix(id), desa(id, dades) }. `sap(dades)`: si amb el que se'n sap ja n'hi ha prou. `onCanvi()`: n'hi ha una de nova.
      */
-    function creaOida({ llegeix, memoria, onCanvi = () => {}, alhora = 1, descodifica = null, treballa = null }) {
+    function creaOida({ llegeix, memoria, sap = o => Boolean(o), onCanvi = () => {}, alhora = 1, descodifica = null, treballa = null }) {
         let cua = [], actives = new Map(), obrers = [], fallen = new Set(), tanca = null;
         const HZ = 44100;
         const obre = descodifica || (d => new OfflineAudioContext(1, 1, HZ).decodeAudioData(d));
@@ -288,7 +296,7 @@ onmessage=e=>{const{E,D,sr,seg}=e.data;try{if(D)for(let i=0;i<E.length;i++)E[i]=
             /** Aquestes, i cap més. Les que ja s'han escoltat no es repeteixen. */
             demana(cancons) {
                 const vistes = new Set();
-                cua = cancons.filter(c => !memoria.llegeix(c.id) && !fallen.has(c.id) && !actives.has(c.id) && !vistes.has(c.id) && vistes.add(c.id));
+                cua = cancons.filter(c => !sap(memoria.llegeix(c.id)) && !fallen.has(c.id) && !actives.has(c.id) && !vistes.has(c.id) && vistes.add(c.id));
                 segueix();
             },
             /** Torna a provar les que no s'han pogut llegir (el motor era tancat, per exemple). */
@@ -298,7 +306,7 @@ onmessage=e=>{const{E,D,sr,seg}=e.data;try{if(D)for(let i=0;i<E.length;i++)E[i]=
         };
     }
 
-    const api = { oida, energiaDe, resum, camelot, nomTo, xocDeTons, cost, ordena, sessio, arbre, creaOida, mateixTema, paraules };
+    const api = { oida, energiaDe, resum, tirades, camelot, nomTo, xocDeTons, cost, ordena, sessio, arbre, creaOida, mateixTema, paraules };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJSessio = api;
 })(typeof window !== 'undefined' ? window : globalThis);

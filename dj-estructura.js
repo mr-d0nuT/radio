@@ -68,11 +68,12 @@
     /**
      * Els punts que un DJ duria marcats, en cops. null, si no n'hi ha cap de bo.
      * gota: on cau amb tot, i `v`, com de bé (0…1); ganxo: una frase curta que es reconeix, per tastar-la
-     * abans d'hora { cop, llarg }; frase: algú cantant amb poca cosa a sota { cop, llarg }.
+     * abans d'hora { cop, llarg }; frase: algú cantant amb poca cosa a sota { cop, llarg }; crit: dos cops que es
+     * reconeixen sols, una veu que arrenca o una nota, per llançar-los { cop, llarg }; bombo: el cop més net, per picar-lo.
      */
     function cues(x) {
         const m = mira(x), lluny = Math.min(m.fi - 32, m.i0 + Math.max(96, (m.fi - m.i0) * .45)), dalt = mitjana(m.ple, m.i0, m.fi) || 1;
-        let gota = null, ganxo = null, frase = null;
+        let gota = null, ganxo = null, frase = null, crit = null, bombo = null, net = 9;
         const millor = (a, b) => (!a || b.v > a.v ? b : a);
         for (let c = m.i0; c <= lluny; c++) if (m.pos(c) % 16 === 0) {
             const b = mitjana(m.bombo, c, c + 16), p = mitjana(m.ple, c, c + 16), puja = Math.max(0, b - mitjana(m.bombo, c - 8, c));
@@ -88,7 +89,14 @@
             const canta = mitjana(m.veu, c, c + 8), abans = mitjana(m.veu, c - 3, c), b = mitjana(m.bombo, c, c + 8);
             if (canta > .6) frase = millor(frase, { cop: c, llarg: 8, v: canta - .7 * abans - .5 * b - .2 * mitjana(m.ple, c, c + 8) + (m.pos(c) % 8 === 0 ? .1 : 0) });
         }
-        return { gota, ganxo, frase };
+        for (let c = m.i0 + 4; c < m.fi - 4; c++) {
+            if (m.sap && m.pos(c) % 2 === 0) {
+                const canta = mitjana(m.veu, c, c + 2), nota = mitjana(m.mel, c, c + 2);
+                crit = millor(crit, { cop: c, llarg: 2, v: Math.max(canta, .7 * nota) - .5 * mitjana(m.veu, c - 2, c) + .15 * m.ple(c) });
+            }
+            if (c <= lluny && m.bombo(c) && m.pos(c) % 4 === 0) { const q = m.ple(c) + m.veu(c) + m.mel(c); if (q < net - .02 && m.ple(c) > .2) { net = q; bombo = c; } }
+        }
+        return { gota, ganxo, frase, crit, bombo };
     }
 
     const api = { mira, mitjana, trossos, repetible, cues };

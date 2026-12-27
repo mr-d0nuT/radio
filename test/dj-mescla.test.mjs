@@ -121,7 +121,7 @@ test('l\'eco va a temps i s\'acaba', () => {
 // ---------- Trossos i rutines ----------
 const REPOS = { baix: .5, mig: .5, alt: .5, vol: 1, eco: 0, hp: 0, lp: 0, filtre: .5, pong: 0, ecoT: 0, rev: 0, aire: 0 };
 function plat(trams, bpm = 140) { const forca = trams.flatMap(([n, b, e]) => Array(n).fill((b ? 128 : 0) + Math.round(e * 100))), per = 60 / bpm; return { bpm, primer: 0, confianca: 1, mapa: [[0, 0, per]], frase: [[0, 0]], inici: 0, forca, escala: 1, durada: forca.length * per }; }
-const linia = (p, mes = {}) => ({ k: 'linia', id: 1, ref: 0, seu: p.seu, fi: p.fi, linia: p.linia.map(e => ({ ...e, d: e.fes === 'creuat' ? -1 : 'AB'.indexOf(e.plat) })), ...mes });
+const linia = (p, mes = {}) => ({ k: 'linia', id: 1, ref: 0, seu: p.seu, fi: p.fi, linia: p.linia.map(e => ({ ...e, d: e.plat ? 'AB'.indexOf(e.plat) : -1 })), ...mes });
 const TEMA = [[32, 1, .5], [32, 1, .7], [128, 1, 1], [64, 0, .4], [128, 1, 1], [64, 1, .5]];
 const DE_COP = [[32, 1, .5], [128, 1, 1], [64, 0, .4], [16, 1, .35]];     // després del respir, quatre compassos i prou
 
@@ -173,6 +173,51 @@ test('cada rutina: els mandos on eren, mai dos greus oberts, i tot a temps', () 
     }
 });
 
+test('la firma: cada rutina, a cada intensitat i amb cada remat, tot a temps i a lloc', () => {
+    const vistos = new Set();
+    for (const quina of ['respir', 'capes', 'resposta', 'anada']) for (const dosi of [0, 1, 2]) for (const xoc of [0, 1]) for (const q of [.05, .3, .5, .7, .95]) for (const net of [0, 1]) {
+        if (net && quina !== 'capes') continue;
+        let primer = true;
+        const p = prepara(vella('makina'), quina === 'respir' ? { ...canta(plat([...TEMA.slice(0, 3), [64, 0, .7], [256, 1, 1], [64, 1, .5]], 143), [[192, 64, 0, 80]]), genere: 'makina' } : nova(143, 'makina'), { des: 60, xoc, nomes: quina, firma: true, dosi, viu: { des: 150, fins: 250 }, atzar: () => { if (!primer || quina !== 'capes') return q; primer = false; return net ? 0 : .999; }, repos: { A: REPOS, B: REPOS } }), on = `${quina} ${dosi} ${xoc} ${q} ${p.trucs}`;
+        assert.equal(p.rutina, quina);
+        assert.ok(p.seu >= 150 && p.seu <= 250 && p.seu % 8 === 0 && p.inici >= -81, `${on}: ${p.seu}`);
+        for (const t of p.trucs) vistos.add(t);
+        const x = taula([[GREU, 140], [GREU, 143]]);
+        x.ordre({ k: 'ves', d: 0, pos: Math.max(0, p.seu - 88) * 60 / 140 * SR });
+        engega(x); x.ordre(linia(p));
+        let dos = 0, fora = 0, a = 0, buit = 0, calla = 0;
+        toca(x, (92 + p.fi) * 60 / 140, () => {
+            if (!x.linia) return;
+            const t = x.linia.t, cr = Plats.guanyCreuat(x.creuat, x.corba), v = x.c.map((c, d) => c.m.vol ** 2 * cr[d] * x.p[d].toca), g = x.c.map((c, d) => v[d] * (c.m.baix > .3 && c.m.hp < .3));
+            dos = Math.max(dos, Math.min(...g));
+            calla = Math.max(...v) < .02 && t < -.01 ? calla + 128 / SR * 140 / 60 : 0; buit = Math.max(buit, calla);
+            if (x.p[0].toca && x.p[1].toca && !x.p[0].gira && t > p.inici + 1) { const c = x.compte(x.p[0]) - x.compte(x.p[1]); fora = Math.max(fora, Math.abs(c - Math.round(c)) * 420); }
+            if (!a && t >= .5) a = x.p[1].pos / (60 / 143 * SR) - t;
+        });
+        assert.ok(dos < .05, `${on}: dos greus ${dos}`);
+        assert.ok(fora < 2, `${on}: ${fora} ms`);
+        assert.ok(buit <= 1.05, `${on}: ${buit} cops en silenci`);
+        assert.ok(Math.abs(a - p.meu) < .03, `${on}: B cau al ${a}, i no al ${p.meu}`);
+        assert.deepEqual([x.fet, x.p[0].toca, x.p[1].toca, x.creuat, x.corba, x.p[1].bucle], [1, false, true, 1, 0, null], on);
+        assert.deepEqual(['baix', 'mig', 'alt', 'vol', 'hp', 'lp', 'eco', 'rev', 'aire'].map(k => +x.c[1].m[k].toFixed(6)), [.5, .5, .5, 1, 0, 0, 0, 0, 0], on);
+    }
+    for (const t of ['pingpong', 'trossejat', 'contratemps', 'creixent', 'tresets', 'redoble', 'pica', 'llanca', 'enrere', 'relleu', 'net', 'tall']) assert.ok(vistos.has(t), `no surt mai: ${t}`);
+});
+
+test('la firma es tria sola entre dues de màkina, no repeteix trucs, i la intensitat es nota', () => {
+    const op = { des: 60, repos: { A: REPOS, B: REPOS } };
+    assert.ok(prepara(vella('makina'), nova(143, 'makina'), op).firma && !prepara(vella('house'), nova(138, 'house'), op).firma);
+    let q = 7;
+    const nit = dosi => { let passat = [], trucs = []; const surt = []; for (let i = 0; i < 60; i++) { const p = prepara(vella('makina'), nova(143, 'makina'), { ...op, passat, trucs, dosi, atzar: () => (q = (q * 7919 + 13) % 1009) / 1009 }); surt.push(p); passat = [p.rutina, ...passat]; trucs = [p.trucs, ...trucs]; } return surt; };
+    const [suau, fort] = [nit(0), nit(2)];
+    for (const n of [suau, fort]) n.forEach((p, i) => { if (!i) return; assert.notEqual(p.rutina, n[i - 1].rutina); for (const t of ['enrere', 'tresets']) assert.ok(!(p.trucs.includes(t) && n[i - 1].trucs.includes(t)), t); });
+    const quants = n => n.reduce((k, p) => k + p.trucs.filter(t => t !== 'net' && t !== 'relleu' && t !== 'tall').length, 0);
+    assert.ok(quants(fort) > quants(suau) * 1.3, `${quants(suau)} ${quants(fort)}`);
+    const { AJUST } = req('../dj-pastis.js'); assert.equal(AJUST.net[0], 1);
+    assert.ok(suau.filter(p => p.rutina === 'capes').every(p => p.trucs.includes('net')), 'precís: capes netes');
+    assert.ok(!suau.some(p => p.trucs.includes('enrere')));
+});
+
 test('talls de fader: mai no sonen totes dues alhora', () => {
     const p = prepara(vella(), nova(138), { des: 100, nomes: 'talls', repos: { A: REPOS, B: REPOS } }), x = taula([[GREU, 140], [GREU, 138]]);
     x.ordre({ k: 'ves', d: 0, pos: (p.seu - 12) * 60 / 140 * SR }); engega(x); x.ordre(linia(p));
@@ -195,7 +240,7 @@ test('es tria pel gènere, no es repeteix, i entre dos mons hi ha un pont', () =
     const house = compta('house', 'house'), rock = compta('rock', 'rock'), makina = compta('makina', 'makina');
     assert.ok(house.blend + house.doble > 45, JSON.stringify(house));
     assert.ok(rock.rescat > 40, JSON.stringify(rock));
-    assert.ok(makina.redoble > (makina.blend || 0), JSON.stringify(makina));
+    assert.ok((makina.capes || 0) + (makina.respir || 0) > 25 && !makina.rescat, JSON.stringify(makina));
     const pont = compta('house', 'pop');
     assert.ok(!pont.doble && prepara(vella('house'), nova(138, 'pop'), op).pont);
     // Una nit sencera: mai dos cops seguits la mateixa
@@ -283,4 +328,39 @@ test('una rampa de tempo: arriba on ha d\'arribar, no canvia de to i B hi va eng
     toca(x, 5);
     const c = x.compte(x.p[0]) - x.compte(x.p[1]);
     assert.ok(Math.abs(c - Math.round(c)) < .003, `${c}`);
+});
+
+test('davant del dubte, la mescla neta: sense un ritme claríssim no hi ha floritures', () => {
+    const { seguretat } = req('../dj-rutines.js'), A = vella('makina'), B = nova(143, 'makina'), op = { des: 60, repos: { A: REPOS, B: REPOS }, firma: true, dosi: 2 };
+    assert.ok(seguretat(A, B) > .95);
+    const dubtosa = { ...A, confianca: .5 }, balla = { ...A, mapa: [[0, 0, 60 / 140], [60, 140, 60 / 137], [90, 208.5, 60 / 140]] };
+    assert.ok(seguretat(dubtosa, B) < .6 && seguretat(A, { ...B, confianca: .5 }) < .6, 'la pitjor de les dues mana');
+    assert.ok(seguretat(balla, B) < .85, `una graella que balla: ${seguretat(balla, B)}`);
+    let q = 3; const atzar = () => (q = (q * 7919 + 13) % 1009) / 1009;
+    for (const x of [dubtosa, { ...balla, confianca: .7 }]) for (let i = 0; i < 40; i++) {
+        const p = prepara(x, B, { ...op, atzar });
+        assert.ok(['blend', 'rescat'].includes(mena(p.rutina)) && !p.trucs.length, `${p.rutina} ${p.trucs}`);
+    }
+});
+
+test('les floritures, comptades: després d\'una mescla amb trucs, en ve una de neta', () => {
+    let q = 5; const atzar = () => (q = (q * 7919 + 13) % 1009) / 1009, neta = p => !p.trucs.some(t => !['net', 'relleu', 'tall'].includes(t));
+    for (const dosi of [0, 1, 2]) {
+        let passat = [], trucs = [], seguides = 0, max = 0, amb = 0;
+        for (let i = 0; i < 80; i++) {
+            const p = prepara(vella('makina'), nova(143, 'makina'), { des: 60, repos: { A: REPOS, B: REPOS }, firma: true, dosi, passat, trucs, atzar });
+            seguides = neta(p) ? 0 : seguides + 1; max = Math.max(max, seguides); amb += !neta(p);
+            passat = [p.rutina, ...passat].slice(0, 8); trucs = [p.trucs, ...trucs].slice(0, 4);
+        }
+        assert.ok(max <= (dosi === 2 ? 2 : 1), `${dosi}: ${max} seguides`);
+        assert.ok(amb / 80 <= [.2, .4, .7][dosi], `${dosi}: ${amb} de 80`);
+    }
+});
+
+test('si els tempos no s\'hi acosten, cap rutina que els hagi de portar junts', () => {
+    for (const [de, a] of [[169, 143], [120, 143]]) for (const firma of [true, false]) for (const q of [.02, .2, .4, .6, .8, .98]) {
+        const A = vella('makina'), B = { ...canta(plat([...TEMA.slice(0, 3), [64, 0, .7], [256, 1, 1], [64, 1, .5]], a), [[192, 64, 0, 80]]), genere: 'makina' };
+        const p = prepara(A, B, { vel: de / 140, des: 60, firma, dosi: 1, viu: { des: 150, fins: 250 }, atzar: () => q, repos: { A: REPOS, B: REPOS } });
+        assert.equal(p.junts, false, `${de} i ${a}: ${p.rutina}`); assert.equal(p.tempo, null);
+    }
 });

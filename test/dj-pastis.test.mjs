@@ -1,0 +1,82 @@
+// DJ: com ordena AUTO les cançons ràpides. Què hi entra, en quin ordre i a quin pols.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const { llista, esSeva, apartir, delSeuGust, GUST, TEMPO } = createRequire(import.meta.url)('../dj-pastis.js');
+let q = 11;
+const dau = () => (q = (q * 7919 + 13) % 100003) / 100003;
+const tema = (i, b, mes = {}) => ({ id: 'c' + i, titol: `Nom${i} Tema${i}`, sub: '', b, c: 1, e: .6 + dau() * .3, p: .8, t: i % 12, m: 1, a: 0, k: .6, s: 240, ...mes });
+const biblioteca = [...Array(60)].map((_, i) => tema(i, 134 + dau() * 12)).concat([...Array(12)].map((_, i) => tema(100 + i, 148 + dau() * 16)));
+
+test('hi entra el que li va, i res més', () => {
+    const xs = [...biblioteca, tema(200, 128), tema(201, 150, { p: .1 }), tema(202, 150, { c: .1 }), tema(203, 150, { s: 30 }), tema(204, 148, { genere: 'rock' }), tema(205, 150, { p: undefined })];
+    const l = llista(xs, { llavor: 1 }), ids = new Set(l.map(x => x.id));
+    for (const n of [200, 201, 202, 203, 204, 205]) assert.ok(!ids.has('c' + n), 'c' + n);
+    assert.ok(l.length >= 30 && l.length <= 40 && ids.size === l.length, `${l.length}`);
+    assert.deepEqual(llista([], { llavor: 1 }), []);
+    assert.equal(llista(biblioteca.slice(0, 3), { llavor: 1 }).length, 3, 'amb poca cosa, el que hi ha');
+});
+
+test('un sol pols per a tota la sessió, que puja i no torna enrere, sense passar-se de cap tema', () => {
+    for (const llavor of [1, 2, 3, 4]) {
+        const l = llista(biblioteca, { llavor });
+        for (const [i, x] of l.entries()) {
+            const v = x.tempo / x.b;
+            assert.ok(v >= .96 - 1e-4 && v <= 1.1 + 1e-4, `${x.b} → ${x.tempo}`);
+            if (i) assert.ok(x.tempo >= l[i - 1].tempo - 1e-6 && x.tempo <= l[i - 1].tempo * 1.03, `${l[i - 1].tempo} → ${x.tempo}`);
+        }
+        assert.ok(l[0].tempo >= 140 && l.at(-1).tempo >= 164 && l.at(-1).tempo <= TEMPO + .1, `${l[0].tempo} ${l.at(-1).tempo}`);
+    }
+});
+
+test('cada cop és diferent, però la mateixa llavor fa la mateixa', () => {
+    const a = llista(biblioteca, { llavor: 1 }).map(x => x.id), b = llista(biblioteca, { llavor: 2, abans: [a] }).map(x => x.id);
+    assert.deepEqual(llista(biblioteca, { llavor: 1 }).map(x => x.id), a);
+    assert.ok(b.filter(x => a.includes(x)).length < a.length * .75, `${b.filter(x => a.includes(x)).length} de ${a.length}`);
+    assert.notEqual(a[0], b[0]);
+});
+
+test('una cançó nova s\'hi afegeix sense remenar la resta', () => {
+    const a = llista(biblioteca, { llavor: 5 }).map(x => x.id), b = llista([...biblioteca, tema(300, 160)], { llavor: 5 }).map(x => x.id);
+    assert.ok(b.includes('c300'));
+    const comuns = a.filter(x => b.includes(x));
+    assert.ok(comuns.length >= a.length - 1);
+    const lloc = b.filter(x => comuns.includes(x)); let fora = 0;
+    comuns.forEach((x, i) => { if (Math.abs(lloc.indexOf(x) - i) > 4) fora++; });
+    assert.ok(fora <= comuns.length * .25, `${fora}`);
+});
+
+test('dues versions del mateix tema no hi van totes dues', () => {
+    const l = llista([...biblioteca, tema(400, 160, { titol: 'Dancing With Tears In My Eyes (Short Rave)' }), tema(401, 159, { titol: 'Cabballero - Dancing With Tears In My Eyes (Dance mix)' })], { llavor: 3 });
+    assert.equal(l.filter(x => /Tears/.test(x.titol)).length, 1);
+});
+
+test('coneix el seu gust: els seus temes passen davant, però ni sempre ni en el mateix ordre', () => {
+    assert.equal(delSeuGust('11. Veracocha - Carte Blanche (Extended Mix)'), true);
+    assert.equal(delSeuGust('Benny Benassi - Love Is Gonna Save Us'), false);
+    assert.equal(delSeuGust('Fly Away', 'Haddaway'), false, 'mateix títol, un altre artista');
+    const seus = GUST.map((g, i) => tema(600 + i, 150 + dau() * 16, { titol: `${g.artista} - ${g.titol}` })), altres = [...Array(60)].map((_, i) => tema(700 + i, 150 + dau() * 16));
+    const llistes = [21, 22, 23].map(llavor => llista([...seus, ...altres], { llavor }).map(x => x.id)), quants = l => l.filter(id => seus.some(x => x.id === id)).length;
+    for (const l of llistes) assert.ok(quants(l) > l.length * .55 && quants(l) < l.length, `${quants(l)} de ${l.length}`);
+    assert.notDeepEqual(llistes[0], llistes[1]); assert.notDeepEqual(llistes[1], llistes[2]);
+    const ordre = llistes.map(l => seus.map(x => l.indexOf(x.id)).filter(i => i >= 0));
+    assert.ok(ordre.every(o => o.some((x, i) => i && x < o[i - 1])), 'no és la seva sessió, calcada');
+});
+
+test('ho demanen les cançons: si la majoria són de pista i ràpides; el pop i el rock, no', () => {
+    const rapides = [0, 1, 2, 3].map(i => tema(800 + i, 150)), pop = [0, 1, 2, 3].map(i => tema(820 + i, 150, { p: .1 })), lentes = [0, 1, 2, 3].map(i => tema(840 + i, 126));
+    assert.equal(esSeva(rapides), true);
+    assert.equal(esSeva([...rapides, ...pop.slice(0, 2)]), true);
+    assert.equal(esSeva([...rapides, ...pop]), false);
+    assert.equal(esSeva(pop), false); assert.equal(esSeva(lentes), false);
+    assert.equal(esSeva(rapides.slice(0, 2)), false, 'amb dues no n\'hi ha prou'); assert.equal(esSeva([]), false);
+    assert.equal(llista([...rapides, ...lentes], { llarg: Infinity }).length, 4);
+});
+
+test('es comença pel principi de la llista, i se segueix des d\'on se sigui', () => {
+    const xs = ['c', 'nova', 'a', 'trencada', 'b'].map(id => ({ id })), ids = ['a', 'b', 'c'], de = (sona, ys = xs) => apartir(ids, ys, sona, id => id === 'trencada').map(x => x.id).join();
+    assert.equal(de(null), 'a,b,c,nova,trencada');
+    assert.equal(de('b', xs.filter(x => x.id !== 'b')), 'c,a,nova,trencada');
+    assert.equal(de('una altra'), 'a,b,c,nova,trencada');
+});

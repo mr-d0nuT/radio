@@ -13,6 +13,8 @@
     const Aspecte = root.DJAspecte || (typeof require !== 'undefined' ? require('./dj-aspecte.js') : null);
     const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
     const Sessio = root.DJSessio || (typeof require !== 'undefined' ? require('./dj-sessio.js') : null);
+    const Pastis = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
+    const Cabina = root.DJCabina || (typeof require !== 'undefined' ? require('./dj-cabina.js') : null);
     const Motor = root.DJMotor || (typeof require !== 'undefined' ? require('./dj-motor.js') : null);
 
     const TEXTOS = {
@@ -393,13 +395,16 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         // ------------------------------------------------ el que hi ha, i el que s'ha triat
         const guardat = clau => { try { const x = JSON.parse(root.localStorage.getItem(clau)); return new Set(Array.isArray(x) ? x : []); } catch { return new Set(); } };
         const desaConjunt = (clau, x) => { try { root.localStorage.setItem(clau, JSON.stringify([...x])); } catch {} };
+        const cab = Cabina.creaEstat(root.localStorage);
         const triades = guardat('radioDJtria'), obertes = guardat('radioDJobertes'), oides = creaMemoria(root.localStorage, 'radioDJoida', 4000);
         const bytes = (c, ambApp) => (carpeta && carpeta.te(c.id) ? carpeta.llegeix(c.id) : llegeixCanco(() => fetch(url(c.id)), ambApp && desperta && (() => { toast(t().djMotor, 6000); return desperta(); })));
         let catalegFet = null, veuOrdre = false, plaFet = null, posadaSola = '', rellotgeOida = null, rellotgePinta = null;
+        /** De les lentes, amb el tempo ja n'hi ha prou; de les ràpides cal saber també si porten bombo seguit. */
+        const sap = o => Boolean(o) && (o.p !== undefined || !((o.b < 100 ? o.b * 2 : o.b) >= 132));
         const orella = Sessio.creaOida({
-            llegeix: c => bytes(c, false), memoria: oides,
+            llegeix: c => bytes(c, false), memoria: oides, sap,
             alhora: (root.navigator && navigator.hardwareConcurrency >= 8 && !/Android|iPhone|iPad/i.test(navigator.userAgent)) ? 2 : 1,
-            onCanvi: () => { if (!rellotgePinta) rellotgePinta = setTimeout(() => { rellotgePinta = null; llistaBruta = true; }, orella.falten() ? 900 : 0); },
+            onCanvi: () => { revisio++; brut = true; if (!rellotgePinta) rellotgePinta = setTimeout(() => { rellotgePinta = null; llistaBruta = true; }, orella.falten() ? 900 : 0); },
         });
 
         /**
@@ -422,6 +427,41 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         }
         const canviaCataleg = () => { catalegFet = null; llistaBruta = true; };
 
+        // ------------------------------------------------ l'estil: surt de les cançons
+        let estilFet = null, revisio = 0, llavor = Math.floor(Math.random() * 1e6);
+        /**
+         * Si el que s'ha triat és sobretot de pista i ràpid, es punxa com a dj-pastis.js: { ids, tempo, van }, de menys a més i
+         * cada cop en un ordre diferent. Hi són totes les escoltades: les lentes al davant i les versions repetides al final. Si no, null.
+         */
+        function rapides() {
+            const triar = perTriar(), clau = [llavor, revisio, triar.length].join();
+            if (estilFet && estilFet.c === catalegFet && estilFet.clau === clau) return estilFet.r;
+            const xs = [];
+            for (const x of triar) { const o = oides.llegeix(x.id); if (sap(o)) xs.push({ ...o, id: x.id, titol: x.titol, sub: x.sub }); }
+            let r = null;
+            if (Pastis.esSeva(xs)) {
+                const l = Pastis.llista(xs, { llavor, llarg: Infinity }), hi = new Set(l.map(x => x.id)), resta = xs.filter(x => !hi.has(x.id));
+                const lentes = Sessio.ordena(resta.filter(x => !Pastis.hiVa(x)));
+                r = { ids: [...lentes, ...l.map(x => x.id), ...resta.filter(Pastis.hiVa).map(x => x.id)], tempo: new Map(l.map(x => [x.id, x.tempo])), van: new Set(xs.filter(Pastis.hiVa).map(x => x.id)) };
+            }
+            estilFet = { c: catalegFet, clau, r };
+            return r;
+        }
+        /** Ja han sonat totes: una altra volta, i un altre ordre. */
+        function altraVolta() { posades.clear(); llavor++; plaFet = null; llistaBruta = true; }
+        /** La que AUTO havia deixat a punt i encara no sona, si no és de `pot`, que deixi el lloc. */
+        function treuPosadaSola(pot) {
+            if (!motor || motor.mesclant()) return;
+            [0, 1].forEach(d => { const c = motor.plats[d].canco; if (c && c.id === posadaSola && !motor.estat(d).toca && !motor.plats[d].gastat && !motor.plats[d].carregant && !pot.has(c.id)) { posades.delete(c.id); motor.fes(LLETRA[d] + '.treu'); } });
+        }
+        /** Com ha de punxar el motor de `de` a `a`. Una de lenta no s'escurça ni s'estira. */
+        function estil(de, a) {
+            const r = rapides();
+            if (!r || !de || !r.van.has(de.id) || (a && !r.van.has(a.id))) return { dosi: cab.dosi };
+            const v = Pastis.AJUST.viu[cab.dosi];
+            return { firma: true, dosi: cab.dosi, viu: [v, v + Pastis.AJUST.marge], tempo: r.tempo.get(de.id) || null };
+        }
+
         /** D'on tria AUTO: el que s'ha marcat; si no s'ha marcat res, tota la Biblioteca (o la carpeta). */
         function perTriar() {
             const c = cataleg();
@@ -440,6 +480,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             const de = ambCanco.find(p => p.canco.id === darrera) || sona || null;
             const xs = perTriar().filter(c => !alsPlats.includes(c.id) && !posades.has(c.id));
             const clau = [de && de.canco && de.canco.id, xs.length, xs.reduce((n, c) => n + (oides.llegeix(c.id) ? 1 : 0), 0), xs.map(c => c.id).join('|')].join();
+            const rap = rapides();
+            if (rap) return Pastis.apartir(rap.ids, xs, de && de.canco && de.canco.id, id => orella.falla(id));
             if (plaFet && plaFet.clau === clau) return plaFet.ordre;
             const des = de && de.canco ? { t: 0, m: 1, a: 0, k: 0, e: .6, b: de.bpm, c: de.confianca, ...oides.llegeix(de.canco.id), titol: de.canco.titol } : null;
             const ordre = Sessio.sessio(xs, id => oides.llegeix(id), des, id => orella.falla(id));
@@ -452,7 +494,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             const alsPlats = motor.plats.map(p => p.canco && p.canco.id).filter(Boolean), llista = perTriar(), lliures = llista.filter(c => !alsPlats.includes(c.id));
             if (!lliures.length) return null;
             if (triades.size && queda > 90 && perEscoltar()) return null;
-            if (lliures.every(c => posades.has(c.id))) posades.clear();
+            if (lliures.every(c => posades.has(c.id))) altraVolta();
             const ordre = ordreSessio(), c = ordre.length && oides.llegeix(ordre[0].id) ? ordre[0] : triaSeguent(llista, darrera, alsPlats, posades, bpm, id => (mem.llegeix(id) || {}).vist);
             if (c) { darrera = posadaSola = c.id; posades.add(c.id); llistaBruta = true; }
             return c;
@@ -472,12 +514,10 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         /** Marca o desmarca unes cançons: si ja hi eren totes, fora; si no, a dins. */
         function marca(items, si = !items.every(c => triades.has(c.id))) {
             for (const c of items) if (si) triades.add(c.id); else triades.delete(c.id);
+            estilFet = null;
             desaConjunt('radioDJtria', triades);
             // La que AUTO havia deixat a punt, si ja no hi és, que deixi lloc a una de les triades
-            if (motor && !motor.mesclant()) {
-                const pot = new Set(perTriar().map(c => c.id));
-                [0, 1].forEach(d => { const c = motor.plats[d].canco; if (c && c.id === posadaSola && !motor.estat(d).toca && !motor.plats[d].gastat && !motor.plats[d].carregant && !pot.has(c.id)) { posades.delete(c.id); motor.fes(LLETRA[d] + '.treu'); } });
-            }
+            treuPosadaSola(new Set(perTriar().map(c => c.id)));
             orella.perdona();
             escolta();
             pintaLlista();
@@ -517,7 +557,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             if (motor) return motor;
             motor = Motor.creaMotor({
                 ctx: ctx(), memoria: mem,
-                llegeix: c => bytes(c, true), auto: true, seguent,
+                llegeix: c => bytes(c, true), auto: true, seguent, estil,
                 xoc: (de, a, vel) => { const x = de && oides.llegeix(de.id), y = a && oides.llegeix(a.id); return x && y ? Sessio.xocDeTons(x, y, vel) : 0; },
                 onCanvi: () => { brut = true; sona(); },
             });
@@ -768,6 +808,19 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             return fx ? motor.plats[d].fx[Number(fx[1]) || 0] : motor.plats[d][k];
         };
 
+        // ---------------------------------------------------------- la cabina
+        let segonCabina = 0;
+        const tc = () => Cabina.TEXTOS[lang()] || Cabina.TEXTOS.en;
+        const posaText = (e, v) => { if (e.textContent !== v) e.textContent = v; };
+        function pintaCabina() {
+            const x = el.querySelector('.dj-cabina'), t = tc(), d = x.querySelector('.cab-dosi'), v = x.querySelector('.cab-ve'), auto = Boolean(motor && motor.taula.auto);
+            segonCabina = performance.now();
+            posaText(d, t[Cabina.DOSIS[cab.dosi]]); posaClasse(d, 'encen', cab.dosi === 2); d.title = t.intensitat; d.setAttribute('aria-label', t.intensitat + ': ' + d.textContent);
+            const r = Cabina.diu(t, auto ? motor.proxima() : null, auto && motor.sona());
+            posaText(v.children[0], r.b); posaText(v.children[1], r.small); posaText(v.children[2], r.i); posaClasse(v, 'ara', r.ara); posaClasse(v, 'buida', !r.b);
+            v.setAttribute('aria-label', [t.ve + ': ' + r.b, r.small, r.i && `${t.en} ${r.i} ${t[r.i === '1' ? 'compas' : 'compassos']}`].filter(Boolean).join('. '));
+        }
+
         function pintaControls() {
             brut = false;
             for (const c of el.querySelectorAll('[data-ctl]')) {
@@ -883,6 +936,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         function bucle() {
             fotograma = 0;
             if (!el || !visible()) return;
+            if (brut || performance.now() - segonCabina > 250) pintaCabina();
             if (brut) pintaControls();
             if (llistaBruta) pintaLlista();
             if (mesa && !el.querySelector('.dj-fitxa').hidden) pintaMesa();
@@ -974,6 +1028,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         function munta() {
             const oberta = el.querySelector('.dj-fitxa') && !el.querySelector('.dj-fitxa').hidden;
             if (hw()) { const x = Skins.taulaDe(skin); Aspecte.materials(); el.innerHTML = htmlHW(x); caresDe(el); } else el.innerHTML = html();
+            el.insertAdjacentHTML('beforeend', Cabina.html());
             const camp = el.querySelector('.dj-cerca input');
             camp.value = cerca;
             camp.addEventListener('input', e => { cerca = e.target.value; pintaLlista(); });
@@ -1214,6 +1269,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         function clica(e) {
             const tecla = e.detail === 0 && e.target.closest('[data-hw]');       // amb el teclat no hi ha dits
             if (tecla) { const d = tecla.dataset.d === undefined ? null : Number(tecla.dataset.d); premHW(tecla, d, true); premHW(tecla, d, false); return; }
+            const c = e.target.closest('[data-cab]');
+            if (c) { cab.canviaDosi(); brut = true; pintaCabina(); return; }
             const b = e.target.closest('[data-dj-fes],[data-dj-posa],[data-dj-tria],[data-dj-obre],[data-dj-llista],[data-dj-tanca],[data-dj-surt],[data-dj-mesa],[data-dj-invers],[data-dj-copia],[data-dj-taules],[data-dj-carpeta],[data-dj-desperta],[data-dj-marca],[data-dj-seccio],[data-dj-plega],[data-dj-ordre],[data-dj-comenca],[data-dj-gran],.dj-tots,.dj-disc.buit');
             if (!b || b.disabled) return;
             const x = b.dataset;
@@ -1258,7 +1315,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         function mount(on) {
             if (el !== on) {
                 el = on;
-                if (!document.getElementById('dj-estil')) { const s = document.createElement('style'); s.id = 'dj-estil'; s.textContent = ESTIL + Aspecte.ESTIL; document.head.appendChild(s); }
+                if (!document.getElementById('dj-estil')) { const s = document.createElement('style'); s.id = 'dj-estil'; s.textContent = ESTIL + Aspecte.ESTIL + Cabina.ESTIL; document.head.appendChild(s); }
                 el.addEventListener('pointerdown', baixa);
                 el.addEventListener('pointermove', mou);
                 for (const k of ['pointerup', 'pointercancel']) el.addEventListener(k, puja);

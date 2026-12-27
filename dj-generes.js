@@ -8,15 +8,15 @@
 (function (root) {
     'use strict';
 
-    const pes = (blend, doble, tasta, veu, redoble, talls, rescat) => ({ blend, doble, tasta, veu, redoble, talls, rescat });
+    const pes = (blend, doble, tasta, veu, redoble, talls, rescat, capes = 0, respir = 0, resposta = 0, anada = 0) => ({ blend, doble, tasta, veu, redoble, talls, rescat, capes, respir, resposta, anada });      // les quatre últimes, a dj-pastis.js
     const PERFILS = {
-        house: { nom: 'House / Techno', familia: 'pista', pesos: pes(10, 8, 3, 3, 3, 1, 1), llargs: [64, 32], estira: .06 },
-        trance: { nom: 'Eurodance / Trance', familia: 'pista', pesos: pes(6, 3, 8, 7, 9, 3, 2), llargs: [64, 48, 32, 16], estira: .07 },
-        makina: { nom: 'Màkina', familia: 'pista', pesos: pes(4, 2, 8, 7, 10, 5, 3), llargs: [64, 32, 16], estira: .06 },
-        disco: { nom: 'Disco / Funk', familia: 'groove', pesos: pes(7, 3, 3, 3, 2, 2, 4), llargs: [64, 48, 32], estira: .04 },
+        house: { nom: 'House / Techno', familia: 'pista', pesos: pes(10, 8, 3, 3, 3, 1, 1, 6, 5, 1, 1), llargs: [64, 32], estira: .06 },
+        trance: { nom: 'Eurodance / Trance', familia: 'pista', pesos: pes(6, 3, 8, 7, 9, 3, 2, 8, 9, 2, 3), llargs: [64, 48, 32, 16], estira: .07 },
+        makina: { nom: 'Màkina', familia: 'pista', pesos: pes(4, 2, 8, 7, 10, 5, 3, 10, 10, 3, 4), llargs: [64, 32, 16], estira: .06 },
+        disco: { nom: 'Disco / Funk', familia: 'groove', pesos: pes(7, 3, 3, 3, 2, 2, 4, 2, 3), llargs: [64, 48, 32], estira: .04 },
         pop: { nom: 'Pop / Urbà', familia: 'canco', pesos: pes(3, 0, 6, 5, 2, 6, 6), llargs: [32, 16, 8, 4], estira: .05 },
         rock: { nom: 'Rock / Indie', familia: 'canco', pesos: pes(1, 0, 1, 2, 0, 2, 10), llargs: [16, 8, 4], estira: .03 },
-        mig: { nom: 'Intermedi', familia: '', pesos: pes(6, 2, 3, 3, 3, 1, 4), llargs: [64, 48, 32], estira: .05 },
+        mig: { nom: 'Intermedi', familia: '', pesos: pes(6, 2, 3, 3, 3, 1, 4, 3, 4), llargs: [64, 48, 32], estira: .05 },
     };
 
     /** El primer que casa mana: «Hard House» abans que «House», i «Pop Rock» és pop. */
@@ -136,7 +136,7 @@
         for (const k in A.pesos) pesos[k] = (A.pesos[k] + B.pesos[k]) / 2;
         const comuns = A.llargs.filter(x => B.llargs.includes(x));
         let llargs = comuns.length ? comuns : [16];
-        if (pont) { pesos.doble = 0; llargs = llargs.filter(x => x <= 16); if (!llargs.length) llargs = [16]; }
+        if (pont) { pesos.doble = pesos.capes = pesos.resposta = pesos.anada = 0; llargs = llargs.filter(x => x <= 16); if (!llargs.length) llargs = [16]; }
         return { pont, pesos, llargs, estira: Math.min(A.estira, B.estira) };
     }
 

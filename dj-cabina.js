@@ -1,0 +1,72 @@
+/*
+ * DJ, LA CABINA — què farà AUTO
+ *
+ * Una tira sota de tot: la intensitat i la mescla que ve, amb el compte enrere en compassos. L'estil no es tria:
+ * surt de les cançons. Aquí només es pinta; qui decideix són dj-rutines.js i dj-pastis.js.
+ */
+(function (root) {
+    'use strict';
+    const Botons = root.Botons || (typeof require !== 'undefined' ? require('./botons.js') : null);
+
+    const RUTINES = ['blend', 'doble', 'tasta', 'veu', 'redoble', 'talls', 'respir', 'capes', 'resposta', 'anada', 'eco', 'filtre', 'fons', 'sala', 'enrere', 'frena', 'fosa'];
+    const DITS = ['precis', 'club', 'festival', 'intensitat', 've', 'en', 'compas', 'compassos', 'ara', 'espera', 'lliguen', 'noLliguen', 'pont'];
+    const CRU = {
+        ca: ['PRECÍS|CLUB|FESTIVAL|Intensitat: quants recursos fa servir|A continuació|en|compàs|compassos|Mesclant|Buscant el moment…|els tons lliguen|els tons no lliguen|pont entre gèneres',
+            'mescla llarga|dos temes alhora|un tast abans de caure|la veu a sobre del ritme|redoble|talls de fader|respir i caiguda|capes|pregunta i resposta|anada i tornada|sortida amb eco|sortida amb filtre|de fons|sortida amb reverberació|rebobinat|frenada|fosa'],
+        es: ['PRECISO|CLUB|FESTIVAL|Intensidad: cuántos recursos usa|A continuación|en|compás|compases|Mezclando|Buscando el momento…|los tonos encajan|los tonos no encajan|puente entre géneros',
+            'mezcla larga|dos temas a la vez|un adelanto antes de caer|la voz sobre el ritmo|redoble|cortes de fader|respiro y caída|capas|pregunta y respuesta|ida y vuelta|salida con eco|salida con filtro|de fondo|salida con reverberación|rebobinado|frenada|fundido'],
+        en: ['PRECISE|CLUB|FESTIVAL|Intensity: how many tricks it uses|Up next|in|bar|bars|Mixing|Finding the moment…|keys match|keys clash|bridge between genres',
+            'long blend|two tracks at once|a tease before the drop|vocal over the beat|loop roll|fader cuts|breakdown and drop|layers|call and response|there and back|echo out|filter out|in the background|reverb out|backspin|brake|fade'],
+        fr: ['PRÉCIS|CLUB|FESTIVAL|Intensité : combien d\'effets|Ensuite|dans|mesure|mesures|Mix en cours|Recherche du bon moment…|les tonalités s\'accordent|les tonalités jurent|pont entre genres',
+            'mix long|deux titres à la fois|un avant-goût avant le drop|la voix sur le rythme|roulement|coupes au fader|respiration et drop|couches|question-réponse|aller-retour|sortie en écho|sortie au filtre|en fond|sortie en réverb|rembobinage|freinage|fondu'],
+        it: ['PRECISO|CLUB|FESTIVAL|Intensità: quante tecniche usa|A seguire|tra|battuta|battute|Mixando|Cerco il momento…|le tonalità legano|le tonalità non legano|ponte tra generi',
+            'mix lungo|due brani insieme|un assaggio prima del drop|la voce sul ritmo|rullata|tagli di fader|respiro e drop|strati|domanda e risposta|andata e ritorno|uscita con eco|uscita con filtro|di sottofondo|uscita con riverbero|riavvolgimento|frenata|dissolvenza'],
+        de: ['PRÄZISE|CLUB|FESTIVAL|Intensität: wie viele Tricks|Als Nächstes|in|Takt|Takten|Mixt gerade|Sucht den Moment…|Tonarten passen|Tonarten passen nicht|Brücke zwischen Genres',
+            'langer Übergang|zwei Titel zugleich|Vorgeschmack vor dem Drop|Stimme über dem Beat|Loop-Wirbel|Fader-Cuts|Break und Drop|Schichten|Frage und Antwort|hin und zurück|Ausstieg mit Echo|Ausstieg mit Filter|im Hintergrund|Ausstieg mit Hall|Rückspulen|Bremse|Blende'],
+        zh: ['精准|俱乐部|音乐节|强度：使用多少技巧|下一首|还有|小节|小节|正在混音|正在寻找时机…|调性相合|调性冲突|曲风过渡',
+            '长混音|两首同时|落点前的预告|人声叠加节奏|循环滚奏|推子切换|留白与落点|分层|一问一答|来回切换|回声退出|滤波退出|作为背景|混响退出|倒带|刹车|淡出'],
+        ja: ['正確|クラブ|フェス|強さ：使うテクニックの量|次の曲|あと|小節|小節|ミックス中|タイミングを探しています…|キーが合う|キーが合わない|ジャンルの橋渡し',
+            'ロングミックス|2曲同時|ドロップ前のチラ見せ|ビートに声を重ねる|ループロール|フェーダーカット|ブレイクからドロップ|レイヤー|コール＆レスポンス|行って戻る|エコーで抜ける|フィルターで抜ける|背景に残す|リバーブで抜ける|バックスピン|ブレーキ|フェード'],
+        ar: ['دقيق|نادٍ|مهرجان|الشدة: كم تقنية يستخدم|التالي|بعد|مازورة|مازورات|يمزج الآن|يبحث عن اللحظة…|المقامات منسجمة|المقامات متعارضة|جسر بين الأنواع',
+            'مزج طويل|أغنيتان معًا|لمحة قبل الهبوط|الصوت فوق الإيقاع|تكرار متسارع|قطع بالفيدر|تنفّس ثم هبوط|طبقات|سؤال وجواب|ذهاب وعودة|خروج بالصدى|خروج بالفلتر|في الخلفية|خروج بالارتداد|إرجاع سريع|كبح|تلاشٍ'],
+    };
+    const TEXTOS = Object.fromEntries(Object.entries(CRU).map(([l, [dits, noms]]) => [l, { ...Object.fromEntries(dits.split('|').map((x, i) => [DITS[i], x])), rutines: Object.fromEntries(noms.split('|').map((x, i) => [RUTINES[i], x])) }]));
+    const DOSIS = ['precis', 'club', 'festival'];
+    /** La intensitat, i recordar-la. */
+    function creaEstat(ls, clau = 'radioDJcabina') {
+        let dosi = 1;
+        try { const x = JSON.parse(ls.getItem(clau)) || {}; if ([0, 1, 2].includes(x.dosi)) dosi = x.dosi; } catch {}
+        return { get dosi() { return dosi; }, canviaDosi() { dosi = (dosi + 1) % 3; try { ls.setItem(clau, JSON.stringify({ dosi })); } catch {} } };
+    }
+
+    const html = () => `<div class="dj-cabina">${Botons.html({ text: '—', led: 'or', dades: { cab: 'dosi' }, classe: 'led-m cab-dosi' })}<div class="cab-ve" dir="auto"><b></b><small></small><i></i></div></div>`;
+    const ESTIL = `
+#dj-panel:not(.hidden){position:relative;display:flex;flex-direction:column}#dj-panel>#dj{padding-bottom:6px}
+.dj-cabina{flex:none;order:9;display:flex;align-items:stretch;gap:6px;height:34px;padding:0 max(8px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));box-sizing:content-box;user-select:none;-webkit-user-select:none}
+.dj-cabina .btn-led{flex:none;height:100%;min-height:0;padding:0 10px;font-size:11px}
+.dj-cabina .cab-dosi{min-width:76px}
+.cab-ve{position:relative;flex:1;min-width:0;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr 1fr;align-items:center;column-gap:8px;padding:1px 10px;border-radius:9px;text-align:start;color:#fff;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12)}
+.cab-ve b,.cab-ve small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25}
+.cab-ve b{font-size:12px;font-weight:700}.cab-ve small{grid-row:2;font-size:10px;color:rgba(255,255,255,.65)}
+.cab-ve small:empty{display:none}.cab-ve b:has(+small:empty){grid-row:1/3}
+.cab-ve i{grid-column:2;grid-row:1/3;font-style:normal;font-variant-numeric:tabular-nums;font-weight:800;font-size:17px;color:#ffd600}
+.cab-ve.buida{visibility:hidden}
+.cab-ve.ara{border-color:#4ade80}.cab-ve.ara i{color:#4ade80}
+`;
+
+    const pct = v => (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1) + ' %';
+    /** Per què: el tempo, els tons i si fa de pont. */
+    const perque = (t, p) => [p.bpm ? Math.round(p.bpm) + ' BPM' : '', p.tempo === null || p.tempo === undefined ? '' : pct(p.tempo), t[p.lliguen ? 'lliguen' : 'noLliguen'], p.pont ? t.pont : ''].filter(Boolean).join(' · ');
+
+    /** El que diu la tira. `p`: motor.proxima(). Si no sona res, no diu res. */
+    function diu(t, p, sona = true) {
+        if (!p) return { b: sona ? t.espera : '', small: '', i: '', ara: false };
+        const b = p.a || '—';
+        if (!p.rutina) return { b, small: t.espera, i: '', ara: false };
+        return { b, small: (p.ara ? t.ara + ': ' : '') + (t.rutines[p.rutina] || p.rutina) + ' · ' + perque(t, p), i: p.compassos > 0 ? String(p.compassos) : '', ara: p.ara };
+    }
+
+    const api = { TEXTOS, RUTINES, DOSIS, creaEstat, html, ESTIL, diu };
+    if (typeof module !== 'undefined' && module.exports) module.exports = api;
+    root.DJCabina = api;
+})(typeof window !== 'undefined' ? window : globalThis);
