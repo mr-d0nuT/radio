@@ -9,7 +9,7 @@
 (function (root) {
     'use strict';
     const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
-    const { mira, cues, sortida, obertura, forats, ESTADA } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const { muda, mira, cues, sortida, obertura, forats, ESTADA } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const Sessio = root.DJSessio || (typeof require !== 'undefined' ? require('./dj-sessio.js') : null);
     const Pastis = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
     const Rutines = root.DJRutines || (typeof require !== 'undefined' ? require('./dj-rutines.js') : null);
@@ -19,6 +19,7 @@
     const ABANS = [1];                                    // aquests encara serveixen, mentre no s'hi torna: només els falta el brillo
     const ACTE = 10, SESSIONS = 32, NITS = 8;             // temes d'un acte; quants se n'assagen amb unes cançons, i amb quantes tries de cançons
     const SENTIDA = .06;                                  // el que resta cada cançó que ha sonat fa poc
+    const MUT = .08;
     const FEINA = 15000;                                  // i prou: el que hi pot pensar, com a molt, en ms de processador
     // ---- Per ajustar d'oïda: el que val cada rutina quan surt rodona. Rescatar és el que es fa quan no hi ha res millor
     const VAL = { redoble: 1, capes: 1, alhora: .95, flota: .9, respir: .9, anada: .85, bandes: .8, veu: .75, resposta: .7, tasta: .7, doble: .65, talls: .55, blend: .5, falsa: 1, tons: .92, rentat: .85, escalada: 1, engany: .95, suspes: .95, quequeig: .82, scratch: .88 };
@@ -55,10 +56,10 @@
     const velDe = (x, tempo) => { const v = tempo / x.bpm; return v > 1.5 ? v / 2 : v < .75 ? v * 2 : v; };
 
     /** La nota d'un canvi, si fa no fa 0…1. `sona`: segons que haurà sonat A; `buit`: quants d'aquests s'haurà enfonsat. */
-    function nota(p, { sona, xoc, segur, gota, buit = 0 }) {
+    function nota(p, { sona, xoc, segur, gota, buit = 0, mut = 0 }) {
         const v = VAL[p.rutina];
         if (v === undefined) return -.6;                  // un rescat
-        return v * (.45 + .55 * lim(p.va, 0, 1)) + .2 * gota - .25 * xoc - .3 * (1 - segur) - .035 * lim(-3 - (p.brillo || 0), 0, 10) - .01 * Math.max(0, ESTADA[0] - 10 - sona) - .012 * Math.min(30, buit);
+        return v * (.45 + .55 * lim(p.va, 0, 1)) + .2 * gota - .25 * xoc - .3 * (1 - segur) - .035 * lim(-3 - (p.brillo || 0), 0, 10) - .01 * Math.max(0, ESTADA[0] - 10 - sona) - .012 * Math.min(30, buit) - MUT * Math.min(8, mut);
     }
 
     /**
@@ -74,7 +75,7 @@
             const p = Rutines.prepara(A, B, { vel, des: entrat + lliure, viu: sortida(A, entrat, ESTADA, vel), xoc, repos: { A: { ...REPOS(), to: toA }, B: { ...REPOS(), to } }, passat, trucs, firma: true, dosi, atzar: daus(llavor, fila[i].id, fila[i + 1].id) });
             const sona = (p.seu - entrat) * 60 / (A.bpm * vel), g = B.memo.cues || (B.memo.cues = cues(B, true)), gota = g.gota && Math.abs(g.gota.cop - (p.cau ?? p.meu)) < 1 ? g.gota.v : 0;
             const pous = A.memo.forats || (A.memo.forats = forats(A)), buit = pous.reduce((n, f) => n + Math.max(0, Math.min(p.seu, f.cop + f.llarg) - Math.max(entrat, f.cop)), 0) * 60 / (A.bpm * vel);
-            canvis.push({ de: fila[i].id, a: fila[i + 1].id, rutina: p.rutina, sona, to, des: entrat, seu: p.seu, nota: nota(p, { sona, xoc, segur: Rutines.seguretat(A, B), gota, buit }) });
+            canvis.push({ de: fila[i].id, a: fila[i + 1].id, rutina: p.rutina, sona, to, des: entrat, seu: p.seu, nota: nota(p, { sona, xoc, segur: Rutines.seguretat(A, B), gota, buit, mut: muda(A, entrat, p.seu) }) });
             passat = [p.rutina, ...passat].slice(0, 8); trucs = [p.trucs, ...trucs].slice(0, 4);
             entrat = p.meu ?? 0; lliure = 8 + (p.fi || 0); toA = to;
         }

@@ -11,7 +11,7 @@
  */
 (function (root) {
     'use strict';
-    const { cues, mitjana, mira, trossos, hiCap, forats, hiHaPou } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const { cues, mitjana, aguanta, mira, trossos, hiCap, forats, hiHaPou } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const { frases, tall } = root.DJFrases || (typeof require !== 'undefined' ? require('./dj-frases.js') : null);
     const { rasca, FRASES } = root.DJPatrons || (typeof require !== 'undefined' ? require('./dj-patrons.js') : null);
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -308,7 +308,7 @@
         const accent = x.rutina === 'blend' ? x.p.baix : t0;
         if (esclat && (x.rutina !== 'blend' || E.bombo(Math.round(cop + accent * (q || 1))))) linia.push({ t: accent, plat: null, fes: 'esclat', val: esclat });
         let fi = x.fi;
-        if (gran && fi < 27 && fix === null && !trucs.includes('tall') && atzar() < AJUST.epileg[dosi] && q && mitjana(E.bombo, Math.round(cop + 16 * q), Math.round(cop + 40 * q)) >= .9) {
+        if (gran && fi < 27 && fix === null && !trucs.includes('tall') && atzar() < AJUST.epileg[dosi] && q && mitjana(E.bombo, Math.round(cop + 16 * q), Math.round(cop + 40 * q)) >= .9 && aguanta(E, cop + 28 * q, cop + 32 * q)) {
             linia.push({ t: 28, plat: 'B', fes: 'baix', val: 0 }, { t: 31.98, plat: 'B', fes: 'baix', val: baix });
             if (dosi === 2) linia.push({ t: 32, plat: null, fes: 'esclat', val: AJUST.esclat[2][0] });
             fi = 32.25; trucs.push('tall');
@@ -331,7 +331,7 @@
         /** La melodia s'amaga darrere del bombo, i torna sencera amb la frase. */
         mitjos: { abans: 8, fes({ posa, mou }, A) { mou(-8, 'A', 'mig', A.mig, A.mig * .4, 6, 's'); posa(-.02, 'A', { mig: A.mig }); }, fi: .25 },
         /** Qui canta es queda sol per acabar la frase: fora greus i plats, i tornen tots quan calla. */
-        sola: { abans: 4, fes({ posa, mou }, A) { posa(-4.03, 'A', { baix: 0 }); mou(-4, 'A', 'alt', A.alt, A.alt * .55, 1); posa(-.02, 'A', { baix: A.baix, alt: A.alt }); }, fi: .25 },
+        sola: { abans: 4, fes({ posa, mou }, A) { posa(-4.03, 'A', { baix: 0 }); mou(-4, 'A', 'alt', A.alt, A.alt * .8, 1); posa(-.02, 'A', { baix: A.baix, alt: A.alt }); }, fi: .25 },
         /** El baix, a cops: només hi és quan pica el bombo, i a l'1 torna rodó. */
         batega: { abans: 4, fes({ posa }, A) { for (let t = -4; t < 0; t++) { posa(t + .42, 'A', { baix: A.baix * .1 }); posa(t + .96, 'A', { baix: A.baix }); } }, fi: .25 },
         /** Un tros que no fa més que voltar: el filtre se l'enduu lluny i el torna a portar. */
@@ -350,18 +350,18 @@
      * Una cita: un tros d'una altra cançó a sobre d'aquesta. `q`: la mostra; `t`: on comença, contra el cop 0, que és on canvia la frase.
      * La que sona s'hi aparta: baixa els mitjos i, si la frase s'acaba just a l'1, també els greus, que tornen a caure amb ell.
      */
-    function cita({ mou, posa, fa }, q, { t, A, dosi, atzar, sobre, cau }) {
+    function cita({ mou, posa, fa }, q, { t, A, dosi, atzar, sobre, cau, forca = 1 }) {
         const L = q.llarg, veu = q.mena === 'veu', obre = t + q.obre - 1, tanca = t + q.tanca - 1, C = 'C', fets = [];
         // Un cop de més per davant: la primera síl·laba, encallada dues vegades, i llavors la frase sencera
         const encalla = veu && dosi > 0 && !cau && q.obre > .6 && atzar() < [0, .2, .4][dosi];
         fa(t - 1, C, 'entra', { cop: 0, junts: true, clau: true });
         posa(t - 1, C, { vol: 0, baix: .5, mig: .5, alt: .5, hp: veu ? .42 : .38, bomba: sobre ? .35 : 0, to: q.to || 0, rev: q.mena === 'sirena' ? .3 : .12, pong: 1, ecoT: .75, eco: 0 });
         if (encalla) {
-            for (const z of [t - 1, t - .5]) { fa(z, C, 'salta', { cop: 1 }); posa(z, C, { vol: .92 }); posa(z + .38, C, { vol: 0 }); }
+            for (const z of [t - 1, t - .5]) { fa(z, C, 'salta', { cop: 1 }); posa(z, C, { vol: .92 * forca }); posa(z + .38, C, { vol: 0 }); }
             fa(t, C, 'salta', { cop: 1 }); fets.push('encalla');
         }
         if (q.mena === 'sirena') { mou(obre, C, 'vol', 0, 1, Math.min(2, L / 4), 's'); mou(tanca - 1.5, C, 'vol', 1, 0, 1.5, 's'); }
-        else { if (veu) posa(encalla ? t : obre, C, { vol: 1 }); else mou(obre, C, 'vol', 0, 1, 1, 's'); posa(Math.max(obre + .5, tanca - 1), C, { eco: .7 }); posa(tanca, C, { vol: 0 }); }
+        else { if (veu) posa(encalla ? t : obre, C, { vol: forca }); else mou(obre, C, 'vol', 0, forca, 1, 's'); posa(Math.max(obre + .5, tanca - 1), C, { eco: .7 }); posa(tanca, C, { vol: 0 }); }
         posa(tanca + .05, C, { eco: 0, rev: 0 });
         fa(tanca + 1, C, 'para');
         // I la de sota li fa lloc
@@ -390,7 +390,8 @@
                     if (q.mena === 'melodia' && (mel > .4 || grinyola > .3 || bombo < .9)) return;
                     if (sobre && bombo < .9) return;
                     const v = base * (.4 + .6 * q.v) * (1 - (veu ? .6 : 1) * grinyola) * (1 - .35 * mel * (veu ? 1 : .5)) * (q.ve ? 1 + .35 * (c - des) / Math.max(1, fins - des) : 1) * (q.propia ? .55 : 1) - .6 * (q.usos || 0) - .4 * vist(q.mena) + .5 * atzar();
-                    if (v > .45) pot.push({ c, q, t, sobre, cau, v });
+                    // En un respir la que sona va més fluixa: la cita, també, que si no crida
+                    if (v > .45) pot.push({ c, q, t, sobre, cau, v, forca: Math.sqrt(lim(mit(m.ple, a, z) / m.dalt, .5, 1)) });
                 };
                 if (q.mena === 'melodia') { if (p === 0) prova(0, .95, true); continue; }
                 if (cau) prova(-L, q.mena === 'sirena' ? 1.4 : 1.15, false);
@@ -432,11 +433,11 @@
             if (bombo > .92) {
                 if (veu16 < .2 && c4(m.veu, c, c + 8) < .3 && mel < .5) posa('onada', p ? .5 : .8);
                 if (canta < .3 && c4(m.mel, c, c + 8) > .5 && mel > .35 && veu16 < .3) posa('mitjos', p ? .5 : .8);
-                if (c4(m.veu, c - 4, c) > .6 && segueix < .45) posa('sola', 1.1);
+                if (c4(m.veu, c - 4, c) > .6 && segueix < .45 && aguanta(m, c - 4, c)) posa('sola', 1.1);
                 if (c4(m.aguts, c, c + 16) > .8 && c4(m.aguts, c - 8, c) > .7) posa('xarles', p ? .4 : .7);
             }
             if (p % 32) continue;
-            if (bombo > .92 && canta < .3 && segueix < .5) { posa('tall', .7); if (dosi) { posa('repica', .5); posa('batega', .5); } }
+            if (bombo > .92 && canta < .3 && segueix < .5) { if (aguanta(m, c - 4, c)) posa('tall', .7); if (dosi) { posa('repica', .5); posa('batega', .5); } }
             if (canta > .55 && segueix < .3) posa('llanca', .9);
         }
         for (const y of pot) y.v -= vist(y.nom);

@@ -11,7 +11,7 @@
 (function (root) {
     'use strict';
     const { fader, relleu, pica, llanca } = root.DJPatrons || (typeof require !== 'undefined' ? require('./dj-patrons.js') : null);
-    const { cues, mitjana, trossos, plena, PLENA, forats, hiHaPou, pesaPou, falta, hiCap } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const { cues, mitjana, aguanta, trossos, plena, PLENA, forats, hiHaPou, pesaPou, falta, hiCap } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const Sessio = root.DJSessio || (typeof require !== 'undefined' ? require('./dj-sessio.js') : null);
 
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -242,7 +242,7 @@
 
         /** Els greus de B se'n van els quatre cops d'abans de la frase que ve, i tornen a l'1. */
         function tallFrase({ posa }, E, meu, B, dosi, atzar, fets) {
-            if (atzar() >= AJUST.tall[dosi] || canten(E.bombo, meu + 16, meu + 40) < .9) return;
+            if (atzar() >= AJUST.tall[dosi] || canten(E.bombo, meu + 16, meu + 40) < .9 || !aguanta(E, meu + 28, meu + 32)) return;
             posa(28, 'B', { baix: 0 }); posa(31.98, 'B', { baix: B.baix });
             fets.push('tall');
         }
@@ -271,16 +271,16 @@
             const { R } = x, T = R + 16, seu = tallDe(S, { des, ara, viu, abans: T, bombo: 0 });
             if (seu === null) return null;
             const base = canten(S.bombo, seu - T, seu - R), o = escriu(), { linia, mou, posa, fa } = o, fets = [];
-            const guerra = Math.max(xoc, canten(S.veu, seu - R, seu - R / 2) > .35 && canten(E.veu, meu - R * k, meu) > .35 ? 1 : 0);
+            const guerra = Math.max(xoc, canten(S.veu, seu - R, seu - R / 4) > .35 && canten(E.veu, meu - R * k, meu) > .35 ? 1 : 0);
             comenca(o, T, { cop: meu - T * k, volta: 0 });
             posa(-T - .05, 'B', { baix: 0, hp: .3 });
             mou(-T, null, 'creuat', 0, .5, 8); mou(-T, 'B', 'vol', 0, B.vol, 15, 's');
             mou(-R - .5, 'A', 'baix', undefined, 0, .45); mou(-R, 'B', 'hp', .3, 0, 4);
-            mou(-R, 'A', 'mig', undefined, A.mig * (1 - .8 * guerra) * .8, 4); mou(-R, 'A', 'hp', 0, .4, R / 2, 's');
-            mou(-R, 'A', 'vol', undefined, 0, R / 2, 's'); mou(-R / 2, null, 'creuat', .5, 1, R / 4);
-            // A ja no hi és: B va obrint els seus greus, i el que ve creix en lloc de quedar-se buit
-            mou(-R / 2, 'B', 'baix', 0, B.baix, R / 4, 's');
-            fa(-R / 4, 'A', 'para');
+            mou(-R, 'A', 'mig', undefined, A.mig * (1 - .8 * guerra) * .8, 4); mou(-R, 'A', 'hp', 0, .3, R * .75, 's');
+            mou(-R, 'A', 'vol', undefined, 0, R * .75, 's'); mou(-R / 4, null, 'creuat', .5, 1, R / 8);
+            // Els greus d'A ja són fora: B obre els seus de seguida, que si no, mentre A s'esvaeix no queda ningú a baix
+            mou(-R, 'B', 'baix', 0, B.baix, 4, 's');
+            fa(-R / 8, 'A', 'para');
             posa(0, 'B', { baix: B.baix });
             tallFrase(o, E, meu, B, dosi, atzar, fets);
             return { rutina: 'respir', p: { seu, meu, llarg: 0, baix: 0, bucle: 0 }, linia, fi: fets.length ? 32.25 : 1.25, junts: true, trucs: fets,

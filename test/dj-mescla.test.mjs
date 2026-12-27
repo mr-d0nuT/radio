@@ -42,6 +42,8 @@ test('amb els mandos al mig, el que surt és el que hi ha al disc', () => {
 test('bandes i filtres: cadascú es menja el que li toca', () => {
     const nivell = (hz, mandos) => { const x = taula([[sinus(hz, 3), 120]]); x.ordre({ k: 'mandos', d: 0, v: mandos, creuat: 0, fix: {} }); engega(x); return 20 * Math.log10(pic(toca(x, 2).sala.subarray(SR)) / .4); };
     assert.ok(nivell(50, { baix: 0 }) < -40 && Math.abs(nivell(5000, { baix: 0 })) < 1.5);
+    // Treure els greus no s'endú el cos: si no, a cada canvi de baix la música s'enfonsa
+    assert.ok(nivell(500, { baix: 0 }) > -6 && nivell(90, { baix: 0 }) < -26, `${nivell(500, { baix: 0 })} ${nivell(90, { baix: 0 })}`);
     assert.ok(nivell(9000, { alt: 0 }) < -40 && Math.abs(nivell(60, { alt: 0 })) < 1.5);
     assert.ok(nivell(1000, { mig: 0 }) < -50);
     // Tots dos filtres alhora: només en queda el mig
@@ -209,7 +211,7 @@ const ambRespir = () => ({ ...canta(plat(TEMA), [[64, 128, 0, 30], [192, 64, 0, 
 /** B: vuit compassos de ritme sense melodia, i la caiguda al 64. */
 const ambEntrada = () => ({ ...canta(plat([[32, 1, .5], [32, 1, .55], [256, 1, 1], [64, 1, .5]], 143), [[64, 200, 0, 60]]), genere: 'makina' });
 
-test('un respir llarg vol prou cos, i no es queda buit: quan A ja no hi és, B hi porta els seus greus', () => {
+test('un respir llarg vol prou cos, i no es queda buit: sempre hi ha algú a baix, i mai tots dos', () => {
     // El respir de B, amb més o menys cos: 64 cops, i la caiguda al 256
     const B = cos => ({ ...canta(plat([[32, 1, .5], [32, 1, .7], [128, 1, 1], [64, 0, cos], [448, 1, 1], [64, 1, .5]], 143), [[192, 64, 0, 80]]), genere: 'makina' });
     const respir = (cos, q) => prepara(vella('makina'), B(cos), { des: 60, nomes: 'respir', firma: true, dosi: 0, viu: { des: 150, fins: 250 }, atzar: () => q, repos: { A: REPOS, B: REPOS } });
@@ -219,9 +221,14 @@ test('un respir llarg vol prou cos, i no es queda buit: quan A ja no hi és, B h
     const p = respir(.75, .01), R = compassos(p) * 4, x = taula([[GREU, 140], [GREU, 143]]);
     x.ordre({ k: 'ves', d: 0, pos: (p.seu - R - 24) * 60 / 140 * SR });
     engega(x); x.ordre(linia(p));
-    let abans = 1, despres = 0;
-    toca(x, (R + 22) * 60 / 140, () => { const t = x.linia && x.linia.t; if (t > -R + 1 && t < -R / 2 - 1) abans = Math.min(abans, 1 - x.c[1].m.baix); if (t > -4 && t < -2) despres = x.c[1].m.baix; });
-    assert.ok(abans > .95 && despres > .4, `greus de B: ${1 - abans} a la primera meitat, ${despres} just abans de caure`);
+    let dos = 0, buit = 9, on = 0;
+    toca(x, (R + 22) * 60 / 140, () => {
+        const t = x.linia && x.linia.t, cr = Plats.guanyCreuat(x.creuat, x.corba), v = x.c.slice(0, 2).map((c, d) => c.m.vol ** 2 * cr[d] * x.p[d].toca), g = x.c.slice(0, 2).map((c, d) => v[d] * (c.m.hp < .3 ? c.m.baix / REPOS.baix : 0));
+        if (t > -R && t < 0) dos = Math.max(dos, Math.min(...g));
+        if (t > -R + 5 && t < -.5 && Math.max(...g) < buit) { buit = Math.max(...g); on = t; }
+    });
+    assert.ok(dos < .1, `dos baixos alhora: ${dos}`);
+    assert.ok(buit > .4, `sense ningú a baix al ${on}: ${buit}`);
 });
 
 test('flota, alhora i bandes: a temps, un sol baix, i cada cosa al seu lloc', () => {

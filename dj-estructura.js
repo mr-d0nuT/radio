@@ -91,6 +91,12 @@
         const nivell = (m, c) => m.brilla + 20 * Math.log10(Math.max(.05, mitjana(m.aguts, c, c + llarg)));
         return nivell(a, y) - nivell(de, x);
     }
+    /**
+     * Si entre dos cops se'n poden anar els greus i encara queda cançó: que hi hagi prou brillo, comptat en dB com el de salta().
+     * En una de fosca, gairebé tot és bombo i baix, i sense ells no es fa esperar res: s'enfonsa.
+     */
+    const aguanta = (m, a, z) => m.brilla === null || m.brilla + 20 * Math.log10(Math.max(.05, mitjana(m.aguts, Math.round(a), Math.round(z)))) > AGUANTA;
+    const AGUANTA = -34;
     /** Per sota d'això, aquí no s'hi cau: es notaria un forat. */
     const PLENA = .75;
 
@@ -140,6 +146,14 @@
     const hiCap = (x, cop) => falta(x, cop) <= falta(x, mira(x).i0) + 10;
     /** Entrant-hi per un cop, quants segons s'enfonsarà mentre soni. */
     const buits = (x, pous, cop) => pous.reduce((n, f) => n + Math.max(0, Math.min(cop + ESTADA[0] * x.bpm / 60, f.cop + f.llarg) - Math.max(cop, f.cop)), 0) * 60 / x.bpm;
+
+    /** Entre dos cops, quants segons es queda gairebé muda: aturades de tres cops o més, massa curtes per ser un pou però que se senten igual. */
+    function muda(x, des, fins) {
+        const m = mira(x);
+        let n = 0, seguits = 0;
+        for (let c = Math.round(des); c < fins; c++) { seguits = m.ple(c) < .25 * m.dalt ? seguits + 1 : 0; n += seguits === 3 ? 3 : seguits > 3 ? 1 : 0; }
+        return n * 60 / x.bpm;
+    }
 
     /** Un tros que es pot repetir: bombo a cada cop, sempre igual de ple, i com menys coses a sobre, millor. 0…1. */
     function repetible(m, cop, llarg) {
@@ -209,7 +223,7 @@
         return { cop: bo.cop, gota: g.cop, mut: mut(bo.cop, g.cop) };
     }
 
-    const api = { obertura, mira, mitjana, trossos, plena, PLENA, salta, forats, hiHaPou, pesaPou, sortida, falta, hiCap, ESTADA, repetible, cues };
+    const api = { muda, aguanta, obertura, mira, mitjana, trossos, plena, PLENA, salta, forats, hiHaPou, pesaPou, sortida, falta, hiCap, ESTADA, repetible, cues };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJEstructura = api;
 })(typeof window !== 'undefined' ? window : globalThis);

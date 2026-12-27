@@ -72,7 +72,10 @@
     }
 
     // ---- Escoltar una mescla escrita
-    const eq = v => (v >= .5 ? 1 : v < .01 ? 0 : Math.pow(10, -1.5 * Math.pow(1 - v * 2, 1.4)));
+    // El que queda d'una veu amb els mitjos a v. El mando és una campana a 1000 Hz, i una veu va de 700 a 3000: pels costats s'escapa.
+    // CAMPANA: quina part de la baixada, en dB, arriba a 700, 900, 1300, 2000 i 3000 Hz
+    const CAMPANA = [.7, .96, .8, .48, .32];
+    const eq = v => (v >= .5 ? 1 : v < .01 ? 0 : Math.sqrt(CAMPANA.reduce((n, q) => n + Math.pow(10, -3 * q * Math.pow(1 - v * 2, 1.4)), 0) / CAMPANA.length));
     const passaAlt = a => (a < .04 ? 1 : 1 / Math.sqrt(1 + (20 * Math.pow(350, a) / 900) ** 4)), passaBaix = a => (a < .04 ? 1 : 1 / Math.sqrt(1 + (900 / (18000 * Math.pow(.005, a))) ** 4));
     const creua = (x, corba) => { const n = corba > .5 ? 16 : 2, g = y => Math.sin(Math.min(1, n * y) * Math.PI / 2); return [g(1 - x), g(x)]; };
     const CORBES = { s: x => x * x * (3 - 2 * x), exp: x => x * x };
@@ -233,7 +236,7 @@
         return { x, lleig: nota + AJUST.tapat * tapats, v };
     }
 
-    const api = { AJUST, frases, quina, tall, escolta, cuida, tapa, valors };
+    const api = { AJUST, eq, frases, quina, tall, escolta, cuida, tapa, valors };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJFrases = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -329,6 +329,20 @@ test('el brillo: no es cau d\'una de brillant a una de fosca si es pot triar, i 
     assert.deepEqual(prepara(A(), B(), { ...op, nomes: 'redoble', repos: repos() }).linia.filter(e => e.plat === 'B' && e.fes === 'alt' && e.t > 9), [], 'i si no cal, no es toca res');
 });
 
+test('en una cançó fosca, treure els greus la deixa sense res: allà ni tall ni veu sola', () => {
+    const { aguanta, mira } = req('../dj-estructura.js'), noms = brilla => new Set(Array.from({ length: 80 }, (_, i) => tocs({ ...LLARGA(), brilla }, { des: 90, fins: 400, A: REPOS, dosi: 2, atzar: llavors(i * 7919 + 77) })).flat().map(t => t.nom));
+    assert.ok(aguanta(mira(LLARGA()), 100, 104), 'si no se sap, com sempre');
+    assert.ok(noms(-24).has('tall') && noms(-24).has('sola'));
+    const f = noms(-40); assert.ok(!f.has('tall') && !f.has('sola') && f.size > 3, [...f].join());
+});
+
+test('la cita va tan forta com la cançó allà on cau: en un respir fluix, no crida', () => {
+    const x = LLARGA(), fluixa = { ...x, forca: x.forca.map((v, i) => (i >= 224 ? v : (v & 128) + Math.round((v & 127) * .5))) }, q = [{ mena: 'veu', canco: { id: 'a' }, fase: 0, obre: .9, tanca: 4.9, llarg: 4, v: .8, usos: 0, xoc: 0, to: 0 }];
+    const forces = y => Array.from({ length: 60 }, (_, i) => tocs(y, { des: 90, fins: 220, A: REPOS, dosi: 2, atzar: llavors(i * 31 + 9), mostres: q })).flat().filter(t => t.mostra).map(t => Math.max(...t.linia.filter(e => e.plat === 'C' && e.fes === 'vol').map(e => e.val ?? e.fins)));
+    const a = forces(x), b = forces(fluixa); assert.ok(a.length && b.length);
+    assert.ok(Math.max(...b) < .85 && Math.max(...a) > .9, `${Math.max(...b)} ${Math.max(...a)}`);
+});
+
 test('una sorpresa no es repeteix al cap de poc', () => {
     const op = { des: 60, xoc: 0, firma: true, dosi: 2, viu: { des: 150, fins: 260 }, atzar: () => .5 }, punts = (r, passat) => (prepara(A(), B(), { ...op, passat, repos: { A: { ...REPOS }, B: { ...REPOS } } }).candidats.find(c => c.rutina === r) || { punts: 0 }).punts;
     for (const r of ['escalada', 'scratch', 'suspes']) assert.ok(punts(r, ['capes', 'flota', r, 'anada']) < .4 * punts(r, ['capes', 'flota', 'anada', 'blend']) && punts(r, []) > 0, r);

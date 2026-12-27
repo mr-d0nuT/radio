@@ -84,3 +84,16 @@ test('i a les mescles de debò: canti qui canti, gairebé mai no es talla ningú
     }
     assert.ok(dolentes <= 5, `${dolentes} de ${n}`);
 });
+
+test('el que l\'oïda es pensa que queda d\'una veu amb els mitjos abaixats és el que en queda de debò', () => {
+    const Plats = req('../dj-motor.js').nucliPlats(), SR = 48000, { eq } = req('../dj-frases.js');
+    const surt = (hz, mig) => {
+        const x = new Plats(SR), o = Array.from({ length: 5 }, () => [new Float32Array(128), new Float32Array(128)]); let e = 0;
+        x.ordre({ k: 'carrega', d: 0, canals: [new Float32Array(SR).map((_, i) => .4 * Math.sin(2 * Math.PI * hz * i / SR))], bpm: 120, primer: 0 });
+        x.ordre({ k: 'mandos', d: 0, v: { mig }, creuat: 0, fix: {} }); x.creuat = 0; x.ordre({ k: 'toca', d: 0, on: true });
+        for (let i = 0; i < 300; i++) { x.omple(o, 128); if (i >= 200) for (const v of o[4][0]) e += v * v; }
+        return e;
+    };
+    const veu = [700, 900, 1300, 2000, 3000], queda = v => Math.sqrt(veu.reduce((n, hz) => n + surt(hz, v) / surt(hz, .5), 0) / veu.length);
+    for (const v of [.4, .3, .24, .15, .06]) assert.ok(Math.abs(20 * Math.log10(eq(v) / queda(v))) < 1.2, `${v}: ${eq(v).toFixed(2)}, i de debò ${queda(v).toFixed(2)}`);
+});

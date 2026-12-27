@@ -135,7 +135,7 @@
                 this.fix = { guany: 1, mates: [false, false, false], ecoFx: 0, ecoTemps: .75 };
                 this.s = null;                            // on és ara mateix, passant-hi suaument
                 this.t = [0, 1, 2].map(() => new Float64Array(14));
-                this.b = [0, 1, 2, 3, 4].map(() => new Banda(sr));
+                this.b = [0, 1, 2, 3, 4, 5].map(() => new Banda(sr));
                 this.r = [0, 1].map(() => new Float32Array(Math.ceil(sr * 2))); this.w = 0; this.ret = 0; this.cua = 0; this.viu = 0;
                 this.sala = null; this.cuaS = 0; this.dau = 12345; this.f = new Float64Array(4);
                 this.E = new Float32Array(TROS); this.D = new Float32Array(TROS); this.vE = new Float32Array(TROS); this.vD = new Float32Array(TROS); this.wE = new Float32Array(TROS); this.wD = new Float32Array(TROS);
@@ -159,7 +159,7 @@
                 const a = this.s, z = this.s = a === this.t[1] ? this.t[2] : this.t[1];
                 for (let i = 0; i < 14; i++) z[i] = Math.abs(v[i] - a[i]) < 1e-5 ? v[i] : a[i] + (v[i] - a[i]) * (i === 1 || i === 10 ? kf : k);
                 for (let i = 0, g = a[0], dg = (z[0] - g) / n; i < n; i++) { g += dg; E[i] *= g; D[i] *= g; }
-                b[0].posa(2, 220, z[2]); b[1].posa(3, 1000, z[3]); b[2].posa(4, 3500, z[4]);
+                for (const x of [b[0], b[5]]) x.posa(2, 180, z[2] / 2); b[1].posa(3, 1000, z[3]); b[2].posa(4, 3500, z[4]);
                 b[3].posa(0, Math.pow(2, z[5]), .707 + .4 * Math.min(1, z[6] * 4)); b[4].posa(1, Math.pow(2, z[7]), .707 + .4 * Math.min(1, z[8] * 4));
                 for (const x of b) x.passa(E, D, n);
                 this.viu -= n;

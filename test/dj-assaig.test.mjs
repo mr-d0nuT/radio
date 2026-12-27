@@ -31,6 +31,12 @@ test('AUTO: primer un acte que puja, i les lentes al final de tot', () => {
     assert.deepEqual(g.ordre(s.xs, null, O), l, 'mentre no canvia res, l\'ordre tampoc');
 });
 
+test('una aturada curta de la cançó també compta: cinc cops de no res se senten', () => {
+    const { muda } = req('../dj-estructura.js'), { mapa } = canco('x', 120), forca = Uint8Array.from(mapa.forca), amb = n => ({ ...mapa, forca: forca.map((v, i) => (i >= 300 && i < 300 + n ? 3 : v)) });
+    assert.equal(muda(amb(0), 260, 340), 0); assert.equal(muda(amb(2), 260, 340), 0, 'dos cops són un tall, i fan gràcia');
+    assert.equal(muda(amb(5), 260, 340), 2.5); assert.equal(muda(amb(5), 310, 340), 0, 'si ja hi ha passat, tant és');
+});
+
 test('un house de 121 és de pista, però enmig d\'una nit a 140 no s\'hi accelera: ve quan li toca o no ve a l\'acte', () => {
     const s = sala(), house = { ...s.r('lenta'), id: 'house', titol: 'House', b: 121, p: .8 }, r = id => (id === 'house' ? house : s.r(id)), g = creaGuio({ mapa: s.mapa, r });
     for (let llavor = 1; llavor < 9; llavor++) {
