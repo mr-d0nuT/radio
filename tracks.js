@@ -6,6 +6,7 @@
 (function (root) {
     'use strict';
 
+    const Noms = root.Noms || (typeof require !== 'undefined' ? require('./noms.js') : null);
     const Botons = root.Botons || (typeof require !== 'undefined' ? require('./botons.js') : null);
     const DJSessio = root.DJSessio || (typeof require !== 'undefined' ? require('./dj-sessio.js') : null);
     const LlistaFitxer = root.LlistaFitxer || (typeof require !== 'undefined' ? require('./llista-fitxer.js') : null);
@@ -1159,13 +1160,57 @@
         const LS_NOMS = 'radioTracksNoms';
         let noms = {};                                   // id → títol
         try { noms = JSON.parse(localStorage.getItem(LS_NOMS) || '{}') || {}; } catch {}
-        const nomDe = x => noms[x.id] || x.title || x.titol || x.filename || '';
+        const nomDe = x => noms[x.id] || estandard(x);
+
+        // ---------- «Artista - Títol (Mescla)», totes iguals ----------
+        // El que cada fitxer porta escrit a dins es llegeix un sol cop, a estones, i es recorda ja posat en net.
+        const LS_NETS = 'radioTracksNets', CAP = 262144;
+        let nets = {};                                   // id → títol en net; '' si a dins no hi diu res
+        try { nets = JSON.parse(localStorage.getItem(LS_NETS) || '{}') || {}; } catch {}
+        const delFitxer = new Map();                     // mentre no s'ha llegit: el que es pot treure del nom
+        let mirantNoms = false;
+        const cruDe = x => x.title || x.titol || x.filename || '';
+        const albumDe = x => x.album || String(x.sub || '').split(' · ').slice(0, -1).join(' · ');
+        function estandard(x) {
+            if (nets[x.id]) return nets[x.id];
+            const { trk } = aLaLlista(x.id), clau = [x.id, cruDe(x), trk && trk.artist, trk && trk.title].join('|');
+            if (!delFitxer.has(clau)) { if (delFitxer.size > 20000) delFitxer.clear(); delFitxer.set(clau, Noms.estandard({ nom: cruDe(x), album: albumDe(x), pista: trk })); }
+            return delFitxer.get(clau);
+        }
+        /** Els primers bytes d'una cançó, i prou. */
+        async function capDe(x) {
+            if (carpeta && carpeta.te(x.id)) return carpeta.cap(x.id, CAP);
+            const r = await fetch(adrecaDe(x));
+            if (!r.ok || !r.body) throw new Error('cap ' + r.status);
+            return Noms.primers(r.body, CAP);
+        }
+        /** Llegeix les que encara no se sap com es diuen, d'una en una, sense fer esperar res. */
+        async function aprenNoms() {
+            if (mirantNoms) return;
+            mirantNoms = true;
+            const fallen = new Set();
+            let nous = 0;
+            const desa = () => { try { localStorage.setItem(LS_NETS, JSON.stringify(nets)); } catch {} };
+            try {
+                for (;;) {
+                    const x = [...state.library, ...grupsCarpeta().flatMap(g => g.items)].find(y => nets[y.id] === undefined && !fallen.has(y.id));
+                    if (!x || fallen.size > 5) break;
+                    try {
+                        const e = Noms.etiquetes(await capDe(x)), abans = nomDe(x);
+                        nets[x.id] = e ? Noms.estandard({ nom: cruDe(x), album: albumDe(x), etiquetes: e, pista: aLaLlista(x.id).trk }) : '';
+                        if (nomDe(x) !== abans) { onNom(x.id, nomDe(x)); nous++; }
+                    } catch { fallen.add(x.id); }
+                    if (nous && nous % 25 === 0) { nous = 0; desa(); scheduleRender(); }
+                    await new Promise(ok => setTimeout(ok, 15));
+                }
+            } finally { mirantNoms = false; desa(); if (nous) scheduleRender(); }
+        }
 
         /** Canvia el títol d'una cançó; buit, torna el de sempre. */
         function posaTitol(id, nom) {
             const item = troba(id), nou = String(nom || '').replace(/\s+/g, ' ').trim().slice(0, 200);
             if (!item || nou === nomDe(item)) return;
-            const seu = item.title || item.titol || item.filename || '';
+            const seu = estandard(item);
             if (!nou || nou === seu) delete noms[id]; else noms[id] = nou;
             try { localStorage.setItem(LS_NOMS, JSON.stringify(noms)); } catch {}
             if (portades[id] === '') { delete portades[id]; portadesNoAbans = 0; }   // amb un nom més bo, potser ara es troba
@@ -1232,7 +1277,7 @@
         /** Les de les cançons esborrades, fora; la imatge també, si no la fa servir ningú més. */
         function oblidaPortades(ids) {
             const eren = new Set([...ids].map(id => portades[id]).filter(Boolean));
-            for (const id of ids) { delete portades[id]; delete noms[id]; }
+            for (const id of ids) { delete portades[id]; delete noms[id]; delete nets[id]; }
             desaPortades();
             try { localStorage.setItem(LS_NOMS, JSON.stringify(noms)); } catch {}
             const queden = new Set([...Object.values(portades), ...state.playlists.map(portadaLlista)]);
@@ -1824,6 +1869,7 @@
             } else if (event === 'library') {
                 state.library = Array.isArray(data) ? data : [];
                 syncPlaylistWithLibrary();
+                aprenNoms();
                 if (state.subTab !== 'settings') render();
             } else if (event === 'room_message') {
                 const room = state.rooms.joined.find(r => r.name === data.room);
@@ -1863,6 +1909,7 @@
                 state.library = (await api('/api/library')).items || [];
                 senseMotor = false;
                 syncPlaylistWithLibrary();
+                aprenNoms();
             } catch (e) { senseMotor = isEngineUnreachableError(e.message); }
         }
 
@@ -2912,7 +2959,7 @@
             return { title: resta.join(' - ') || artist, artist: resta.length ? artist : '' };
         }
         function comAPista(item) {
-            const { title, artist } = artistaTitol(String(item.title || item.filename || ''));
+            const { title, artist } = artistaTitol(nomDe(item));
             return { title, artist, duration: item.duration || 0, query: (artist ? artist + ' ' : '') + title,
                 dlId: item.id, trackUuid: 'trk-' + item.id, status: 'ready', progress: 1, speed: 0, badge: '' };
         }
@@ -3988,11 +4035,11 @@
         const imatge = src => (src ? '<img src="' + esc(src) + '" alt="" loading="lazy">' : '<s></s>');
 
         /** El cercador mira el títol que s'hi ha posat i també el de sempre. */
-        const lliga = (x, q) => teParaules(noms[x.id] ? { ...x, title: noms[x.id] + ' ' + (x.title || '') } : x, q);
+        const lliga = (x, q) => teParaules({ ...x, title: nomDe(x) + ' ' + (x.title || '') }, q);
 
         /** El títol d'una fila: es toca i sona, o és el camp on se li canvia. */
         const textFila = (item, sub, clau, t) => (state.titol && state.titol.clau === clau
-            ? '<div><input id="trk-can-nom" type="text" maxlength="200" autocomplete="off" enterkeyhint="done" value="' + esc(state.titol.nom) + '" placeholder="' + esc(item.title || item.titol || t.titolNou) + '" aria-label="' + esc(t.titolNou) + '" class="llista-nom"></div>'
+            ? '<div><input id="trk-can-nom" type="text" maxlength="200" autocomplete="off" enterkeyhint="done" value="' + esc(state.titol.nom) + '" placeholder="' + esc(estandard(item) || t.titolNou) + '" aria-label="' + esc(t.titolNou) + '" class="llista-nom"></div>'
             : '<div data-trk-lib-play="' + esc(item.id) + '"><b>' + esc(nomDe(item)) + '</b><small>' + esc(sub) + '</small></div>');
         const botoMenu = (clau, t, ico = 'punts', titol = t.opcions) => boto({ ico, led: ico === 'paperera' ? 'vermell' : '', titol, dades: { 'trk-menu': clau }, premut: state.menu === clau, classe: 'led-m' + (state.menu === clau ? ' encen' : '') });
         /** L'opció d'esborrar fitxers: el primer toc diu què passarà, i el segon ho fa. */
@@ -5114,7 +5161,7 @@
         function mount(el) {
             container = el;
             escoltaMenu(el);
-            if (carpeta) { carpeta.escolta(() => scheduleRender()); carpeta.recorda().catch(() => {}); }
+            if (carpeta) { carpeta.escolta(() => { scheduleRender(); aprenNoms(); }); carpeta.recorda().catch(() => {}); }
             escoltaArrossega(el);
             escoltaRemenar(el);
             render();

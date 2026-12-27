@@ -16,6 +16,7 @@
 (function (root) {
     'use strict';
 
+    const Noms = root.Noms || (typeof require !== 'undefined' ? require('./noms.js') : null);
     const MAXIM = 5000;
     const SO = /\.(mp3|m4a|aac|flac|wav|ogg|oga|opus)$/i, AIFF = /\.aiff?$/i;
     const ordena = (a, b) => a.titol.localeCompare(b.titol, undefined, { numeric: true, sensitivity: 'base' });
@@ -294,6 +295,14 @@
             async adreca(id) {
                 const x = troba(id);
                 return pont.adreca ? { url: pont.adreca(x), blob: false } : { url: URL.createObjectURL(await pont.fitxer(x)), blob: true };
+            },
+            /** Els primers `n` bytes: hi ha escrit de qui és i com es diu. */
+            async cap(id, n) {
+                const x = troba(id);
+                if (!pont.adreca) return (await pont.fitxer(x)).slice(0, n).arrayBuffer();
+                const r = await win.fetch(pont.adreca(x));
+                if (!r.ok) throw new Error('carpeta ' + r.status);
+                return Noms.primers(r.body, n);
             },
             async llegeix(id) {
                 const x = troba(id);

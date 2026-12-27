@@ -1693,6 +1693,21 @@ test('es canvia el títol d\'una cançó: a tot arreu, i en tornar a obrir; el f
     assert.deepEqual(JSON.parse(desat.get('radioTracksNoms')), { a: 'Un altre nom' });
 });
 
+test('totes les cançons surten «Artista - Títol (Mescla)»: es llegeix un sol cop què hi ha escrit a dins, i el títol posat a mà mana', async t => {
+    const abans = globalThis.fetch, llegides = [], noms = []; t.after(() => { globalThis.fetch = abans; });
+    const flac = (...cs) => { const le = n => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; }, c = Buffer.concat([le(0), le(cs.length), ...cs.flatMap(x => [le(Buffer.byteLength(x)), Buffer.from(x)])]); return Buffer.concat([Buffer.from('fLaC'), Buffer.from([0x84, 0, c.length >> 8, c.length & 255]), c]); };
+    globalThis.fetch = async u => { const id = String(u).split('/').pop(); llegides.push(id); if (id === 'q') throw new Error('sense xarxa'); return new Response(id === 'n' ? flac('ARTIST=Banda Blava', 'TITLE=Mar Endins') : 'res'); };
+    const cancons = [can('n', '02 - Mar Endins (club mix)'), can('m', '07_trio_-_nit_clara'), can('q', '03. Trio - Estiu'), ...['d', 'e', 'f'].map(x => can(x, 'Altra ' + x))], { p, ui } = await obre({ cancons, onNom: (...x) => noms.push(x) });
+    for (let i = 0; i < 60 && llegides.length < 6; i++) await new Promise(ok => setTimeout(ok, 10));
+    await new Promise(ok => setTimeout(ok, 150)); ui.render();
+    for (const x of ['Banda Blava - Mar Endins (Club Mix)', 'Trio - Nit Clara', 'Trio - Estiu']) assert.ok(p._html.includes('<b>' + x + '</b>'), x);
+    assert.deepEqual(noms, [['n', 'Banda Blava - Mar Endins (Club Mix)']], 'el reproductor i els plats també ho saben');
+    p.cerca('banda blava'); assert.ok(p.fila('n') && !p.fila('m')); p.cerca('');
+    ui.perDJ.posaTitol('n', 'Meva'); assert.ok(p._html.includes('<b>Meva</b>')); ui.perDJ.posaTitol('n', ''); assert.ok(p._html.includes('<b>Banda Blava - Mar Endins (Club Mix)</b>'));
+    llegides.length = 0; await obre({ cancons }); await new Promise(ok => setTimeout(ok, 150));
+    assert.deepEqual(llegides, ['q'], 'les que ja se saben no es tornen a llegir');
+});
+
 test('el títol nou es troba amb el cercador, surt al reproductor i s\'esborra amb la cançó', async () => {
     let sona = null;
     const { p, ui } = await obre({ cancons: [...CANCONS, ...['d', 'e', 'f'].map(x => can(x, 'Altra ' + x))], onPlayTrack: x => { sona = x.name; } });
