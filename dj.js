@@ -13,6 +13,7 @@
     const Aspecte = root.DJAspecte || (typeof require !== 'undefined' ? require('./dj-aspecte.js') : null);
     const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
     const Sessio = root.DJSessio || (typeof require !== 'undefined' ? require('./dj-sessio.js') : null);
+    const { ESTADA } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const Pastis = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
     const Cabina = root.DJCabina || (typeof require !== 'undefined' ? require('./dj-cabina.js') : null);
     const Motor = root.DJMotor || (typeof require !== 'undefined' ? require('./dj-motor.js') : null);
@@ -149,7 +150,7 @@
             ${boto({ text: 'S2', titol: 'Traktor Kontrol S2 MK3', led: 'blau', dades: { 'dj-mesa': '1' }, classe: 'led-m dj-mesa' })}
             ${boto({ ico: 'taula', titol: '', led: 'blau', dades: { 'dj-taules': '1' }, classe: 'led-m dj-skin' })}
         </div>`;
-    const htmlLlista = () => `<div class="dj-llista"><div class="dj-cerca"><div class="dj-tria">${boto({ ico: 'fet', titol: '', led: 'verd', classe: 'led-m dj-marca dj-tots' })}<div class="dj-diu"><b></b><small></small><i></i></div>${boto({ text: '—', titol: '', led: 'blau', dades: { 'dj-ordre': '1' }, classe: 'led-m dj-ordre' })}${boto({ text: '—', titol: '', led: 'verd', dades: { 'dj-comenca': '1' }, classe: 'led-m dj-comenca' })}</div><input type="search" autocomplete="off" spellcheck="false">${boto({ ico: 'carpeta', titol: '', led: 'or', dades: { 'dj-carpeta': 'tria' }, classe: 'led-m dj-carpeta' })}${boto({ text: '⤢', titol: '', led: 'blau', dades: { 'dj-gran': '1' }, classe: 'led-m dj-gran' })}${boto({ ico: 'creu', titol: '', dades: { 'dj-tanca': '1' }, classe: 'led-m dj-tanca' })}</div><div class="dj-files"></div></div>
+    const htmlLlista = () => `<div class="dj-llista"><div class="dj-cerca"><div class="dj-tria">${boto({ ico: 'fet', titol: '', led: 'verd', classe: 'led-m dj-marca dj-tots' })}<div class="dj-diu"><b></b><small></small><i></i></div>${boto({ text: '—', titol: '', led: 'blau', dades: { 'dj-ordre': '1' }, classe: 'led-m dj-ordre' })}${boto({ text: '—', titol: '', led: 'verd', dades: { 'dj-comenca': '1' }, classe: 'led-m dj-comenca' })}</div><input type="search" autocomplete="off" spellcheck="false">${boto({ ico: 'carpeta', titol: '', led: 'or', dades: { 'dj-carpeta': 'tria' }, classe: 'led-m dj-carpeta' })}${boto({ ico: 'mes', titol: '', led: 'verd', dades: { 'dj-nova': '1' }, classe: 'led-m dj-mes' })}${boto({ text: '⤢', titol: '', led: 'blau', dades: { 'dj-gran': '1' }, classe: 'led-m dj-gran' })}${boto({ ico: 'creu', titol: '', dades: { 'dj-tanca': '1' }, classe: 'led-m dj-tanca' })}</div><form class="dj-nova" hidden><input type="text" maxlength="120" autocomplete="off" enterkeyhint="done">${boto({ text: '—', titol: '', led: 'verd', dades: { 'dj-crea': '1' }, classe: 'led-m' })}</form><div class="dj-files"></div></div>
         <div class="dj-fitxa" hidden></div>`;
 
     const html = () => `<div id="dj" dir="ltr">
@@ -276,7 +277,14 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
 #dj .dj-marca.mig:not(.encen){box-shadow:inset 0 0 0 1.5px rgba(74,222,128,.75)}#dj .dj-marca.mig:not(.encen) svg{opacity:.7;color:#4ade80}
 #dj .dj-gran{display:none}#dj .dj-tria .led-text{flex:none}#dj .dj-comenca.hidden{display:none}
 .dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-height:42px;padding:3px 8px 3px 5px;border-radius:10px;background:linear-gradient(90deg,rgba(var(--a),.2),rgba(255,255,255,.05));border:1px solid rgba(var(--a),.28)}
-.dj-cap.obert{grid-column:1/-1;position:sticky;top:0;z-index:3;background:linear-gradient(90deg,rgb(24,46,64),rgb(26,27,38))}
+.dj-sec{min-width:0;border-radius:11px}.dj-sec.obert{grid-column:1/-1}
+.dj-dins{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:4px 8px;margin-top:4px}
+.dj-dins:has(>.forat)>.llista-buida{display:none}.dj-dins:empty{min-height:42px}
+.dj-sec.cau>.dj-cap{border-color:rgba(255,214,0,.85);box-shadow:0 0 18px rgba(255,214,0,.25)}
+.movent .dj-sec.soltes.buida{display:block}
+.dj-fila.copia .dj-marca:not(.encen) svg{opacity:.18}
+.dj-nova{display:flex;gap:6px}.dj-nova[hidden]{display:none}.dj-nova .btn-led{flex:none}
+.dj-cap.obert{position:sticky;top:0;z-index:3;background:linear-gradient(90deg,rgb(24,46,64),rgb(26,27,38))}
 .dj-cap.ara{border-color:#ffd600;box-shadow:inset 0 0 0 1px #ffd600}
 .dj-cap>button.dj-plega{flex:1;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;min-height:36px}
 .dj-plega img,.dj-plega s{width:34px;height:34px;flex:none;border-radius:7px;object-fit:cover;background:rgba(255,255,255,.08);display:grid;place-items:center;text-decoration:none;font-size:17px}
@@ -286,7 +294,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
 .dj-plega svg{width:16px;height:16px;flex:none;opacity:.7;transition:transform .15s}.obert>.dj-plega svg{transform:rotate(180deg)}
 .dj-fila.triada{background:rgba(74,222,128,.13)}
 .dj-fila>em{flex:none;min-width:22px;text-align:center;font-style:normal;font-size:13px;font-weight:800;color:#4ade80;font-variant-numeric:tabular-nums}
-.dj-cerca input{min-width:0;flex:1 1 150px;height:32px;border-radius:9px;padding:0 10px;font-size:13px;color:#fff;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.14);outline:none}
+.dj-cerca input,.dj-nova input{min-width:0;flex:1 1 150px;height:32px;border-radius:9px;padding:0 10px;font-size:13px;color:#fff;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.14);outline:none}
 .dj-files{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:4px 8px;align-content:start;user-select:none}
 .dj-fila{display:flex;align-items:center;gap:8px;min-width:0;padding:3px 5px;border-radius:9px;background:rgba(255,255,255,.05);content-visibility:auto;contain-intrinsic-size:auto 42px}
 .dj-fila.posada{opacity:.6}
@@ -369,7 +377,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
      * `ctx()`: l'AudioContext. `grups()`: [{ id, nom, items: [{ id, titol, sub }] }].
      * `url(id)`, `portada(id)`: d'on surten la cançó i la imatge. `onSona(bool)`: comença o para.
      */
-    function createUI({ ctx, grups: biblioteca, desperta = null, tancat = () => false, carpeta = null, recarrega = async () => {}, url, portada = async () => '', surt = () => {}, onSona = () => {}, lang = () => 'ca', toast = () => {}, memoria, taula = null, dorm = () => {}, mostra = () => {} }) {
+    function createUI({ ctx, grups: biblioteca, llistes = null, desperta = null, tancat = () => false, carpeta = null, recarrega = async () => {}, url, portada = async () => '', surt = () => {}, onSona = () => {}, lang = () => 'ca', toast = () => {}, memoria, taula = null, dorm = () => {}, mostra = () => {} }) {
         const t = () => TEXTOS[lang()] || TEXTOS.en;
         const mem = memoria || creaMemoria(root.localStorage);
         const posades = new Set();
@@ -413,12 +421,12 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
          */
         function cataleg() {
             if (catalegFet) return catalegFet;
-            const g = biblioteca(), tot = g.find(x => x.id === 'totes') || { items: [] }, pref = g.find(x => x.id === 'preferides'), llistes = g.filter(x => x !== tot && x !== pref);
-            const enLlista = new Set(llistes.flatMap(x => x.items.map(c => c.id))), soltes = tot.items.filter(c => !enLlista.has(c.id));
+            const g = biblioteca(), tot = g.find(x => x.id === 'totes') || { items: [] }, pref = g.find(x => x.id === 'preferides'), meves = g.filter(x => x !== tot && x !== pref);
+            const enLlista = new Set(meves.flatMap(x => x.items.map(c => c.id))), soltes = tot.items.filter(c => !enLlista.has(c.id));
             const secs = [], sec = (id, nom, ico, items, mes = {}) => secs.push({ id, nom, ico, items, seves: items, dins: [], ...mes });
             if (pref) sec('preferides', t().preferides, '♥', pref.items);
-            for (const x of llistes) sec(x.id, x.nom, '♫', x.items, { portada: x.portada });
-            if (soltes.length) sec('soltes', llistes.length ? t().soltes : t().totes, '♪', soltes);
+            for (const x of meves) sec(x.id, x.nom, '♫', x.items, { portada: x.portada, cau: x.id });
+            if (soltes.length || meves.length) sec('soltes', meves.length ? t().soltes : t().totes, '♪', soltes, { cau: '' });
             const c = carpeta && carpeta.grup();
             if (c) secs.push({ ...Sessio.arbre(c.items, c.nom || t().carpetaNom, DESTI_CARPETA), tancada: c.tancada });
             const perId = new Map();
@@ -454,12 +462,12 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             if (!motor || motor.mesclant()) return;
             [0, 1].forEach(d => { const c = motor.plats[d].canco; if (c && c.id === posadaSola && !motor.estat(d).toca && !motor.plats[d].gastat && !motor.plats[d].carregant && !pot.has(c.id)) { posades.delete(c.id); motor.fes(LLETRA[d] + '.treu'); } });
         }
-        /** Com ha de punxar el motor de `de` a `a`. Una de lenta no s'escurça ni s'estira. */
+        /** Com ha de punxar el motor de `de` a `a`. Cap no espera a acabar-se; una de lenta, però, no s'estira. */
         function estil(de, a) {
             const r = rapides();
-            if (!r || !de || !r.van.has(de.id) || (a && !r.van.has(a.id))) return { dosi: cab.dosi };
-            const v = Pastis.AJUST.viu[cab.dosi];
-            return { firma: true, dosi: cab.dosi, viu: [v, v + Pastis.AJUST.marge], tempo: r.tempo.get(de.id) || null };
+            const seu = { dosi: cab.dosi, estada: ESTADA[cab.dosi] };
+            if (!r || !de || !r.van.has(de.id) || (a && !r.van.has(a.id))) return seu;
+            return { ...seu, firma: true, tempo: r.tempo.get(de.id) || null };
         }
 
         /** D'on tria AUTO: el que s'ha marcat; si no s'ha marcat res, tota la Biblioteca (o la carpeta). */
@@ -523,10 +531,31 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             pintaLlista();
         }
 
+        /** Les soltes són a la vista mentre no es pleguen; les llistes, plegades mentre no s'obren. */
+        const clauOberta = (id, sola) => (id === 'soltes' || sola ? '-' + id : id);
+        const esOberta = (id, sola) => obertes.has(clauOberta(id, sola)) !== (id === 'soltes' || Boolean(sola));
         function plega(id) {
-            if (!obertes.delete(id)) obertes.add(id);
+            const clau = clauOberta(id, cataleg().secs.length === 1);
+            if (!obertes.delete(clau)) obertes.add(clau);
             desaConjunt('radioDJobertes', obertes);
             pintaLlista();
+        }
+
+        /** El quadre per posar nom a una llista nova. */
+        function obreNova(si) {
+            const f = el.querySelector('.dj-nova'), camp = f.querySelector('input');
+            f.hidden = !si; camp.value = '';
+            posaClasse(el.querySelector('.dj-mes'), 'encen', si);
+            if (si) camp.focus();
+        }
+        function creaNova() {
+            const camp = el.querySelector('.dj-nova input'), nom = camp.value.trim();
+            if (!nom) { camp.focus(); return; }
+            obertes.add(llistes.crea(nom)); desaConjunt('radioDJobertes', obertes);   // oberta: es veu on s'han de deixar
+            cerca = ''; el.querySelector('.dj-cerca input').value = '';
+            veuOrdre = false;
+            obreNova(false); pintaLlista();
+            el.querySelector('.dj-files').scrollTop = 0;
         }
 
         /** Tria una carpeta, o torna a obrir la que es recordava, i n'ensenya les cançons. */
@@ -719,9 +748,9 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             return [bpm ? Math.round(bpm) + ' BPM' : '', o ? Sessio.camelot(o) : '', !o && orella.falla(c.id) ? t().mal : '', c.sub].filter(Boolean).map(esc).join(' · ');
         }
 
-        function htmlFila(c, num) {
+        function htmlFila(c, num, mou = false) {
             const i = vista.push(c) - 1, si = triades.has(c.id);
-            return `<div class="dj-fila${posades.has(c.id) ? ' posada' : ''}${si && !num ? ' triada' : ''}${i === marcada ? ' ara' : ''}" data-i="${i}">${num ? `<em>${num}</em>` : htmlMarca({ 'dj-marca': i }, si ? 1 : 0, 1)}${c.portada ? `<img src="${esc(c.portada)}" alt="" loading="lazy">` : '<s></s>'}<div data-dj-tria="${i}"><b>${esc(c.titol)}</b><small>${dades(c)}</small></div>`
+            return `<div class="dj-fila${posades.has(c.id) ? ' posada' : ''}${si && !num ? ' triada' : ''}${i === marcada ? ' ara' : ''}" data-i="${i}"${mou ? ` data-trk-mou="${esc(c.id)}"` : ''}>${num ? `<em>${num}</em>` : htmlMarca({ 'dj-marca': i }, si ? 1 : 0, 1)}${c.portada ? `<img src="${esc(c.portada)}" alt="" loading="lazy">` : '<s></s>'}<div data-dj-tria="${i}"><b>${esc(c.titol)}</b><small>${dades(c)}</small></div>`
                 + [0, 1].map(d => boto({ text: 'AB'[d], titol: t().plat + 'AB'[d], led: d ? 'taronja' : 'blau', dades: { 'dj-posa': d, i }, classe: 'led-m', inactiu: Boolean(motor && motor.estat(d).toca) })).join('') + '</div>';
         }
 
@@ -731,20 +760,25 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         function htmlSeccio(s, fons, sola) {
             const buscant = Boolean(cerca.trim()), items = trobades(s);
             if (buscant && !items.length) return '';
-            const obert = buscant || sola || obertes.has(s.id), hiSon = items.reduce((n, c) => n + (triades.has(c.id) ? 1 : 0), 0), i = vista.push({ cap: s.id }) - 1;
+            const obert = buscant || esOberta(s.id, sola), hiSon = items.reduce((n, c) => n + (triades.has(c.id) ? 1 : 0), 0), i = vista.push({ cap: s.id }) - 1;
             const cap = `<div class="dj-cap${obert ? ' obert' : ''}${i === marcada ? ' ara' : ''}" data-i="${i}"${fons ? ` style="margin-left:${Math.min(fons, 6) * 14}px"` : ''}>${htmlMarca({ 'dj-seccio': s.id }, hiSon, items.length)}<button type="button" class="dj-plega" data-dj-plega="${esc(s.id)}" aria-expanded="${obert}">${s.portada ? `<img src="${esc(s.portada)}" alt="" loading="lazy">` : `<s>${esc(s.ico)}</s>`}<span><b>${esc(s.nom)}</b><small>${s.tancada ? esc(t().carpetaObre) : hiSon ? hiSon + ' / ' + items.length : items.length}</small></span>${FLETXA}</button></div>`;
-            if (!obert || s.tancada) return cap + (s.tancada && obert ? `<div class="dj-avis">${boto({ text: t().carpetaObre, led: 'or', dades: { 'dj-carpeta': 'obre' } })}</div>` : '');
+            const mou = Boolean(llistes) && s.cau !== undefined, x = mou && llistes.textos();
+            const sec = dins => `<div class="dj-sec${obert ? ' obert' : ''}${s.id === 'soltes' ? ' soltes' + (items.length ? '' : ' buida') : ''}"${mou ? ` data-trk-cau="${esc(s.cau)}"` : ''}>${cap}${dins}</div>`;
+            if (!obert || s.tancada) return sec(s.tancada && obert ? `<div class="dj-avis">${boto({ text: t().carpetaObre, led: 'or', dades: { 'dj-carpeta': 'obre' } })}</div>` : '');
             const aqui = new Set(s.seves.map(c => c.id)), seves = s.dins.length ? items.filter(c => aqui.has(c.id)) : items;
-            return cap + s.dins.map(x => htmlSeccio(x, fons + 1, false)).join('') + seves.slice(0, MAX_SECCIO).map(c => htmlFila(c)).join('') + mes(seves.length - MAX_SECCIO);
+            return sec(`<div class="dj-dins"${mou ? ` data-trk-mou-pl="${esc(s.cau)}"` : ''}>` + s.dins.map(y => htmlSeccio(y, fons + 1, false)).join('') + seves.slice(0, MAX_SECCIO).map(c => htmlFila(c, '', mou)).join('')
+                + (mou && !items.length ? `<p class="llista-buida">${esc(s.cau ? x.buida : x.treu)}</p>` : '') + mes(seves.length - MAX_SECCIO) + '</div>');
         }
         /** Les cançons d'una secció que surten amb la cerca d'ara. Si el que es busca és el seu nom, totes. */
         const trobades = s => (!cerca.trim() || filtra([{ titol: s.nom, sub: '' }], cerca).length ? s.items : filtra(s.items, cerca));
 
         function pintaLlista() {
+            if (llistes && llistes.movent()) { llistaBruta = true; return; }      // s'està arrossegant una cançó
             llistaBruta = false; catalegFet = null;
             const files = el.querySelector('.dj-files'), c = cataleg();
             el.querySelector('.dj-cerca input').placeholder = t().cerca;
             el.querySelector('.dj-carpeta').hidden = !carpeta;
+            el.querySelector('.dj-mes').hidden = !llistes;
             vista = [];
             if (veuOrdre) {
                 const m = motor, ara = m ? [0, 1].filter(d => m.plats[d].canco && !m.plats[d].gastat).sort((x, y) => m.estat(y).toca - m.estat(x).toca).map(d => m.plats[d].canco) : [];
@@ -1032,6 +1066,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             const camp = el.querySelector('.dj-cerca input');
             camp.value = cerca;
             camp.addEventListener('input', e => { cerca = e.target.value; pintaLlista(); });
+            el.querySelector('.dj-nova').addEventListener('submit', e => { e.preventDefault(); creaNova(); });
             for (const d of [0, 1]) { peca(d, '.dj-disc').classList.add('buit'); estatPlats[d] = {}; }
             const n = x => (x === undefined ? null : Number(x));
             llums = hw() ? [...el.querySelectorAll('.hw-cos [data-hw],.hw-cos [data-llum]')].map(e => ({ e, que: e.dataset.llum || e.dataset.hw, d: n(e.dataset.d), i: e.dataset.i, alt: e.dataset.alt || '', v: 0 })) : [];
@@ -1271,7 +1306,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             if (tecla) { const d = tecla.dataset.d === undefined ? null : Number(tecla.dataset.d); premHW(tecla, d, true); premHW(tecla, d, false); return; }
             const c = e.target.closest('[data-cab]');
             if (c) { cab.canviaDosi(); brut = true; pintaCabina(); return; }
-            const b = e.target.closest('[data-dj-fes],[data-dj-posa],[data-dj-tria],[data-dj-obre],[data-dj-llista],[data-dj-tanca],[data-dj-surt],[data-dj-mesa],[data-dj-invers],[data-dj-copia],[data-dj-taules],[data-dj-carpeta],[data-dj-desperta],[data-dj-marca],[data-dj-seccio],[data-dj-plega],[data-dj-ordre],[data-dj-comenca],[data-dj-gran],.dj-tots,.dj-disc.buit');
+            const b = e.target.closest('[data-dj-fes],[data-dj-posa],[data-dj-tria],[data-dj-obre],[data-dj-llista],[data-dj-tanca],[data-dj-surt],[data-dj-mesa],[data-dj-invers],[data-dj-copia],[data-dj-taules],[data-dj-carpeta],[data-dj-nova],[data-dj-crea],[data-dj-desperta],[data-dj-marca],[data-dj-seccio],[data-dj-plega],[data-dj-ordre],[data-dj-comenca],[data-dj-gran],.dj-tots,.dj-disc.buit');
             if (!b || b.disabled) return;
             const x = b.dataset;
             if (x.llarg) { delete x.llarg; return; }      // ha estat un toc llarg: ja s'ha esborrat
@@ -1280,6 +1315,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             else if (x.djTanca) obreLlista(false);
             else if (x.djTaules) obreTaules();
             else if (x.djCarpeta) obreCarpeta(x.djCarpeta);
+            else if (x.djNova) obreNova(el.querySelector('.dj-nova').hidden);
+            else if (x.djCrea) creaNova();
             else if (x.djDesperta) obreMotor();
             else if (x.djMarca !== undefined) marca([vista[x.djMarca]]);
             else if (x.djSeccio !== undefined) marca(trobades(seccio(x.djSeccio)));
@@ -1322,6 +1359,11 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                 el.addEventListener('click', clica);
                 el.addEventListener('wheel', rodeta, { passive: false });
                 el.addEventListener('contextmenu', e => { if (!e.target.closest('input')) e.preventDefault(); });
+                if (llistes) llistes.arrossega(el, {
+                    corre: () => el.querySelector('.dj-files'), ample: 660,
+                    obre: id => { const k = clauOberta(id || 'soltes'); if (id) obertes.add(k); else obertes.delete(k); pintaLlista(); },
+                    pinta: () => { canviaCataleg(); pintaLlista(); },
+                });
                 munta();
                 buscaMidi();
                 if (carpeta) carpeta.recorda().then(hiEs => {
@@ -1343,6 +1385,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             el.querySelectorAll('.dj-posa').forEach(p => { p.textContent = x.posa; });
             titol('.dj-surt', x.surt); titol('.dj-tanca', x.surt); titol('.dj-obre', x.cancons); titol('.dj-gran', x.cancons); titol('.dj-skin', x.taules); titol('.dj-carpeta', x.carpeta); titol('.dj-auto', x.auto);
             titol('.dj-magic', x.magic); titol('.dj-bpm', x.tap); titol('.dj-punt', x.treu);
+            if (llistes) { const y = llistes.textos(), camp = el.querySelector('.dj-nova input'); titol('.dj-mes', y.nova); camp.placeholder = y.nom; camp.setAttribute('aria-label', y.nom); const b = el.querySelector('[data-dj-crea]'); b.textContent = y.crea; b.setAttribute('aria-label', y.crea); }
             el.querySelector('.dj-obre').innerHTML = '♫<span>&nbsp;' + esc(x.cancons) + '</span>';
             llistaBruta = true;
         }

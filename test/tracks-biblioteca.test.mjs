@@ -1396,3 +1396,22 @@ test('copiar l\'enllaç: el d\'importar-la; d\'una d\'abans, el de Deezer es ret
         assert.equal(desades()[0].url, U, 'les noves ja el duen');
     } finally { if (nav) Object.defineProperty(globalThis, 'navigator', nav); else delete globalThis.navigator; }
 });
+
+// ---------- Les llistes, des del DJ ----------
+test('el DJ veu totes les llistes, també les buides, i les soltes en el seu ordre', async () => {
+    const { ui } = await obre({ cancons: [...TRES, can('z', 'Zeta - Solta')], llistes: [...LLISTA4(), llista('pl2', 'Buida', [])] });
+    const g = ui.perDJ.grups();
+    assert.deepEqual(g.map(x => x.id), ['totes', 'pl1', 'pl2']);
+    assert.deepEqual(g[1].items.map(x => x.id), ['a', 'b', 'd']);
+    assert.deepEqual(g[2].items, []);
+    assert.equal(g[0].items.length, 4);
+});
+
+test('una llista feta des del DJ és a la Biblioteca, i s\'hi mouen cançons', async () => {
+    const { ui } = await obre({ cancons: TRES, llistes: LLISTA4() });
+    const id = ui.perDJ.llistes.crea('Sessió');
+    assert.equal(JSON.parse(desat.get('radioTracksPlaylist'))[0].name, 'Sessió');
+    ui.mouCanco('pl1', 'b', null, id);
+    assert.deepEqual(ui.perDJ.grups().find(x => x.id === id).items.map(x => x.id), ['b']);
+    assert.ok(Object.values(ui.perDJ.llistes.textos()).every(Boolean));
+});

@@ -578,7 +578,7 @@ test('AUTO de cap a cap: entra sola a la frase, els greus canvien allà mateix i
 test('la firma: el tema no s\'espera a acabar, la que entra es queda al pols de la sessió, i se sap què ve', async () => {
     const T = { x: peca2(TEMA, 140), y: peca2(TEMA, 145) }, compte = [];
     const { dj, passa } = await taula({ bpms: { x: 140, y: 145 }, seguents: [{ id: 'y', titol: 'Ígrec' }], durada: 448 * 60 / 140, analisi: id => T[id],
-        mes: { estil: () => ({ firma: true, dosi: 1, viu: [96, 176], tempo: 150 }) } });
+        mes: { estil: () => ({ firma: true, dosi: 1, estada: [41, 75], tempo: 150 }) } });
     await dj.carrega(0, { id: 'x', titol: 'Ics' });
     dj.fes('creuat', 0); dj.fes('auto', true);
     assert.equal(dj.proxima(), null, 'no sona res: no ve res');
@@ -729,4 +729,15 @@ test('AUTOMIX mentre la següent encara s\'obre: s\'espera, no se la salta', asy
     assert.equal(dj.plats[1].canco.id, 'y');
     assert.equal(demanades, 0, 'no n\'ha demanat cap altra');
     assert.ok(dj.mesclant() && dj.estat(1).toca);
+});
+
+test('AUTO: una de llarga sense ritme clar tampoc no s\'espera al final', async () => {
+    const cap = { bpm: 0, primer: 0, confianca: 0, guany: 1, ondes: new Uint8Array(0), mapa: [], frase: [], inici: 0, forca: new Uint8Array(0) };
+    const { dj, passa } = await taula({ bpms: { x: 120, y: 120 }, seguents: [{ id: 'y', titol: 'Ígrec' }], durada: 200, analisi: () => cap, mes: { estil: () => ({ dosi: 1, estada: [20, 40] }) } });
+    await dj.carrega(0, { id: 'x', titol: 'Ics' });
+    dj.fes('creuat', 0); dj.fes('auto', true);
+    await passa(1);
+    if (!dj.estat(0).toca) dj.fes('a.play');
+    for (let i = 0; i < 70 && !dj.mesclant(); i++) await passa(1);
+    assert.ok(dj.mesclant() && dj.pos(0) > 35 && dj.pos(0) < 46, `mescla al segon ${dj.pos(0)}`);
 });

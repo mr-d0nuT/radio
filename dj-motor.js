@@ -16,6 +16,7 @@
     const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
     const Veu = root.DJVeu || (typeof require !== 'undefined' ? require('./dj-veu.js') : null);
     const Generes = root.DJGeneres || (typeof require !== 'undefined' ? require('./dj-generes.js') : null);
+    const { sortida } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const Rutines = root.DJRutines || (typeof require !== 'undefined' ? require('./dj-rutines.js') : null);
 
     // ------------------------------------------------------------------ nucli
@@ -623,8 +624,8 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
      * `ctx`: AudioContext. `llegeix(canco)` torna l'ArrayBuffer. `seguent(bpm, queda)` dona la
      * propera cançó per a l'automix, sabent a quin tempo va la que sona i quants segons li queden.
      * `xoc(de, a, vel)`: quant grinyolen els tons de dues cançons, 0…1. `memoria`: { llegeix(id), desa(id, dades) }.
-     * `estil(canco, seguent)`: { firma, dosi, viu, tempo }: a la manera de dj-pastis.js, amb quina intensitat, quants cops sona un tema
-     * (null: fins al final), i a quin tempo ha d'anar quan sona sol (null: al seu).
+     * `estil(canco, seguent)`: { firma, dosi, estada, tempo }: a la manera de dj-pastis.js, amb quina intensitat, quants segons sona un tema
+     * ([mínim, màxim]; sense, fins al final), i a quin tempo ha d'anar quan sona sol (null: al seu).
      * `mana`: opcions per a prepara() que passen davant de tot, com { nomes: 'blend' }.
      */
     function creaMotor({ ctx, llegeix, seguent = () => null, xoc = () => 0, auto = false, memoria = { llegeix: () => null, desa() {} }, onCanvi = () => {}, analitzaCanco = analitzaApart, estil = () => ({}), mana: opcions = {} }) {
@@ -1032,9 +1033,8 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
         function escriuMescla(de, a, mes) {
             const x0 = de === 0 ? taula.creuat : 1 - taula.creuat, ja = ultim.p[a].toca, A = reposDe(de), B = reposDe(a);
             B.vol = Math.max(B.vol, .9);
-            const { firma = false, dosi = 1, viu = null } = estil(plats[de].canco, plats[a].canco) || {}, x = plats[de];
-            if (x.entrat === null) x.entrat = compteDe(de);
-            return prepara(plats[de], plats[a], { vel: ultim.p[de].vel || 1, des: compteDe(de), fix: ja ? null : triat(a), xoc: xocDe(de, a), x0: ja ? x0 : 0, repos: { A, B }, girat: ja && plats[a].baix > plats[de].baix, ja, passat, trucs, firma, dosi, viu: viu && x.mapa ? { des: x.entrat + viu[0], fins: x.entrat + viu[1] } : null, ...opcions, ...mes });
+            const { firma = false, dosi = 1, estada = null } = estil(plats[de].canco, plats[a].canco) || {}, x = plats[de];
+            return prepara(plats[de], plats[a], { vel: ultim.p[de].vel || 1, des: compteDe(de), fix: ja ? null : triat(a), xoc: xocDe(de, a), x0: ja ? x0 : 0, repos: { A, B }, girat: ja && plats[a].baix > plats[de].baix, ja, passat, trucs, firma, dosi, viu: estada && teRitme(x) ? sortida(x, Ritme.copDe(x.mapa, x.entrat ?? pos(de)), estada, ultim.p[de].vel || 1) : null, ...opcions, ...mes });
         }
         /** I cap al nucli: A i B passen a ser els plats de debò, i el crossfader mira cap on toca. */
         function enviaLinia(p, de, a, finals) {
@@ -1146,13 +1146,24 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             for (const k in finals) if (!cedits.has(k)) { const [d, q] = k.split('.'); if (d === '-1') taula[q] = finals[k]; else plats[d][q] = finals[k]; }
             if (!m) { [0, 1].forEach(aplica); return; }
             const { de, a } = m;
-            plats[a].entrat = compteDe(a);
+            // Compta des d'on ha caigut, que és quan se l'ha sentit de debò, i no des que ha quedat sola
+            plats[a].entrat = m.pla && m.pla.meu !== null && plats[a].mapa ? Math.min(pos(a), Ritme.segonsDe(plats[a].mapa, m.pla.meu)) : pos(a);
             // Si algú té la nova callada, la d'abans no s'ha aturat: segueix sonant, i ja tornarà a lloc
             if (ultim.p[de].toca) deu(m.repos, cedits);
             else { for (const q of REPOS) if (!cedits.has(de + '.' + q)) plats[de][q] = m.repos[de][q]; plats[de].gastat = true; }
             // El tempo torna a lloc sense que es noti
             alSeuTempo(a);
             [0, 1].forEach(aplica);
+        }
+
+        /** Quants segons fa que sona. */
+        const faQueSona = d => (pos(d) - (plats[d].entrat ?? pos(d))) / (ultim.p[d].vel || 1);
+        /** Sense ritme clar no hi ha frases per triar: quan ja ha sonat prou, al primer moment que no s'hi canta. */
+        function jaNhiHaProu(d) {
+            const { estada } = estil(plats[d].canco) || {};
+            if (!estada || !plats[1 - d].ondes || gastada(1 - d) || plats[1 - d].tria) return false;
+            const fa = faQueSona(d), v = plats[d].veu;
+            return fa > estada[1] || (fa > estada[0] && Boolean(v) && !(v.veu[Math.floor(pos(d) / v.pas)] > 50));
         }
 
         /** Unes vint-i-cinc vegades per segon: el que s'ha de decidir. El que s'ha de clavar ja ho té el nucli. */
@@ -1166,6 +1177,7 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
                 if (sonen.length === 1) reposa(sonen[0]);
                 else if (!sonen.length) { for (const k in deute) { const [d, q] = k.split('.'); if (d !== '-1') plats[d][q] = deute[k]; } deute = null; [0, 1].forEach(aplica); }
             }
+            [0, 1].forEach(d => { if (ultim.p[d].toca && plats[d].entrat === null) plats[d].entrat = pos(d); });
             if (!taula.auto || mescla) return;
             const d = mana();
             if (d >= 0) callat = false;
@@ -1174,7 +1186,7 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
                 // La següent, a punt des del principi: en un mòbil obrir-la vol uns segons
                 if (!y.tria && (!y.ondes || gastada(lliure)) && ctx.currentTime - provat > 2) {
                     provat = ctx.currentTime;
-                    const c = seguent(x.bpm * vel, queda);
+                    const { estada } = estil(x.canco) || {}, c = seguent(x.bpm * vel, estada ? Math.min(queda, estada[0] - faQueSona(d)) : queda);
                     if (c) { carrega(lliure, c); return; }
                 }
                 if (ultim.p[d].bucle) return;
@@ -1183,7 +1195,7 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
                     const c = cop(d), clau = [x.meva, y.meva, Boolean(x.veu), Boolean(y.veu), x.genere, y.genere, x.bpm, y.bpm, vel.toFixed(2), triat(lliure), taula.creuat, JSON.stringify(estil(x.canco, y.canco) || 0), ...REPOS.map(q => x[q] + ',' + y[q])].join();
                     if (!pla || pla.clau !== clau || c > pla.seu + .5) pla = { ...escriuMescla(d, lliure, { des: Math.max(c, noAbans) }), clau };
                     if (c > pla.seu + pla.inici - 6) { noAbans = 0; mesclaAra(pla); }
-                } else if (queda < COPS_MESCLA * 60 / (x.bpm || 120) + 6) mesclaAra();
+                } else if (queda < COPS_MESCLA * 60 / (x.bpm || 120) + 6 || jaNhiHaProu(d)) mesclaAra();
             } else if (d < 0 && !callat && ultim.p.some(p => p.fi) && !plats.some(p => p.carregant)) mesclaAra();
         }
 

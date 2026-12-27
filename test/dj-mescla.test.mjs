@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 const req = createRequire(import.meta.url);
 const { nucliPlats, nucliSostre } = req('../dj-motor.js');
 const { prepara, talla, mena } = req('../dj-rutines.js');
-const { trossos, repetible, mira } = req('../dj-estructura.js');
+const { trossos, repetible, mira, plena, PLENA, forats, cues, sortida, ESTADA } = req('../dj-estructura.js');
 const Plats = nucliPlats(), Sostre = nucliSostre(), SR = 48000;
 
 const sinus = (hz, s, g = .4) => new Float32Array(SR * s).map((_, i) => g * Math.sin(2 * Math.PI * hz * i / SR));
@@ -265,7 +265,7 @@ test('una mica lluny de tempo: A s\'hi acosta abans, i B s\'estira menys', () =>
 
 test('un canvi net: al final d\'una frase, i la nova ja amb bombo', () => {
     const p = talla(plat(TEMA), plat([[64, 0, .2], ...TEMA], 100), { des: 100 });
-    assert.deepEqual([p.seu % 32, p.meu], [0, 64], JSON.stringify(p));
+    assert.deepEqual([p.seu % 32, p.meu], [0, 96], JSON.stringify(p));     // al 64 ja hi ha bombo, però encara va a mig gas
     assert.ok(p.seu >= 384);
 });
 
@@ -363,4 +363,47 @@ test('si els tempos no s\'hi acosten, cap rutina que els hagi de portar junts', 
         const p = prepara(A, B, { vel: de / 140, des: 60, firma, dosi: 1, viu: { des: 150, fins: 250 }, atzar: () => q, repos: { A: REPOS, B: REPOS } });
         assert.equal(p.junts, false, `${de} i ${a}: ${p.rutina}`); assert.equal(p.tempo, null);
     }
+});
+
+// ---- Els bots i els pous: el que pot esguerrar una sessió sencera
+/** Ones de mentida: per a cada tros [cops, bombo, ple, aguts]. */
+function ambOnes(trams, bpm = 150) {
+    const x = plat(trams.map(([n, b, e]) => [n, b, e]), bpm), n = Math.ceil(x.durada * 100), o = new Uint8Array(n * 3), ag = trams.flatMap(([k, , , g]) => Array(k).fill(g));
+    for (let i = 0; i < n; i++) { const c = Math.min(ag.length - 1, Math.floor(i / 100 * bpm / 60)); o[i * 3] = 180; o[i * 3 + 1] = 120; o[i * 3 + 2] = Math.round(200 * ag[c]); }
+    return { ...x, ondes: o };
+}
+// Com «Back Order»: bombo des del primer segon, però sense plats fins al cop 96
+const PELADA = [[96, 1, .8, .05], [160, 1, 1, 1], [32, 0, .1, .1], [160, 1, 1, 1], [64, 1, .6, .6]];
+
+test('una entrada de bombo pelat no és mai una caiguda', () => {
+    const x = ambOnes(PELADA), m = mira(x);
+    assert.ok(plena(m, 32) < PLENA && plena(m, 96) >= PLENA);
+    assert.ok(!cues(x).gota || cues(x).gota.cop >= 96, JSON.stringify(cues(x).gota));
+});
+
+test('cap barreja no deixa sonant sola una cançó que encara és buida', () => {
+    for (let k = 0; k < 40; k++) {
+        const de = ambOnes(PELADA), a = ambOnes(PELADA), p = prepara(de, a, { des: 100, dosi: 2, firma: true, viu: { des: 224, fins: 300 }, passat: [], atzar: () => (k * .137) % 1, repos: { A: REPOS, B: REPOS } });
+        const m = mira(a), sola = p.meu + p.llarg;
+        assert.ok(plena(m, Math.round(sola)) >= PLENA, p.nom + ' ' + JSON.stringify([p.meu, p.llarg]));
+    }
+});
+
+test('els pous d\'una cançó: el tros que s\'enfonsa sí, el respir amb melodia no', () => {
+    const pous = forats(ambOnes([[160, 1, 1, 1], [32, 0, .1, .1], [160, 1, 1, 1], [64, 0, .5, .7], [128, 1, 1, 1]]));
+    assert.deepEqual(pous.map(f => [f.cop, f.llarg]), [[160, 32]]);
+});
+
+test('cap cançó no s\'espera al final: se\'n surt on s\'acaba una part forta, i mai passats tres minuts i escaig', () => {
+    // Cinc minuts a 128: pista fins al cop 288 (2:15), respir, i una altra pista
+    const x = plat([[32, 1, .5], [256, 1, 1], [32, 0, .4], [256, 1, 1], [64, 1, .5]], 128), s = c => c * 60 / 128;
+    const v = sortida(x, 0, ESTADA[1]);
+    assert.ok(v.des <= 288 && v.fins >= 288 && v.fins - v.des <= 64, JSON.stringify(v));
+    for (const estada of ESTADA) for (const entrat of [0, 64, 130]) {
+        const w = sortida(x, entrat, estada);
+        assert.ok(s(w.fins - Math.max(entrat, 0)) <= estada[1] + 15.1 && w.des < w.fins, JSON.stringify([entrat, w]));
+    }
+    // I una de curta en deixa sempre un tros per barrejar-hi
+    const curta = plat([[32, 1, .5], [192, 1, 1], [32, 1, .5]], 128), c = sortida(curta, 0, ESTADA[1]);
+    assert.ok(c.des >= 32 && c.fins <= 256 - 24, JSON.stringify(c));
 });

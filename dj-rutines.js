@@ -8,7 +8,7 @@
 (function (root) {
     'use strict';
     const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
-    const { mira, mitjana, repetible, cues } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const { mira, mitjana, repetible, cues, plena, PLENA, forats, hiHaPou } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const Pastis = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
     const { ajunta } = root.DJGeneres || (typeof require !== 'undefined' ? require('./dj-generes.js') : null);
 
@@ -25,7 +25,7 @@
     const val = p => (p % 32 === 0 ? 1 : p % 16 === 0 ? .8 : p % 8 === 0 ? .4 : p % 4 === 0 ? .1 : -1);
 
     /** Entre quins cops es busca la sortida, si un tema no ha d'esperar a acabar-se. `viu`: { des, fins }. */
-    const finestra = (S, primer, viu) => { const x = Math.max(Math.ceil(primer), Math.ceil(viu.des)); return [x, Math.min(S.fi, Math.max(viu.fins, x + 32))]; };
+    const finestra = (S, primer, viu) => { const x = Math.max(Math.ceil(primer), Math.ceil(viu.des)); return [x, Math.min(S.fi, Math.max(viu.fins, x + 16))]; };
 
     /** Els compassos on A pot començar a deixar-ho. `net`: són principis de frase, i no el primer que passa. */
     function sortides(S, des, ara, marge, viu = null) {
@@ -47,7 +47,7 @@
      * els greus. `bucle`: si A no té final per barrejar-hi, quants cops seus es van repetint mentre B entra.
      */
     function planifica(de, a, { des = 0, ara = false, viu = null, fix = null, xoc: tons = 0, llargs = [64, 48, 32, 16] } = {}) {
-        const S = mira(de), E = mira(a), k = estira(de.bpm, a.bpm) * a.bpm / de.bpm;     // cops de la nova per cada cop de la que surt
+        const S = mira(de), E = mira(a), pous = viu ? forats(a) : [], k = estira(de.bpm, a.bpm) * a.bpm / de.bpm;     // cops de la nova per cada cop de la que surt
         const { seus, net } = sortides(S, des, ara, 8, viu), meus = [];
         if (fix !== null) meus.push(fix);
         else {
@@ -75,13 +75,15 @@
                 }
                 for (let c = bucle ? seu + bucle : fi; c < S.fi; c++) perd += S.ple(c);
                 for (let c = E.i0; c < meu; c++) salta += E.ple(c);
+                // Quan A ja no hi és, B s'ha d'aguantar sola
+                const buida = (hiHaPou(pous, m(fi) + 16, m(fi) + 224) ? 1.5 : 0) + 5 * Math.max(0, 1 - plena(E, Math.round(m(fi))) / PLENA);
                 // Per a cada canvi de greus possible: abans, el bombo d'una; després, el de l'altra
                 for (let b = 8; b <= Math.max(8, llarg * .75); b += 8) {
                     if (b < llarg * .25) continue;
                     const baix = llarg < 16 ? llarg / 2 : b, gir = seu + baix;
                     const v = 2 * val(S.pos(seu)) + 2 * val(E.pos(meu)) + val(S.pos(s(gir))) + 1.5 * val(E.pos(Math.round(m(gir))))
                         + 3.5 * mit(bomboS, seu, gir) + 3 * mit(E.bombo, Math.round(m(gir)), Math.round(m(fi))) + 2 * mit(E.bombo, Math.round(m(fi)), Math.round(m(fi)) + 16) + mit(E.ple, Math.round(m(fi)), Math.round(m(fi)) + 16)
-                        + (L > 16 ? .6 : 0) - 1.6 * tons * L / 32 - 3 * xoc / llarg - 5 * veus / llarg - 6 * forat / llarg - (ara || viu ? 0 : .02 * perd) - .012 * salta
+                        + (L > 16 ? .6 : 0) - 1.6 * tons * L / 32 - 3 * xoc / llarg - 5 * veus / llarg - 6 * forat / llarg - (ara || viu ? 0 : .02 * perd) - .012 * salta - buida
                         - (bucle ? .6 + .4 * (1 - volta.get(seu)) + .25 * (llarg / bucle - 2) : 5 * Math.max(0, fi - S.fi - 2) / llarg);
                     if (!bo || v > bo.v) bo = { v, seu, meu, llarg, baix, bucle };
                     if (llarg < 16) break;
@@ -99,7 +101,7 @@
         if (!meus.length) meus.push(E.i0);
         let seu = seus[0], bs = -1e9, meu = meus[0], bm = -1e9;
         for (const c of seus) { let perd = 0; if (!viu) for (let i = c; i < S.fi; i++) perd += S.ple(i); const v = 2 * val(S.pos(c)) + 2 * mitjana(S.ple, c - 8, c) - .03 * perd; if (v > bs) { bs = v; seu = c; } }
-        for (const c of meus) { let salta = 0; for (let i = E.i0; i < c; i++) salta += E.ple(i); const v = 2 * val(E.pos(c)) + 2.5 * mitjana(E.bombo, c, c + 16) + 1.5 * mitjana(E.ple, c, c + 16) - .03 * salta; if (v > bm) { bm = v; meu = c; } }
+        for (const c of meus) { let salta = 0; for (let i = E.i0; i < c; i++) salta += E.ple(i); const v = 2 * val(E.pos(c)) + 2.5 * mitjana(E.bombo, c, c + 16) + 1.5 * mitjana(E.ple, c, c + 16) - 5 * Math.max(0, 1 - plena(E, c) / PLENA) - .03 * salta; if (v > bm) { bm = v; meu = c; } }
         return { seu, meu, llarg: 0, baix: 0, bucle: 0 };
     }
 
@@ -371,6 +373,8 @@
             if (!nomes && (c.segur < RISC[r] || (c.calma && VISTOSES.has(r)))) continue;
             const x = RUTINES[r]({ ...c, nomes });
             if (!x) continue;
+            // On B es queda sola hi ha d'haver tota la cançó, i no un bombo pelat
+            if (!nomes && r !== 'blend' && r !== 'rescat' && c.fix === null && plena(c.E, Math.round(x.p.meu + x.p.llarg * c.k)) < PLENA) continue;
             if (!nomes && CAUEN.has(r) && mitjana(c.E.bombo, x.p.meu, x.p.meu + 16) < .85) continue;
             const v = c.passat.map(mena), repetida = v[0] === r ? (r === 'rescat' ? .5 : 0) : v[1] === r ? .6 : 1;
             xs.push({ ...x, punts: Math.max(.05, pesos[r] || 0) * Math.max(0, x.va) * repetida });
@@ -418,7 +422,10 @@
         // Fins a `max` ho posa tot B; una mica més enllà, A s'hi va acostant abans; més, no es barregen
         const junts = lluny <= (ara ? MAX_AUTO : Math.min(MAX_AUTO, max + .05));
         const familia = [de.genere, a.genere].some(g => g === 'pop' || g === 'rock') ? 'canco' : 'pista';
-        const x = tria({ S: mira(de), E: mira(a), C: cues(a), de, a, des, ara, viu, dosi, trucs, pastis, segur: seguretat(de, a), calma: descansa(trucs, dosi), atzar, fix, xoc, k, propi: a.bpm / (de.bpm * vel), junts, llargs: perfil.llargs, repos, passat, familia }, Pastis.dosifica(perfil.pesos, dosi), atzar, nomes);
+        // Si A té un pou a prop, se'n surt abans: ningú no l'ha de sentir enfonsar-se
+        const pou = viu && !ara && forats(de).find(f => f.cop > des + 40 && f.cop > viu.des - 128 && f.cop < viu.fins + 48);
+        if (pou) { viu = { des: Math.min(viu.des, pou.cop - 48), fins: Math.min(viu.fins, pou.cop) }; motius.push('surt abans que A s\'enfonsi'); }
+        const x = tria({ S: mira(de), E: mira(a), C: cues(a, Boolean(viu)), de, a, des, ara, viu, dosi, trucs, pastis, segur: seguretat(de, a), calma: descansa(trucs, dosi), atzar, fix, xoc, k, propi: a.bpm / (de.bpm * vel), junts, llargs: perfil.llargs, repos, passat, familia }, Pastis.dosifica(perfil.pesos, dosi), atzar, nomes);
         if (perfil.pont) motius.push('pont entre dos gèneres');
         if (x.junts) motius.push(`tempo ${((e - 1) * 100).toFixed(1)} %`, xoc > .3 ? 'els tons no lliguen' : 'els tons lliguen');
         if (x.motiu) motius.push(x.motiu);

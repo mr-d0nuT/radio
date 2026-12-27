@@ -1967,11 +1967,19 @@
             grups() {
                 const fitxa = x => ({ id: x.id, titol: x.title || x.filename || '', sub: [x.album, formatBadge(x)].filter(Boolean).join(' · '), portada: portadaDe(x.id) });
                 const { groups, loose } = groupLibrary(state.library, state.playlists);
-                const vistes = new Set(), totes = groups.flatMap(g => g.items).concat(loose).filter(x => !vistes.has(x.id) && vistes.add(x.id));
+                const vistes = new Set(), totes = groups.flatMap(g => g.items).concat(ordenaSoltes(loose)).filter(x => !vistes.has(x.id) && vistes.add(x.id));
                 const pref = state.library.filter(x => esPreferida(x.id));
                 return [{ id: 'totes', nom: '', items: totes.map(fitxa) }]
                     .concat(pref.length ? [{ id: 'preferides', nom: '', items: pref.map(fitxa) }] : [])
-                    .concat(groups.map(g => ({ id: g.playlist.id, nom: g.playlist.name, portada: g.playlist.cover || '', items: g.items.map(fitxa) })));
+                    // Les buides també: s'hi poden deixar cançons
+                    .concat(state.playlists.map(pl => ({ id: pl.id, nom: pl.name, portada: pl.cover || '', items: (groups.find(g => g.playlist === pl) || { items: [] }).items.map(fitxa) })));
+            },
+            /** Les llistes es fan i s'omplen també des del DJ: són les mateixes que les de la Biblioteca. */
+            llistes: {
+                textos: () => { const t = lang(); return { nova: t.novaLlista, nom: t.novaNom, crea: t.novaCrea, buida: t.novaBuida, treu: t.libTreu }; },
+                crea: nom => afegeixPropia(nom),
+                arrossega: escoltaArrossega,
+                movent: () => Boolean(mou),
             },
             url: id => adrecaDe(state.library.find(x => x.id === id) || { id }),
             /**
@@ -2502,13 +2510,18 @@
         function creaLlista() {
             const nom = state.nova ? state.nova.nom.trim() : '';
             if (!nom) return enfoca('#trk-nova-nom');
-            const pl = { id: 'pl-' + Date.now(), name: nom, cover: state.nova.cover, url: '', type: 'propia', expanded: false, tracks: [] };
+            const { cover } = state.nova;
             state.nova = null;
             state.libFilter = '';
+            afegeixPropia(nom, cover);
+        }
+        function afegeixPropia(name, cover = '') {
+            const pl = { id: 'pl-' + Date.now(), name, cover, url: '', type: 'propia', expanded: false, tracks: [] };
             state.playlists.unshift(pl);
             state.libOpen.add(pl.id);     // oberta: es veu on s'han de deixar les cançons
             if (!savePlaylistLocal()) notify('⚠ ' + lang().noDesa);
             render();
+            return pl.id;
         }
 
         /** Acaba de canviar el nom. Sense nom, es queda el que tenia. */
@@ -2695,7 +2708,11 @@
         let mou = null;           // { fila, copia, ... } mentre s'arrossega
         let pintaDespres = false; // s'ha demanat un repintat mentre s'arrossegava
 
-        function escoltaArrossega(el) {
+        /**
+         * `corre()`: el que fa córrer; `obre(id)`: desplega una llista ('' són les soltes) i la repinta;
+         * `pinta()`: després de moure'n una. Sense res, la Biblioteca de Spoty; també la fa servir la del DJ.
+         */
+        function escoltaArrossega(el, { corre: caixaQueCorre = () => el, ample = 700, obre = id => { state.libOpen.add(id); render(); }, pinta = () => {} } = {}) {
             if (!el.addEventListener || el.__mou) return;
             el.__mou = true;
             let espera = null, x0 = 0, y0 = 0, x = 0, y = 0, acabada = false, bucle = 0;
@@ -2711,7 +2728,7 @@
                 Object.assign(copia.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
                 document.body.appendChild(copia);
                 mou = { fila, copia, y0: y, mig: r.top + r.height / 2, de: fila.parentNode, seguent: fila.nextSibling, sobre: null, plegada: null, des: 0, x0: x,
-                    columnes: el.clientWidth >= 700 };      // en una pantalla ampla hi ha llistes i cançons de costat
+                    columnes: caixaQueCorre().clientWidth >= ample };      // en una pantalla ampla hi ha llistes i cançons de costat
                 fila.classList.add('forat');
                 el.classList.add('movent');
                 try { if (navigator.vibrate) navigator.vibrate(18); } catch {}
@@ -2734,9 +2751,8 @@
             function desplega(id) {
                 const m = mou;
                 m.de.insertBefore(m.fila, m.seguent);
-                state.libOpen.add(id);
                 mou = null;
-                render();
+                obre(id);
                 mou = m;
                 m.de = m.fila.parentNode;
                 m.seguent = m.fila.nextSibling;
@@ -2776,9 +2792,10 @@
             /** Prop de la vora, la llista corre perquè s'hi pugui arribar. */
             function corre() {
                 if (!mou) return;
-                const c = el.getBoundingClientRect();
-                const v = y < c.top + VORA ? y - c.top - VORA : y > c.bottom - VORA ? y - c.bottom + VORA : 0;
-                if (v) el.scrollTop += Math.max(-14, Math.min(14, v / 5));
+                const vista = caixaQueCorre(), c = vista.getBoundingClientRect();
+                const vora = Math.min(VORA, c.height * .2);         // en una de baixeta ha de quedar lloc per estar-s'hi quiet
+                const v = y < c.top + vora ? y - c.top - vora : y > c.bottom - vora ? y - c.bottom + vora : 0;
+                if (v) vista.scrollTop += Math.max(-14, Math.min(14, v / 5));
                 situa();
                 bucle = requestAnimationFrame(corre);
             }
@@ -2809,6 +2826,7 @@
                     if (pl) notify('✓ ' + pl.name);
                 }
                 if (pintaDespres) { pintaDespres = false; render(); }
+                pinta();
             }
 
             function prem(ev, px, py) {

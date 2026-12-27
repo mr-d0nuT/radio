@@ -1,7 +1,7 @@
 /*
  * DJ, LA FIRMA — mode «Firma: DJ Pastis», màkina de cabina viva i a l'atac
  *
- * Tres coses. El perfil: quines rutines, quant s'hi pot estirar i quanta estona viu cada tema. Les seves
+ * Tres coses. El perfil: quines rutines i quant s'hi pot estirar. Les seves
  * rutines, que AUTO també fa servir quan dues cançons de pista s'hi presten: respir (els greus se'n van, canta la
  * nova i cau), i fetes amb els gestos de dj-patrons.js, capes (la base d'un amb la melodia de l'altre), resposta
  * (l'un contesta l'altre, sense sonar mai alhora) i anada (s'ensenya B, es torna a A i es remata). I la
@@ -24,8 +24,6 @@
         // Après d'una sessió seva, mesurada cop a cop: sis de cada deu temes nous entren al respir, sense greus, i d'aquí a la caiguda
         // hi van de quatre a setze compassos; i els greus se'n van els tres o quatre cops d'abans d'una frase
         respir: [[64, 9], [32, 8], [16, 6]], tall: [.2, .45, .7], cos: .5,
-        viu: [288, 224, 160],                             // cops que sona un tema abans de buscar-li sortida: en directe n'entra un cada 230, de 170 a 315
-        marge: 80,                                        // i quants en té per trobar-la bona
         tensio: .012,                                     // el que s'accelera cap a la caiguda, només a festival i sense veu
         eco: [.6, .75, .85],
     };
@@ -87,7 +85,7 @@
                 fa(-1.5, 'A', 'enrere', { dura: 1.4 }); posa(-.05, 'A', { vol: 0 });
             } else {                                      // creixent o tresets: el fader de B, a sobre del ritme d'A sense greus
                 const d = quin === 'tresets' ? 2 : 4;
-                mou(-n, 'A', 'hp', 0, .34, n - .5, 'exp'); posa(-1, 'A', { vol: 0 });
+                mou(-n, 'A', 'hp', 0, .34, n - .5, 'exp'); tira(-1);          // l'últim cop d'A queda ressonant: abans de caure, mai silenci mort
                 posa(-d - .01, 'B', { baix: 0, hp: .25, eco: 0 });
                 linia.push(...fader(quin, { t: -d, dura: d, plat: 'B', vol: B.vol }));
             }

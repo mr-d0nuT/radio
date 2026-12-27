@@ -3680,7 +3680,7 @@
                     taula: taulaUsb(),
                     dorm: () => { if (djCtx && djCtx.state === 'running') djCtx.suspend().catch(() => {}); },
                     mostra: () => setMode('dj'),
-                    grups: tr.perDJ.grups, recarrega: tr.perDJ.carrega, url: tr.perDJ.url, portada: tr.perDJ.portada, desperta: tr.perDJ.desperta, tancat: tr.perDJ.tancat, carpeta: window.Carpeta ? Carpeta.crea() : null,
+                    grups: tr.perDJ.grups, llistes: tr.perDJ.llistes, recarrega: tr.perDJ.carrega, url: tr.perDJ.url, portada: tr.perDJ.portada, desperta: tr.perDJ.desperta, tancat: tr.perDJ.tancat, carpeta: window.Carpeta ? Carpeta.crea() : null,
                     surt: () => setMode(abansDelDJ),
                     onSona: sona => { byId('mode-dj').classList.toggle('sona', sona); if (mode === 'dj') pintaModeActual(); if (sona) aturaTot(); },
                     lang: () => currentLang,
