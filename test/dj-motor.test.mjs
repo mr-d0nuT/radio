@@ -183,7 +183,7 @@ async function taula({ bpms = { x: 120, y: 125, z: 124 }, seguents = [], durada 
         await new Promise(r => setImmediate(r));
     };
     await dj.engega();
-    return { dj, nucli, passa, mem };
+    return { dj, nucli, passa, mem, ctx };
 }
 
 test('carregar, tocar, CUE, punts i STOP, com a l\'Atomix', async () => {
@@ -937,4 +937,32 @@ test('AUTO actua sense segon plat i desactivar-lo cancel·la el gest', async () 
     const n = dj.tocs().length;
     await passa(25);
     assert.equal(dj.tocs().length, n);
+});
+
+test('pads: toc curt, pulsació llarga, dos dits, canvi de volum i silenci', async t => {
+    const { dj, ctx } = await taula(), sons = [];
+    await dj.engega();
+    let ara = 0;
+    t.mock.method(performance, 'now', () => ara);
+    ctx.createBufferSource = () => {
+        const s = { connect(g) { this.g = g; return g; }, start() { sons.push(this); }, stop(t) { this.fi = t; } };
+        return s;
+    };
+    const pad = (i, on) => dj.fes('mostra', [i, on, 'dit' + i]);
+    pad(0, true); pad(0, false);
+    await Promise.resolve();
+    assert.equal(sons[0].loop, false);
+    assert.equal(sons[0].fi, undefined);
+    pad(1, true); pad(6, true);
+    await Promise.resolve();
+    assert.ok(sons[1].loop && sons[2].loop);
+    dj.fes('volMostres', .3);
+    assert.equal(sons[2].g.gain.value, .3);
+    ara += 300;
+    pad(1, false);
+    assert.equal(sons[1].fi, ctx.currentTime + .04);
+    assert.equal(sons[1].g.gain.value, 0);
+    assert.equal(sons[2].fi, undefined);
+    dj.fes('calla');
+    assert.equal(sons[2].fi, ctx.currentTime + .04);
 });

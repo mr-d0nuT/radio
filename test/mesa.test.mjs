@@ -55,6 +55,9 @@ test('els pads: punts, esborrar amb SHIFT, i bucles i salts amb SAMPLES', () => 
     assert.deepEqual(m.toca('b.pad2'), ['b.punt=1'], 'el SHIFT d\'un plat no toca l\'altre');
     m.prem('a.shift', false);
     m.toca('a.samples');
+    assert.deepEqual(m.prem('a.pad1'), ['mostra=0,true,a.pad1']);
+    m.toca('a.samples');
+    assert.deepEqual(m.prem('a.pad1', false), ['mostra=0,false,a.pad1']);
     assert.deepEqual([1, 4, 5, 8].flatMap(i => m.toca('a.pad' + i)), ['a.bucle=1', 'a.bucle=8', 'a.salt=-4', 'a.salt=4']);
 });
 

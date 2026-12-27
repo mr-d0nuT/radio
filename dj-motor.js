@@ -726,26 +726,45 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
     /** El que fa el botó FILTER de cada canal: 0 filtra; la resta, l'efecte que toqui. */
     const FX_TAULA = ['FILTER', 'ECHO', 'REVERB', 'FLANGER', 'NOISE'];
 
-    const MOSTRES = ['KICK', 'CLAP', 'HAT', 'CRASH', 'HORN', 'LASER', 'SIREN', 'RISER'];
-    /** Els vuit sons del sampler, fets aquí mateix: no cal baixar res. */
+    const MOSTRES = ['KICK', 'CLAP', 'HAT', 'CRASH', 'RAVE', 'ZAP', 'SIREN', 'RISE'];
+    /** Banc propi de percussió i efectes de pista. Mateix timbre en cada dispar. */
     function faMostra(i, sr) {
-        const seg = [.45, .35, .12, 1.8, .9, .45, 1.6, 2][i], x = new Float32Array(Math.floor(seg * sr)), T = 2 * Math.PI;
-        let fase = 0, bx = 0;
-        const gira = hz => { fase += hz / sr; return fase; }, soroll = () => Math.random() * 2 - 1, serra = f => 2 * (f - Math.floor(f + .5));
+        const seg = [.38, .32, .19, 1.32, .82, .56, 1.32, 1.82][i], x = new Float32Array(Math.round(seg * sr));
+        const T = 2 * Math.PI, sin = u => Math.sin(T * u), sat = Math.tanh;
+        let fase = 0, baix = 0, lent = 0, llavor = 1789 + i, pic = .001;
         for (let n = 0; n < x.length; n++) {
-            const s = n / sr, cua = Math.min(1, (seg - s) / .02), r = soroll();
-            bx += (r - bx) * .35;                         // soroll sense els aguts, i el que en queda
-            let v = 0;
-            if (i === 0) v = Math.sin(T * gira(48 + 170 * Math.exp(-s * 32))) * Math.exp(-s * 7) * 1.1;
-            else if (i === 1) v = (r - bx) * (s < .03 ? Math.exp(-(s % .011) * 260) : Math.exp(-(s - .03) * 16)) * .9;
-            else if (i === 2) v = (r - bx) * Math.exp(-s * 48) * .7;
-            else if (i === 3) v = (r - bx) * Math.exp(-s * 2.6) * .6;
-            else if (i === 4) { const f = gira(311 * (s < .05 ? .8 + s * 4 : 1) * (s > .6 ? 1 - (s - .6) * .5 : 1)); v = (serra(f) + serra(f * 1.26) + serra(f * 1.5)) * .28; }
-            else if (i === 5) v = serra(gira(2600 * Math.exp(-s * 9) + 90)) * Math.exp(-s * 4) * .55;
-            else if (i === 6) v = Math.sin(T * gira(850 + 420 * Math.sin(T * 2.5 * s))) * .45;
-            else v = (r * .5 + serra(gira(110 * Math.pow(12, s / seg))) * .25) * Math.pow(s / seg, 1.6);
-            x[n] = Math.max(-1, Math.min(1, v * cua));
+            const s = n / sr, u = s / seg, r = (llavor = llavor * 16807 % 2147483647) / 1073741824 - 1;
+            baix += (r - baix) * .44; lent += (baix - lent) * .16;
+            const alt = r - baix, mig = baix - lent;
+            let v;
+            if (i === 0) {
+                fase += (49 + 186 * Math.exp(-s * 41) + 32 * Math.exp(-s * 9)) / sr;
+                v = sat(2.6 * sin(fase) + .4 * sin(3 * fase)) * Math.exp(-6 * s) + .52 * alt * Math.exp(-290 * s);
+            } else if (i === 1) {
+                const palmes = s < .039 ? .9 * Math.exp(-210 * (s % .013)) : Math.exp(-18 * (s - .039));
+                v = sat((mig * 3 + alt * .6) * palmes) + .24 * sin(182 * s) * Math.exp(-26 * s);
+            } else if (i === 2 || i === 3) {
+                const metall = sin(4251 * s + .7 * sin(1263 * s)) * sin(6157 * s);
+                v = (.73 * alt + .27 * metall + .22 * mig) * (i === 2 ? Math.exp(-26 * s) : (.3 + .7 * Math.exp(-12 * s)) * Math.exp(-2.2 * s));
+            } else if (i === 4) {
+                fase += (305 - 80 * Math.exp(-s * 60) + 3 * sin(6 * s)) / sr;
+                v = sat(1.7 * sin(fase) + sin(1.008 * fase) + .65 * sin(2 * fase) + .35 * sin(3 * fase)) * Math.exp(-2.6 * s);
+            } else if (i === 5) {
+                fase += (88 + 3600 * Math.exp(-13 * s)) / sr;
+                v = sin(fase + .18 * sin(2 * fase)) * Math.exp(-6 * s);
+            } else if (i === 6) {
+                fase += (730 + 335 * sin(2 * u) + 30 * sin(8 * u)) / sr;
+                v = (.8 * sin(fase) + .2 * sin(2.01 * fase)) * (.68 + .32 * sin(4 * u));
+            } else {
+                fase += 115 * Math.pow(15, u) / sr;
+                v = (.52 * mig + .45 * alt + .27 * sin(fase)) * Math.pow(u, 1.25) * (.8 + .2 * sin(4 * u + 10 * u * u));
+            }
+            if (i >= 4 && n >= Math.round(.135 * sr)) v += .29 * x[n - Math.round(.135 * sr)];
+            x[n] = v * Math.min(1, s / .0015, (seg - s) / .025);
+            pic = Math.max(pic, Math.abs(x[n]));
         }
+        const g = [.88, .75, .52, .64, .48, .54, .38, .69][i] / pic;
+        for (let n = 0; n < x.length; n++) x[n] *= g;
         return x;
     }
 
@@ -1116,7 +1135,10 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             else if (qui === 'corba') { cedeix(-1, 'corba'); taula.corba = valor === undefined ? 1 - taula.corba : valor > .5 ? 1 : 0; [0, 1].forEach(aplica); }
             else if (qui === 'volum') { taula.volum = lim(valor, 0, 1); [0, 1].forEach(aplica); }
             else if (qui === 'cascosMescla' || qui === 'cascosVol') { taula[qui] = lim(valor, 0, 1); [0, 1].forEach(aplica); }
-            else if (qui === 'volMostres') taula.volMostres = lim(valor, 0, 1);
+            else if (qui === 'volMostres') {
+                taula.volMostres = lim(valor, 0, 1);
+                for (const p of actives) if (p.g) p.g.gain.setTargetAtTime(taula.volMostres, ctx.currentTime, .01);
+            }
             else if (qui === 'mostra') { mostra(valor); return true; }
             else if (qui === 'fxTaula') { taula.fx = lim(valor | 0, 0, FX_TAULA.length - 1); [0, 1].forEach(aplica); }
             else if (qui === 'fxFons') { for (const x of plats) x.fx = [0, 1, 2].map(() => lim(valor, 0, 1)); [0, 1].forEach(aplica); }
@@ -1134,25 +1156,61 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
                 if (!taula.auto) { aturaToc(); for (const x of plats) x.tocs = null; }
                 if (taula.auto && quiet) mesclaAra();
             }
-            else if (qui === 'calla') { aturaMescla(); callat = true; [0, 1].forEach(d => { if (ultim.p[d].toca) { envia({ k: 'toca', d, on: false }); ultim.p[d].toca = false; } }); }
+            else if (qui === 'calla') { silenciPads(); aturaMescla(); callat = true; [0, 1].forEach(d => { if (ultim.p[d].toca) { envia({ k: 'toca', d, on: false }); ultim.p[d].toca = false; } }); }
             else return false;
             canvi();
             return true;
         }
 
-        // ---- Sampler
-        const sons = [];
-        /** Un dels vuit sons, per damunt de tot el que sona. */
-        function mostra(i) {
-            if (!(i >= 0 && i < MOSTRES.length)) return;
+        // ---- Sampler. Cada pad té una veu pròpia, fins i tot si coincideixen els dos plats.
+        const sons = [], veusPad = new Map(), actives = new Set();
+        function tallaPad(p) {
+            if (p.tallat) return;
+            p.tallat = true;
+            if (p.s) {
+                const t = ctx.currentTime;
+                p.g.gain.setTargetAtTime(0, t, .006);
+                p.s.stop(t + .04);
+            }
+            actives.delete(p);
+            if (veusPad.get(p.id) === p) veusPad.delete(p.id);
+        }
+        function silenciPads() { for (const p of actives) tallaPad(p); }
+        function mostra(v) {
+            const [i, on, id] = Array.isArray(v) ? v : [v, null, 'toc' + v];
+            if (!Number.isInteger(i) || i < 0 || i >= MOSTRES.length) return;
+            const vell = veusPad.get(id);
+            if (on === false) {
+                if (!vell || !vell.premut) return;
+                vell.premut = false;
+                // Un toc breu deixa acabar la mostra. Una pulsació llarga talla amb una cua curta.
+                if (performance.now() - vell.inici >= 210) tallaPad(vell);
+                else if (vell.s) vell.s.loop = false;
+                return;
+            }
+            if (vell) tallaPad(vell);
+            const p = { id, inici: performance.now(), premut: Boolean(on) };
+            actives.add(p); veusPad.set(id, p);
             engega().then(() => {
-                if (!sons[i]) { const m = faMostra(i, ctx.sampleRate); sons[i] = ctx.createBuffer(1, m.length, ctx.sampleRate); sons[i].getChannelData(0).set(m); }
-                const s = ctx.createBufferSource(), g = ctx.createGain();
-                s.buffer = sons[i]; g.gain.value = taula.volMostres;
+                if (p.tallat) return;
+                const d = mana(), bpm = d < 0 ? 0 : plats[d].bpm * (ultim.p[d].vel || 1);
+                const pols = 60 / lim(bpm || 160, 70, 220);
+                if (!sons[i]) sons[i] = faMostra(i, ctx.sampleRate);
+                const x = sons[i], sr = ctx.sampleRate;
+                // Omple el final amb silenci: els cops curts es repeteixen a tempo sense desafinar.
+                const n = Math.round(pols * sr), llarg = i < 3 ? n : x.length;
+                const b = ctx.createBuffer(1, llarg, sr), y = b.getChannelData(0);
+                y.set(x.subarray(0, llarg));
+                if (llarg < x.length) for (let j = 0; j < sr * .01; j++) y[llarg - 1 - j] *= j / (sr * .01);
+                const s = p.s = ctx.createBufferSource(), g = p.g = ctx.createGain();
+                s.buffer = b; s.loop = p.premut; g.gain.value = taula.volMostres;
                 s.connect(g).connect(mestre);
-                s.onended = () => g.disconnect();
+                s.onended = () => {
+                    g.disconnect(); actives.delete(p);
+                    if (veusPad.get(id) === p) veusPad.delete(id);
+                };
                 s.start();
-            }).catch(() => {});
+            }).catch(() => { actives.delete(p); if (veusPad.get(id) === p) veusPad.delete(id); });
         }
 
         // ---- Automix
@@ -1466,7 +1524,7 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
                 return { a: y.canco ? y.canco.titol : '', rutina: p.rutina, compassos: Math.max(0, Math.ceil((p.seu - compteDe(de)) / 4)), cops: p.seu - compteDe(de), ara: Boolean(mescla), bpm: plats[de].bpm * (ultim.p[de].vel || 1), tempo: p.tempo ?? null, lliguen: p.lliguen !== false, pont: p.pont, firma: p.firma };
             },
             bpmAra: d => plats[d].bpm * (ultim.p[d].vel || 1),
-            tanca() { if (node) { node.port.onmessage = null; node.disconnect(); } },
+            tanca() { silenciPads(); if (node) { node.port.onmessage = null; node.disconnect(); } },
         };
     }
 
