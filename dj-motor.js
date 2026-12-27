@@ -16,7 +16,7 @@
     const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
     const Veu = root.DJVeu || (typeof require !== 'undefined' ? require('./dj-veu.js') : null);
     const Generes = root.DJGeneres || (typeof require !== 'undefined' ? require('./dj-generes.js') : null);
-    const { sortida } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const { sortida, obertura } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const Rutines = root.DJRutines || (typeof require !== 'undefined' ? require('./dj-rutines.js') : null);
 
     // ------------------------------------------------------------------ nucli
@@ -1052,8 +1052,8 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
         function escriuMescla(de, a, mes) {
             const x0 = de === 0 ? taula.creuat : 1 - taula.creuat, ja = ultim.p[a].toca, A = reposDe(de), B = reposDe(a);
             B.vol = Math.max(B.vol, .9);
-            const { firma = false, dosi = 1, estada = null } = estil(plats[de].canco, plats[a].canco) || {}, x = plats[de];
-            return prepara(plats[de], plats[a], { vel: ultim.p[de].vel || 1, des: compteDe(de), fix: ja ? null : triat(a), xoc: xocDe(de, a), x0: ja ? x0 : 0, repos: { A, B }, girat: ja && plats[a].baix > plats[de].baix, ja, passat, trucs, firma, dosi, viu: estada && teRitme(x) ? sortida(x, Ritme.copDe(x.mapa, x.entrat ?? pos(de)), estada, ultim.p[de].vel || 1) : null, ...opcions, ...mes });
+            const { firma = false, dosi = 1, estada = null, atzar } = estil(plats[de].canco, plats[a].canco) || {}, x = plats[de];
+            return (mes.ara ? Rutines.preparaAra : prepara)(plats[de], plats[a], { vel: ultim.p[de].vel || 1, des: compteDe(de), fix: ja ? null : triat(a), xoc: xocDe(de, a), x0: ja ? x0 : 0, repos: { A, B }, girat: ja && plats[a].baix > plats[de].baix, ja, passat, trucs, firma, dosi, ...(atzar && { atzar }), viu: estada && teRitme(x) ? sortida(x, Ritme.copDe(x.mapa, x.entrat ?? pos(de)), estada, ultim.p[de].vel || 1) : null, ...opcions, ...mes });
         }
         /** I cap al nucli: A i B passen a ser els plats de debò, i el crossfader mira cap on toca. */
         function enviaLinia(p, de, a, finals) {
@@ -1084,8 +1084,11 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             if (de < 0) {                                    // no sonava res: que soni
                 mescla = deute = null;
                 taula.creuat = a; [0, 1].forEach(aplica);
+                // Una sessió s'obre de camí a la primera gota, si ningú no ha triat per on
+                const x = plats[a], ob = (estil(x.canco) || {}).firma && teRitme(x) && triat(a) === null ? obertura(x) : null;
+                if (ob) ves(a, Math.max(0, Ritme.segonsDe(x.mapa, ob.cop)));
                 ACCIONS.play(a);
-                plats[a].entrat = null;
+                plats[a].entrat = ob ? Ritme.segonsDe(x.mapa, ob.gota) : null;
                 if ((estil(plats[a].canco) || {}).tempo) alSeuTempo(a);
                 canvi();
                 return;
@@ -1154,8 +1157,8 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
 
         /** El tempo, a poc a poc, cap al que li toca: el seu, o el de la sessió. */
         function alSeuTempo(d) {
-            const vel = ultim.p[d].vel || 1, { tempo } = estil(plats[d].canco) || {}, v = tempo && teRitme(plats[d]) ? lim(tempo / plats[d].bpm, 1 - MAX_PITCH, 1 + MAX_PITCH) : 1;
-            envia({ k: 'rampa', d, v, s: lim(Math.abs(vel - v) * 300, 8, 30) });
+            const vel = ultim.p[d].vel || 1, { tempo } = estil(plats[d].canco) || {}, v = tempo && teRitme(plats[d]) ? lim(Rutines.estira(tempo, plats[d].bpm), 1 - MAX_PITCH, 1 + MAX_PITCH) : 1;
+            envia({ k: 'rampa', d, v, s: lim(Math.abs(vel - v) * 600, 8, 30) });
         }
 
         /** El nucli ha arribat al final de la línia: la que ha sortit queda gastada, i els seus mandos on eren. */

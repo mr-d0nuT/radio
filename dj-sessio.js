@@ -9,6 +9,7 @@
     'use strict';
 
     const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
+    const Veu = root.DJVeu || (typeof require !== 'undefined' ? require('./dj-veu.js') : null);
 
     // ---------------------------------------------------------------- l'oïda
     /**
@@ -247,8 +248,8 @@
     }
 
     // ------------------------------------------------------------- escoltar
-    const CODI = () => `const ritme=${Ritme.analitza},oida=${oida},energiaDe=${energiaDe},tirades=${tirades},resum=${resum};
-onmessage=e=>{const{E,D,sr,seg}=e.data;try{if(D)for(let i=0;i<E.length;i++)E[i]=(E[i]+D[i])*.5;postMessage({r:resum(ritme(E,sr),oida(E,sr),seg)})}catch(x){postMessage({mal:String(x)})}}`;
+    const CODI = () => `const ritme=${Ritme.analitza},oida=${oida},energiaDe=${energiaDe},tirades=${tirades},resum=${resum},canta=${Veu.escoltaVeu};
+onmessage=e=>{const{E,D,sr,seg}=e.data;try{if(D)for(let i=0;i<E.length;i++)E[i]=(E[i]+D[i])*.5;const a=ritme(E,sr);postMessage({r:resum(a,oida(E,sr),seg),a,veu:canta(E,sr)})}catch(x){postMessage({mal:String(x)})}}`;
 
     /** Un fitxer que no cap a un plat (vint minuts com a molt) no es descodifica: ompliria la memòria. */
     function massaGros(dades) {
@@ -258,9 +259,10 @@ onmessage=e=>{const{E,D,sr,seg}=e.data;try{if(D)for(let i=0;i<E.length;i++)E[i]=
 
     /**
      * Escolta cançons d'una en una (o de dues en dues), sense aturar res del que sona.
+     * `onSentida(id, { a, veu, durada })`: tot el que se n'ha tret, i no només el resum.
      * `llegeix(canco)`: els bytes. `memoria`: { llegeix(id), desa(id, dades) }. `sap(dades)`: si amb el que se'n sap ja n'hi ha prou. `onCanvi()`: n'hi ha una de nova.
      */
-    function creaOida({ llegeix, memoria, sap = o => Boolean(o), onCanvi = () => {}, alhora = 1, descodifica = null, treballa = null }) {
+    function creaOida({ llegeix, memoria, sap = o => Boolean(o), onCanvi = () => {}, onSentida = () => {}, alhora = 1, descodifica = null, treballa = null }) {
         let cua = [], actives = new Map(), obrers = [], fallen = new Set(), tanca = null;
         const HZ = 44100;
         const obre = descodifica || (d => new OfflineAudioContext(1, 1, HZ).decodeAudioData(d));
@@ -271,7 +273,7 @@ onmessage=e=>{const{E,D,sr,seg}=e.data;try{if(D)for(let i=0;i<E.length;i++)E[i]=
         }
         const calcula = treballa || ((E, D, sr, seg) => new Promise((ok, no) => {
             const w = obrers.pop() || obrer(), deixa = () => { w.onmessage = w.onerror = null; };
-            w.onmessage = e => { deixa(); obrers.push(w); if (e.data.r) ok(e.data.r); else no(new Error(e.data.mal)); };
+            w.onmessage = e => { deixa(); obrers.push(w); if (e.data.r) ok(e.data); else no(new Error(e.data.mal)); };
             w.onerror = () => { deixa(); w.terminate(); no(new Error('oïda')); };
             w.postMessage({ E, D, sr, seg }, D ? [E.buffer, D.buffer] : [E.buffer]);
         }));
@@ -280,7 +282,9 @@ onmessage=e=>{const{E,D,sr,seg}=e.data;try{if(D)for(let i=0;i<E.length;i++)E[i]=
             if (massaGros(dades)) throw new Error('llarga');
             const so = await obre(dades);
             if (so.duration > 1200) throw new Error('llarga');
-            return calcula(so.getChannelData(0).slice(), so.numberOfChannels > 1 ? so.getChannelData(1).slice() : null, so.sampleRate, so.duration);
+            const x = await calcula(so.getChannelData(0).slice(), so.numberOfChannels > 1 ? so.getChannelData(1).slice() : null, so.sampleRate, so.duration);
+            if (x.a) onSentida(canco.id, { a: x.a, veu: x.veu, durada: so.duration });
+            return x.r || x;
         }
         function segueix() {
             clearTimeout(tanca);
@@ -296,7 +300,7 @@ onmessage=e=>{const{E,D,sr,seg}=e.data;try{if(D)for(let i=0;i<E.length;i++)E[i]=
             /** Aquestes, i cap més. Les que ja s'han escoltat no es repeteixen. */
             demana(cancons) {
                 const vistes = new Set();
-                cua = cancons.filter(c => !sap(memoria.llegeix(c.id)) && !fallen.has(c.id) && !actives.has(c.id) && !vistes.has(c.id) && vistes.add(c.id));
+                cua = cancons.filter(c => !sap(memoria.llegeix(c.id), c.id) && !fallen.has(c.id) && !actives.has(c.id) && !vistes.has(c.id) && vistes.add(c.id));
                 segueix();
             },
             /** Torna a provar les que no s'han pogut llegir (el motor era tancat, per exemple). */

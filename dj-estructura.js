@@ -15,6 +15,10 @@
      * i0…i1: els cops que hi ha; fi: on deixa de sonar de debò. bombo, ple, veu i mel, 0…1; pos: lloc dins de la frase, 0…31.
      */
     function mira(x) {
+        if (x.memo) return x.memo.mira || (x.memo.mira = miraDeDebo(x));       // les d'un assaig no canvien
+        return miraDeDebo(x);
+    }
+    function miraDeDebo(x) {
         const n = x.escala || 1, q = x.forca && x.forca.length ? x.forca : null;
         const i0 = Math.max(0, Math.ceil(Ritme.copDe(x.mapa, 0) - .02)), i1 = Math.floor(Ritme.copDe(x.mapa, x.durada));
         const v = c => (c < i0 || c >= i1 ? 0 : q ? q[Math.floor(c / n) - x.inici] || 0 : 208);
@@ -33,7 +37,7 @@
         };
         let ref = 0;
         if (z) { const t = []; for (let c = i0; c < i1; c++) if (v(c) & 128) t.push(cru(c)); ref = t.sort((p, q) => p - q)[t.length >> 1] || 0; }
-        o.aguts = ref ? fet(c => Math.min(1, cru(c) / ref)) : () => 1;
+        o.aguts = ref ? fet(c => Math.min(1, cru(c) / ref)) : x.aguts ? c => (c = Math.round(c), c < i0 || c >= i1 ? 0 : (x.aguts[c - i0] ?? 100) / 100) : () => 1;
         const plens = []; for (let c = i0; c < i1; c++) if (o.bombo(c)) plens.push(o.ple(c));
         o.dalt = plens.sort((p, q) => p - q)[plens.length >> 1] || 1;
         o.fi = i1;
@@ -156,7 +160,27 @@
         return { gota, ganxo, frase, crit, bombo };
     }
 
-    const api = { mira, mitjana, trossos, plena, PLENA, forats, hiHaPou, pesaPou, sortida, ESTADA, repetible, cues };
+    /**
+     * Per on comença una sessió: ningú no ha vingut a sentir un minut de bombo sol. Setze compassos abans de la gota, o vuit,
+     * a principi de frase i on ja hi ha música; si la gota ja és a prop, des del principi. Si el que hi ha abans de la gota és
+     * gairebé silenci, s'hi entra de cop. Torna { cop, gota, mut }: `mut`, quina part del camí és callada, 0…1.
+     */
+    function obertura(x) {
+        const m = mira(x), g = cues(x, true).gota;
+        const mut = (c, fi) => { let n = 0; for (let k = c; k < fi; k += 4) n += mitjana(m.ple, k, k + 4) < .22 * m.dalt; return n / Math.max(1, (fi - c) / 4); };
+        if (!g) return { cop: m.i0, gota: m.i0, mut: 0 };
+        if (g.cop - m.i0 <= 40 && mut(m.i0, g.cop) < .3) return { cop: m.i0, gota: g.cop, mut: mut(m.i0, g.cop) };
+        let bo = { cop: g.cop, v: .1 };
+        for (const T of [64, 48, 32]) {
+            const c = g.cop - T;
+            if (c < m.i0) continue;
+            const v = mitjana(m.ple, c, c + 8) / m.dalt + .6 * mitjana(m.mel, c, g.cop) + (m.pos(c) === 0 ? .15 : 0) - (T === 32 ? .1 : 0) - 1.6 * mut(c, g.cop);
+            if (v > bo.v) bo = { cop: c, v };
+        }
+        return { cop: bo.cop, gota: g.cop, mut: mut(bo.cop, g.cop) };
+    }
+
+    const api = { obertura, mira, mitjana, trossos, plena, PLENA, forats, hiHaPou, pesaPou, sortida, ESTADA, repetible, cues };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJEstructura = api;
 })(typeof window !== 'undefined' ? window : globalThis);

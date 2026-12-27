@@ -101,9 +101,9 @@
          * i A segueix a sobre de B, sense greus, vuit compassos més, fins que s'esvaeix.
          */
         function capes(c) {
-            const { S, E, de, des, ara, viu, fix, C, repos: { A, B }, k, xoc, dosi, trucs, atzar, pastis = true, calma = false } = c, meu = fix ?? (C.gota && C.gota.cop);
+            const { S, E, de, des, ara, viu, fix, C, repos: { A, B }, k, xoc, dosi, trucs, atzar, pastis = true, calma = false, curt = false } = c, meu = fix ?? (C.gota && C.gota.cop);
             if (meu === null || meu === undefined) return null;
-            let T = ara ? 32 : 64, seu = tallDe(S, { des, ara, viu, abans: T, bombo: 3 });
+            let T = ara || curt ? 32 : 64, seu = tallDe(S, { des, ara, viu, abans: T, bombo: 3 });
             if (seu === null || canten(S.bombo, seu - T, seu) < .6) { T = 32; seu = tallDe(S, { des, ara, viu, abans: T, bombo: 3 }); }
             if (seu === null) return null;
             const base = canten(S.bombo, seu - T, seu), capa = capaDe(E, C, meu, T, k), CA = cues(de), o = escriu(), { linia, mou, posa, fa } = o;
@@ -160,12 +160,12 @@
          * un fons que s'esvaeix. I a l'1, tot. El bombo es troba a faltar just el que cal.
          */
         function respir(c) {
-            const { S, E, des, ara, viu, fix, C, repos: { A, B }, k, xoc, dosi, atzar, pastis = true } = c;
+            const { S, E, des, ara, viu, fix, C, repos: { A, B }, k, xoc, dosi, atzar, pastis = true, curt = false } = c;
             if (ara) return null;
             // On cau B després d'un respir seu (també a mitja cançó: del principi ja se'n pot prescindir), i quant dura, a
             // sorts entre el que aguanta: li cal la melodia de camí cap a la gota, i gairebé cap bombo
             const llocs = fix !== null ? [fix] : [...new Set([...(C.gota ? [C.gota.cop] : []), ...trossos(c.a).filter(t => t.cau).map(t => t.cop)])].filter(m => (pastis ? E.fi - m >= 288 : m <= E.i0 + 160)), pot = [];
-            for (const m of llocs) for (const [R, p, prou] of AJUST.respir) {
+            for (const m of llocs) for (const [R, p, prou] of AJUST.respir) if (!curt || R <= 16) {
                 const quant = p * canten(E.mel, m - R * k, m - 4 * k) * (1 - .8 * canten(E.bombo, m - R * k, m - 8 * k)) * canten(E.bombo, m, m + 16);
                 // Amb prou cos: un respir on no hi ha gairebé res no és un respir, és un forat
                 let buit = 1;
@@ -347,6 +347,7 @@
     /** Gent d'aquesta escena: si en surt cap, passa davant. */
     const SEUS = /\b(pastis|buenri|sisu|ruboy|xavi (bcn|metralla)|d ?vstor|dakoma|skudero|ruiz sound|new limit|pont aeri|xque|scorpia|chasis|dj (ray|sul|nervio|konik|gerard|marta)|hixxy|scott brown|dune|netherworld|makina)\b/;
 
+    const BAIXA = 3, PONT = .965;                         // el que pot baixar el pols sense que es noti, en BPM, i el que baixa cada cançó de pont
     const LLARG = 38, SEP = [.96, 1.07];                  // quants temes, i entre quins límits es pot moure el tempo de cadascun: més de pressa, ja sona revolucionat
     /** Un número 0…1 per a cada cançó i cada llista: sempre el mateix, i així afegir-ne una no ho remena tot. */
     function sort(llavor, id) { let h = 2166136261; for (const c of llavor + '·' + id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return ((h ^ h >>> 15) >>> 0) / 4294967296; }
@@ -362,15 +363,32 @@
     /**
      * La sessió: [{ ...canço, tempo }]. `xs`: [{ id, titol, sub, genere (si l'han dit a mà), ...el que se n'ha sentit }].
      * `llavor`: quina llista. `abans`: els ids de les darreres, perquè no surtin sempre les mateixes.
+     * `des`: el pols on ja s'és. Se segueix des d'allà amb les que hi arriben; si en queden poques, abans es baixa a poc a poc,
+     * amb una o dues cançons de pont, fins on n'hi hagi prou per tornar a pujar. Si ni això, es torna a començar.
      */
-    function llista(xs, { llavor = 1, abans = [], llarg = LLARG } = {}) {
+    function llista(xs, { llavor = 1, abans = [], llarg = LLARG, des = 0 } = {}) {
+        const ponts = [];
+        if (des) {
+            const fins = x => (x.b < 100 ? x.b * 2 : x.b) * SEP[1], van = xs.filter(hiVa).sort((a, b) => fins(b) - fins(a)), prou = Math.min(llarg, 8, van.length);
+            const base = prou && des >= 133 ? Math.min(des, fins(van[prou - 1])) : 0;
+            let ara = des;
+            while (base && ara > base + BAIXA && ponts.length < 3) {
+                // De pont, la més justa que encara hi arribi: les altres faran falta per pujar
+                const x = van.filter(y => fins(y) >= ara && !ponts.some(p => p.id === y.id)).pop();
+                if (!x) break;
+                ara = Math.max(base, ara * PONT, (x.b < 100 ? x.b * 2 : x.b) * SEP[0]);
+                ponts.push({ ...x, b: x.b < 100 ? x.b * 2 : x.b, tempo: Math.round(ara * 100) / 100 });
+            }
+            if (base && ara <= base + BAIXA) { des = ara; llarg -= ponts.length; const hi = new Set(ponts.map(p => p.id)); xs = van.filter(x => !hi.has(x.id) && fins(x) >= ara - BAIXA); }
+            else { des = 0; ponts.length = 0; }
+        }
         const bons = [];
         for (const x of xs) if (hiVa(x)) {
             const seu = delSeuGust(x.titol, x.sub), b = x.b < 100 ? x.b * 2 : x.b, vist = abans.reduce((n, l, i) => n + (l.includes(x.id) ? .55 / (i + 1) : 0), 0);
             bons.push({ ...x, b, dau: sort(llavor, x.id), nota: .9 * lim((b - 134) / 22, 0, 1) + .25 * (x.p || 0) + .3 * (x.e || 0) + (seu ? 1.1 : SEUS.test(mots(x.titol + ' ' + (x.sub || '')).join(' ')) ? .6 : 0) + 1.1 * sort(llavor, x.id) - vist });
         }
         bons.sort((a, b) => b.nota - a.nota);
-        const tria = [], noms = [];
+        const tria = [], noms = ponts.map(p => Sessio.paraules(p.titol));
         for (const x of bons) { if (tria.length >= llarg) break; const w = Sessio.paraules(x.titol); if (noms.some(n => Sessio.mateixTema(n, w))) continue; tria.push(x); noms.push(w); }
         // L'ordre: de menys a més, amb una mica d'atzar
         const clau = x => (x.b - 134) / 34 + (x.dau - .5) * .16;
@@ -390,28 +408,21 @@
         for (let i = n - 2; i >= 0; i--) dalt[i] = Math.min(dalt[i], dalt[i + 1]);
         const fi = n ? dalt[n - 1] : 0;
         // Es comença a prop d'on són els primers: estirar-los tots del tot, sense que calgui, només els gasta
-        const peu = n ? Math.min(150, tria[0].b * 1.04) : 0;
-        let ara = 0;
-        return tria.map((x, i) => {
+        const peu = des || (n ? Math.min(150, tria[0].b * 1.04) : 0);
+        let ara = des ? des - BAIXA : 0;
+        return ponts.concat(tria.map((x, i) => {
             const vol = peu + (fi - peu) * Math.min(1, 1.25 * i / Math.max(1, n - 1));
-            const t = i ? lim(Math.max(vol, x.b * SEP[0]), ara, Math.min(dalt[i], ara * 1.025)) : lim(vol, x.b * SEP[0], dalt[0]);
+            const t = i || des ? lim(Math.max(vol, x.b * SEP[0]), ara, Math.min(dalt[i], i ? ara * 1.025 : Math.max(ara * 1.045, x.b * SEP[0]))) : lim(vol, x.b * SEP[0], dalt[0]);
             ara = t;
             const { nota, dau, ...net } = x;
             return { ...net, tempo: Math.round(t * 100) / 100 };
-        });
+        }));
     }
 
     /** Si unes cançons, juntes, demanen aquesta manera de punxar: almenys tres que hi van, i són la majoria. */
     const esSeva = xs => { const n = xs.filter(hiVa).length; return n >= 3 && n >= xs.length * .6; };
 
-    /** `ids` a partir de `sona`: les que vénen, i després les que havien quedat enrere. Les que no hi són, al final. */
-    function apartir(ids, xs, sona, falla = () => false) {
-        const lloc = new Map(ids.map((id, i) => [id, i])), n = ids.length, on = lloc.has(sona) ? lloc.get(sona) : 0;
-        const pes = c => (lloc.has(c.id) ? (lloc.get(c.id) - on + n) % n : n + (falla(c.id) ? 1 : 0));
-        return [...xs].sort((a, b) => pes(a) - pes(b));
-    }
-
-    const api = { TEMPO, GUST, delSeuGust, hiVa, esSeva, llista, apartir, DOSIS, AJUST, perfil, dosifica, escull, rutines };
+    const api = { TEMPO, GUST, delSeuGust, hiVa, esSeva, llista, DOSIS, AJUST, perfil, dosifica, escull, rutines };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJPastis = api;
 })(typeof window !== 'undefined' ? window : globalThis);

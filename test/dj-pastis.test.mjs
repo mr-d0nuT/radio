@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
-const { llista, esSeva, apartir, delSeuGust, GUST, TEMPO } = createRequire(import.meta.url)('../dj-pastis.js');
+const { llista, esSeva, delSeuGust, GUST, TEMPO } = createRequire(import.meta.url)('../dj-pastis.js');
 let q = 11;
 const dau = () => (q = (q * 7919 + 13) % 100003) / 100003;
 const tema = (i, b, mes = {}) => ({ id: 'c' + i, titol: `Nom${i} Tema${i}`, sub: '', b, c: 1, e: .6 + dau() * .3, p: .8, t: i % 12, m: 1, a: 0, k: .6, s: 240, ...mes });
@@ -74,9 +74,12 @@ test('ho demanen les cançons: si la majoria són de pista i ràpides; el pop i 
     assert.equal(llista([...rapides, ...lentes], { llarg: Infinity }).length, 4);
 });
 
-test('es comença pel principi de la llista, i se segueix des d\'on se sigui', () => {
-    const xs = ['c', 'nova', 'a', 'trencada', 'b'].map(id => ({ id })), ids = ['a', 'b', 'c'], de = (sona, ys = xs) => apartir(ids, ys, sona, id => id === 'trencada').map(x => x.id).join();
-    assert.equal(de(null), 'a,b,c,nova,trencada');
-    assert.equal(de('b', xs.filter(x => x.id !== 'b')), 'c,a,nova,trencada');
-    assert.equal(de('una altra'), 'a,b,c,nova,trencada');
+test('un acte segueix des del pols on s\'és: si hi arriben poques, baixa a poc a poc i torna a pujar', () => {
+    const xs = [...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => tema(900 + i, 137 + i % 4)), tema(920, 146), tema(921, 148)], l = llista(xs, { llavor: 3, llarg: 10, des: 155 }), t = [155, ...l.map(x => x.tempo)];
+    for (let i = 1; i < t.length; i++) {
+        assert.ok(l[i - 1].b * 1.07 + 3.01 >= t[i - 1], `${l[i - 1].b} no arriba a ${t[i - 1]}`);
+        assert.ok(t[i] >= t[i - 1] * .96 && t[i] <= t[i - 1] * 1.05, `${t[i - 1]} → ${t[i]}`);
+    }
+    assert.equal(new Set(l.map(x => x.id)).size, l.length);
+    assert.ok(llista(xs.slice(0, 10), { llavor: 3, llarg: 10, des: 158 })[0].tempo < 150, 'si no hi ha per on baixar, es torna a començar');
 });

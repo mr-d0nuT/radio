@@ -233,7 +233,7 @@ test('AUTOMIX NOW: quadra, creua, canvia els baixos, atura l\'antiga i torna al 
     assert.ok(dj.plats[1].baix < .05 && dj.plats[0].baix > .45);
     await passa(10);                                       // al compàs que ve, i setze cops
     assert.deepEqual([dj.taula.creuat, dj.estat(0).toca, dj.estat(1).toca, dj.plats[0].baix, dj.plats[1].baix], [1, false, true, .5, .5]);
-    await passa(13);
+    await passa(26);                                       // a poc a poc: que no es noti
     assert.ok(Math.abs(dj.estat(1).vel - 1) < .001);
 });
 
@@ -498,6 +498,14 @@ test('si el bombo ataca i el seu cos ve cinquanta mil·lisegons després, el cop
     for (let k = 0; lloc(k) < 89; k++) for (const [des, amp, clic] of [[0, .3, .3], [.048, .8, .5]]) { const i0 = Math.round((lloc(k) + des) * SR); for (let i = 0; i < SR * .12; i++) { const s = i / SR; x[i0 + i] += amp * Math.sin(2 * Math.PI * (50 * s + 4 * (1 - Math.exp(-s * 30)))) * Math.exp(-s * 20) + (s < .006 ? clic * soroll() : 0); } }
     const r = analitza(x, SR), c = copDe(r.mapa, lloc(100));
     assert.ok(Math.abs(segonsDe(r.mapa, Math.round(c)) - lloc(100)) < .015, `${(segonsDe(r.mapa, Math.round(c)) - lloc(100)) * 1000} ms`);
+});
+
+test('un cop sord de baix abans del bombo no és el bombo: el cop és on pica', () => {
+    const per = 60 / 140, lloc = k => .3 + k * per, x = new Float32Array(SR * 90);
+    let llavor = 5; const soroll = () => { llavor = (llavor * 16807) % 2147483647; return llavor / 1073741823 - 1; };
+    for (let k = 0; lloc(k) < 89; k++) for (const [des, amp, clic] of [[-.038, .62, 0], [0, .8, .6]]) { const i0 = Math.round((lloc(k) + des) * SR); for (let i = 0; i < SR * .12; i++) { const s = i / SR; x[i0 + i] += amp * Math.sin(2 * Math.PI * (50 * s + (clic ? 4 * (1 - Math.exp(-s * 30)) : 0))) * Math.exp(-s * (clic ? 20 : 45)) + (s < .006 ? clic * soroll() : 0); } }
+    const r = analitza(x, SR), c = copDe(r.mapa, lloc(100));
+    assert.ok(Math.abs(segonsDe(r.mapa, Math.round(c)) - lloc(100)) < .012, `${(segonsDe(r.mapa, Math.round(c)) - lloc(100)) * 1000} ms`);
 });
 
 test('sap on comencen els compassos i les frases', () => {

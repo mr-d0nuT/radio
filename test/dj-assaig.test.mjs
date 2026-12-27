@@ -1,0 +1,122 @@
+// DJ: AUTO assaja la sessió abans de tocar-la.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+const req = createRequire(import.meta.url);
+const { creaGuio, creaMapes, resumeix, plat, daus, velDe, ACTE, VERSIO } = req('../dj-assaig.js');
+const { mira, obertura } = req('../dj-estructura.js'), { preparaAra, mena, RESCATS } = req('../dj-rutines.js');
+
+/** Una cançó de pista: entrada pelada, tema, pou i gota. `d`: per fer-les diferents. */
+function canco(id, bpm, d = 0) {
+    const forca = [[64 + 32 * (d % 2), 1, .5], [64, 1, .8], [64, 0, .3], [128, 1, 1], [32, 0, .4], [96, 1, .95], [64, 1, .55]].flatMap(([n, b, e]) => Array(n).fill((b ? 128 : 0) + Math.round(e * 100)));
+    const per = 60 / bpm, durada = forca.length * per, pas = .1, n = Math.ceil(durada / pas), mel = Uint8Array.from({ length: n }, (_, i) => (i * pas / per > 128 ? 70 : 10));
+    return { mapa: resumeix({ bpm, primer: 0, confianca: 1, mapa: [[0, 0, per]], frase: [[0, 0]], inici: 0, forca: Uint8Array.from(forca) }, { pas, veu: new Uint8Array(n), mel }, durada), seva: { id, titol: 'Tema ' + id, sub: '', b: bpm, c: 1, s: durada, p: .9, e: .7 + (d % 5) / 20, t: d % 12, m: 1, a: .3, k: .5 } };
+}
+function sala(n = 24) {
+    const tot = new Map(Array.from({ length: n }, (_, i) => canco('p' + String(i).padStart(2, '0'), 137 + i % 6, i)).map(x => [x.seva.id, x]));
+    tot.set('lenta', { seva: { id: 'lenta', titol: 'Balada', sub: '', b: 121, c: 1, s: 240, p: .5, e: .4, t: 3, m: 1, a: .3, k: .5 } });
+    return { tot, xs: [...tot.values()].map(x => x.seva).reverse(), mapa: id => (tot.get(id) || {}).mapa || null, r: id => (tot.get(id) || {}).seva };
+}
+const MANDOS = () => ({ baix: .5, mig: .5, alt: .5, vol: 1, eco: 0, hp: 0, lp: 0, filtre: .5, pong: 0, ecoT: 0, rev: 0, aire: 0 });
+const O = { clau: 'x', dosi: 2, llavor: 5, sonades: [] };
+
+test('AUTO: primer un acte que puja, i les lentes al final de tot', () => {
+    const s = sala(), g = creaGuio({ mapa: s.mapa, r: s.r }), l = g.ordre(s.xs, null, O);
+    assert.equal(l.length, s.xs.length); assert.equal(new Set(l).size, l.length, 'hi són totes, un cop');
+    assert.equal(l.at(-1), 'lenta');
+    const t = l.slice(0, ACTE).map(g.tempo);
+    assert.ok(t.every((x, i) => !i || x >= t[i - 1] - .01) && t.at(-1) > t[0], t.join(' '));
+    assert.deepEqual(g.ordre(s.xs, null, O), l, 'mentre no canvia res, l\'ordre tampoc');
+});
+
+test('AUTO: l\'acte se segueix cançó a cançó, i el que ve surt del pols on s\'ha arribat', () => {
+    const s = sala(), g = creaGuio({ mapa: s.mapa, r: s.r }), sonades = [];
+    let de = null, abans = 0;
+    for (let i = 0; i < 20; i++) {              // al final en queden tan poques que potser cap ja no hi arriba
+        const l = g.ordre(s.xs.filter(x => !sonades.includes(x.id)), de, { ...O, sonades: sonades.map(id => s.r(id).titol) }), t = g.tempo(l[0]);
+        if (abans && i < 17) assert.ok(t > abans * .955 && t < abans * 1.055, `${i}: ${abans} → ${t}`);
+        if (de) assert.equal(typeof g.daus(de.id, l[0]), 'function', 'el canvi s\'havia assajat');
+        sonades.push(l[0]); de = s.r(l[0]); abans = t;
+    }
+    assert.equal(new Set(sonades).size, 20);
+});
+
+test('cada nit, unes altres i en un altre ordre; les que han sonat fa poc, menys', () => {
+    const s = sala(36), nit = (llavor, sentida) => creaGuio({ mapa: s.mapa, r: s.r, sentida }).ordre(s.xs, null, { ...O, llavor }).slice(0, ACTE), a = nit(1), b = nit(2);
+    assert.notDeepEqual(a, b); assert.notDeepEqual([...a].sort(), [...b].sort());
+    let amb = 0, sense = 0;
+    for (let k = 3; k < 11; k++) { sense += nit(k).filter(id => a.includes(id)).length; amb += nit(k, id => Number(a.includes(id))).filter(id => a.includes(id)).length; }
+    assert.ok(amb < sense * .6, `${amb} de ${sense}`);
+});
+
+test('assaja a estones i avisa; mentrestant, ensenyar la llista no fa córrer res', () => {
+    const s = sala(), cua = []; let avisos = 0, hora = 0;
+    const g = creaGuio({ mapa: s.mapa, r: s.r, programa: f => cua.push(f), ara: () => (hora += 5), onCanvi: () => avisos++ });
+    assert.equal(g.ordre(s.xs, null, { ...O, mira: true }).length, s.xs.length);
+    assert.equal(avisos, 0);
+    g.assaja(s.xs, null, O);
+    let voltes = 0;
+    while (cua.length) { cua.shift()(); voltes++; }
+    assert.ok(voltes > 5, `${voltes} estones`); assert.equal(avisos, 1);
+    const l = g.ordre(s.xs, null, O);
+    g.assaja(s.xs, null, O); assert.equal(cua.length, 0, 'ja està fet');
+    assert.deepEqual(g.ordre(s.xs, null, { ...O, mira: true }), l);
+});
+
+test('sense mapes encara, ja hi ha un acte curt i bo; i quan arriben, s\'assaja', () => {
+    const s = sala(); let hiSon = false;
+    const g = creaGuio({ mapa: id => (hiSon ? s.mapa(id) : null), r: s.r, programa: f => f() }), l = g.ordre(s.xs, null, O);
+    assert.equal(l.at(-1), 'lenta'); assert.ok(g.tempo(l[0]) > 130);
+    hiSon = true;
+    g.assaja(s.xs.filter(x => x.id !== l[0]), s.r(l[0]), O);
+    assert.notDeepEqual(g.ordre(s.xs.filter(x => x.id !== l[0]), s.r(l[0]), O).slice(0, 9), l.slice(1, 10));
+});
+
+test('els daus surten iguals assajant que tocant', () => {
+    const a = daus(7, 'x', 'y'), b = daus(7, 'x', 'y'), c = daus(8, 'x', 'y'), t = f => [f(), f(), f()];
+    const x = t(a); assert.deepEqual(x, t(b)); assert.notDeepEqual(x, t(c)); assert.ok(x.every(v => v >= 0 && v < 1));
+});
+
+test('el que s\'ha tocat a mà mana sobre el que s\'ha escoltat', () => {
+    const { mapa } = canco('a', 140), x = plat(mapa, { bpm: 150, primer: .2 }), y = plat(mapa, { escala: .5 });
+    assert.deepEqual([x.bpm, x.mapa[0][0], y.bpm], [150, .2, 70]); assert.ok(mira(x).i1 > 0);
+    assert.ok(Math.abs(velDe({ bpm: 70 }, 143) - 143 / 140) < 1e-9, 'una de comptada a la meitat no va al doble');
+});
+
+test('una sessió comença de camí a la gota, i no amb un minut de bombo sol', () => {
+    const x = plat(canco('a', 140, 1).mapa), o = obertura(x);
+    const muda = canco('m', 140, 1).mapa; for (let c = 160; c < 224; c++) muda.forca[c] = 3;
+    const q = obertura(plat(muda)); assert.ok(q.mut < .1, `ni amb un silenci pel mig: ${JSON.stringify(q)}`);
+    assert.ok(o.gota - o.cop >= 32 && o.gota - o.cop <= 64 && o.cop > 0, JSON.stringify(o)); assert.equal(o.cop % 16, 0);
+});
+
+test('AUTOMIX NOW cau a principi de frase, aviat i amb una mescla de debò', () => {
+    const A = plat(canco('a', 140, 1).mapa), B = plat(canco('b', 141, 2).mapa); let bones = 0, frase = 0;
+    for (let des = 200; des < 420; des += 13) {
+        const p = preparaAra(A, B, { des, atzar: daus(des, 'a', 'b'), firma: true, dosi: 2, vel: 1, repos: { A: MANDOS(), B: MANDOS() } });
+        assert.ok(p.seu - des <= 72 && p.seu >= des, `${des} → ${p.seu}`);
+        if (!RESCATS.includes(p.rutina)) { bones++; frase += p.seu % 16 === 0; assert.equal(p.seu % 4, 0, `${p.rutina} a ${p.seu}`); }
+    }
+    assert.ok(bones >= 14 && frase >= bones * .7, `${bones} de 17, ${frase} a principi de frase`);
+});
+
+test('els mapes es desen, i els d\'una altra versió no compten', async () => {
+    const dades = new Map([['0·vella', { v: 0 }]]), acaba = x => { const r = { result: x }; queueMicrotask(() => r.onsuccess()); return r; };
+    const idb = { open: () => acaba({ transaction: () => ({ objectStore: () => ({ getAllKeys: () => acaba([...dades.keys()]), get: k => acaba(dades.get(k)), put: (v, k) => { dades.set(k, v); return acaba(k); } }) }) }) };
+    const m = creaMapes(idb);
+    await m.obre(); assert.equal(m.te('vella'), false);
+    await m.desa('nova', { v: VERSIO }); assert.equal(dades.size, 2);
+    const n = creaMapes(idb);
+    await n.obre(); assert.deepEqual([n.te('nova'), n.llegeix('nova')], [true, null]);
+    await n.porta(['nova', 'cap']); assert.deepEqual(n.llegeix('nova'), { v: VERSIO });
+    const sense = creaMapes(null);
+    await sense.desa('x', { v: 1 }); assert.deepEqual([sense.te('x'), sense.llegeix('x')], [true, { v: 1 }]);
+});
+
+test('es carrega abans que els plats, i també sense connexió', () => {
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), on = f => html.indexOf(`src="${f}"`);
+    assert.ok(on('dj-veu.js') < on('dj-sessio.js') && on('dj-rutines.js') < on('dj-assaig.js') && on('dj-assaig.js') < on('dj-motor.js') && on('dj-assaig.js') > 0);
+    assert.ok(sw.includes("'./dj-assaig.js'"));
+});

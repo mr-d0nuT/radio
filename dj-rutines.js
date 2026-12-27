@@ -401,10 +401,10 @@
      * La mescla sencera. `de`, `a`: plats, amb `genere` i `veu` si se saben. `vel`: a quina velocitat va A. `des`, `ara`, `fix`: com a planifica.
      * `viu`: { des, fins }, si A no ha d'esperar a acabar-se. `firma`: a la manera de dj-pastis.js. `dosi`: 0 precís, 1 club, 2 festival. `trucs`: els de les últimes mescles.
      * `x0`: on és el crossfader, 0 a A i 1 a B. `girat`: B ja té els greus. `repos`: { A, B }, on són els mandos i on han de tornar.
-     * `ja`: totes dues ja sonen. `passat`: les últimes rutines, la més nova davant. `atzar`: 0…1. `nomes`: aquesta, si s'hi pot.
+     * `curt`: s'ha demanat ara: res d'entrades de setze compassos. `ja`: totes dues ja sonen. `passat`: les últimes rutines, la més nova davant. `atzar`: 0…1. `nomes`: aquesta, si s'hi pot.
      * Torna { rutina, seu, meu, llarg, baix, bucle, linia, inici, fi, junts, motius, pont, candidats }. inici: el primer cop on passa res.
      */
-    function prepara(de, a, { vel = 1, des = 0, ara = false, fix = null, xoc = 0, x0 = 0, repos, ja = false, girat = false, passat = [], atzar = Math.random, nomes = '', firma = false, dosi = 1, trucs = [], viu = null } = {}) {
+    function prepara(de, a, { vel = 1, des = 0, ara = false, fix = null, xoc = 0, x0 = 0, repos, ja = false, girat = false, passat = [], atzar = Math.random, nomes = '', firma = false, dosi = 1, trucs = [], viu = null, curt = false } = {}) {
         const ritme = teRitme(de) && teRitme(a), motius = [], surt = (rutina, p, r, mes = {}) => ({ rutina, ...p, linia: r.linia, fi: r.fi, inici: Math.min(0, ...r.linia.map(e => e.t)), motius, pont: false, candidats: [], trucs: [], firma: false, ...mes });
         if (!ritme) {
             const p = { seu: des, meu: fix ?? (a.bpm ? Math.max(0, a.primer) * a.bpm / 60 : 0), llarg: 16, baix: 8, bucle: 0 };
@@ -425,7 +425,7 @@
         // Si A té un pou a prop, se'n surt abans: ningú no l'ha de sentir enfonsar-se
         const pou = viu && !ara && forats(de).find(f => f.cop > des + 40 && f.cop > viu.des - 128 && f.cop < viu.fins + 48);
         if (pou) { viu = { des: Math.min(viu.des, pou.cop - 48), fins: Math.min(viu.fins, pou.cop) }; motius.push('surt abans que A s\'enfonsi'); }
-        const x = tria({ S: mira(de), E: mira(a), C: cues(a, Boolean(viu)), de, a, des, ara, viu, dosi, trucs, pastis, segur: seguretat(de, a), calma: descansa(trucs, dosi), atzar, fix, xoc, k, propi: a.bpm / (de.bpm * vel), junts, llargs: perfil.llargs, repos, passat, familia }, Pastis.dosifica(perfil.pesos, dosi), atzar, nomes);
+        const x = tria({ S: mira(de), E: mira(a), C: cues(a, Boolean(viu)), de, a, des, ara, viu, dosi, trucs, pastis, curt, segur: seguretat(de, a), calma: descansa(trucs, dosi), atzar, fix, xoc, k, propi: a.bpm / (de.bpm * vel), junts, llargs: perfil.llargs, repos, passat, familia }, Pastis.dosifica(perfil.pesos, dosi), atzar, nomes);
         if (perfil.pont) motius.push('pont entre dos gèneres');
         if (x.junts) motius.push(`tempo ${((e - 1) * 100).toFixed(1)} %`, xoc > .3 ? 'els tons no lliguen' : 'els tons lliguen');
         if (x.motiu) motius.push(x.motiu);
@@ -435,10 +435,25 @@
             if (R >= 8) { va = v; x.linia.push({ t: t0 - R, plat: 'A', fes: 'rampa', v, dura: R }); motius.push(`A s'hi acosta abans: ${((v / vel - 1) * 100).toFixed(1)} % en ${R} cops`); }
         }
         if (pastis && dosi === 2 && x.tensio) { x.linia.push({ t: -8, plat: 'A', fes: 'rampa', v: va * (1 + Pastis.AJUST.tensio), dura: 8 }); motius.push('puja una mica cap a la caiguda'); }
-        return surt(x.rutina, x.p, x, { tempo: x.junts ? e - 1 : null, lliguen: xoc <= .3, junts: x.junts, pont: perfil.pont, candidats: x.candidats, trucs: x.trucs || TRUCS[x.rutina] || [], firma: pastis });
+        return surt(x.rutina, x.p, x, { tempo: x.junts ? e - 1 : null, lliguen: xoc <= .3, junts: x.junts, pont: perfil.pont, candidats: x.candidats, trucs: x.trucs || TRUCS[x.rutina] || [], firma: pastis, va: x.va });
     }
 
-    const api = { planifica, talla, prepara, estira, teRitme, mena, seguretat, RUTINES: Object.keys(RUTINES), RESCATS: Object.keys(RESCATS), ABANS, MAX_AUTO, COPS_MESCLA };
+    /** El que s'espera, com a molt, a trobar un final de frase quan es demana una mescla ara mateix, en cops. */
+    const ESPERA = 24;
+    /**
+     * Una mescla ara mateix, però ben feta: cau a la primera frase que ve. Dos compassos de més no els nota ningú; caure
+     * enmig d'una frase, tothom. Si no se'n saben les frases o no n'hi surt cap de bona, al compàs que ve, com sempre.
+     */
+    function preparaAra(de, a, o) {
+        const frases = x => teRitme(x) && Boolean((x.frase || []).length && (x.forca || []).length);
+        if (!o.ja && frases(de) && frases(a)) {
+            const p = prepara(de, a, { ...o, ara: false, curt: true, viu: { des: o.des, fins: o.des + ESPERA + COPS_MESCLA } });
+            if (p.junts && !RESCATS[p.rutina] && p.seu < mira(de).i1 - 2 && p.seu - o.des <= 32 + ESPERA + COPS_MESCLA) return p;
+        }
+        return prepara(de, a, { ...o, ara: true, viu: null });
+    }
+
+    const api = { preparaAra, planifica, talla, prepara, estira, teRitme, mena, seguretat, RUTINES: Object.keys(RUTINES), RESCATS: Object.keys(RESCATS), ABANS, MAX_AUTO, COPS_MESCLA };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJRutines = api;
 })(typeof window !== 'undefined' ? window : globalThis);
