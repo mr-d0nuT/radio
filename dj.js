@@ -436,6 +436,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         const orella = Sessio.creaOida({
             llegeix: c => bytes(c, false), memoria: oides,
             sap: (o, id) => sap(o) && (!Pastis.hiVa(o) || mapes.te(id)),            // de les que s'han d'assajar, també el mapa
+            repassa: id => mapes.vell(id),
             onSentida: (id, { a, veu, durada }) => { mapes.desa(id, Assaig.resumeix(a, veu, durada)); },
             alhora: (root.navigator && navigator.hardwareConcurrency >= 8 && !/Android|iPhone|iPad/i.test(navigator.userAgent)) ? 2 : 1,
             onCanvi: () => { revisio++; brut = true; if (!rellotgePinta) rellotgePinta = setTimeout(() => { rellotgePinta = null; llistaBruta = true; assaja(); }, orella.falten() ? 900 : 0); },

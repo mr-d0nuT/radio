@@ -15,20 +15,23 @@
     const Rutines = root.DJRutines || (typeof require !== 'undefined' ? require('./dj-rutines.js') : null);
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
 
-    const VERSIO = 1;                                     // si canvia el que es desa, es torna a escoltar
+    const VERSIO = 2;                                     // si canvia el que es desa, es torna a escoltar
+    const ABANS = [1];                                    // aquests encara serveixen, mentre no s'hi torna: només els falta el brillo
     const ACTE = 10, SESSIONS = 32, NITS = 8;             // temes d'un acte; quants se n'assagen amb unes cançons, i amb quantes tries de cançons
     const SENTIDA = .06;                                  // el que resta cada cançó que ha sonat fa poc
     const FEINA = 15000;                                  // i prou: el que hi pot pensar, com a molt, en ms de processador
     // ---- Per ajustar d'oïda: el que val cada rutina quan surt rodona. Rescatar és el que es fa quan no hi ha res millor
-    const VAL = { redoble: 1, capes: 1, alhora: .95, flota: .9, respir: .9, anada: .85, bandes: .8, veu: .75, resposta: .7, tasta: .7, doble: .65, talls: .55, blend: .5 };
+    const VAL = { redoble: 1, capes: 1, alhora: .95, flota: .9, respir: .9, anada: .85, bandes: .8, veu: .75, resposta: .7, tasta: .7, doble: .65, talls: .55, blend: .5, escalada: 1, engany: .95, suspes: .95, quequeig: .82, scratch: .88 };
+    /** Els moments: els que fan aixecar els braços, i els que se n'enduen un tros amunt. */
+    const MOMENTS = new Set(['redoble', 'capes', 'escalada', 'engany', 'suspes', 'quequeig', 'scratch']), CIMS = new Set(['redoble', 'escalada', 'engany']);
 
     /** El que cal saber d'una cançó per assajar-la: uns deu mil bytes. `a`: el que torna dj-ritme.js; `veu`: el de dj-veu.js. */
     function resumeix(a, veu, durada) {
         const net = { v: VERSIO, bpm: a.bpm, primer: a.primer, confianca: a.confianca, mapa: a.mapa, frase: a.frase, inici: a.inici, forca: a.forca && Uint8Array.from(a.forca), durada, veu: veu && { pas: veu.pas, veu: Uint8Array.from(veu.veu), mel: Uint8Array.from(veu.mel) } };
         if (!a.mapa || !a.mapa.length) return net;
-        const m = mira({ ...net, escala: 1, ondes: a.ondes }), aguts = new Uint8Array(Math.max(0, m.i1 - m.i0));
+        const m = mira({ ...net, escala: 1, ondes: a.ondes, cimAguts: a.cimAguts }), aguts = new Uint8Array(Math.max(0, m.i1 - m.i0));
         for (let i = 0; i < aguts.length; i++) aguts[i] = Math.round(100 * m.aguts(m.i0 + i));
-        return { ...net, aguts };
+        return { ...net, aguts, brilla: m.brilla === null ? null : Math.round(m.brilla * 10) / 10 };
     }
 
     /** Un plat com els del motor, per a dj-rutines.js. `desat`: el que s'hi ha tocat a mà. */
@@ -46,7 +49,7 @@
         return () => { h = h + 0x6D2B79F5 | 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
     }
 
-    const REPOS = () => ({ baix: .5, mig: .5, alt: .5, vol: 1, eco: 0, hp: 0, lp: 0, filtre: .5, pong: 0, ecoT: 0, rev: 0, aire: 0 });
+    const REPOS = () => ({ baix: .5, mig: .5, alt: .5, vol: 1, eco: 0, hp: 0, lp: 0, filtre: .5, pong: 0, ecoT: 0, rev: 0, aire: 0, to: 0, bomba: 0, gel: 0 });
     const onEntra = x => { const g = x.memo.cues || (x.memo.cues = cues(x, true)); return g.gota ? g.gota.cop : mira(x).i0; };
     /** A quina velocitat va una cançó per sonar a `tempo`. Una de comptada a la meitat, també. */
     const velDe = (x, tempo) => { const v = tempo / x.bpm; return v > 1.5 ? v / 2 : v < .75 ? v * 2 : v; };
@@ -55,23 +58,24 @@
     function nota(p, { sona, xoc, segur, gota }) {
         const v = VAL[p.rutina];
         if (v === undefined) return -.6;                  // un rescat
-        return v * (.45 + .55 * lim(p.va, 0, 1)) + .2 * gota - .25 * xoc - .3 * (1 - segur) - .004 * Math.max(0, sona - 150) - .015 * Math.max(0, 60 - sona);
+        return v * (.45 + .55 * lim(p.va, 0, 1)) + .2 * gota - .25 * xoc - .3 * (1 - segur) - .035 * lim(-3 - (p.brillo || 0), 0, 10) - .004 * Math.max(0, sona - 150) - .015 * Math.max(0, 60 - sona);
     }
 
     /**
-     * Assaja una sessió: `l`, [{ id, tempo, ... }]; `plats`, id → plat(); `r`, id → el que se n'ha sentit. `de`: { id, tempo }, la que ja sona, o null.
-     * Torna { nota, canvis: [{ de, a, rutina, nota, sona }] }.
+     * Assaja una sessió: `l`, [{ id, tempo, ... }]; `plats`, id → plat(); `r`, id → el que se n'ha sentit. `de`: { id, tempo, to }, la que ja sona, o null.
+     * Torna { nota, canvis: [{ de, a, rutina, nota, sona, to }] }. to: els semitons que s'ha mogut `a` per lligar.
      */
     function assaja(l, { plats, r, de = null, dosi = 2, llavor = 1, passat = [], trucs = [] }) {
         const canvis = [], fila = de ? [de, ...l] : l, ob = !de && l.length ? obertura(plats(l[0].id)) : null;
-        let entrat = ob ? ob.gota : fila.length ? onEntra(plats(de.id)) : 0, lliure = 8;
+        let entrat = ob ? ob.gota : fila.length ? onEntra(plats(de.id)) : 0, lliure = 8, toA = (de && de.to) || 0;
         for (let i = 0; i + 1 < fila.length; i++) {
-            const A = plats(fila[i].id), B = plats(fila[i + 1].id), vel = velDe(A, fila[i].tempo), xoc = lim((Sessio.xocDeTons(r(fila[i].id), r(fila[i + 1].id), i || de ? 1 : 1 / vel) - .35) / .65, 0, 1);
-            const p = Rutines.prepara(A, B, { vel, des: entrat + lliure, viu: sortida(A, entrat, ESTADA[dosi], vel), xoc, repos: { A: REPOS(), B: REPOS() }, passat, trucs, firma: true, dosi, atzar: daus(llavor, fila[i].id, fila[i + 1].id) });
-            const sona = (p.seu - entrat) * 60 / (A.bpm * vel), g = B.memo.cues || (B.memo.cues = cues(B, true)), gota = g.gota && Math.abs(g.gota.cop - p.meu) < 1 ? g.gota.v : 0;
-            canvis.push({ de: fila[i].id, a: fila[i + 1].id, rutina: p.rutina, sona, nota: nota(p, { sona, xoc, segur: Rutines.seguretat(A, B), gota }) });
+            const A = plats(fila[i].id), B = plats(fila[i + 1].id), vel = velDe(A, fila[i].tempo), xocDe = t => lim((Sessio.xocDeTons(r(fila[i].id), r(fila[i + 1].id), (i || de ? 1 : 1 / vel) * Math.pow(2, (t - toA) / 12)) - .35) / .65, 0, 1);
+            const to = Rutines.teRitme(A) && Rutines.teRitme(B) ? Rutines.quinTo(xocDe, Rutines.estira(A.bpm * vel, B.bpm)) : 0, xoc = xocDe(to);
+            const p = Rutines.prepara(A, B, { vel, des: entrat + lliure, viu: sortida(A, entrat, ESTADA[dosi], vel), xoc, repos: { A: { ...REPOS(), to: toA }, B: { ...REPOS(), to } }, passat, trucs, firma: true, dosi, atzar: daus(llavor, fila[i].id, fila[i + 1].id) });
+            const sona = (p.seu - entrat) * 60 / (A.bpm * vel), g = B.memo.cues || (B.memo.cues = cues(B, true)), gota = g.gota && Math.abs(g.gota.cop - (p.cau ?? p.meu)) < 1 ? g.gota.v : 0;
+            canvis.push({ de: fila[i].id, a: fila[i + 1].id, rutina: p.rutina, sona, to, nota: nota(p, { sona, xoc, segur: Rutines.seguretat(A, B), gota }) });
             passat = [p.rutina, ...passat].slice(0, 8); trucs = [p.trucs, ...trucs].slice(0, 4);
-            entrat = p.meu ?? 0; lliure = 8 + (p.fi || 0);
+            entrat = p.meu ?? 0; lliure = 8 + (p.fi || 0); toA = to;
         }
         // Una mala mescla pesa més que deu de bones; i val més si no es fa sempre el mateix
         const n = canvis.length;
@@ -84,7 +88,7 @@
     const empenta = l => l.reduce((n, x) => n + (x.e || .5) + .3 * (x.p || 0) + .4 * lim((x.b - 134) / 16, 0, 1), 0) / Math.max(1, l.length);
 
     /** El que val un acte sencer: les mescles, l'empenta, que pugi, i que hi hagi moments dels que fan aixecar els braços. */
-    const valor = (s, l) => s.nota + .8 * empenta(l) + .05 * Math.min(4, s.canvis.filter(c => c.rutina === 'redoble' || c.rutina === 'capes').length) + .012 * lim(l[l.length - 1].tempo - l[0].tempo, 0, 10);
+    const valor = (s, l) => s.nota + .8 * empenta(l) + .05 * Math.min(4, s.canvis.filter(c => MOMENTS.has(c.rutina)).length) + .04 * Math.min(3, new Set(s.canvis.map(c => c.rutina).filter(q => MOMENTS.has(q))).size) + (s.canvis.slice(-3).some(c => CIMS.has(c.rutina)) ? .04 : 0) + .012 * lim(l[l.length - 1].tempo - l[0].tempo, 0, 10);
 
     /**
      * Busca el millor acte. `xs`: les que queden, [{ id, titol, sub, genere, ...el que se n'ha sentit }]. `de`: { id, tempo } o null.
@@ -112,7 +116,7 @@
      */
     function creaGuio({ mapa, r, desat = () => null, sentida = () => 0, feta = () => 0, onCanvi = () => {}, programa = f => setTimeout(f, 24), ara = () => Date.now() }) {
         let acte = null, feina = null;
-        const plats = new Map(), tempos = new Map(), daus_ = new Map();
+        const plats = new Map(), tempos = new Map(), tos = new Map(), daus_ = new Map();
         /** El plat d'una cançó, si ja se n'ha desat el mapa. */
         function platDe(id) {
             const d = mapa(id);
@@ -149,10 +153,11 @@
         function adopta(b, de, amb) {
             acte = { ids: b.l.map(x => x.id), de: de && de.id, amb };
             for (const x of b.l) tempos.set(x.id, x.tempo);
+            for (const c of b.canvis || []) tos.set(c.a, c.to || 0);
             [de, ...b.l].forEach((x, i, f) => { if (x && f[i + 1]) daus_.set(x.id + '→' + f[i + 1].id, b.llavor); });
         }
         /** D'on se segueix: la que sona, amb el pols on és o on va. */
-        const pols = de => (de && { id: de.id, tempo: tempos.get(de.id) || (de.b < 100 ? de.b * 2 : de.b) || 0 });
+        const pols = de => (de && { id: de.id, tempo: tempos.get(de.id) || (de.b < 100 ? de.b * 2 : de.b) || 0, to: tos.get(de.id) || 0 });
         function comenca(xs, de, { dosi, llavor, sonades, passat, trucs }) {
             const tots = van(xs, sonades), amb = tots.filter(x => platDe(x.id)), prou = amb.length >= Math.min(6, tots.length), on = pols(de);
             if (!tots.length) return null;
@@ -222,7 +227,7 @@
      * `obre()` (quins hi ha) i `porta(ids)` (els que faran falta). Sense IndexedDB, duren el que dura la pàgina.
      */
     function creaMapes(idb) {
-        const viu = new Map(), hiHa = new Set();
+        const viu = new Map(), hiHa = new Map();              // id → amb quina versió es va desar
         let oberta = null;
         const demana = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
         const base = () => new Promise((ok, no) => {
@@ -231,21 +236,25 @@
             r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => no(r.error);
         });
         const calaix = (db, mode) => db.transaction('mapes', mode).objectStore('mapes');
-        const obre = () => (oberta = oberta || (idb ? base().then(async db => { for (const k of await demana(calaix(db, 'readonly').getAllKeys())) if (k.startsWith(VERSIO + '·')) hiHa.add(k.slice(k.indexOf('·') + 1)); return db; }) : Promise.resolve(null)).catch(() => null));
+        const obre = () => (oberta = oberta || (idb ? base().then(async db => { for (const k of await demana(calaix(db, 'readonly').getAllKeys())) { const i = k.indexOf('·'), v = Number(k.slice(0, i)), id = k.slice(i + 1); if (v === VERSIO || (ABANS.includes(v) && !hiHa.has(id))) hiHa.set(id, v); } return db; }) : Promise.resolve(null)).catch(() => null));
         return {
             obre,
             te: id => hiHa.has(id),
+            /** Serveix, però n'hi falta alguna cosa: quan no hi hagi res més a escoltar, s'hi torna. */
+            vell: id => hiHa.has(id) && hiHa.get(id) !== VERSIO,
             llegeix: id => viu.get(id) || null,
             async porta(ids) {
                 const db = await obre(), calen = ids.filter(id => hiHa.has(id) && !viu.has(id));
                 if (!db || !calen.length) return;
                 const s = calaix(db, 'readonly');
-                await Promise.all(calen.map(id => demana(s.get(VERSIO + '·' + id)).then(d => { if (d) viu.set(id, d); else hiHa.delete(id); }, () => hiHa.delete(id))));
+                await Promise.all(calen.map(id => demana(s.get(hiHa.get(id) + '·' + id)).then(d => { if (d) viu.set(id, d); else hiHa.delete(id); }, () => hiHa.delete(id))));
             },
             async desa(id, d) {
-                viu.set(id, d); hiHa.add(id);
-                const db = await obre();
-                if (db) await demana(calaix(db, 'readwrite').put(d, VERSIO + '·' + id)).catch(() => {});
+                const db = await obre(), abans = hiHa.get(id);
+                viu.set(id, d); hiHa.set(id, VERSIO);
+                if (!db) return;
+                await demana(calaix(db, 'readwrite').put(d, VERSIO + '·' + id)).catch(() => {});
+                if (abans !== undefined && abans !== VERSIO) await demana(calaix(db, 'readwrite').delete(abans + '·' + id)).catch(() => {});
             },
         };
     }

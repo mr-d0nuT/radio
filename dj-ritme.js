@@ -50,11 +50,13 @@
 
         // ---- Ondes: cent columnes per segon i tres bandes
         const cols = Math.ceil(n / 5), ondes = new Uint8Array(cols * 3);
+        let sostreAlt = 0;                                // el màxim dels aguts: les ondes en són la proporció
         [[sub], [cos, clic], [alt]].forEach((es, k) => {
             const v = new Float32Array(cols);
             let max = 1e-6;
             for (let f = 0; f < n; f++) { let e = 0; for (const x of es) e += x[f]; const c = (f / 5) | 0; if (e > v[c]) v[c] = e; if (e > max) max = e; }
             for (let c = 0; c < cols; c++) ondes[c * 3 + k] = Math.round(255 * v[c] / max);
+            if (k === 2) sostreAlt = max;
         });
 
         // ---- Volum dels trossos forts: les dues han de sonar igual
@@ -71,7 +73,7 @@
         let suma = 0, quants = 0;
         for (const x of fortes) if (x > dalt) { suma += x; quants++; }
         const guany = fort > 1e-4 ? Math.max(.25, Math.min(2.5, .15 / Math.sqrt(suma / quants))) : 1;
-        const res = { bpm: 0, primer: 0, confianca: 0, guany, ondes, mapa: [], frase: [], inici: 0, forca: new Uint8Array(0) };
+        const res = { bpm: 0, primer: 0, confianca: 0, guany, cimAguts: sostreAlt * guany, ondes, mapa: [], frase: [], inici: 0, forca: new Uint8Array(0) };
         if (n < FPS * 6 || fort < 1e-4) return res;
 
         const percentil = (v, p) => { const salt = Math.max(1, Math.floor(v.length / 40000)), w = new Float32Array(Math.floor(v.length / salt)); for (let i = 0; i < w.length; i++) w[i] = v[i * salt]; w.sort(); return w[Math.min(w.length - 1, Math.floor(w.length * p))]; };

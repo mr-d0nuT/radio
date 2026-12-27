@@ -81,7 +81,55 @@
         return [posa(t, plat, 'vol', vol), posa(t, plat, 'ecoT', temps), posa(t, plat, 'pong', 1), posa(z - Math.min(.5, dura / 2), plat, 'eco', quant), posa(z, plat, 'vol', 0), posa(z + .05, plat, 'eco', 0)];
     }
 
-    const api = { PATRONS, obertures, fader, relleu, pica, llanca, MAX };
+    /**
+     * Els scratches de tota la vida. Una mà al disc i l'altra al fader. `mans`: [t, dura, d'on, a on, deixat anar], en parts del que
+     * dura; d'on i a on, en parts del tros que es rasca. `obert`: quan deixa passar el so. Sense `obert`, sempre.
+     */
+    const RASCADES = {
+        /** Es deixa anar: la paraula, tal com és. */
+        diu: { mans: [[0, 1, 0, 2, true]], obert: [[0, .92]] },
+        /** Cap endavant i prou; la tornada, callada. */
+        tall: { mans: [[0, .5, 0, 1], [.5, .45, 1, 0]], obert: [[0, .46]] },
+        /** Endavant i enrere, tancant just quan la mà gira: sembla un ocell. */
+        chirp: { mans: [[0, .5, 0, 1], [.5, .5, 1, 0]], obert: [[0, .36], [.64, .97]] },
+        /** Un clic al mig de cada moviment: quatre notes amb dos gestos. */
+        flare: { mans: [[0, .5, 0, 1], [.5, .5, 1, 0]], obert: [[0, .21], [.29, .49], [.51, .71], [.79, .97]] },
+        /** L'anada, en dues estrebades. */
+        tear: { mans: [[0, .2, 0, .45], [.26, .24, .45, 1], [.5, .48, 1, 0]] },
+        /** Una anada llarga, tallada a trossets. */
+        transform: { mans: [[0, .5, 0, 1.3], [.5, .5, 1.3, 0]], obert: [0, 1, 2, 3, 4, 5, 6, 7].map(i => [i / 8, i / 8 + .07]) },
+        /** Quatre dits, l'un darrere l'altre, a sobre del fader. */
+        cranc: { mans: [[0, .6, 0, 1.1], [.62, .36, 1.1, 0]], obert: [0, 1, 2, 3].map(i => [i * .14, i * .14 + .085]) },
+        /** La mà que tremola. */
+        tremola: { mans: Array.from({ length: 8 }, (_, i) => [i / 8, .125, i % 2 ? .3 : 0, i % 2 ? 0 : .3]) },
+        /** A poc a poc, greu, i torna d'una estrebada. */
+        estira: { mans: [[0, .72, 0, .8], [.74, .24, .8, 0]], obert: [[0, .98]] },
+    };
+    /** Compassos de scratch, de dos cops: un tema que es recorda, unes variacions, i el final, on corren les mans. */
+    const FRASES = {
+        tema: [[['tall', .5], ['tall', .5], ['diu', 1]], [['diu', .5], ['chirp', .5], ['chirp', .5], ['tall', .5]], [['chirp', .5], ['chirp', .5], ['tear', .5], ['tall', .5]], [['tall', .5], ['chirp', .5], ['diu', 1]]],
+        varia: [[['flare', .5], ['flare', .5], ['transform', 1]], [['cranc', .5], ['flare', .5], ['tear', .5], ['tall', .5]], [['tremola', .5], ['tear', .5], ['flare', .5], ['flare', .5]], [['estira', 1], ['chirp', .5], ['chirp', .5]]],
+        corre: [[['chirp', .25], ['chirp', .25], ['flare', .5], ['cranc', .5], ['cranc', .5]], [['flare', .5], ['flare', .5], ['chirp', .25], ['chirp', .25], ['chirp', .25], ['chirp', .25]], [['transform', 1], ['cranc', .5], ['cranc', .5]]],
+    };
+
+    /**
+     * Un solo de scratch: [[nom, dura], …], del cop `t` en endavant, a sobre del so que hi ha al cop `cop`. `tros`: quants cops de so
+     * agafa la mà. Els gestos més curts n'agafen menys: la mà no pot córrer més del que corre.
+     */
+    function rasca(notes, { plat = 'B', t = 0, cop, vol = 1, tros = .42 }) {
+        const mans = [], linia = [];
+        let x = 0;
+        linia.push(posa(t - .02, plat, 'vol', 0));
+        for (const [nom, dura] of notes) {
+            const r = RASCADES[nom], q = nom === 'diu' ? dura / 2 : Math.min(tros, dura * .84);
+            for (const [a, d, de, fins, lliure] of r.mans) mans.push([x + a * dura, d * dura, de * q, fins * q, Boolean(lliure)]);
+            for (const [a, z] of r.obert || [[0, .98]]) linia.push(posa(t + x + a * dura, plat, 'vol', vol), posa(t + x + z * dura, plat, 'vol', 0));
+            x += dura;
+        }
+        return [{ t, plat, fes: 'scratch', cop, mans }, ...linia];
+    }
+
+    const api = { PATRONS, RASCADES, FRASES, obertures, fader, relleu, pica, llanca, rasca, MAX };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJPatrons = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -94,6 +94,21 @@ test('escolta només les triades, un cop cadascuna, i les que fallen no encallen
     await fins();
 });
 
+test('les que ja se saben, però amb alguna cosa de menys, s\'hi torna al final, d\'una en una i sense dir que en falten', async () => {
+    const mem = new Map([['a', { b: 1 }], ['b', { b: 1 }]]), ordre = [], vells = new Set(['a', 'b']);
+    let ara = 0, alhora = 0;
+    const o = S.creaOida({
+        memoria: { llegeix: id => mem.get(id) || null, desa: (id, v) => mem.set(id, v) }, repassa: id => vells.has(id), alhora: 2,
+        llegeix: async c => { ordre.push(c.id); alhora = vells.has(c.id) ? Math.max(alhora, ++ara) : alhora; await new Promise(r => setImmediate(r)); return new ArrayBuffer(8); },
+        descodifica: async () => ({ duration: 200, sampleRate: SR, numberOfChannels: 1, getChannelData: () => new Float32Array(8) }),
+        treballa: async () => ({ r: { b: 2 }, a: {}, veu: null }), onSentida: id => { if (vells.delete(id)) ara--; },
+    });
+    o.demana(['a', 'x', 'b', 'y'].map(id => ({ id })));
+    assert.equal(o.falten(), 2);
+    for (let i = 0; i < 80; i++) await new Promise(r => setImmediate(r));
+    assert.deepEqual([ordre.slice(0, 2).sort().join(), ordre.slice(2).join(), alhora, o.falten()], ['x,y', 'a,b', 1, 0]);
+});
+
 test('d\'una cançó escoltada en passa tot el que se n\'ha tret, i es torna a escoltar si en falta el mapa', async () => {
     const mem = new Map([['vella', { b: 140 }]]), sentides = [], mapes = new Set();
     const o = S.creaOida({

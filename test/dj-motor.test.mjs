@@ -171,7 +171,7 @@ async function taula({ bpms = { x: 120, y: 125, z: 124 }, seguents = [], durada 
     const dj = creaMotor({
         mana: { nomes: 'blend' }, ...mes, ctx, seguent: (...a) => { if (mes.escolta) mes.escolta(...a); return seguents.shift() || null; }, memoria: { llegeix: k => mem.get(k), desa: (k, v) => mem.set(k, { ...mem.get(k), ...v }) },
         llegeix: async c => { cal = c.id; if (c.id === 'trencada') throw new Error('no'); return new ArrayBuffer(8); },
-        analitzaCanco: async () => ({ bpm: bpms[cal], primer: .5, confianca: 1, guany: 1, ondes: new Uint8Array(3), ...analisi(cal) }),
+        analitzaCanco: async (mono, sr, quanVeu) => { const { veu, ...a } = analisi(cal); if (veu) setImmediate(() => quanVeu(veu)); return { bpm: bpms[cal], primer: .5, confianca: 1, guany: 1, ondes: new Uint8Array(3), ...a }; },
     });
     /** Fa passar el temps: el nucli toca i el rellotge de la taula batega. */
     const passa = async s => {
@@ -792,4 +792,52 @@ test('i on no hi ha cap bombo, el to bloquejat no fa cap clic', () => {
     const { y, salt } = bloquejat(1.07, false);
     let m = 0; for (let i = 9600; i < y.length; i++) m = Math.max(m, salt(i));
     assert.ok(m < .004, `${m}`);
+});
+
+// ---------- A mitja cançó ----------
+const ambVeu = p => { const n = Math.ceil(p.durada / .25); return { ...p, veu: { pas: .25, veu: new Uint8Array(n), mel: new Uint8Array(n).fill(30) } }; };
+const LLARG = [[32, 1, .5], [256, 1, 1], [64, 0, .4], [256, 1, 1], [64, 1, .5]];
+async function sola(mes = {}) {
+    const T = { x: ambVeu(peca2(LLARG, 140)), y: ambVeu(peca2(LLARG, 142)) };
+    const t = await taula({ bpms: { x: 140, y: 142 }, seguents: [{ id: 'y' }], durada: 672 * 60 / 140, analisi: id => T[id], mes: { estil: () => ({ firma: true, dosi: 2, estada: [150, 200], tempo: 140 }), ...mes } });
+    await t.dj.carrega(0, { id: 'x', titol: 'Ics' });
+    t.dj.fes('creuat', 0); t.dj.fes('auto', true); await t.passa(1);
+    if (!t.dj.estat(0).toca) t.dj.fes('a.play');
+    return t;
+}
+test('sola una bona estona, la mà hi fa un toc o dos, si li ve de gust: la cançó no es mou de lloc i els mandos hi tornen', async t => {
+    const daus = Math.random; Math.random = () => .8;             // aquesta, de les que en duen dos
+    t.after(() => { Math.random = daus; });
+    const { dj, nucli, passa } = await sola(), vist = [], REP = { vol: 1, baix: .5, mig: .5, alt: .5, eco: 0, rev: 0, hp: 0, lp: 0, aire: 0, to: 0, gel: 0 };
+    let t0 = null, abans = 0;
+    for (let i = 0; i < 1200 && !dj.mesclant(); i++) {
+        await passa(.2); const n = dj.tocs().length;
+        if (n > abans) { abans = n; vist.push(dj.tocs()[0].nom); }
+        if (!nucli.linia && t0 === null && i > 10) t0 = nucli.p[0].pos / 48000 - i * .2;
+        if (!nucli.linia && t0 !== null) assert.ok(Math.abs(nucli.p[0].pos / 48000 - i * .2 - t0) < .06, `s'ha mogut ${nucli.p[0].pos / 48000 - i * .2 - t0}`);
+    }
+    assert.ok(vist.length >= 1 && vist.length <= 3, vist.join()); assert.ok(dj.mesclant(), 'i la mescla ve igualment');
+    assert.equal(dj.tocs()[0].canco, 'Ics');
+    for (const k in REP) assert.ok(Math.abs(dj.plats[0][k] - REP[k]) < 1e-6 || dj.mescla(), k);
+});
+test('sense AUTO la mà no hi fa res; i si algú toca la taula enmig d\'un toc, el toc s\'acaba allà mateix', async t => {
+    const daus = Math.random; Math.random = () => .8;
+    t.after(() => { Math.random = daus; });
+    const u = await sola(); u.dj.fes('auto', false);
+    await u.passa(60); assert.equal(u.dj.tocs().length, 0);
+    const { dj, nucli, passa } = await sola();
+    for (let i = 0; i < 600 && !(nucli.linia && dj.tocs().length); i++) await passa(.1);
+    assert.ok(nucli.linia); await passa(1.5);
+    dj.fes('a.bucle', 4);
+    assert.equal(nucli.linia, null); await passa(.3);
+    for (const [k, v] of [['vol', 1], ['baix', .5], ['mig', .5], ['alt', .5], ['eco', 0], ['hp', 0], ['aire', 0]]) assert.equal(dj.plats[0][k], v, k);
+    assert.ok(nucli.p[0].toca && nucli.p[0].bucle, 'i el que ha fet la mà, fet queda');
+});
+
+test('carregar una cançó no mou cap mando, digui el que digui l\'anàlisi', async () => {
+    const so = analitza(bateria(128, 20), SR);
+    assert.ok(so.cimAguts > 0, 'n\'ha de dir el brillo');
+    const { dj } = await taula({ analisi: () => so }), M = ['vol', 'baix', 'mig', 'alt', 'filtre', 'hp', 'lp', 'eco', 'rev', 'aire', 'to', 'bomba', 'gel'], abans = M.map(q => dj.plats[0][q]);
+    await dj.carrega(0, { id: 'x' });
+    assert.deepEqual(M.map(q => dj.plats[0][q]), abans); assert.equal(dj.plats[0].cimAguts, so.cimAguts);
 });

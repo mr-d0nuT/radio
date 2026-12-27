@@ -20,7 +20,7 @@
     // ---- Per ajustar d'oïda
     const AJUST = {
         // Com a les seves sessions: sobretot capes llargues i netes; la resta és sal
-        pesos: { respir: 11, capes: 13, flota: 13, alhora: 6, bandes: 7, resposta: 3, anada: 4, blend: 5, veu: 3, redoble: 3, tasta: 2, doble: 2, talls: 1.5, rescat: 2 },
+        pesos: { respir: 11, capes: 13, flota: 13, alhora: 6, bandes: 7, resposta: 3, anada: 4, blend: 5, veu: 3, redoble: 3, tasta: 2, doble: 2, talls: 1.5, rescat: 2, escalada: 3.2, engany: 3, suspes: 6, quequeig: 2.5, scratch: 3.5 },
         net: [1, .65, .3],                                // quantes capes acaben sense cap truc: ni voltes ni efectes
         estira: .08, estiraFirma: .08,                    // quant es pot estirar un tema
         // Après d'una sessió seva, mesurada cop a cop: sis de cada deu temes nous entren al respir, sense greus, i d'aquí a la caiguda
@@ -29,12 +29,14 @@
         respir: [[64, 9, .6], [32, 8, .5], [16, 6, .4]], tall: [.2, .45, .7],
         tensio: .012,                                     // el que s'accelera cap a la caiguda, només a festival i sense veu
         eco: [.6, .75, .85],
+        bomba: .4,                                        // el que va a sobre d'un bombo, com s'hi aparta: que respirin junts
+        retorn: [0, .25, .4],                             // cada quant, quan A ja és fora, en torna un crit
     };
     /** Quant pesa cada rutina segons la intensitat. El que no hi surt, igual. */
     const DOSI = [
-        { redoble: .4, talls: .2, tasta: .7, resposta: .5, anada: .3, alhora: .6, respir: 1.2 },
+        { redoble: .4, talls: .2, tasta: .7, resposta: .5, anada: .3, alhora: .6, respir: 1.2, escalada: .3, engany: .2, quequeig: .3, scratch: .2 },
         {},
-        { redoble: 2, talls: 2.5, tasta: 1.5, resposta: 1.6, anada: 2, alhora: 1.6, bandes: .8, blend: .5, doble: .7 },
+        { redoble: 2, talls: 2.5, tasta: 1.5, resposta: 1.6, anada: 2, alhora: 1.6, bandes: .8, blend: .5, doble: .7, escalada: 1.8, engany: 1.8, quequeig: 1.8, scratch: 1.8 },
     ];
     const dosifica = (pesos, dosi) => Object.fromEntries(Object.entries(pesos).map(([r, p]) => [r, p * (DOSI[dosi][r] ?? 1)]));
     const perfil = (firma = false) => ({ pont: false, pesos: AJUST.pesos, llargs: [64, 32, 16], estira: firma ? AJUST.estiraFirma : AJUST.estira });
@@ -113,15 +115,17 @@
             const mig = -T / 2, raf = -T / 4, fi = -T / 8, trucsFets = [], net = !ara && seu + 32 < S.i1 && (atzar() < AJUST.net[pastis ? dosi : Math.max(0, dosi - 1)] || calma);
             if (calma && !net) return null;
             comenca(o, T, capa);
-            posa(-T - .05, 'B', { baix: 0, hp: .3, mig: B.mig, alt: B.alt * .75 });
+            const bomba = base > .8 ? AJUST.bomba : 0;
+            posa(-T - .05, 'B', { baix: 0, hp: .3, mig: B.mig, alt: B.alt * .75, bomba });
             mou(-T, null, 'creuat', 0, .5, 4); mou(-T, 'B', 'vol', 0, B.vol * .9, T / 8, 's');
             mou(-T, 'A', 'mig', undefined, fons, T / 8); mou(-T, 'A', 'vol', undefined, A.vol * .95, T / 8);
             mou(mig - 4, 'B', 'alt', undefined, B.alt, 4);
             // Els bombos, per torns; si B no en té, el d'A respira
-            if (capa.bombo > .7) { posa(mig, 'B', { hp: 0 }); linia.push(...relleu({ t: mig, dura: T / 4, cada: T === 64 ? 4 : 2, A: A.baix, B: B.baix })); posa(raf, 'B', { baix: 0, hp: .3 }); posa(raf, 'A', { baix: A.baix }); trucsFets.push('relleu'); }
+            if (capa.bombo > .7) { posa(mig, 'B', { hp: 0, bomba: 0 }); linia.push(...relleu({ t: mig, dura: T / 4, cada: T === 64 ? 4 : 2, A: A.baix, B: B.baix })); posa(raf, 'B', { baix: 0, hp: .3, bomba }); posa(raf, 'A', { baix: A.baix }); trucsFets.push('relleu'); }
             else for (let t = mig + 7; t < raf; t += 8) { posa(t, 'A', { baix: 0 }); posa(t + 1, 'A', { baix: A.baix }); }
             const n = -fi;
             if (!net) {
+                posa(raf, 'B', { bomba: 0 });
                 const quin = escull(xoc > .5 || guerra > .7 ? ['pingpong'] : ['pingpong', 'trossejat', 'contratemps'], trucs, atzar);
                 if (quin === 'pingpong') {
                     posa(raf, 'A', { mig: A.mig }); posa(raf, 'B', { vol: B.vol, baix: B.baix, hp: 0 });
@@ -135,17 +139,32 @@
                 // Un cop de respir, i B cau amb els greus; d'A en queda el que B no té
                 if (capa.volta) { fa(0, 'B', 'bucle', { temps: 0 }); fa(0, 'B', 'salta', { cop: meu }); }
                 mou(-.6, 'A', 'baix', undefined, 0, .55); mou(-1, 'B', 'alt', undefined, B.alt, 1);
-                posa(0, 'B', { vol: B.vol, baix: B.baix, hp: 0 });
+                posa(0, 'B', { vol: B.vol, baix: B.baix, hp: 0, bomba: 0 }); posa(0, 'A', { bomba: AJUST.bomba });
                 mou(0, 'A', 'mig', undefined, A.mig * (1 - .85 * guerra) * .8, 4); mou(0, 'A', 'hp', 0, .3, 8, 's');
                 mou(16, 'A', 'vol', undefined, 0, 15, 's'); mou(16, null, 'creuat', .5, 1, 15.5);
                 tallFrase(o, E, meu, B, dosi, atzar, trucsFets);
-                fa(32, 'A', 'para');
-                return { ...com, p: { seu, meu, llarg: 32, baix: 0, bucle: 0 }, fi: 32.25, trucs: [...trucsFets, 'net'] };
+                const fi = retorna(o, { S, E, CA, meu, A, xoc, dosi, atzar }, trucsFets);
+                return { ...com, p: { seu, meu, llarg: 32, baix: 0, bucle: 0 }, fi, trucs: [...trucsFets, 'net'] };
             }
             posa(fi, 'B', { vol: 0, baix: 0 }); mou(fi, 'A', 'mig', undefined, A.mig, 1);
             trucsFets.push(...remata(o, { n, seu, S, CA, C, meu, repos: c.repos, dosi, trucs, atzar }));
             cau(o, meu, B);
             return { ...com, p: { seu, meu, llarg: 0, baix: 0, bucle: 0 }, fi: 4.25, tensio: canten(S.veu, seu - 8, seu) < .3 };
+        }
+
+        /**
+         * A ja se n'ha anat; i al cap d'una estona, quan ningú no s'ho espera, en torna un crit, sol i amb eco, a sobre de la nova.
+         * Només si és una veu, si els tons lliguen, i on B no canta. Torna quan s'acaba.
+         */
+        function retorna({ linia, mou, posa, fa }, { S, E, CA, meu, A, xoc, dosi, atzar }, fets) {
+            const crit = CA.crit, prou = crit && crit.v > .6 && canten(S.veu, crit.cop, crit.cop + 2) > .6 && xoc < .3 && atzar() < AJUST.retorn[dosi];
+            const t = prou ? [46, 62].find(x => canten(E.veu, meu + x - 1, meu + x + 5) < .25 && meu + x + 16 < E.fi) : undefined;
+            if (t === undefined) { fa(32, 'A', 'para'); return 32.25; }
+            posa(32, 'A', { vol: 0, bomba: 0 }); posa(t - 1, 'A', { hp: .3, baix: 0, mig: A.mig, alt: A.alt }); posa(t - .2, null, { creuat: .5 });
+            fa(t, 'A', 'salta', { cop: crit.cop }); linia.push(...llanca({ plat: 'A', t, dura: 2, vol: A.vol * .95, quant: AJUST.eco[dosi] }));
+            fa(t + 2.5, 'A', 'para'); mou(t + 3, null, 'creuat', .5, 1, 2);
+            fets.push('retorn');
+            return t + 6;
         }
 
         /** Els greus de B se'n van els quatre cops d'abans de la frase que ve, i tornen a l'1. */
@@ -271,7 +290,7 @@
             mou(-4, null, 'creuat', 0, .5, 3.5);
             if (T) { mou(-T, null, 'creuat', 0, .5, 3.5); mou(-T, 'B', 'vol', 0, B.vol * .8, T - 1, 's'); }
             mou(-.6, 'A', 'baix', undefined, 0, .55);
-            posa(0, 'B', { vol: B.vol, baix: B.baix, hp: 0 });
+            posa(0, 'B', { vol: B.vol, baix: B.baix, hp: 0 }); posa(0, 'A', { bomba: AJUST.bomba });
             mou(0, 'A', 'hp', 0, .26, 8, 's'); mou(0, 'A', 'mig', undefined, A.mig * (1 - .5 * Math.min(1, xoquen)), 4);
             // Se'n va dins del seu propi eco, i el buit que deixa és on cau B
             mou(L - 16, 'A', 'vol', undefined, 0, 15.5, 's'); mou(L - 8, 'A', 'eco', A.eco, .55, 5); posa(L - .5, 'A', { eco: 0 });
@@ -295,7 +314,7 @@
             mou(-T, null, 'creuat', 0, .5, 4); mou(-T, 'B', 'vol', 0, B.vol * .75, T - 1.5, 's');
             mou(-.6, 'A', 'baix', undefined, 0, .55);
             posa(0, 'B', { vol: B.vol, baix: B.baix, hp: 0 });
-            posa(0, 'A', { mig: A.mig * (.85 - .6 * guerra), alt: A.alt * .6 });
+            posa(0, 'A', { mig: A.mig * (.85 - .6 * guerra), alt: A.alt * .6, bomba: AJUST.bomba });
             mou(0, 'A', 'hp', 0, .28, 4, 's'); mou(16, 'A', 'vol', undefined, 0, 15.5, 's'); mou(24, null, 'creuat', .5, 1, 7.5);
             fa(32, 'A', 'para');
             return { rutina: 'alhora', p: { seu, meu, llarg: 32, baix: 0, bucle: 0 }, linia, fi: 32.25, junts: true, trucs: [],
@@ -321,7 +340,7 @@
             mou(-16 - q, 'A', 'mig', undefined, A.mig * .3, q); mou(-16, 'B', 'mig', undefined, B.mig, q);
             mou(-.6, 'A', 'baix', undefined, 0, .55);
             if (capa.volta) { fa(0, 'B', 'bucle', { temps: 0 }); fa(0, 'B', 'salta', { cop: meu }); }
-            posa(0, 'B', { baix: B.baix });
+            posa(0, 'B', { baix: B.baix }); posa(0, 'A', { bomba: AJUST.bomba });
             mou(0, 'A', 'hp', 0, .4, 8, 's'); mou(0, 'A', 'vol', undefined, 0, 15, 's'); mou(8, null, 'creuat', .5, 1, 7.5);
             fa(16, 'A', 'para');
             const canta = Math.min(canten(S.veu, seu - 16, seu), canten(E.veu, capa.cop + 16 * k, capa.cop + 32 * k));

@@ -115,13 +115,19 @@ test('AUTOMIX NOW cau a principi de frase, aviat i amb una mescla de debò', () 
 
 test('els mapes es desen, i els d\'una altra versió no compten', async () => {
     const dades = new Map([['0·vella', { v: 0 }]]), acaba = x => { const r = { result: x }; queueMicrotask(() => r.onsuccess()); return r; };
-    const idb = { open: () => acaba({ transaction: () => ({ objectStore: () => ({ getAllKeys: () => acaba([...dades.keys()]), get: k => acaba(dades.get(k)), put: (v, k) => { dades.set(k, v); return acaba(k); } }) }) }) };
+    const idb = { open: () => acaba({ transaction: () => ({ objectStore: () => ({ getAllKeys: () => acaba([...dades.keys()]), get: k => acaba(dades.get(k)), delete: k => { dades.delete(k); return acaba(); }, put: (v, k) => { dades.set(k, v); return acaba(k); } }) }) }) };
     const m = creaMapes(idb);
     await m.obre(); assert.equal(m.te('vella'), false);
     await m.desa('nova', { v: VERSIO }); assert.equal(dades.size, 2);
     const n = creaMapes(idb);
     await n.obre(); assert.deepEqual([n.te('nova'), n.llegeix('nova')], [true, null]);
     await n.porta(['nova', 'cap']); assert.deepEqual(n.llegeix('nova'), { v: VERSIO });
+    // Els d'abans encara serveixen, i quan s'hi torna ocupen el seu lloc
+    dades.set('1·passada', { v: 1 });
+    const q = creaMapes(idb); await q.obre();
+    assert.deepEqual([q.te('passada'), q.vell('passada'), q.vell('nova'), q.vell('cap')], [true, true, false, false]);
+    await q.porta(['passada']); assert.deepEqual(q.llegeix('passada'), { v: 1 });
+    await q.desa('passada', { v: VERSIO }); assert.deepEqual([q.vell('passada'), dades.has('1·passada'), dades.has(VERSIO + '·passada')], [false, false, true]);
     const sense = creaMapes(null);
     await sense.desa('x', { v: 1 }); assert.deepEqual([sense.te('x'), sense.llegeix('x')], [true, { v: 1 }]);
 });

@@ -38,6 +38,8 @@
         let ref = 0;
         if (z) { const t = []; for (let c = i0; c < i1; c++) if (v(c) & 128) t.push(cru(c)); ref = t.sort((p, q) => p - q)[t.length >> 1] || 0; }
         o.aguts = ref ? fet(c => Math.min(1, cru(c) / ref)) : x.aguts ? c => (c = Math.round(c), c < i0 || c >= i1 ? 0 : (x.aguts[c - i0] ?? 100) / 100) : () => 1;
+        // I el brillo de debò, en dB: els aguts de sempre d'aquesta cançó, comparables amb els de qualsevol altra. null: no se sap
+        o.brilla = ref && x.cimAguts ? 20 * Math.log10(ref / 255 * x.cimAguts) : x.brilla ?? null;
         const plens = []; for (let c = i0; c < i1; c++) if (o.bombo(c)) plens.push(o.ple(c));
         o.dalt = plens.sort((p, q) => p - q)[plens.length >> 1] || 1;
         o.fi = i1;
@@ -81,6 +83,12 @@
         let p = 1;
         for (let c = cop; c < cop + llarg; c += 8) p = Math.min(p, mitjana(m.ple, c, c + 8) / m.dalt / .8, mitjana(m.aguts, c, c + 8) / .5);
         return Math.max(0, p);
+    }
+    /** Quants dB d'aguts es guanyen (o es perden, si és negatiu) en passar d'un tros d'una cançó a un tros d'una altra. */
+    function salta(de, x, a, y, llarg = 16) {
+        if (de.brilla === null || a.brilla === null) return 0;
+        const nivell = (m, c) => m.brilla + 20 * Math.log10(Math.max(.05, mitjana(m.aguts, c, c + llarg)));
+        return nivell(a, y) - nivell(de, x);
     }
     /** Per sota d'això, aquí no s'hi cau: es notaria un forat. */
     const PLENA = .75;
@@ -180,7 +188,7 @@
         return { cop: bo.cop, gota: g.cop, mut: mut(bo.cop, g.cop) };
     }
 
-    const api = { obertura, mira, mitjana, trossos, plena, PLENA, forats, hiHaPou, pesaPou, sortida, ESTADA, repetible, cues };
+    const api = { obertura, mira, mitjana, trossos, plena, PLENA, salta, forats, hiHaPou, pesaPou, sortida, ESTADA, repetible, cues };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJEstructura = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -8,8 +8,9 @@
 (function (root) {
     'use strict';
     const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
-    const { mira, mitjana, repetible, cues, plena, PLENA, forats, pesaPou } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const { mira, mitjana, repetible, cues, plena, PLENA, salta, forats, pesaPou } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const Pastis = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
+    const Moments = root.DJMoments || (typeof require !== 'undefined' ? require('./dj-moments.js') : null);
     const { ajunta } = root.DJGeneres || (typeof require !== 'undefined' ? require('./dj-generes.js') : null);
 
     const COPS_MESCLA = 16;
@@ -337,21 +338,33 @@
         return { rutina: 'blend', p, ...blend({ p, x0: 0, repos, xoc, k }), junts: true, va: (.35 + .65 * bombo) * (1 - Math.min(.8, 2 * veus / L)) * (1 - .45 * xoc * Math.min(1, L / 32)) * (1 - .8 * Math.max(balla(de, seu, seu + L), balla(a, meu, meu + L * k))), motiu: n ? `A no té final: es repeteixen ${n} cops` : '' };
     }
 
-    const RUTINES = { blend: barreja, doble, tasta, veu, redoble, talls, ...Pastis.rutines({ escriu, tallDe, canten, finestra }), rescat };
-    const JUNTES = new Set(['blend', 'doble', 'tasta', 'veu', 'talls', 'respir', 'capes', 'resposta', 'anada', 'flota', 'alhora', 'bandes']);
+    const RUTINES = { blend: barreja, doble, tasta, veu, redoble, talls, ...Pastis.rutines({ escriu, tallDe, canten, finestra }), ...Moments.rutines({ escriu, tallDe, canten, finestra }), rescat };
+    const JUNTES = new Set(['blend', 'doble', 'tasta', 'veu', 'talls', 'respir', 'capes', 'resposta', 'anada', 'flota', 'alhora', 'bandes', 'quequeig', 'scratch']);
     /** Els trucs de cada rutina de sempre, perquè no se'n repeteixi cap de seguida. */
     const TRUCS = { redoble: ['redoble'], talls: ['pingpong'], enrere: ['enrere'] };
     /** De quina mena és una rutina: les maneres de rescatar compten com una. */
     const mena = r => (RESCATS[r] ? 'rescat' : r);
 
     // Una mala mescla pesa més que deu de bones. Com més s'hi juga una rutina, més segur ha de ser el ritme de totes dues
-    const RISC = { blend: 0, rescat: 0, doble: .75, veu: .65, respir: .7, capes: .7, flota: .7, bandes: .7, alhora: .8, tasta: .75, redoble: .8, talls: .85, resposta: .85, anada: .85 };
+    const RISC = { blend: 0, rescat: 0, doble: .75, veu: .65, respir: .7, capes: .7, flota: .7, bandes: .7, alhora: .8, tasta: .75, redoble: .8, talls: .85, resposta: .85, anada: .85, escalada: .8, engany: .8, suspes: .3, quequeig: .75, scratch: .75 };
     /** Les que fan caure B a l'1: allà hi ha d'haver un bombo que no falli. */
-    const CAUEN = new Set(['capes', 'redoble', 'talls', 'resposta', 'anada', 'flota', 'alhora', 'bandes']);
+    const CAUEN = new Set(['capes', 'redoble', 'talls', 'resposta', 'anada', 'flota', 'alhora', 'bandes', 'escalada', 'engany', 'suspes', 'quequeig', 'scratch']);
+    /** Dues pujades seguides ja no pugen. */
+    const PUJADES = new Set(['redoble', 'escalada', 'engany', 'quequeig']);
     /** Els que es noten: quantes mescles de descans demanen, segons la intensitat. A festival, dues seguides i para. */
-    const DISCRETS = new Set(['net', 'relleu', 'tall']), VISTOSES = new Set(['redoble', 'talls', 'resposta', 'anada']), DESCANS = [4, 2, 0];
+    const DISCRETS = new Set(['net', 'relleu', 'tall', 'suspes', 'retorn']), VISTOSES = new Set(['redoble', 'talls', 'resposta', 'anada', 'escalada', 'engany', 'quequeig', 'scratch']), DESCANS = [4, 2, 0];
     const vistosa = t => (t || []).some(x => !DISCRETS.has(x));
     const descansa = (trucs, dosi) => (dosi === 2 ? vistosa(trucs[0]) && vistosa(trucs[1]) : trucs.slice(0, DESCANS[dosi]).some(vistosa));
+    /**
+     * Pujar o baixar B un semitò, si així deixa de grinyolar amb A. Millor cap on ja va el tempo, que és el que faria un plat de debò;
+     * i si ja va més de pressa, amunt costa més: que ningú no soni revolucionat. `xoc(to)`: 0…1; `e`: quant s'estira. Torna 1, -1 o 0.
+     */
+    function quinTo(xoc, e = 1) {
+        const costa = to => (to > 0 ? (e > 1.035 ? .6 : e < .985 ? .5 : .38) : e > 1.02 ? .48 : .38);
+        let bo = 0, v = xoc(0);
+        for (const to of [-1, 1]) { const q = xoc(to) + costa(to); if (q < v - 1e-9) { v = q; bo = to; } }
+        return bo;
+    }
     /** Fins on ens podem refiar del ritme de totes dues, 0…1: que s'hagi sentit clar, i que la graella no balli. */
     function seguretat(de, a) {
         const una = x => {
@@ -365,6 +378,43 @@
      * Quina? Cada rutina té un pes, segons el gènere, i una nota, segons si aquestes dues cançons s'hi presten. La d'abans
      * no es repeteix. `propi`: cops de B per cada un d'A si va al seu tempo; `k`, si van junts. Entre les que queden a prop de la millor, a sorts: un DJ no fa sempre el mateix.
      */
+    /**
+     * Quants cops es queda tot mut enmig d'una mescla, perquè la que porta els greus en aquell moment fa una aturada seva.
+     * Els quatre d'abans de caure no compten: allà el silenci hi va expressament.
+     */
+    function muts({ p, inici }, { S, E, k }) {
+        let n = 0, seguits = 0;
+        for (let t = Math.ceil(Math.max(inici, -32)); t < p.llarg; t++) {
+            const callat = t < (p.baix || 0) ? S.ple(p.seu + t) < .15 * S.dalt : E.ple(p.meu + Math.floor((t - .001) * k)) < .15 * E.dalt;
+            seguits = callat && !(t < 0 && t >= -4) ? seguits + 1 : 0;
+            if (seguits === 2) n += 2; else if (seguits > 2) n++;
+        }
+        return n;
+    }
+
+    /**
+     * Amb quants dB menys d'aguts es queda la pista en caure, contra el que hi sonava abans de començar la mescla. Fins a
+     * cinc no es nota; a partir de deu, tothom sent que s'ha apagat alguna cosa, encara que el bombo piqui igual de fort.
+     */
+    const brilloDe = ({ p, inici }, { S, E, k }) => (p.meu === null ? 0 : salta(S, Math.max(S.i0, p.seu + Math.min(-8, inici) - 16), E, Math.round(p.cau ?? p.meu + (p.llarg || 0) * k)));
+    const FOSC = [5, 13];
+    /** Les que sorprenen només ho fan si no es veuen venir: en tota una estona, una de cada i prou. */
+    const SORPRESES = new Set(['escalada', 'engany', 'suspes', 'quequeig', 'scratch', 'respir', 'talls']);
+    /**
+     * I si tot i així toca passar a una de més fosca, entra amb els aguts una mica amunt, la meitat del que hi falta i mai més
+     * de quatre dB i mig; quan l'orella ja s'hi ha fet, tornen a lloc a poc a poc i ningú no ho nota.
+     */
+    function realca(x, alt) {
+        const falta = -(x.p.brillo || 0) - FOSC[0] + 1;
+        if (falta <= 0) return x;
+        const cau = Math.max(0, x.p.cau !== undefined ? x.p.cau - x.p.meu : x.p.llarg || 0), dalt = Math.min(1, alt + Math.min(4.5, falta / 2) / 18), puja = v => (v !== undefined && v >= alt * .99 ? dalt : v);
+        const linia = x.linia.map(e => (e.plat === 'B' && e.fes === 'alt' && e.t >= -.1 ? { ...e, ...(e.val !== undefined ? { val: puja(e.val) } : { de: puja(e.de), fins: puja(e.fins) }) } : e));
+        const darrer = Math.max(cau, ...linia.filter(e => e.plat === 'B' && e.fes === 'alt').map(e => e.t + (e.dura || 0)));
+        if (!linia.some(e => e.plat === 'B' && e.fes === 'alt' && e.t >= -.1)) linia.push({ t: cau, plat: 'B', fes: 'alt', de: alt, fins: dalt, dura: .5, corba: 'lineal' });
+        linia.push({ t: darrer + 16, plat: 'B', fes: 'alt', de: dalt, fins: alt, dura: 32, corba: 's' });
+        return { ...x, linia, fi: Math.max(x.fi, darrer + 48.25) };
+    }
+
     function tria(c, pesos, atzar, nomes) {
         const xs = [];
         for (const r in RUTINES) {
@@ -374,10 +424,15 @@
             const x = RUTINES[r]({ ...c, nomes });
             if (!x) continue;
             // On B es queda sola hi ha d'haver tota la cançó, i no un bombo pelat
-            if (!nomes && r !== 'blend' && r !== 'rescat' && c.fix === null && plena(c.E, Math.round(x.p.meu + x.p.llarg * c.k)) < PLENA) continue;
-            if (!nomes && CAUEN.has(r) && mitjana(c.E.bombo, x.p.meu, x.p.meu + 16) < .85) continue;
-            const v = c.passat.map(mena), repetida = v[0] === r ? (r === 'rescat' ? .5 : 0) : v[1] === r ? .6 : 1;
-            xs.push({ ...x, punts: Math.max(.05, pesos[r] || 0) * Math.max(0, x.va) * repetida });
+            const cau = x.p.cau ?? x.p.meu;
+            if (!nomes && r !== 'blend' && r !== 'rescat' && c.fix === null && plena(c.E, Math.round(cau + x.p.llarg * c.k)) < PLENA) continue;
+            if (!nomes && CAUEN.has(r) && mitjana(c.E.bombo, cau, cau + 16) < .85) continue;
+            const v = c.passat.map(mena), repetida = v[0] === r ? (r === 'rescat' ? .5 : 0) : v[1] === r ? .6 : PUJADES.has(r) && PUJADES.has(v[0]) ? .25 : 1;
+            const sorpresa = SORPRESES.has(r) ? .35 ** v.slice(2, 8).filter(x => x === r).length : 1;
+            const inici = Math.min(0, ...x.linia.map(e => e.t)), mut = c.fix === null && x.p.meu !== null ? muts({ p: x.p, inici }, c) : 0;
+            x.p.brillo = brilloDe({ p: x.p, inici }, c);
+            const fosc = c.fix === null ? 1 - .85 * lim((-x.p.brillo - FOSC[0]) / (FOSC[1] - FOSC[0]), 0, 1) : 1;
+            xs.push({ ...x, punts: Math.max(.05, pesos[r] || 0) * Math.max(0, x.va) * repetida * sorpresa * fosc * (mut ? Math.max(.05, .4 - .1 * mut) : 1) });
         }
         if (nomes && xs[0].rutina === nomes) return { ...xs[0], candidats: [] };
         const dalt = Math.max(...xs.map(x => x.punts)), bones = xs.filter(x => x.punts >= dalt * .4), tot = bones.reduce((n, x) => n + x.punts ** 1.5, 0);
@@ -405,6 +460,7 @@
      * Torna { rutina, seu, meu, llarg, baix, bucle, linia, inici, fi, junts, motius, pont, candidats }. inici: el primer cop on passa res.
      */
     function prepara(de, a, { vel = 1, des = 0, ara = false, fix = null, xoc = 0, x0 = 0, repos, ja = false, girat = false, passat = [], atzar = Math.random, nomes = '', firma = false, dosi = 1, trucs = [], viu = null, curt = false } = {}) {
+        if (repos) repos = { A: { to: 0, bomba: 0, gel: 0, ...repos.A }, B: { to: 0, bomba: 0, gel: 0, ...repos.B } };
         const ritme = teRitme(de) && teRitme(a), motius = [], surt = (rutina, p, r, mes = {}) => ({ rutina, ...p, linia: r.linia, fi: r.fi, inici: Math.min(0, ...r.linia.map(e => e.t)), motius, pont: false, candidats: [], trucs: [], firma: false, ...mes });
         if (!ritme) {
             const p = { seu: des, meu: fix ?? (a.bpm ? Math.max(0, a.primer) * a.bpm / 60 : 0), llarg: 16, baix: 8, bucle: 0 };
@@ -426,6 +482,7 @@
         const pou = viu && !ara && forats(de).find(f => f.cop > des + 40 && f.cop > viu.des - 128 && f.cop < viu.fins + 48);
         if (pou) { viu = { des: Math.min(viu.des, pou.cop - 48), fins: Math.min(viu.fins, pou.cop) }; motius.push('surt abans que A s\'enfonsi'); }
         const x = tria({ S: mira(de), E: mira(a), C: cues(a, Boolean(viu)), de, a, des, ara, viu, dosi, trucs, pastis, curt, segur: seguretat(de, a), calma: descansa(trucs, dosi), atzar, fix, xoc, k, propi: a.bpm / (de.bpm * vel), junts, llargs: perfil.llargs, repos, passat, familia }, Pastis.dosifica(perfil.pesos, dosi), atzar, nomes);
+        if (fix === null && x.junts) { const y = realca(x, repos.B.alt); if (y !== x) { x.linia = y.linia; x.fi = y.fi; motius.push(`B és més fosca (${x.p.brillo.toFixed(0)} dB): hi entra amb els aguts amunt`); } }
         if (perfil.pont) motius.push('pont entre dos gèneres');
         if (x.junts) motius.push(`tempo ${((e - 1) * 100).toFixed(1)} %`, xoc > .3 ? 'els tons no lliguen' : 'els tons lliguen');
         if (x.motiu) motius.push(x.motiu);
@@ -453,7 +510,7 @@
         return prepara(de, a, { ...o, ara: true, viu: null });
     }
 
-    const api = { preparaAra, planifica, talla, prepara, estira, teRitme, mena, seguretat, RUTINES: Object.keys(RUTINES), RESCATS: Object.keys(RESCATS), ABANS, MAX_AUTO, COPS_MESCLA };
+    const api = { quinTo, preparaAra, planifica, talla, prepara, estira, teRitme, mena, seguretat, RUTINES: Object.keys(RUTINES), RESCATS: Object.keys(RESCATS), ABANS, MAX_AUTO, COPS_MESCLA };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJRutines = api;
 })(typeof window !== 'undefined' ? window : globalThis);

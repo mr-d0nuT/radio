@@ -1,0 +1,254 @@
+/*
+ * DJ, ELS MOMENTS — el que fa aixecar els braços, i el que posa la pell de gallina
+ *
+ * Cinc maneres de passar d'una cançó a l'altra que no s'esperen: escalada (la volta s'enfila de to mentre el bombo es
+ * desmunta), engany (sembla que cau, i no; quatre cops després, sí), suspes (l'última nota d'A es queda congelada a l'aire
+ * i a sota hi creix el respir de B), quequeig (la veu
+ * de la que ve, trossejada, fins que cau) i scratch (la mà al disc). I els tocs: el que la mà fa
+ * a mitja cançó, quan en sona una de sola, just abans que caigui o que canviï de frase. Tot surt de la música que hi ha.
+ */
+(function (root) {
+    'use strict';
+    const { cues, mitjana, mira, trossos } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const { rasca, FRASES } = root.DJPatrons || (typeof require !== 'undefined' ? require('./dj-patrons.js') : null);
+    const lim = (x, a, b) => Math.max(a, Math.min(b, x));
+
+    // ---- Per ajustar d'oïda
+    const AJUST = {
+        puja: [5, 7, 12],                                 // semitons que s'enfila una volta, segons la intensitat
+        baixa: .7, cua: 6,                                // el vent que torna a baixar després de caure: quant, i en quants cops
+        bomba: .55,                                       // com respira amb el bombo nou el que queda del vell
+        tocs: [[.65, 1], [.3, .9], [.15, .7]], lluny: 64,  // quantes cançons no en duen cap i quantes, com a molt, un; i els cops entre l'un i l'altre
+        apartat: [.5, .36],                               // quan es desmunta el bombo: què en queda, primer i després
+    };
+
+    /** Les rutines. `h`: les eines de dj-rutines.js. */
+    function rutines({ escriu, tallDe, canten, finestra }) {
+        /** B cau sencera a l'1. El vent torna a baixar, respirant amb el seu bombo, i la cua d'A s'apaga a sota. */
+        function cau({ mou, posa, fa }, A, B, vent = AJUST.baixa) {
+            posa(0, 'A', { vol: 0, rev: 0, eco: 0, to: A.to, bomba: AJUST.bomba }); posa(0, null, { corba: 0, creuat: .5 });
+            if (vent) mou(0, 'A', 'aire', vent, 0, AJUST.cua, 'lineal'); else posa(0, 'A', { aire: 0 });
+            posa(0, 'B', { vol: B.vol, baix: B.baix, mig: B.mig, alt: B.alt, hp: 0, eco: 0, rev: 0, to: B.to });
+            mou(6, null, 'creuat', .5, 1, 1.5);
+            fa(8, 'A', 'para'); posa(8, 'A', { bomba: 0 });
+        }
+        /** B, a punt des d'abans: al tempo d'A si hi van junts, i si no, al seu. `t`: en quin cop comença. */
+        const entra = ({ fa }, c, meu, t) => (c.junts ? fa(t, 'B', 'entra', { cop: meu + t * c.k, junts: true, clau: true }) : fa(t, 'B', 'entra', { cop: meu + t * c.propi }));
+
+        /**
+         * Escalada: vuit compassos. Els bombos se'n van l'un darrere l'altre, la volta s'encongeix i s'enfila de to, i quan
+         * ja no pot pujar més, un cop de buit amb la seva cua. I B.
+         */
+        function escalada(c) {
+            const { S, viu, des, ara, fix, C, repos: { A, B }, junts, dosi, atzar, curt = false } = c, meu = fix ?? (C.gota && C.gota.cop);
+            if (meu === null || meu === undefined) return null;
+            let T = ara || curt ? 16 : 32, seu = tallDe(S, { viu, des, ara, abans: T, bombo: 3 });
+            if (seu === null || canten(S.bombo, seu - T, seu) < .6) { T = 16; seu = tallDe(S, { viu, des, ara, abans: T, bombo: 3 }); }
+            if (seu === null) return null;
+            const bombo = canten(S.bombo, seu - T, seu);
+            if (bombo < .6) return null;
+            const o = escriu(), { mou, posa, fa } = o, crit = junts && C.crit && C.crit.v > .55 ? C.crit : null, fi = atzar() < .35 ? 0 : crit && atzar() < .6 ? -2 : -1;
+            if (T === 32) {
+                // Primer s'allunyen els bombos parells; després només queda a prop el de l'1 de cada compàs. Callats del tot, no:
+                // hi ha cançons que sense el bombo es queden sense res, i allò ja no és una pujada, és un forat
+                for (let t = -32; t < -16; t++) if (t < -24 ? t % 2 : t % 4) { posa(t - .06, 'A', { baix: A.baix * AJUST.apartat[t < -24 ? 0 : 1] }); posa(t + .94, 'A', { baix: A.baix }); }
+            }
+            posa(-16.06, 'A', { baix: A.baix });
+            for (const [t, temps] of [[-16, 4], [-8, 2], [-4, 1], [-2.5, .5], [-1.5, .25], [-.5, .125]]) if (t < fi) fa(t, 'A', 'bucle', { cop: seu - 16, temps });
+            mou(-16, 'A', 'hp', 0, .5, 16 + fi, 'exp'); mou(-T, 'A', 'aire', 0, .85, T + fi, 's');
+            mou(-4, 'A', 'to', A.to, A.to + AJUST.puja[dosi], 4 + fi - .02, 'lineal'); mou(-3, 'A', 'rev', 0, .7, 3 + fi - .02);
+            if (fi) {                                     // el buit: se'n va tot de cop i en queda la cua
+                posa(fi, 'A', { vol: 0, aire: 0, rev: 0 });
+                if (fi === -2) {                          // i al buit, la veu de la que ve, sola
+                    posa(-2.06, 'B', { vol: 0, baix: 0, hp: .3, rev: 0 }); posa(-2.05, null, { creuat: .5 });
+                    fa(-2, 'B', 'salta', { cop: crit.cop }); posa(-2, 'B', { vol: B.vol }); mou(-1, 'B', 'rev', 0, .6, .8); posa(-.12, 'B', { vol: 0 });
+                    fa(0, 'B', 'salta', { cop: meu });
+                }
+            }
+            entra(o, c, meu, junts ? -4 : -1);
+            cau(o, A, B);
+            return { rutina: 'escalada', p: { seu, meu, llarg: 0, baix: 0, bucle: 0 }, linia: o.linia, fi: 8.25, junts, trucs: ['redoble', ...(fi === -2 ? ['crit'] : [])],
+                va: (C.gota ? C.gota.v : .6) * bombo * (T === 32 ? 1 : .85) * (junts ? 1 : .8), motiu: `escalada de ${T} cops${fi === -2 ? ', amb la veu de la que ve al buit' : fi ? ', i un cop de buit' : ''}` };
+        }
+
+        /**
+         * Engany: el redoble s'acaba on tothom espera la caiguda, i no cau. Un compàs penjat, només amb el que B canta just
+         * abans de la seva gota, i ara sí. La graella no es trenca: és un compàs de més, com els que hi posen a mà.
+         */
+        function engany(c) {
+            const { S, E, viu, des, ara, fix, C, repos: { A, B }, k, junts, dosi } = c, meu = fix ?? (C.gota && C.gota.cop), T = 16, q = junts ? k : c.propi;
+            if (ara || meu === null || meu === undefined || meu - 8 * q < E.i0) return null;
+            const canta = Math.max(canten(E.mel, meu - 4 * q, meu), canten(E.veu, meu - 4 * q, meu)), cos = canten(E.ple, meu - 4 * q, meu) / E.dalt;
+            if (canta < .45 || cos < .25 || canten(E.bombo, meu - 4 * q, meu) > .6) return null;
+            const f = tallDe(S, { viu, des, abans: T, bombo: 3 });
+            if (f === null || f + 6 > S.i1 - 2) return null;
+            const seu = f + 4, bombo = canten(S.bombo, f - T, f), o = escriu(), { mou, posa, fa } = o;
+            if (bombo < .6) return null;
+            for (const [t, temps] of [[-20, 4], [-12, 2], [-8, 1], [-6.5, .5], [-5.5, .25], [-4.5, .125]]) fa(t, 'A', 'bucle', { cop: f - T, temps });
+            mou(-20, 'A', 'hp', 0, .5, 16, 'exp'); mou(-20, 'A', 'aire', 0, .85, 15.9, 's'); mou(-8, 'A', 'to', A.to, A.to + AJUST.puja[dosi], 3.98, 'lineal'); mou(-6, 'A', 'rev', 0, .8, 1.9);
+            posa(-4, 'A', { vol: 0, aire: 0, rev: 0 });
+            entra(o, c, meu, -5);
+            posa(-5.05, 'B', { vol: 0, baix: 0, hp: .22, rev: 0 }); posa(-4.05, null, { corba: 0, creuat: .5 });
+            posa(-4, 'B', { vol: B.vol }); posa(-3.9, 'B', { rev: .25 }); mou(-4, 'B', 'hp', .22, 0, 3.5);
+            cau(o, A, B, .5);
+            return { rutina: 'engany', p: { seu, meu, llarg: 0, baix: 0, bucle: 0 }, linia: o.linia, fi: 8.25, junts, trucs: ['redoble', 'engany'],
+                va: (C.gota ? C.gota.v : .6) * bombo * (.55 + .45 * canta) * (junts ? 1 : .85), motiu: 'sembla que cau, i B encara es fa esperar un compàs' };
+        }
+
+        /**
+         * Suspès: A acaba la frase i l'última nota es queda a l'aire, quieta, mentre a sota hi creix el respir de B, fins a la
+         * seva pròpia gota. No hi ha dos ritmes alhora ni un moment, i per això també val entre dos tempos que no casen.
+         */
+        function suspes(c) {
+            const { S, E, viu, des, ara, fix, C, repos: { A, B }, k, junts, xoc, atzar } = c;
+            if (ara) return null;
+            const q = junts ? k : 1, llocs = fix !== null ? [fix] : [...new Set([...(C.gota ? [C.gota.cop] : []), ...trossos(c.a).filter(t => t.cau).map(t => t.cop)])].filter(m => E.fi - m >= 192), pot = [];
+            for (const m of llocs) for (const [R, p, prou] of [[32, 8, .45], [16, 6, .4]]) {
+                if (m - R < E.i0 || E.pos(m) % 16) continue;
+                const canta = Math.max(canten(E.mel, m - R, m - 4), canten(E.veu, m - R, m - 4)), net = 1 - .9 * canten(E.bombo, m - R, m - 6);
+                let buit = 1;
+                for (let x = m - R; x < m - 4; x += 8) buit = Math.min(buit, canten(E.ple, x, x + 8) / E.dalt);
+                const v = p / 8 * canta * net * canten(E.bombo, m, m + 16);
+                if (v > .3 && buit >= prou) pot.push({ R, m, v });
+            }
+            if (!pot.length) return null;
+            let z = atzar() * pot.reduce((n, x) => n + x.v, 0), x = pot[pot.length - 1];
+            for (const y of pot) { z -= y.v; if (z < 0) { x = y; break; } }
+            // On A acaba una frase cantant, amb la melodia o amb la veu, i no enmig d'una paraula: congelar un bombo no fa plorar ningú
+            const { R, m } = x, [x0, x1] = viu ? finestra(S, des + 10, viu) : [Math.max(Math.ceil(des) + 10, S.fi - 192), S.fi], nota = s => Math.max(canten(S.mel, s - 3, s), .8 * canten(S.veu, s - 3, s));
+            let seu = null, bo = 0;
+            for (let s = x0; s <= Math.min(x1, S.i1 - 4); s++) if (S.pos(s) % 8 === 0 && nota(s) >= .35) {
+                const v = 3 + (S.pos(s) % 32 ? S.pos(s) % 16 ? 0 : 1 : 1.4) + 1.6 * nota(s) - .012 * (s - x0) - 2 * Math.min(canten(S.veu, s - 2, s), canten(S.veu, s, s + 2));
+                if (v > bo) { bo = v; seu = s; }
+            }
+            if (seu === null) return null;
+            const sona = nota(seu), o = escriu(), { mou, posa, fa } = o;
+            const aguanta = lim(R / 2 * (1 - .75 * xoc), 3, 16), fi = aguanta + 6;
+            mou(-8, 'A', 'hp', 0, .3, 7.5, 's'); mou(-4, 'A', 'baix', undefined, 0, 3); mou(-3, 'A', 'rev', 0, 1, 1.5);
+            posa(-.06, 'A', { gel: 1 }); posa(-.02, 'A', { vol: 0 });
+            // B hi creix a sota, i la nota se'n va quan ella ja hi és del tot
+            entra(o, c, m - R * 1, 0);
+            posa(-.1, 'B', { vol: 0, hp: .2, rev: 0, to: B.to }); posa(-.1, null, { corba: 0, creuat: .5 });
+            mou(0, 'B', 'vol', B.vol * .35, B.vol, Math.min(8, R / 2), 's'); mou(0, 'B', 'hp', .2, 0, 6);
+            mou(aguanta * .5, 'A', 'gel', 1, .9, aguanta * .5); mou(aguanta, 'A', 'gel', .9, 0, 4, 's');
+            fa(2, 'A', 'para'); posa(fi - .1, 'A', { rev: 0, gel: 0 }); mou(aguanta, null, 'creuat', .5, 1, 4);
+            const v = Math.min(1, x.v * 1.2);
+            return { rutina: 'suspes', p: { seu, meu: m - R, llarg: 0, baix: 0, bucle: 0, cau: m }, linia: o.linia, fi, junts, trucs: ['suspes'],
+                va: (.35 + .65 * v) * (.6 + .4 * Math.min(1, sona)) * (1 - .25 * xoc) * (R === 32 ? 1 : .9), motiu: `l'última nota d'A, congelada ${Math.round(aguanta / 4)} compassos, i a sota el respir de B` };
+        }
+
+        /**
+         * Quequeig: un crit de B a sobre del ritme d'A, sencer; un altre cop, i s'encalla; cada cop més curt i més agut, fins que
+         * es queda sense aire. I cau la cançó d'on havia sortit.
+         */
+        function quequeig(c) {
+            const { S, E, viu, des, ara, fix, C, repos: { A, B }, xoc, dosi, k } = c, meu = fix ?? (C.gota && C.gota.cop), T = 16, crit = C.crit;
+            if (ara || meu === null || meu === undefined || !crit || crit.v < .5 || xoc > .5) return null;
+            const seu = tallDe(S, { viu, des, abans: T, bombo: 3 });
+            if (seu === null) return null;
+            const bombo = canten(S.bombo, seu - T, seu), calla = canten(S.veu, seu - T, seu);
+            if (bombo < .7 || calla > .4) return null;
+            const o = escriu(), { mou, posa, fa } = o, veu = canten(E.veu, crit.cop, crit.cop + 2), cop = crit.cop;
+            fa(-T, 'B', 'entra', { cop, junts: true, clau: true });
+            posa(-T - .05, 'B', { vol: 0, baix: 0, hp: .34, pong: 1, ecoT: .75, to: B.to }); posa(-T, null, { corba: 0, creuat: .5 });
+            /** El crit, o el que n'hi càpiga: `dura` cops, i amb eco si després hi ha lloc. */
+            const diu = (t, dura, eco = 0) => { fa(t, 'B', 'salta', { cop }); posa(t, 'B', { vol: B.vol, eco: 0 }); if (eco) posa(t + dura * .5, 'B', { eco }); posa(t + dura, 'B', { vol: 0 }); if (eco) posa(t + dura + .05, 'B', { eco: 0 }); };
+            diu(-16, 2 / k, .7); diu(-12, .5); diu(-11.5, .5); diu(-11, 2 / k, .7);
+            // S'encalla: quatre negres, corxeres, semicorxeres, i cada cop més amunt
+            const volta = [[-8, 1], [-4, .5], [-2, .25]];
+            for (const [t, temps] of volta) fa(t, 'B', 'bucle', { cop, temps });
+            posa(-8, 'B', { vol: B.vol * .95 }); mou(-6, 'B', 'to', B.to, B.to + AJUST.puja[dosi], 5.4, 'lineal'); mou(-2, 'B', 'rev', 0, .6, 1.4);
+            posa(-.5, 'B', { vol: 0 });
+            // A sota, A es va quedant prima i se'n va amb ell
+            mou(-8, 'A', 'hp', 0, .42, 7.4, 'exp'); mou(-8, 'A', 'aire', 0, .7, 7.5, 's'); mou(-4.05, 'A', 'baix', undefined, 0, .5); posa(-.5, 'A', { vol: 0, aire: 0 });
+            fa(-.1, 'B', 'bucle', { temps: 0 }); fa(0, 'B', 'salta', { cop: meu }); posa(0, 'B', { pong: 0 });
+            cau(o, A, B, .5);
+            return { rutina: 'quequeig', p: { seu, meu, llarg: 0, baix: 0, bucle: 0 }, linia: o.linia, fi: 8.25, junts: true, trucs: ['quequeig'],
+                va: (C.gota ? C.gota.v : .6) * bombo * (.4 + .6 * Math.min(1, crit.v)) * (.7 + .3 * Math.min(1, 2 * veu)) * (1 - .7 * xoc) * (1 - calla), motiu: 'un crit de B s\'encalla a sobre del ritme d\'A, i cau' };
+        }
+        /**
+         * Scratch: la mà rasca una paraula de B a sobre del bombo d'A. Un tema, una variació, el tema un altre cop, i les mans
+         * cada cop més de pressa; al final es deixa anar el disc, la paraula sona sencera, i cau la seva cançó.
+         */
+        function scratch(c) {
+            const { S, E, viu, des, ara, fix, C, repos: { A, B }, dosi, atzar } = c, meu = fix ?? (C.gota && C.gota.cop), crit = C.crit;
+            if (ara || meu === null || meu === undefined || !crit || crit.v < .5) return null;
+            const veu = canten(E.veu, crit.cop, crit.cop + 2);
+            if (veu < .55) return null;                   // es rasquen paraules: una melodia rascada només és soroll
+            const T = 12, seu = tallDe(S, { viu, des, abans: T, bombo: 3 });
+            if (seu === null) return null;
+            const bombo = canten(S.bombo, seu - T, seu), calla = canten(S.veu, seu - T, seu), mel = canten(S.mel, seu - T, seu);
+            if (bombo < .8 || calla > .3) return null;
+            const o = escriu(), { linia, mou, posa, fa } = o, un = xs => xs[Math.min(xs.length - 1, Math.floor(atzar() * xs.length))], tema = un(FRASES.tema), v1 = un(FRASES.varia), v2 = un(FRASES.varia.filter(x => x !== v1));
+            fa(-T - 1, 'B', 'entra', { cop: crit.cop, junts: true, clau: true });
+            posa(-T - 1.05, 'B', { vol: 0, baix: 0, hp: .27, mig: B.mig, alt: B.alt, to: B.to }); posa(-T - .5, null, { corba: 0, creuat: .5 });
+            linia.push(...rasca([...tema, ...v1, ...tema, ...v2, ...un(FRASES.corre), ['diu', 2]], { t: -T, cop: crit.cop, vol: B.vol }));
+            // La paraula sona sencera i sola, sense bombo a sota, i se'n va amb la seva cua fins a la caiguda
+            posa(-T, 'B', { ecoT: .5, pong: 1 }); posa(-2.05, 'B', { hp: .2, rev: .3 }); posa(-1, 'B', { eco: .7 }); posa(-.2, 'B', { eco: 0 });
+            mou(-T, 'A', 'mig', undefined, A.mig * (1 - .45 * mel), 1); mou(-6, 'A', 'hp', 0, .4, 3.9, 'exp'); posa(-6.03, 'A', { baix: 0 }); posa(-2, 'A', { vol: 0 });
+            fa(0, 'B', 'salta', { cop: meu }); posa(0, 'B', { pong: 0 });
+            cau(o, A, B, 0);
+            return { rutina: 'scratch', p: { seu, meu, llarg: 0, baix: 0, bucle: 0 }, linia, fi: 8.25, junts: true, trucs: ['scratch'],
+                va: (C.gota ? C.gota.v : .6) * bombo * (.3 + .7 * veu) * (1 - calla) * (dosi === 2 ? 1 : .9), motiu: 'la mà rasca una paraula de B a sobre del bombo d\'A' };
+        }
+        return { escalada, engany, suspes, quequeig, scratch };
+    }
+
+    /** El que la mà fa a mitja cançó. Cadascun torna { linia, inici, fi }, amb el cop 0 on cau. `m`: { posa, mou, fa }. */
+    const TOCS = {
+        /** Abans que la cançó caigui sola: s'allunya dins d'una sala, un cop de buit, i cau el doble de fort. */
+        buit: { abans: 16, fes({ posa, mou }, A) {
+            mou(-16, 'A', 'rev', 0, .45, 14.5, 's'); mou(-8, 'A', 'hp', 0, .42, 6.9, 'exp'); mou(-16, 'A', 'aire', 0, .7, 15, 's');
+            posa(-1, 'A', { vol: 0, aire: 0 });
+            posa(0, 'A', { vol: A.vol, hp: 0, rev: 0 }); mou(0, 'A', 'aire', .55, 0, 5);
+        }, fi: 5.25 },
+        /** Els greus se'n van un compàs, i tornen a l'1. */
+        tall: { abans: 4, fes({ posa }, A) { posa(-4.03, 'A', { baix: 0 }); posa(-.02, 'A', { baix: A.baix }); }, fi: .25 },
+        /** Els dos últims cops de la frase s'enganxen i s'enfilen, i la cançó segueix com si res. */
+        repica: { abans: 2, fes({ posa, mou, fa }, A, c) {
+            fa(-2, 'A', 'bucle', { cop: c - 2, temps: .5 }); fa(-1, 'A', 'bucle', { cop: c - 2, temps: .25 });
+            mou(-2, 'A', 'to', A.to, A.to + 5, 1.98); mou(-2, 'A', 'hp', 0, .36, 1.9, 'exp');
+            posa(0, 'A', { hp: 0, to: A.to }); fa(0, 'A', 'bucle', { temps: 0 }); fa(0, 'A', 'salta', { cop: c });
+        }, fi: .25 },
+        /** L'última paraula es queda voltant a sobre de la frase que ve. */
+        llanca: { abans: 2, fes({ posa }) { posa(-1.5, 'A', { pong: 1, ecoT: .75 }); posa(-1, 'A', { eco: .6 }); posa(-.02, 'A', { eco: 0 }); posa(8, 'A', { pong: 0, ecoT: 0 }); }, fi: 8.25 },
+    };
+
+    /**
+     * Els tocs d'una cançó mentre sona sola, entre els cops `des` i `fins`, en ordre: [{ nom, seu, linia, inici, fi }]. On cau ella
+     * sola després d'un respir, i a final de frase; mai a sobre d'algú que canta, ni dos de seguits d'iguals. `A`: on són els seus mandos.
+     */
+    function tocs(x, { des, fins, A, dosi = 1, atzar = Math.random, darrers = [] }) {
+        // Hi ha cançons que es deixen sonar i prou; n'hi ha que en duen un, i poques que en duen dos
+        const sort = atzar(), quants = sort < AJUST.tocs[dosi][0] ? 0 : sort < AJUST.tocs[dosi][1] ? 1 : 2, vist = nom => (darrers[0] === nom ? 1.2 : darrers.includes(nom) ? .5 : 0);
+        if (!quants) return [];
+        const m = mira(x), pot = [], c4 = (f, a, b) => mitjana(f, a, b);
+        if (!m.sap) return [];
+        const cauen = new Set(trossos(x).filter(t => t.cau && t.llarg >= 32).map(t => t.cop));
+        for (let c = Math.ceil(des); c <= fins; c++) {
+            const p = m.pos(c);
+            if (p % 16) continue;
+            const canta = c4(m.veu, c - 2, c), bombo = Math.min(c4(m.bombo, c - 16, c), c4(m.bombo, c, c + 16)), segueix = c4(m.veu, c, c + 4);
+            if (cauen.has(c)) { if (canta < .5 && c4(m.bombo, c - 12, c - 2) < .5 && c4(m.ple, c - 8, c - 1) / m.dalt > .25) pot.push({ c, nom: 'buit', v: 2 + atzar() }); continue; }
+            if (p % 32) continue;
+            if (bombo > .92 && canta < .3 && segueix < .5) { pot.push({ c, nom: 'tall', v: .7 + atzar() }); if (dosi) pot.push({ c, nom: 'repica', v: .5 + atzar() }); }
+            if (canta > .55 && segueix < .3) pot.push({ c, nom: 'llanca', v: .9 + atzar() });
+        }
+        const surt = [];
+        for (const y of pot) y.v -= vist(y.nom);
+        for (const y of pot.sort((a, b) => b.v - a.v)) {
+            if (surt.length >= quants) break;
+            if (y.c - TOCS[y.nom].abans < des || y.c + TOCS[y.nom].fi > fins || surt.some(z => Math.abs(z.c - y.c) < AJUST.lluny || z.nom === y.nom)) continue;
+            surt.push(y);
+        }
+        return surt.sort((a, b) => a.c - b.c).map(({ c, nom }) => {
+            const linia = [], T = TOCS[nom];
+            T.fes({ mou: (t, plat, fes, de, fins_, dura, corba = 'lineal') => linia.push({ t, plat, fes, de, fins: fins_, dura, corba }), posa: (t, plat, vs) => { for (const q in vs) linia.push({ t, plat, fes: q, val: vs[q] }); }, fa: (t, plat, fes, mes = {}) => linia.push({ t, plat, fes, ...mes }) }, A, c);
+            return { nom, seu: c, linia, inici: Math.min(...linia.map(e => e.t)), fi: T.fi };
+        });
+    }
+
+    const api = { AJUST, rutines, tocs, TOCS: Object.keys(TOCS) };
+    if (typeof module !== 'undefined' && module.exports) module.exports = api;
+    root.DJMoments = api;
+})(typeof window !== 'undefined' ? window : globalThis);
