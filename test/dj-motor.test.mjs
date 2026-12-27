@@ -37,6 +37,25 @@ for (const [bpm, inici] of [[128, .3], [93.4, .12], [174, .05], [100, 1.1]]) {
     });
 }
 
+test('un bombo que fa el clic i enfonsa 70 ms després: el cop és el clic, i la confiança no es perd', () => {
+    const { segonsDe } = createRequire(import.meta.url)('../dj-ritme.js'), sr = 44100;
+    for (const [bpm, sot] of [[125, 0], [125, 70], [142, 60]]) {
+        const per = 60 / bpm, x = new Float32Array(sr * 70); let r = 12345;
+        const soroll = () => { r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; return r / 0x3fffffff - 1; };
+        for (let k = 0; .3 + k * per < 69; k++) {
+            const i0 = Math.round((.3 + k * per) * sr); let f = 0, g = 0, h = 0;
+            for (let i = 0; i < .3 * sr; i++) {
+                const t = i / sr, u = t - sot / 1000; f += 2 * Math.PI * (170 + 900 * Math.exp(-t * 250)) / sr;
+                let y = Math.exp(-t * 400) * soroll() * .5 + Math.sin(f) * Math.exp(-t * (sot ? 45 : 30)) * .6;
+                if (u >= 0) { g += 2 * Math.PI * 52 / sr; y += Math.sin(g) * Math.min(1, u / .012) * Math.exp(-u * 9) * .9; }
+                x[i0 + i] += y * .6;
+            }
+            for (let i = 0, j = Math.round((.3 + (k + .5) * per) * sr); i < .04 * sr; i++) { const q = soroll(); x[j + i] += (q - h) * .15 * Math.exp(-i / sr * 90); h = q; }
+        }
+        const a = analitza(x, sr), e = []; for (let k = 8; k < 100; k += 4) { const t = (segonsDe(a.mapa, k) - .3) / per; e.push(Math.abs(t - Math.round(t)) * per * 1000); }
+        e.sort((p, q) => p - q); assert.ok(e[e.length >> 1] < 8, `${bpm}, ${sot} ms: ${e[e.length >> 1].toFixed(0)} ms`); assert.ok(a.confianca > .5, `${a.confianca}`);
+    }
+});
 for (const bpm of [88, 104, 126]) test(`amb la bateria trencada, com al pop i al hip-hop, també: ${bpm} BPM`, () => {
     const r = analitza(bateria(bpm, 70, .4, SR, 'pop'), SR), per = 60 / bpm;
     assert.ok(Math.abs(r.bpm - bpm) < .06, `${r.bpm}`);

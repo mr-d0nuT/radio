@@ -351,19 +351,27 @@
         talls.push(cops.length);
         for (let z = 0; z + 1 < talls.length; z++) posaTram(talls[z], talls[z + 1], 0);
         if (!mapa.length) return res;
-        // Un últim cop d'ull: si allà on diu la graella no hi pica gairebé res i ben a prop hi ha un clic net, sempre al
-        // mateix lloc, el bombo és aquell. Només quan és claríssim: moure-la sense motiu seria pitjor
-        const V = 26, pica = new Float32Array(2 * V + 1);
+        // Un últim cop d'ull: hi ha bombos que fan el clic i el sot no arriba fins 50 o 90 ms després, i el camí s'ha posat al sot.
+        // Si a la graella no hi pica gairebé res i a prop, sempre al mateix lloc, hi ha un clic net amb cos a sota, el bombo és aquell.
+        // Fins a .22 de cop, que a .25 ja hi ha els xarles; i menys de 12 ms no val la pena
+        const V = Math.min(48, Math.floor(per * .22)), pica = new Float32Array(2 * V + 1), gruix = new Float32Array(2 * V + 1);
+        let vistos = 0;
         for (let k = 0, j = 0; k < cops.length; k++) {
             while (j + 1 < mapa.length && mapa[j + 1][1] <= cops[k].i) j++;
             const f = Math.round(mapa[j][0] + mapa[j][2] * (cops[k].i - mapa[j][1]));
-            if (cops[k].q > .1 && f >= V && f + V < n) for (let v = -V; v <= V; v++) pica[v + V] += pClic[f + v];
+            if (cops[k].q > .1 && f >= V && f + V < n) { vistos++; for (let v = -V; v <= V; v++) { pica[v + V] += pClic[f + v]; gruix[v + V] += pCos[f + v]; } }
         }
-        const cinc = j => { let t = 0; for (let v = -2; v <= 2; v++) t += pica[j + v] || 0; return t; }, fons = [...pica].sort((x, y) => x - y)[V] * 5;
-        let on = V, total = 0, aqui = 0;
-        for (let j = 0; j <= 2 * V; j++) { total += pica[j]; if (cinc(j) > cinc(on)) on = j; }
-        for (let j = V - 5; j <= V + 2; j++) aqui = Math.max(aqui, cinc(j));
-        if (Math.abs(on - V) >= 5 && cinc(on) - fons > .13 * total && aqui - fons < .5 * (cinc(on) - fons)) for (const m of mapa) m[0] += on - V + 1;
+        const mig = v => [...v].sort((x, y) => x - y)[V], fonsP = mig(pica) * 5, fonsG = mig(gruix);
+        const cinc = j => { let t = -fonsP; for (let v = -2; v <= 2; v++) t += pica[j + v] || 0; return t; };
+        const cosA = (a, b) => { let m = 0; for (let j = Math.max(0, a); j <= Math.min(2 * V, b); j++) m = Math.max(m, gruix[j]); return m - fonsG; };
+        let on = V, aqui = 0;
+        for (let j = 0; j <= 2 * V; j++) if (cinc(j) > cinc(on)) on = j;
+        for (let j = V - 2; j <= V + 2; j++) aqui = Math.max(aqui, cinc(j));
+        if (Math.abs(on - V) >= 6 && cinc(on) > .5 * vistos && aqui < .5 * cinc(on) && cosA(on - 1, on + 6) > .35 * cosA(0, 2 * V)) {
+            const d = on - V + 1;
+            for (const m of mapa) m[0] += d;
+            for (const c of cops) c.t += d;
+        }
         // ---- Compassos i frases. Un tema de ball es munta de 32 en 32 cops: entra i surt gent
         // cada 4, 8, 16 i 32. On canvia el so de debò és on comença una frase
         const lloc = (() => { let j = 0; return i => { while (j + 1 < mapa.length && mapa[j + 1][1] <= i) j++; while (j && mapa[j][1] > i) j--; return mapa[j][0] + (i - mapa[j][1]) * mapa[j][2]; }; })();

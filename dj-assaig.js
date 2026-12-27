@@ -15,7 +15,7 @@
     const Rutines = root.DJRutines || (typeof require !== 'undefined' ? require('./dj-rutines.js') : null);
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
 
-    const VERSIO = 2;                                     // si canvia el que es desa, es torna a escoltar
+    const VERSIO = 3;                                     // si canvia el que es desa, es torna a escoltar
     const ABANS = [1];                                    // aquests encara serveixen, mentre no s'hi torna: només els falta el brillo
     const ACTE = 10, SESSIONS = 32, NITS = 8;             // temes d'un acte; quants se n'assagen amb unes cançons, i amb quantes tries de cançons
     const SENTIDA = .06;                                  // el que resta cada cançó que ha sonat fa poc
