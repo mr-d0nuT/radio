@@ -21,7 +21,7 @@
         puja: [5, 7, 12],                                 // semitons que s'enfila una volta, segons la intensitat
         baixa: .7, cua: 6,                                // el vent que torna a baixar després de caure: quant, i en quants cops
         bomba: .55,                                       // com respira amb el bombo nou el que queda del vell
-        mans: [[0, 1], [1, 2], [2, 4]], cites: [[0, 1], [1, 1], [1, 2]],      // a cada cançó, quantes vegades hi va la mà i quantes hi sona un tros d'una altra, segons la intensitat
+        mans: [[0, 1], [2, 3], [4, 7]], cites: [[0, 1], [1, 1], [1, 2]],      // a cada cançó, quantes vegades hi va la mà i quantes hi sona un tros d'una altra, segons la intensitat
         lluny: 24, entrecites: 64,                        // i els cops de cançó neta que queden entre l'una i l'altra
         caixa: .8, esclat: [[0, 0], [0, .45], [.4, .9]], epileg: [0, .3, .55], aguanta: [1, .8, .66],      // el redoble de caixa, l'esclat (a les netes i a les grans) i cada quant torna a caure
         apartat: [.5, .36],                               // quan es desmunta el bombo: què en queda, primer i després
@@ -318,6 +318,50 @@
 
     /** El que la mà fa a mitja cançó, amb els mandos d'ella sola. Cadascun torna { linia, inici, fi }, amb el cop 0 on cau. `m`: { posa, mou, fa }. */
     const TOCS = {
+        // Talls de fader sobre els contratemps. El primer atac de cada bombo queda intacte.
+        tisora: { abans: 4, fes({ mou }, A) {
+            for (const [t, ample] of [[-3.5, .24], [-2.5, .35], [-1.75, .16], [-1.5, .16], [-.75, .17], [-.5, .16], [-.25, .16]]) {
+                mou(t, 'A', 'vol', A.vol, .34 * A.vol, .035, 's');
+                mou(t + ample - .04, 'A', 'vol', .34 * A.vol, A.vol, .04, 's');
+            }
+        }, fi: .25 },
+        // La darrera nota es congela mentre la base continua al davant.
+        suspensio: { abans: 8, fes({ mou, posa }, A) {
+            mou(-8, 'A', 'rev', A.rev, .38, 4, 's');
+            posa(-4, 'A', { gel: 1 });
+            mou(-4, 'A', 'mig', A.mig, .68 * A.mig, 3, 's');
+            mou(-1, 'A', 'mig', .68 * A.mig, A.mig, .96, 's');
+            mou(-1, 'A', 'rev', .38, A.rev, 1.5, 's');
+            posa(0, 'A', { gel: A.gel });
+        }, fi: .75 },
+        // La caixa passa de corxeres a tresets i semicorxeres abans de la caiguda.
+        carrega: { abans: 8, fes({ mou, posa }, A) {
+            posa(-8, null, { caixaN: 2, caixaTo: 0 });
+            mou(-8, null, 'caixa', .18, .64, 7.6, 's');
+            posa(-4, null, { caixaN: 3 }); posa(-2, null, { caixaN: 4 });
+            mou(-4, null, 'caixaTo', 0, 4, 3.6);
+            mou(-4, 'A', 'hp', A.hp, .24, 3.5, 's');
+            posa(-.4, null, { caixa: 0, caixaN: 4, caixaTo: 0 });
+            mou(-.4, 'A', 'hp', .24, A.hp, .37, 's');
+        }, fi: .25 },
+        // Pregunta i resposta entre xarles i melodia, cada cop més curtes.
+        dialeg: { abans: 8, fes({ mou }, A) {
+            for (const [t, dur] of [[-8, 2], [-4, 1], [-2, .5], [-1, .5]]) {
+                for (const [q, inici] of [['alt', t], ['mig', t + dur]]) {
+                    mou(inici, 'A', q, A[q], .58 * A[q], dur * .28, 's');
+                    mou(inici + dur * .6, 'A', q, .58 * A[q], A[q], dur * .38, 's');
+                }
+            }
+        }, fi: .25 },
+        // Dues pinzellades d'eco estèreo, sense aturar el plat.
+        dub: { abans: 4, fes({ posa, mou }, A) {
+            posa(-4, 'A', { pong: 1, ecoT: .75 });
+            for (const t of [-3.5, -1.5]) {
+                mou(t, 'A', 'eco', A.eco, .46, .06);
+                mou(t + .23, 'A', 'eco', .46, A.eco, .16);
+            }
+            posa(4, 'A', { pong: A.pong, ecoT: A.ecoT });
+        }, fi: 4.25 },
         /** Abans que la cançó caigui sola: s'allunya dins d'una sala, un cop de buit, i cau el doble de fort. */
         buit: { abans: 16, fes({ posa, mou }, A) {
             mou(-16, 'A', 'rev', 0, .45, 14.5, 's'); mou(-8, 'A', 'hp', 0, .42, 6.9, 'exp'); mou(-16, 'A', 'aire', 0, .7, 15, 's');
@@ -428,10 +472,19 @@
             const p = m.pos(c);
             if (p % 16) continue;
             const canta = c4(m.veu, c - 2, c), bombo = Math.min(c4(m.bombo, c - 16, c), c4(m.bombo, c, c + 16)), segueix = c4(m.veu, c, c + 4);
+            const net = dosi && x.confianca >= .65 && c4(m.veu, c - 8, c) < .08 && segueix < .15;
+            if (net && cauen.has(c) && c4(m.bombo, c - 8, c) < .35 && c4(m.ple, c - 8, c) > .25 * m.dalt)
+                pot.push({ c, nom: 'carrega', v: 1.85 + .25 * dosi + atzar() });
             if (cauen.has(c)) { if (canta < .5 && tall(fs, c - 1) < .1 && c4(m.bombo, c - 12, c - 2) < .5 && c4(m.ple, c - 8, c - 1) / m.dalt > .25) pot.push({ c, nom: 'buit', v: 2 + atzar() }); continue; }
             const posa = (nom, v) => pot.push({ c, nom, v: v + atzar() }), mel = c4(m.mel, c - 16, c), veu16 = c4(m.veu, c - 16, c);
             if (bombo > .92) {
-                if (veu16 < .2 && c4(m.veu, c, c + 8) < .3 && mel < .5) posa('onada', p ? .5 : .8);
+                if (net && m.bombo(c)) {
+                    if (mel > .4) posa('suspensio', .95);
+                    if (mel > .22 && c4(m.aguts, c - 8, c) > .6) posa('dialeg', .8);
+                    if (mel < .5 && c4(m.veu, c, c + 8) < .1) posa('dub', .85);
+                    if (dosi === 2 && c4(m.bombo, c - 4, c) === 1) posa('tisora', .98);
+                }
+                if (c4(m.veu, c - 18, c) < .08 && c4(m.veu, c, c + 8) < .3 && mel < .5) posa('onada', p ? .5 : .8);
                 if (canta < .3 && c4(m.mel, c, c + 8) > .5 && mel > .35 && veu16 < .3) posa('mitjos', p ? .5 : .8);
                 if (c4(m.veu, c - 4, c) > .6 && segueix < .45 && aguanta(m, c - 4, c)) posa('sola', 1.1);
                 if (c4(m.aguts, c, c + 16) > .8 && c4(m.aguts, c - 8, c) > .7) posa('xarles', p ? .4 : .7);

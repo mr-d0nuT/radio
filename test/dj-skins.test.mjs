@@ -221,3 +221,14 @@ test('si un botó que ha crescut tapa un rètol d\'una columna, els altres de la
     const r = colloca([20, 50, 100].map(y => retol(50, y, 7)), [[0, 1, 2]], [mogut], 100, 118);
     assert.ok(r[0] && r[1]); assert.equal(r[2], null);
 });
+
+test('sampler: el pad es deixa encara que canviï de mode o de taula', () => {
+    const { mans, fets } = banc();
+    mans.prem('mode', 1, 'mostra', true);
+    mans.prem('pad', 1, '7', true);
+    mans.prem('pad', 1, '3', true);
+    mans.prem('mode', 1, 'cue', true);
+    mans.prem('pad', 1, '7', false);
+    mans.deixa();
+    assert.deepEqual(fets, [ [7, true, 'ui-1-7'], [3, true, 'ui-1-3'], [7, false, 'ui-1-7'], [3, false, 'ui-1-3'] ].map(v => ['mostra', v]));
+});

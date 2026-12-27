@@ -395,7 +395,7 @@
      * `sense()`: s'ha tocat una peça que aquí no té feina.
      */
     function creaMans({ fes, motor = () => null, llista = () => {}, sense = () => {}, canvi = () => {}, energia = () => {} }) {
-        const mode = ['cue', 'cue'], shift = [false, false], premuts = new Set(), m = { guia: true, vinil: true, basFiltre: false, aire: [false, false] };
+        const sampler = new Set(), mode = ['cue', 'cue'], shift = [false, false], premuts = new Set(), m = { guia: true, vinil: true, basFiltre: false, aire: [false, false] };
         let usat = false, ja = false;                     // el SHIFT que hi ha premut: si s'ha fet servir, i si ja era encès
         const plat = d => { const x = motor(); return x ? x.plats[d] : null; };
         const temps = i => TEMPS[Math.max(0, Math.min(TEMPS.length - 1, i))];
@@ -403,6 +403,9 @@
 
         function pad(d, i, on) {
             const q = L(d) + '.', s = shift[d] || shift[1 - d];
+            const id = 'ui-' + d + '-' + i;
+            // En deixar el dit, mana el mode que hi havia en prémer.
+            if (!on && sampler.delete(id)) { fes('mostra', [i, false, id]); return; }
             let que = mode[d];
             if (i > 7) { i -= 8; que = que === 'cue' ? 'bucle' : que === 'bucle' ? 'salt' : que === 'tall' ? 'roda' : 'fx'; }     // les dues files de sota de la P32
             if (que === 'tall') { if (on) fes(q + 'tall', i); else if (![...premuts].some(k => k.startsWith(`pad,${d},`))) fes(q + 'tall', -1); return; }
@@ -418,7 +421,7 @@
             if (que === 'cue') fes(q + (s ? 'treuPunt' : 'punt'), i);
             else if (que === 'bucle') fes(q + 'bucle', BUCLES[i]);
             else if (que === 'salt') fes(q + 'salt', SALTS[i]);
-            else if (que === 'mostra') fes('mostra', i);
+            else if (que === 'mostra') { sampler.add(id); fes('mostra', [i, true, id]); }
             else if (que === 'mata') fes(q + 'mata', MATES[i]);
         }
 

@@ -143,7 +143,8 @@
                 <div class="dj-lloc"><div class="dj-disc" data-dj-disc="${d}"><div class="dj-vinil"><img alt="" hidden><b></b></div><span class="dj-posa"></span></div></div>
                 ${fader(p + '.pitch', 'vert', 'PITCH', '<em></em>')}
             </div>
-            <div class="dj-pads">${[1, 2, 4, 8].map(n => boto({ text: '↻' + n, titol: 'Loop ' + n, led, dades: o('bucle', n), classe: 'dj-bucle' })).join('')}${[0, 1, 2, 3].map(i => boto({ text: 'C' + (i + 1), titol: 'Hot cue ' + (i + 1), dades: o('punt', i), classe: 'dj-punt', estil: '--p:' + PUNTS[i] })).join('')}</div>
+            <div><div class="dj-pads">${[1, 2, 4, 8].map(n => boto({ text: '↻' + n, titol: 'Loop ' + n, led, dades: o('bucle', n), classe: 'dj-bucle' })).join('')}${[0, 1, 2, 3].map(i => boto({ text: 'C' + (i + 1), titol: 'Hot cue ' + (i + 1), dades: o('punt', i), classe: 'dj-punt', estil: '--p:' + PUNTS[i] })).join('')}</div>
+            <div class="dj-bank">${Motor.MOSTRES.map((nom, i) => Math.floor(i / 4) === d ? `<button type="button" data-hw="sample" data-i="${i}" data-d="${d}">${nom}</button>` : '').join('')}</div></div>
         </section>`;
     }
 
@@ -250,6 +251,11 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
 .dj-disc.fora>.dj-vinil{opacity:0}.dj-disc.fora::after{display:none}
 /* El disc que s'ha tret del plat, a la mà o volant */
 .dj-vol{position:fixed;z-index:9999;margin:0;pointer-events:none;will-change:transform;box-shadow:0 18px 50px rgba(0,0,0,.75),0 0 0 2px rgb(var(--c))}
+.dj-bank{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:4px}
+.dj-bank button{touch-action:none;user-select:none;cursor:pointer;min-height:30px;font:800 clamp(8px,1vw,12px) system-ui;color:rgb(var(--c));background:rgba(var(--c),.1);border:1px solid rgba(var(--c),.5);border-radius:6px;padding:0}
+.dj-bank button.prem,.dj-bank button:active{color:#081019;background:rgb(var(--c));box-shadow:0 0 10px rgba(var(--c),.4)}
+.hw-pad[data-so]::after{content:attr(data-so);position:absolute;inset:0;display:grid;place-items:center;color:white;text-shadow:0 1px 3px #000;font:800 8px system-ui;pointer-events:none}
+.hw-pad[data-so]>span{visibility:hidden}
 .dj-pads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;grid-auto-rows:30px}
 #dj .dj-punt{--led:226,232,255;color:rgba(255,255,255,.45)}
 #dj .dj-punt.encen{color:#0b0b10;background:var(--p);border-color:var(--p)}
@@ -1162,6 +1168,14 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             if (++passada % 2) return;
             const ences = performance.now() % 1000 < 500;      // els que fan pampallugues, tots alhora
             for (const l of llums) {
+                if (l.que === 'pad' && l.i < 8) {
+                    const so = mans.mode[l.d] === 'mostra' ? Motor.MOSTRES[l.i] : '';
+                    if (l.so !== so) {
+                        l.so = so;
+                        if (so) l.e.dataset.so = so; else delete l.e.dataset.so;
+                        l.e.setAttribute('aria-label', so || 'PAD ' + (Number(l.i) + 1));
+                    }
+                }
                 const q = mans.llum(l.que, l.d, l.i, l.alt), v = q === 2 ? (ences ? 1 : 4) : q;
                 if (v !== l.v) { l.v = v; l.e.classList.toggle('on', v === 1); l.e.classList.toggle('mig', v === 3); }
             }
@@ -1211,7 +1225,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             const nou = Skins.taulaDe(id) ? id : Skins.ORIGINAL;
             if (desa) try { root.localStorage.setItem('radioDJtaula', nou); } catch {}
             if (nou === skin) return;
-            mans.deixa();
+            deixaPads(); mans.deixa();
             if (motor) { for (const [k, x] of dits) { if (x.d !== undefined && x.tipus !== 'hw') motor.fes(LLETRA[x.d] + '.ma', false); dits.delete(k); } motor.fes('senseFx'); }
             skin = nou;
             if (el) munta();
@@ -1442,6 +1456,9 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             else if (x.tipus === 'tot' && motor) motor.fes(LLETRA[x.d] + '.ves', lim((e.clientX - x.r.left) / x.r.width, 0, .999) * motor.plats[x.d].durada);
         }
 
+        function deixaPads() {
+            for (const [pointerId, x] of dits) if (x.tipus === 'hw' && ['sample', 'pad'].includes(x.e.dataset.hw)) puja({ pointerId });
+        }
         function puja(e) {
             const x = dits.get(e.pointerId);
             if (!x) return;
@@ -1458,6 +1475,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
 
         /** Un botó de la taula. PLAY, CUE i SYNC en un plat buit obren la llista per posar-hi un disc. */
         function premHW(b, d, on) {
+            if (b.dataset.hw === 'sample') { faMotor().fes('mostra', [Number(b.dataset.i), on, 'bank-' + b.dataset.i]); return; }
             const que = b.dataset.hw, res = mans.prem(que, d, b.dataset.i, on, b.dataset.alt || '');
             if (on && res === false && ['play', 'cue', 'sync'].includes(que) && !motor.plats[d].canco) obreLlista(true, d);
         }
@@ -1527,7 +1545,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                 if (!document.getElementById('dj-estil')) { const s = document.createElement('style'); s.id = 'dj-estil'; s.textContent = ESTIL + Aspecte.ESTIL + Cabina.ESTIL; document.head.appendChild(s); }
                 el.addEventListener('pointerdown', baixa);
                 el.addEventListener('pointermove', mou);
-                for (const k of ['pointerup', 'pointercancel']) el.addEventListener(k, puja);
+                for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(k, puja);
+                root.addEventListener('blur', deixaPads);
                 el.addEventListener('click', clica);
                 el.addEventListener('focusout', e => { if (e.target.matches('.dj-titol')) acabaTitol(true); });
                 el.addEventListener('keydown', e => { if (e.target.matches('.dj-titol') && !e.isComposing && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); acabaTitol(e.key === 'Enter'); } });
@@ -1573,7 +1592,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             /** Triar taula: el botó és a la capçalera de l'app. */
             taules: () => { if (el) obreTaules(); }, nomTaules: () => t().taules,
             /** S'ha canviat de pestanya. */
-            fora() { tancaTaules(); revisaSo(); },
+            fora() { deixaPads(); tancaTaules(); revisaSo(); },
             /** Ha arribat la portada d'una cançó que ja era al plat. */
             /** S'ha canviat el títol d'una cançó, aquí o a la Biblioteca: també a la que hi ha en un plat. */
             canviaNom(id, nou) { if (motor) for (const p of motor.plats) if (p.canco && p.canco.id === id) p.canco.titol = nou; canviaCataleg(); brut = true; if (el && motor) [0, 1].forEach(d => { const c = motor.plats[d].canco; if (c && c.id === id) peca(d, '.dj-nom b').textContent = nou; }); },

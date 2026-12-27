@@ -49,7 +49,7 @@
      */
     function creaS2({ fes, valor = () => null, llista = () => {}, sona = () => false, onControl = () => {} }) {
         let abans = null, roda = [null, null], invertit = false;
-        const giratori = {}, ma = [false, false], shift = [false, false], mode = [0, 0], fx = [0, 0];
+        const sampler = new Set(), giratori = {}, ma = [false, false], shift = [false, false], mode = [0, 0], fx = [0, 0];
         const enviat = {}, cru = {}, enganxat = {};
         const D = nom => (nom[0] === 'b' ? 1 : 0), L = d => 'ab'[d];
 
@@ -61,10 +61,12 @@
             if (que === 'cue') { if (s && on) fes(p + 'ves', 0); else if (!s || !on) fes(p + 'cueMesa', on); return; }
             if (que === 'reves') { fes(p + 'reves', on); return; }
             const pad = /^pad(\d)$/.exec(que);
+            if (pad && !on && sampler.delete(nom)) fes('mostra', [Number(pad[1]) - 1, false, nom]);
             if (!on) return;
             if (pad) {
                 const i = Number(pad[1]) - 1;
                 if (mode[d] === 0) fes(p + (s ? 'treuPunt' : 'punt'), i);
+                else if (mode[d] === 1) { sampler.add(nom); fes('mostra', [i, true, nom]); }
                 else if (i < 4) fes(p + 'bucle', BUCLES[i]); else fes(p + 'salt', SALTS[i - 4]);
                 return;
             }
@@ -72,7 +74,7 @@
             case 'play': fes(p + (s ? 'frena' : 'play')); break;
             case 'sync': if (s) fes(p + 'pitch', 0); else fes(p + 'magic'); break;
             case 'hotcues': mode[d] = 0; break;
-            case 'samples': mode[d] = 1; break;
+            case 'samples': mode[d] = mode[d] === 1 || s ? 2 : 1; break;
             case 'flx': fes(p + 'slip'); break;
             case 'grid': fes(p + 'tap'); break;
             case 'pfl': fes(p + 'cascos'); break;
@@ -178,12 +180,12 @@
                     const p = L(d) + '.';
                     posa(p + 'play', x.toca); posa(p + 'cue', x.alCue); posa(p + 'sync', x.quadrat); posa(p + 'flx', x.slip); posa(p + 'pfl', x.cascos);
                     posa(p + 'shift', shift[d]); posa(p + 'reves', x.reves); posa(p + 'grid', false); posa(p + 'llista', false);
-                    posa(p + 'hotcues', mode[d] === 0); posa(p + 'samples', mode[d] === 1);
+                    posa(p + 'hotcues', mode[d] === 0); posa(p + 'samples', mode[d] !== 0);
                     o[LLUMS[p + 'key']] = o[LLUMS[p + 'mes']] = APAGAT;      // aquests dos no fan res
                     for (let i = 0; i < 8; i++) {
                         o[LLUMS[p + 'pad'] + i] = mode[d] === 0
                             ? (x.punts[i] !== null && x.punts[i] !== undefined ? COLOR_PADS[i] : x.carregada ? FLUIX : PAD_FOSC)
-                            : !x.carregada ? PAD_FOSC : i < 4 ? (x.bucle === BUCLES[i] ? 0x1E : 0x2C) : 0x10;
+                            : mode[d] === 1 ? COLOR_PADS[i] : !x.carregada ? PAD_FOSC : i < 4 ? (x.bucle === BUCLES[i] ? 0x1E : 0x2C) : 0x10;
                     }
                     for (let i = 0; i < 6; i++) o[LLUMS[p + 'vu'] + i] = x.nivell > [.05, .15, .3, .5, .7, .97][i] ? FORT : APAGAT;
                 });

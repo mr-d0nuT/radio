@@ -264,7 +264,7 @@ test('els tocs: la mà als mandos a mitja cançó, on toca, lluny l\'un de l\'al
     const x = LLARGA(), vistos = new Set(), quants = [0, 0, 0];
     for (let i = 0; i < 120; i++) {
         const ts = tocs(x, { des: 90, fins: 400, A: REPOS, dosi: i % 3, atzar: llavors(i * 7919 + 77) });
-        assert.ok(ts.length <= [1, 2, 4][i % 3]); quants[i % 3] += ts.length / 40;
+        assert.ok(ts.length <= [1, 3, 7][i % 3]); quants[i % 3] += ts.length / 40;
         ts.forEach((t, k) => {
             vistos.add(t.nom); assert.ok(t.seu % 16 === 0 && t.seu + t.inici >= 90 && t.seu + t.fi <= 400);
             if (k) assert.ok(t.seu + t.inici - ts[k - 1].seu - ts[k - 1].fi >= 24, `${ts[k - 1].nom} i ${t.nom}`);
@@ -273,13 +273,14 @@ test('els tocs: la mà als mandos a mitja cançó, on toca, lluny l\'un de l\'al
         });
         assert.equal(new Set(ts.map(t => t.nom)).size, ts.length, 'cap de repetit a la mateixa cançó');
     }
-    assert.deepEqual([...vistos].sort(), ['batega', 'buit', 'llanca', 'mitjos', 'onada', 'repica', 'sola', 'tall', 'xarles']);
-    assert.ok(quants[0] < .8 && quants[1] > 1 && quants[2] > 2.4, quants.join(' '));
+    assert.deepEqual([...vistos].sort(), ['batega', 'buit', 'carrega', 'dialeg', 'dub', 'llanca', 'mitjos', 'onada', 'repica', 'sola', 'suspensio', 'tall', 'tisora', 'xarles']);
+    assert.ok(quants[0] < .8 && quants[1] > 1 && quants[2] > 4, quants.join(' '));
     // El que s'acaba de fer no es torna a fer
     let rep = 0; for (let i = 0; i < 40; i++) if (tocs(x, { des: 90, fins: 400, A: REPOS, dosi: 1, darrers: ['tall', 'repica'], atzar: llavors(i * 6007 + 31) }).some(y => y.nom === 'tall')) rep++;
     assert.ok(rep < 6, `${rep}`);
     for (const nom of vistos) {
-        let t; for (let q = 1; !t; q++) t = tocs(x, { des: 90, fins: 400, A: REPOS, dosi: 2, atzar: llavors(q * 101) }).find(y => y.nom === nom);
+        let t; for (let q = 1; !t && q <= 500; q++) t = tocs(x, { des: 90, fins: 400, A: REPOS, dosi: 2, atzar: llavors(q * 101) }).find(y => y.nom === nom);
+        assert.ok(t, nom);
         const { so } = tocat(t); assert.ok(pas(so) < .45, `${nom}: ${pas(so)}`);
     }
 });
@@ -400,4 +401,17 @@ for (const [bombo, dau, truc] of [[1, 0, 'relleu'], [0, 0, 'pica'], [0, .55, 'pi
     assert.deepEqual(canvis, bombo ? [-16, -12, -8, -6, -4, -3, 0] : [0]);
     assert.ok(Math.abs(cau - p.meu) < .03);
     assert.deepEqual([x.fet, x.p[0].toca, x.p[1].toca, x.creuat, x.c[1].m.bomba], [1, false, true, 1, 0]);
+});
+
+test('els cinc gestos nous respecten la veu, el ritme dubtós i el mode precís', () => {
+    const nous = new Set(['carrega', 'tisora', 'dub', 'dialeg', 'suspensio']);
+    for (const cas of ['veu', 'ritme', 'precis']) {
+        const x = LLARGA();
+        if (cas === 'veu') x.veu.veu.fill(95);
+        if (cas === 'ritme') x.confianca = .4;
+        for (let i = 1; i <= 30; i++) {
+            const ts = tocs(x, { des: 90, fins: 400, A: REPOS, dosi: cas === 'precis' ? 0 : 2, atzar: llavors(i * 7619) });
+            assert.ok(!ts.some(t => nous.has(t.nom)), cas);
+        }
+    }
 });

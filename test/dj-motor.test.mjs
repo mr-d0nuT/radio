@@ -202,7 +202,7 @@ async function taula({ bpms = { x: 120, y: 125, z: 124 }, seguents = [], durada 
         await new Promise(r => setImmediate(r));
     };
     await dj.engega();
-    return { dj, nucli, passa, mem };
+    return { dj, nucli, passa, mem, ctx };
 }
 
 test('carregar, tocar, CUE, punts i STOP, com a l\'Atomix', async () => {
@@ -886,9 +886,9 @@ test('i on no hi ha cap bombo, el to bloquejat no fa cap clic', () => {
 // ---------- A mitja cançó ----------
 const ambVeu = p => { const n = Math.ceil(p.durada / .25); return { ...p, veu: { pas: .25, veu: new Uint8Array(n), mel: new Uint8Array(n).fill(30) } }; };
 const LLARG = [[32, 1, .5], [256, 1, 1], [64, 0, .4], [256, 1, 1], [64, 1, .5]];
-async function sola(mes = {}) {
+async function sola(mes = {}, seguents = [{ id: 'y' }]) {
     const T = { x: ambVeu(peca2(LLARG, 140)), y: ambVeu(peca2(LLARG, 142)) };
-    const t = await taula({ bpms: { x: 140, y: 142 }, seguents: [{ id: 'y' }], durada: 672 * 60 / 140, analisi: id => T[id], mes: { estil: () => ({ firma: true, dosi: 2, estada: [150, 200], tempo: 140 }), ...mes } });
+    const t = await taula({ bpms: { x: 140, y: 142 }, seguents, durada: 672 * 60 / 140, analisi: id => T[id], mes: { estil: () => ({ firma: true, dosi: 2, estada: [150, 200], tempo: 140 }), ...mes } });
     await t.dj.carrega(0, { id: 'x', titol: 'Ics' });
     t.dj.fes('creuat', 0); t.dj.fes('auto', true); await t.passa(1);
     if (!t.dj.estat(0).toca) t.dj.fes('a.play');
@@ -905,7 +905,7 @@ test('sola una bona estona, la mà hi fa els seus tocs: la cançó no es mou de 
         if (!nucli.linia && t0 === null && i > 10) t0 = nucli.p[0].pos / 48000 - i * .2;
         if (!nucli.linia && t0 !== null) assert.ok(Math.abs(nucli.p[0].pos / 48000 - i * .2 - t0) < .06, `s'ha mogut ${nucli.p[0].pos / 48000 - i * .2 - t0}`);
     }
-    assert.ok(vist.length >= 3 && vist.length <= 6, vist.join()); assert.ok(vist.filter(n => n === 'sirena').length <= 1, vist.join()); assert.ok(dj.mesclant(), 'i la mescla ve igualment');
+    assert.ok(vist.length >= 4 && vist.length <= 9, vist.join()); assert.ok(vist.filter(n => n === 'sirena').length <= 1, vist.join()); assert.ok(dj.mesclant(), 'i la mescla ve igualment');
     assert.equal(dj.tocs()[0].canco, 'Ics');
     for (const k in REP) assert.ok(Math.abs(dj.plats[0][k] - REP[k]) < 1e-6 || dj.mescla(), k);
 });
@@ -956,4 +956,45 @@ test('carregar una cançó no mou cap mando, digui el que digui l\'anàlisi', as
     const { dj } = await taula({ analisi: () => so }), M = ['vol', 'baix', 'mig', 'alt', 'filtre', 'hp', 'lp', 'eco', 'rev', 'aire', 'to', 'bomba', 'gel'], abans = M.map(q => dj.plats[0][q]);
     await dj.carrega(0, { id: 'x' });
     assert.deepEqual(M.map(q => dj.plats[0][q]), abans); assert.equal(dj.plats[0].cimAguts, so.cimAguts);
+});
+
+test('AUTO actua sense segon plat i desactivar-lo cancel·la el gest', async () => {
+    const { dj, nucli, passa } = await sola({}, []);
+    for (let i = 0; i < 1200 && !dj.tocs().length; i++) await passa(.1);
+    assert.ok(dj.tocs().length);
+    assert.ok(!dj.plats[1].canco);
+    dj.fes('auto', false);
+    await passa(.2);
+    assert.ok(!nucli.linia && nucli.p[0].toca);
+    const n = dj.tocs().length;
+    await passa(25);
+    assert.equal(dj.tocs().length, n);
+});
+
+test('pads: toc curt, pulsació llarga, dos dits, canvi de volum i silenci', async t => {
+    const { dj, ctx } = await taula(), sons = [];
+    await dj.engega();
+    let ara = 0;
+    t.mock.method(performance, 'now', () => ara);
+    ctx.createBufferSource = () => {
+        const s = { connect(g) { this.g = g; return g; }, start() { sons.push(this); }, stop(t) { this.fi = t; } };
+        return s;
+    };
+    const pad = (i, on) => dj.fes('mostra', [i, on, 'dit' + i]);
+    pad(0, true); pad(0, false);
+    await Promise.resolve();
+    assert.equal(sons[0].loop, false);
+    assert.equal(sons[0].fi, undefined);
+    pad(1, true); pad(6, true);
+    await Promise.resolve();
+    assert.ok(sons[1].loop && sons[2].loop);
+    dj.fes('volMostres', .3);
+    assert.equal(sons[2].g.gain.value, .3);
+    ara += 300;
+    pad(1, false);
+    assert.equal(sons[1].fi, ctx.currentTime + .04);
+    assert.equal(sons[1].g.gain.value, 0);
+    assert.equal(sons[2].fi, undefined);
+    dj.fes('calla');
+    assert.equal(sons[2].fi, ctx.currentTime + .04);
 });
