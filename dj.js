@@ -478,9 +478,14 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         }
         // Les que han sonat fa poc, encara que fos ahir: que la pròxima sessió no torni a començar igual
         const fa = (() => { try { const x = JSON.parse(root.localStorage.getItem('radioDJfa')); return Array.isArray(x) ? x : []; } catch { return []; } })();
-        function apuntaSentida(id) { fa.unshift(id); fa.length = Math.min(fa.length, 60); try { root.localStorage.setItem('radioDJfa', JSON.stringify(fa)); } catch {} }
+        // I quina ha vingut després de quina: cap sessió no s'ha de repetir
+        const fets = guardat('radioDJfets');
+        function apuntaSentida(id, de = '') {
+            if (de) { fets.add(de + '→' + id); for (const x of fets) { if (fets.size <= 1500) break; fets.delete(x); } desaConjunt('radioDJfets', fets); }
+            fa.unshift(id); fa.length = Math.min(fa.length, 60); try { root.localStorage.setItem('radioDJfa', JSON.stringify(fa)); } catch {}
+        }
         const guio = Assaig.creaGuio({
-            mapa: id => mapes.llegeix(id), r: id => oides.llegeix(id), desat: id => mem.llegeix(id), sentida: id => (fa.slice(0, 24).includes(id) ? 1 : 0),
+            mapa: id => mapes.llegeix(id), r: id => oides.llegeix(id), desat: id => mem.llegeix(id), sentida: id => (fa.slice(0, 24).includes(id) ? 1 : 0), feta: (de, a) => (fets.has(de + '→' + a) ? 1 : 0),
             onCanvi: () => { plaFet = null; llistaBruta = brut = true; },
         });
         const totesLlestes = () => { const r = rapides(); return r && { r, o: { clau: r.clau, dosi: cab.dosi, llavor, sonades: [...posades].map(id => (cataleg().perId.get(id) || {}).titol).filter(Boolean) } }; };
@@ -548,7 +553,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             if (triades.size && queda > 90 && perEscoltar()) return null;
             if (lliures.every(c => posades.has(c.id))) altraVolta();
             const ordre = ordreSessio(), c = ordre.length && oides.llegeix(ordre[0].id) ? ordre[0] : triaSeguent(llista, darrera, alsPlats, posades, bpm, id => (mem.llegeix(id) || {}).vist);
-            if (c) { darrera = posadaSola = c.id; posades.add(c.id); apuntaSentida(c.id); llistaBruta = true; setTimeout(assaja, 1500); }
+            if (c) { apuntaSentida(c.id, darrera); darrera = posadaSola = c.id; posades.add(c.id); llistaBruta = true; setTimeout(assaja, 1500); }
             return c;
         }
 
@@ -650,7 +655,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         async function posa(d, canco) {
             const m = faMotor();
             if (m.estat(d).toca) { toast(t().sona); return; }
-            darrera = canco.id; posadaSola = ''; posades.add(canco.id); apuntaSentida(canco.id);
+            apuntaSentida(canco.id, darrera); darrera = canco.id; posadaSola = ''; posades.add(canco.id);
             llistaBruta = true; setTimeout(assaja, 1500);
             obreLlista(false);
             await m.carrega(d, canco);

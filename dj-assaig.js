@@ -16,7 +16,8 @@
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
 
     const VERSIO = 1;                                     // si canvia el que es desa, es torna a escoltar
-    const ACTE = 10, SESSIONS = 32;                       // temes d'un acte, i quants se n'assagen per quedar-se'n un
+    const ACTE = 10, SESSIONS = 32, NITS = 8;             // temes d'un acte; quants se n'assagen amb unes cançons, i amb quantes tries de cançons
+    const FEINA = 15000;                                  // i prou: el que hi pot pensar, com a molt, en ms de processador
     // ---- Per ajustar d'oïda: el que val cada rutina quan surt rodona. Rescatar és el que es fa quan no hi ha res millor
     const VAL = { redoble: 1, capes: 1, alhora: .95, flota: .9, respir: .9, anada: .85, bandes: .8, veu: .75, resposta: .7, tasta: .7, doble: .65, talls: .55, blend: .5 };
 
@@ -81,11 +82,14 @@
     /** Com de forta és una llista: les que tenen empenta, i de pressa. */
     const empenta = l => l.reduce((n, x) => n + (x.e || .5) + .3 * (x.p || 0) + .4 * lim((x.b - 134) / 16, 0, 1), 0) / Math.max(1, l.length);
 
+    /** El que val un acte sencer: les mescles, l'empenta, que pugi, i que hi hagi moments dels que fan aixecar els braços. */
+    const valor = (s, l) => s.nota + .8 * empenta(l) + .05 * Math.min(4, s.canvis.filter(c => c.rutina === 'redoble' || c.rutina === 'capes').length) + .012 * lim(l[l.length - 1].tempo - l[0].tempo, 0, 10);
+
     /**
      * Busca el millor acte. `xs`: les que queden, [{ id, titol, sub, genere, ...el que se n'ha sentit }]. `de`: { id, tempo } o null.
-     * `totes`: les que quedaran per als actes que vénen, si no són les mateixes. És un generador, perquè es pugui fer a estones: cada volta és una sessió assajada. Torna { l, nota, canvis, llavor } o null.
+     * `feta(de, a)`: 1 si aquest canvi ja s'ha sentit algun dia, 0 si no. `totes`: les que quedaran per als actes que vénen, si no són les mateixes. És un generador, perquè es pugui fer a estones: cada volta és una sessió assajada. Torna { l, nota, canvis, llavor } o null.
      */
-    function* busca(xs, { totes = xs, plats, r, de = null, dosi = 2, llavor = 1, quantes = SESSIONS, llarg = ACTE, passat, trucs }) {
+    function* busca(xs, { totes = xs, feta = () => 0, plats, r, de = null, dosi = 2, llavor = 1, quantes = SESSIONS, llarg = ACTE, passat, trucs }) {
         let bo = null;
         const fins = totes.filter(Pastis.hiVa).map(x => ({ id: x.id, f: (x.b < 100 ? x.b * 2 : x.b) * 1.07 }));
         for (let i = 0; i < quantes; i++) {
@@ -93,7 +97,7 @@
             if (!l.length) return null;
             const s = assaja(l, { plats, r, de: de && plats(de.id) ? de : null, dosi, llavor: seva, passat, trucs }), hi = new Set(l.map(x => x.id)), cim = l[l.length - 1].tempo;
             // Pujar on ningú més no arriba deixa la sessió sense sortida: han de quedar cançons per seguir des d'allà
-            const queden = fins.filter(x => !hi.has(x.id)), tall = queden.length >= 3 && queden.filter(x => x.f >= cim).length < 2 ? .6 : 0, v = s.nota + .8 * empenta(l) - tall;
+            const queden = fins.filter(x => !hi.has(x.id)), tall = queden.length >= 3 && queden.filter(x => x.f >= cim).length < 2 ? .6 : 0, v = valor(s, l) - tall - .12 * s.canvis.reduce((n, c) => n + feta(c.de, c.a), 0);
             if (!bo || v > bo.v) bo = { v, l, nota: s.nota, canvis: s.canvis, llavor: seva };
             yield bo;
         }
@@ -102,9 +106,10 @@
 
     /**
      * El guió de la nit: què ve després del que sona. `mapa(id)`: el que ha desat resumeix(), o null; `r(id)`: el que se n'ha
-     * sentit; `desat(id)`: el que s'hi ha tocat a mà; `sentida(id)`: 1 si ha sonat fa poc, 0 si no. Assaja a estones, sense encallar la pantalla; `onCanvi()`, quan té un acte nou.
+     * sentit; `desat(id)`: el que s'hi ha tocat a mà; `sentida(id)`: 1 si ha sonat fa poc, 0 si no;
+     * `feta(de, a)`: 1 si aquest canvi ja s'ha tocat. Assaja a estones, sense encallar la pantalla; `onCanvi()`, quan té un acte nou.
      */
-    function creaGuio({ mapa, r, desat = () => null, sentida = () => 0, onCanvi = () => {}, programa = f => setTimeout(f, 0), ara = () => Date.now() }) {
+    function creaGuio({ mapa, r, desat = () => null, sentida = () => 0, feta = () => 0, onCanvi = () => {}, programa = f => setTimeout(f, 24), ara = () => Date.now() }) {
         let acte = null, feina = null;
         const plats = new Map(), tempos = new Map(), daus_ = new Map();
         /** El plat d'una cançó, si ja se n'ha desat el mapa. */
@@ -152,13 +157,19 @@
             if (!tots.length) return null;
             // Sense mapes encara no es pot assajar: una llista curta i de les bones, que ja és la meitat de la feina
             if (!prou) { const l = Pastis.llista(tots, { llavor: llavor * 1000, llarg: ACTE, des: on ? on.tempo : 0 }); return { fet: { l, llavor: llavor * 1000 }, on, amb: amb.length }; }
+            // Una tria de cançons, trenta-dos assajos; una altra tria… i de tot plegat, el millor. Si han de tocar abans, el millor fins ara
             const seva = llavor * 100 + (de ? tempos.size : 0);
-            return { g: busca(aSorts(amb, seva), { totes: amb, plats: platDe, r, de: on, dosi, llavor: seva, passat, trucs }), on, amb: amb.length };
+            function* nits() {
+                let bo = null;
+                for (let k = 0; k < NITS; k++) for (const b of busca(aSorts(amb, seva + k * 7919), { totes: amb, feta, plats: platDe, r, de: on, dosi, llavor: seva + k * 7919, passat, trucs })) { if (!bo || b.v > bo.v) bo = b; yield bo; }
+                return bo;
+            }
+            return { g: nits(), on, amb: amb.length, gastat: 0 };
         }
         /** Fa anar el generador fins que s'acaba o passen `ms`. */
         function corre(f, ms) {
             const t0 = ara();
-            for (;;) { const q = f.g.next(); if (q.value) f.bo = q.value; if (q.done) { f.fi = true; return; } if (ara() - t0 > ms) return; }
+            for (;;) { const q = f.g.next(); if (q.value) f.bo = q.value; if (q.done) { f.fi = true; return; } const t = ara() - t0; if (t > ms) { f.gastat += t; return; } }
         }
         return {
             /** Quan toca, assaja el que ve sense fer esperar ningú. `clau`: el que, si canvia, fa tornar-hi. */
@@ -175,7 +186,7 @@
                 const passa = () => {
                     if (feina !== f) return;
                     corre(f, 12);
-                    if (!f.fi) return programa(passa);
+                    if (!f.fi && f.gastat < FEINA) return programa(passa);
                     feina = null;
                     if (f.bo) { adopta(f.bo, f.on, f.amb); acte.clau = o.clau + o.dosi; onCanvi(); }
                 };

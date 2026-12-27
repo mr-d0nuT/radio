@@ -361,7 +361,7 @@
         let on = V, total = 0, aqui = 0;
         for (let j = 0; j <= 2 * V; j++) { total += pica[j]; if (cinc(j) > cinc(on)) on = j; }
         for (let j = V - 5; j <= V + 2; j++) aqui = Math.max(aqui, cinc(j));
-        if (Math.abs(on - V) >= 5 && cinc(on) - fons > .2 * total && aqui - fons < .5 * (cinc(on) - fons)) for (const m of mapa) m[0] += on - V + 1;
+        if (Math.abs(on - V) >= 5 && cinc(on) - fons > .13 * total && aqui - fons < .5 * (cinc(on) - fons)) for (const m of mapa) m[0] += on - V + 1;
         // ---- Compassos i frases. Un tema de ball es munta de 32 en 32 cops: entra i surt gent
         // cada 4, 8, 16 i 32. On canvia el so de debò és on comença una frase
         const lloc = (() => { let j = 0; return i => { while (j + 1 < mapa.length && mapa[j + 1][1] <= i) j++; while (j && mapa[j][1] > i) j--; return mapa[j][0] + (i - mapa[j][1]) * mapa[j][2]; }; })();

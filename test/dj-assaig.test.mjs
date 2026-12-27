@@ -51,6 +51,17 @@ test('cada nit, unes altres i en un altre ordre; les que han sonat fa poc, menys
     assert.ok(amb < sense * .6, `${amb} de ${sense}`);
 });
 
+test('cap sessió no es repeteix: els canvis que ja s\'han sentit no tornen, ni amb els mateixos daus', () => {
+    const s = sala(16), fets = new Set(), tots = new Set(); let repetits = 0, total = 0;
+    for (let nit = 0; nit < 6; nit++) {
+        const l = creaGuio({ mapa: s.mapa, r: s.r, feta: (de, a) => Number(fets.has(de + a)), ara: () => 0 }).ordre(s.xs, null, O).slice(0, ACTE);
+        assert.ok(!tots.has(l.join()), 'una sessió calcada'); tots.add(l.join());
+        for (let i = 1; i < l.length; i++) { total++; repetits += fets.has(l[i - 1] + l[i]); }
+        for (let i = 1; i < l.length; i++) fets.add(l[i - 1] + l[i]);
+    }
+    assert.ok(repetits < total * .25, `${repetits} de ${total}`);
+});
+
 test('assaja a estones i avisa; mentrestant, ensenyar la llista no fa córrer res', () => {
     const s = sala(), cua = []; let avisos = 0, hora = 0;
     const g = creaGuio({ mapa: s.mapa, r: s.r, programa: f => cua.push(f), ara: () => (hora += 5), onCanvi: () => avisos++ });
