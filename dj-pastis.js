@@ -11,7 +11,7 @@
 (function (root) {
     'use strict';
     const { fader, relleu, pica, llanca } = root.DJPatrons || (typeof require !== 'undefined' ? require('./dj-patrons.js') : null);
-    const { cues, mitjana, trossos, plena, PLENA, forats, hiHaPou, pesaPou } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const { cues, mitjana, trossos, plena, PLENA, forats, hiHaPou, pesaPou, falta, hiCap } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const Sessio = root.DJSessio || (typeof require !== 'undefined' ? require('./dj-sessio.js') : null);
 
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -183,7 +183,7 @@
             if (ara) return null;
             // On cau B després d'un respir seu (també a mitja cançó: del principi ja se'n pot prescindir), i quant dura, a
             // sorts entre el que aguanta: li cal la melodia de camí cap a la gota, i gairebé cap bombo
-            const llocs = fix !== null ? [fix] : [...new Set([...(C.gota ? [C.gota.cop] : []), ...trossos(c.a).filter(t => t.cau).map(t => t.cop)])].filter(m => (pastis ? E.fi - m >= 288 : m <= E.i0 + 160)), pot = [];
+            const llocs = fix !== null ? [fix] : [...new Set([...(C.gota ? [C.gota.cop] : []), ...trossos(c.a).filter(t => t.cau).map(t => t.cop)])].filter(m => (pastis ? hiCap(c.a, m) : m <= E.i0 + 160)), pot = [];
             for (const m of llocs) for (const [R, p, prou] of AJUST.respir) if (!curt || R <= 16) {
                 const quant = p * canten(E.mel, m - R * k, m - 4 * k) * (1 - .8 * canten(E.bombo, m - R * k, m - 8 * k)) * canten(E.bombo, m, m + 16);
                 // Amb prou cos: un respir on no hi ha gairebé res no és un respir, és un forat
@@ -277,7 +277,7 @@
                         const f = m + L * k, base = canten(E.bombo, m, f), cos = canten(E.ple, m, f) / E.dalt;
                         if (base < .9 || cos < .5 || plena(E, Math.round(f)) < PLENA) continue;
                         const xoquen = canten(E.mel, m, f) * mel * (.35 + .9 * xoc) + 1.5 * canten(E.veu, m, f) * veu;
-                        const v = .75 * mel + .25 * Math.min(1, cos) - xoquen + (C.gota && Math.abs(f - C.gota.cop) < 1 ? .3 : 0) + (E.pos(m) === 0 ? .05 : 0) + (S.pos(t.cop) === 0 ? .05 : 0) - .001 * (m - E.i0) - .6 * pesaPou(pous, f);
+                        const v = .75 * mel + .25 * Math.min(1, cos) - xoquen + (C.gota && Math.abs(f - C.gota.cop) < 1 ? .3 : 0) + (E.pos(m) === 0 ? .05 : 0) + (S.pos(t.cop) === 0 ? .05 : 0) - .001 * (m - E.i0) - .6 * pesaPou(pous, f) - .02 * falta(a, m);
                         if (!bo || v > bo.v) bo = { v, seu: t.cop, meu: m, L, xoquen };
                     }
                 }

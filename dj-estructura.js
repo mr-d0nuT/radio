@@ -110,20 +110,29 @@
     /** Si n'hi ha cap entre dos cops. */
     const hiHaPou = (pous, des, fins) => pous.some(f => f.cop < fins && f.cop + f.llarg > des);
     /** Com de malament va caure en un cop, pel primer pou que vindrà, 0…1: si és a prop, segur que se sent; com més lluny, més temps de sortir-ne abans. */
-    const pesaPou = (pous, cop) => { const f = pous.find(f => f.cop + f.llarg > cop + 8), d = f ? f.cop - cop : 999; return d < 112 ? 1 : Math.max(0, (256 - d) / 288); };
+    const pesaPou = (pous, cop) => { const f = pous.find(f => f.cop + f.llarg > cop + 8), d = f ? f.cop - cop : 999; return d < 112 ? 1 : Math.max(0, (400 - d) / 576); };
 
-    /** Quants segons sona un tema quan AUTO punxa, de quan comença a valer la pena deixar-lo al màxim: precís, club, festival. */
-    const ESTADA = [[140, 180], [115, 170], [75, 125]];
+    /** Quants segons sona un tema quan AUTO punxa, de quan ja se'n pot sortir al màxim. La intensitat no ho canvia: canvia els recursos. */
+    const ESTADA = [150, 180];
+    /** Fins on dura el cos d'una cançó, en cops: la cua no compta. */
+    const cosFins = m => m.i0 + (m.fi - m.i0) * .9;
+    /** Entrant-hi per un cop, quants segons li faltaran per sonar tot el que toca. Com més en faltin, pitjor lloc és. */
+    const falta = (x, cop) => Math.max(0, ESTADA[0] - (cosFins(mira(x)) - cop) * 60 / x.bpm);
     /**
      * Entre quins cops s'ha de deixar una cançó que ha entrat al cop `entrat`: { des, fins }. Ningú no s'espera al final:
      * se'n surt on s'acaba una part forta, la primera que hi hagi dins de l'estada; si no n'hi ha cap, on vagi millor.
      */
     function sortida(x, entrat, [min, max], vel = 1) {
-        const m = mira(x), s = x.bpm * vel / 60, topall = m.i0 + (m.fi - m.i0) * .85;
+        const m = mira(x), s = x.bpm * vel / 60, topall = cosFins(m);
         const fins = Math.min(Math.max(entrat, m.i0) + max * s, topall), des = Math.min(Math.max(entrat, m.i0) + min * s, Math.max(entrat + 32, fins - 64));
         const f = trossos(x).filter(t => t.tipus === 'pista' && t.llarg >= 32).map(t => t.cop + t.llarg).find(c => c >= des && c <= fins);
         return f === undefined ? { des, fins } : { des: Math.max(des, f - 32), fins: Math.min(Math.max(f, des + 32), f + 32) };
     }
+
+    /** Si hi pot entrar per aquí: que després li quedi temps de sonar. Una de curta, gairebé del principi. */
+    const hiCap = (x, cop) => falta(x, cop) <= falta(x, mira(x).i0) + 10;
+    /** Entrant-hi per un cop, quants segons s'enfonsarà mentre soni. */
+    const buits = (x, pous, cop) => pous.reduce((n, f) => n + Math.max(0, Math.min(cop + ESTADA[0] * x.bpm / 60, f.cop + f.llarg) - Math.max(cop, f.cop)), 0) * 60 / x.bpm;
 
     /** Un tros que es pot repetir: bombo a cada cop, sempre igual de ple, i com menys coses a sobre, millor. 0…1. */
     function repetible(m, cop, llarg) {
@@ -141,12 +150,12 @@
      * reconeixen sols, una veu que arrenca o una nota, per llançar-los { cop, llarg }; bombo: el cop més net, per picar-lo.
      */
     function cues(x, curta = false) {
-        const pous = curta ? forats(x) : [], m = mira(x), lluny = Math.min(m.fi - 32, m.i0 + Math.max(96, (m.fi - m.i0) * .45)), dalt = mitjana(m.ple, m.i0, m.fi) || 1;
+        const pous = curta ? forats(x) : [], m = mira(x), lluny = Math.min(m.fi - 32, m.i0 + Math.max(96, (m.fi - m.i0) * (curta ? .6 : .45))), dalt = mitjana(m.ple, m.i0, m.fi) || 1;
         let gota = null, ganxo = null, frase = null, crit = null, bombo = null, net = 9;
         const millor = (a, b) => (!a || b.v > a.v ? b : a);
         for (let c = m.i0; c <= lluny; c++) if (m.pos(c) % 16 === 0) {
             const b = mitjana(m.bombo, c, c + 16), p = mitjana(m.ple, c, c + 16), puja = Math.max(0, b - mitjana(m.bombo, c - 8, c));
-            if (b > .6 && plena(m, c) >= PLENA) gota = millor(gota, { cop: c, v: Math.min(1, .35 * b + .25 * Math.min(1, p / dalt) + .25 * puja + (m.pos(c) === 0 ? .15 : 0)) - .0012 * (c - m.i0) - .8 * pesaPou(pous, c) });
+            if (b > .6 && plena(m, c) >= PLENA) gota = millor(gota, { cop: c, v: Math.min(1, .35 * b + .25 * Math.min(1, p / dalt) + .25 * puja + (m.pos(c) === 0 ? .15 : 0)) - .0012 * (c - m.i0) - .8 * pesaPou(pous, c) - (curta ? .02 * falta(x, c) + .016 * Math.min(40, buits(x, pous, c)) : 0) });
         }
         // Es tasta el que ve just després de la gota: que en sentir-la sencera es reconegui
         const des = gota ? gota.cop : m.i0;
@@ -188,7 +197,7 @@
         return { cop: bo.cop, gota: g.cop, mut: mut(bo.cop, g.cop) };
     }
 
-    const api = { obertura, mira, mitjana, trossos, plena, PLENA, salta, forats, hiHaPou, pesaPou, sortida, ESTADA, repetible, cues };
+    const api = { obertura, mira, mitjana, trossos, plena, PLENA, salta, forats, hiHaPou, pesaPou, sortida, falta, hiCap, ESTADA, repetible, cues };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJEstructura = api;
 })(typeof window !== 'undefined' ? window : globalThis);

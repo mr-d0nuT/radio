@@ -9,7 +9,7 @@
  */
 (function (root) {
     'use strict';
-    const { cues, mitjana, mira, trossos } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const { cues, mitjana, mira, trossos, hiCap } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const { rasca, FRASES } = root.DJPatrons || (typeof require !== 'undefined' ? require('./dj-patrons.js') : null);
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
 
@@ -102,7 +102,7 @@
         function suspes(c) {
             const { S, E, viu, des, ara, fix, C, repos: { A, B }, k, junts, xoc, atzar } = c;
             if (ara) return null;
-            const q = junts ? k : 1, llocs = fix !== null ? [fix] : [...new Set([...(C.gota ? [C.gota.cop] : []), ...trossos(c.a).filter(t => t.cau).map(t => t.cop)])].filter(m => E.fi - m >= 192), pot = [];
+            const q = junts ? k : 1, llocs = fix !== null ? [fix] : [...new Set([...(C.gota ? [C.gota.cop] : []), ...trossos(c.a).filter(t => t.cau).map(t => t.cop)])].filter(m => hiCap(c.a, m)), pot = [];
             for (const m of llocs) for (const [R, p, prou] of [[32, 8, .45], [16, 6, .4]]) {
                 if (m - R < E.i0 || E.pos(m) % 16) continue;
                 const canta = Math.max(canten(E.mel, m - R, m - 4), canten(E.veu, m - R, m - 4)), net = 1 - .9 * canten(E.bombo, m - R, m - 6);

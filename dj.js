@@ -515,7 +515,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         /** Com ha de punxar el motor de `de` a `a`. Cap no espera a acabar-se; una de lenta, però, no s'estira. */
         function estil(de, a) {
             const r = rapides();
-            const seu = { dosi: cab.dosi, estada: ESTADA[cab.dosi] };
+            const seu = { dosi: cab.dosi, estada: ESTADA };
             if (!r || !de || !r.van.has(de.id) || (a && !r.van.has(a.id))) return seu;
             return { ...seu, firma: true, tempo: guio.tempo(de.id), atzar: a && guio.daus(de.id, a.id) };
         }

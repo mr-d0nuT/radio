@@ -178,7 +178,7 @@ test('la firma: cada rutina, a cada intensitat i amb cada remat, tot a temps i a
     for (const quina of ['respir', 'capes', 'resposta', 'anada']) for (const dosi of [0, 1, 2]) for (const xoc of [0, 1]) for (const q of [.05, .3, .5, .7, .95]) for (const net of [0, 1]) {
         if (net && quina !== 'capes') continue;
         let primer = true;
-        const p = prepara(vella('makina'), quina === 'respir' ? { ...canta(plat([...TEMA.slice(0, 3), [64, 0, .7], [256, 1, 1], [64, 1, .5]], 143), [[192, 64, 0, 80]]), genere: 'makina' } : nova(143, 'makina'), { des: 60, xoc, nomes: quina, firma: true, dosi, viu: { des: 150, fins: 250 }, atzar: () => { if (!primer || quina !== 'capes') return q; primer = false; return net ? 0 : .999; }, repos: { A: REPOS, B: REPOS } }), on = `${quina} ${dosi} ${xoc} ${q} ${p.trucs}`;
+        const p = prepara(vella('makina'), quina === 'respir' ? { ...canta(plat([...TEMA.slice(0, 3), [64, 0, .7], [448, 1, 1], [64, 1, .5]], 143), [[192, 64, 0, 80]]), genere: 'makina' } : nova(143, 'makina'), { des: 60, xoc, nomes: quina, firma: true, dosi, viu: { des: 150, fins: 250 }, atzar: () => { if (!primer || quina !== 'capes') return q; primer = false; return net ? 0 : .999; }, repos: { A: REPOS, B: REPOS } }), on = `${quina} ${dosi} ${xoc} ${q} ${p.trucs}`;
         assert.equal(p.rutina, quina);
         assert.ok(p.seu >= 150 && p.seu <= 250 && p.seu % 8 === 0 && p.inici >= -81, `${on}: ${p.seu}`);
         for (const t of p.trucs) vistos.add(t);
@@ -211,7 +211,7 @@ const ambEntrada = () => ({ ...canta(plat([[32, 1, .5], [32, 1, .55], [256, 1, 1
 
 test('un respir llarg vol prou cos, i no es queda buit: quan A ja no hi és, B hi porta els seus greus', () => {
     // El respir de B, amb més o menys cos: 64 cops, i la caiguda al 256
-    const B = cos => ({ ...canta(plat([[32, 1, .5], [32, 1, .7], [128, 1, 1], [64, 0, cos], [320, 1, 1], [64, 1, .5]], 143), [[192, 64, 0, 80]]), genere: 'makina' });
+    const B = cos => ({ ...canta(plat([[32, 1, .5], [32, 1, .7], [128, 1, 1], [64, 0, cos], [448, 1, 1], [64, 1, .5]], 143), [[192, 64, 0, 80]]), genere: 'makina' });
     const respir = (cos, q) => prepara(vella('makina'), B(cos), { des: 60, nomes: 'respir', firma: true, dosi: 0, viu: { des: 150, fins: 250 }, atzar: () => q, repos: { A: REPOS, B: REPOS } });
     const compassos = p => +/respir de ([\d.]+)/.exec(p.motius.join())[1], tots = cos => [.01, .2, .4, .6, .8, .99].map(q => compassos(respir(cos, q)));
     assert.ok(tots(.75).includes(16), `amb cos, el llarg també: ${tots(.75)}`);
@@ -477,15 +477,29 @@ test('els pous d\'una cançó: el tros que s\'enfonsa sí, el respir amb melodia
 });
 
 test('cap cançó no s\'espera al final: se\'n surt on s\'acaba una part forta, i mai passats tres minuts i escaig', () => {
-    // Cinc minuts a 128: pista fins al cop 288 (2:15), respir, i una altra pista
-    const x = plat([[32, 1, .5], [256, 1, 1], [32, 0, .4], [256, 1, 1], [64, 1, .5]], 128), s = c => c * 60 / 128;
-    const v = sortida(x, 0, ESTADA[1]);
-    assert.ok(v.des <= 288 && v.fins >= 288 && v.fins - v.des <= 64, JSON.stringify(v));
-    for (const estada of ESTADA) for (const entrat of [0, 64, 130]) {
-        const w = sortida(x, entrat, estada);
-        assert.ok(s(w.fins - Math.max(entrat, 0)) <= estada[1] + 15.1 && w.des < w.fins, JSON.stringify([entrat, w]));
+    // Cinc minuts a 128: pista fins al cop 352 (2:45), respir, i una altra pista
+    const x = plat([[32, 1, .5], [320, 1, 1], [32, 0, .4], [256, 1, 1], [64, 1, .5]], 128), s = c => c * 60 / 128;
+    const v = sortida(x, 0, ESTADA);
+    assert.ok(v.des <= 352 && v.fins >= 352 && v.fins - v.des <= 64, JSON.stringify(v));
+    for (const entrat of [0, 64, 130]) {
+        const w = sortida(x, entrat, ESTADA);
+        assert.ok(s(w.fins - Math.max(entrat, 0)) <= ESTADA[1] + 15.1 && w.des < w.fins, JSON.stringify([entrat, w]));
     }
     // I una de curta en deixa sempre un tros per barrejar-hi
-    const curta = plat([[32, 1, .5], [192, 1, 1], [32, 1, .5]], 128), c = sortida(curta, 0, ESTADA[1]);
+    const curta = plat([[32, 1, .5], [192, 1, 1], [32, 1, .5]], 128), c = sortida(curta, 0, ESTADA);
     assert.ok(c.des >= 32 && c.fins <= 256 - 24, JSON.stringify(c));
+});
+
+test('un tema sona entre dos minuts i mig i tres, amb qualsevol intensitat: ni un pou ni entrar tard no l\'escurcen', () => {
+    const { prepara: escriu } = req('../dj-rutines.js'), s = c => c * 60 / 128, [min, max] = ESTADA;
+    assert.deepEqual([min, max], [150, 180]);
+    // S'enfonsa al minut: abans se'n sortia als trenta segons
+    const A = ambOnes([[32, 1, 1, 1], [96, 1, 1, 1], [32, 0, .1, .1], [480, 1, 1, 1]], 128), B = ambOnes([[32, 1, .5, 1], [600, 1, 1, 1]], 128);
+    for (const dosi of [0, 1, 2]) for (let k = 0; k < 6; k++) {
+        const p = escriu(A, B, { des: 8, viu: sortida(A, 0, ESTADA), firma: true, dosi, atzar: () => (k * .17) % 1, repos: { A: REPOS, B: REPOS } });
+        assert.ok(s(p.seu) >= min - 16 && s(p.seu) <= max + 16, `${dosi} ${p.rutina}: ${s(p.seu).toFixed(0)} s`);
+    }
+    // De quatre minuts: per bona que sigui la gota del mig, s'hi entra per la que deixa temps
+    const C = ambOnes([[32, 1, .5, 1], [32, 0, .5, .7], [160, 1, .9, .9], [32, 0, .5, .7], [256, 1, 1, 1]], 128);
+    assert.ok(s(mira(C).fi - cues(C, true).gota.cop) >= min + 20, `entra al cop ${cues(C, true).gota.cop}`);
 });

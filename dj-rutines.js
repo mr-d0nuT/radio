@@ -8,7 +8,7 @@
 (function (root) {
     'use strict';
     const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
-    const { mira, mitjana, repetible, cues, plena, PLENA, salta, forats, pesaPou } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const { mira, mitjana, repetible, cues, plena, PLENA, salta, forats, pesaPou, falta } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const Pastis = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
     const Moments = root.DJMoments || (typeof require !== 'undefined' ? require('./dj-moments.js') : null);
     const { ajunta } = root.DJGeneres || (typeof require !== 'undefined' ? require('./dj-generes.js') : null);
@@ -77,7 +77,7 @@
                 for (let c = bucle ? seu + bucle : fi; c < S.fi; c++) perd += S.ple(c);
                 for (let c = E.i0; c < meu; c++) salta += E.ple(c);
                 // Quan A ja no hi és, B s'ha d'aguantar sola
-                const buida = 4 * pesaPou(pous, m(fi)) + 5 * Math.max(0, 1 - plena(E, Math.round(m(fi))) / PLENA);
+                const buida = 4 * pesaPou(pous, m(fi)) + (viu ? .1 * falta(a, meu) : 0) + 5 * Math.max(0, 1 - plena(E, Math.round(m(fi))) / PLENA);
                 // Per a cada canvi de greus possible: abans, el bombo d'una; després, el de l'altra
                 for (let b = 8; b <= Math.max(8, llarg * .75); b += 8) {
                     if (b < llarg * .25) continue;
@@ -102,7 +102,7 @@
         if (!meus.length) meus.push(E.i0);
         let seu = seus[0], bs = -1e9, meu = meus[0], bm = -1e9;
         for (const c of seus) { let perd = 0; if (!viu) for (let i = c; i < S.fi; i++) perd += S.ple(i); const v = 2 * val(S.pos(c)) + 2 * mitjana(S.ple, c - 8, c) - .03 * perd; if (v > bs) { bs = v; seu = c; } }
-        for (const c of meus) { let salta = 0; for (let i = E.i0; i < c; i++) salta += E.ple(i); const v = 2 * val(E.pos(c)) + 2.5 * mitjana(E.bombo, c, c + 16) + 1.5 * mitjana(E.ple, c, c + 16) - 5 * Math.max(0, 1 - plena(E, c) / PLENA) - .03 * salta; if (v > bm) { bm = v; meu = c; } }
+        for (const c of meus) { let salta = 0; for (let i = E.i0; i < c; i++) salta += E.ple(i); const v = 2 * val(E.pos(c)) + 2.5 * mitjana(E.bombo, c, c + 16) + 1.5 * mitjana(E.ple, c, c + 16) - 5 * Math.max(0, 1 - plena(E, c) / PLENA) - .03 * salta - (viu ? .1 * falta(a, c) : 0); if (v > bm) { bm = v; meu = c; } }
         return { seu, meu, llarg: 0, baix: 0, bucle: 0 };
     }
 
@@ -478,9 +478,9 @@
         // Fins a `max` ho posa tot B; una mica més enllà, A s'hi va acostant abans; més, no es barregen
         const junts = lluny <= (ara ? MAX_AUTO : Math.min(MAX_AUTO, max + .05));
         const familia = [de.genere, a.genere].some(g => g === 'pop' || g === 'rock') ? 'canco' : 'pista';
-        // Si A té un pou a prop, se'n surt abans: ningú no l'ha de sentir enfonsar-se
-        const pou = viu && !ara && forats(de).find(f => f.cop > des + 40 && f.cop > viu.des - 128 && f.cop < viu.fins + 48);
-        if (pou) { viu = { des: Math.min(viu.des, pou.cop - 48), fins: Math.min(viu.fins, pou.cop) }; motius.push('surt abans que A s\'enfonsi'); }
+        // Si A s'enfonsa just quan ja gairebé ha sonat prou, se'n surt abans. Per un pou de més d'hora, no: s'ha de sentir la cançó
+        const pou = viu && !ara && forats(de).find(f => f.cop > des + 40 && f.cop >= viu.des - 16 && f.cop < viu.fins + 48);
+        if (pou) { viu = { des: Math.min(viu.des, Math.max(viu.des - 32, pou.cop - 48)), fins: Math.min(viu.fins, pou.cop) }; motius.push('surt abans que A s\'enfonsi'); }
         const x = tria({ S: mira(de), E: mira(a), C: cues(a, Boolean(viu)), de, a, des, ara, viu, dosi, trucs, pastis, curt, segur: seguretat(de, a), calma: descansa(trucs, dosi), atzar, fix, xoc, k, propi: a.bpm / (de.bpm * vel), junts, llargs: perfil.llargs, repos, passat, familia }, Pastis.dosifica(perfil.pesos, dosi), atzar, nomes);
         if (fix === null && x.junts) { const y = realca(x, repos.B.alt); if (y !== x) { x.linia = y.linia; x.fi = y.fi; motius.push(`B és més fosca (${x.p.brillo.toFixed(0)} dB): hi entra amb els aguts amunt`); } }
         if (perfil.pont) motius.push('pont entre dos gèneres');
