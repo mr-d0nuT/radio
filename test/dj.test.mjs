@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-const { creaMemoria, triaSeguent, filtra, TEXTOS, llegeixCanco } = createRequire(import.meta.url)('../dj.js');
+const { creaMemoria, triaSeguent, filtra, TEXTOS, llegeixCanco, creaBucle } = createRequire(import.meta.url)('../dj.js');
 const llegeix = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const html = llegeix('index.html');
 const L = ['a', 'b', 'c', 'd'].map(id => ({ id, titol: 'Cançó ' + id, sub: 'Màquina' }));
@@ -86,4 +86,45 @@ test('si el motor del Mac és tancat, el plat el desperta i carrega; si no torna
     await assert.rejects(llegeixCanco(demana, async () => false), { codi: 'djMotorNo' });
     await assert.rejects(llegeixCanco(demana, null), TypeError);          // a Android no hi ha app per obrir
     await assert.rejects(llegeixCanco(async () => new Response('', { status: 404 }), async () => assert.fail('el motor hi és')), /404/);
+});
+
+/** Un navegador de mentida: els fotogrames els dona qui prova, i es poden perdre. */
+function pantalla() {
+    const p = { ara: 0, hiHa: true, pintats: 0, cua: new Map(), n: 0, falla: false };
+    p.desperta = creaBucle(() => { p.pintats++; if (p.falla) throw new Error('no puc pintar'); }, () => p.hiHa, {
+        demana: f => { p.cua.set(++p.n, f); return p.n; }, cancela: i => p.cua.delete(i), ara: () => p.ara });
+    p.fotograma = () => { p.ara += 16; const c = [...p.cua.values()]; p.cua.clear(); for (const f of c) try { f(); } catch {} };
+    return p;
+}
+
+test('la mesa torna a moure\'s després d\'un instant sense mida, com en entrar i sortir de la pantalla completa', () => {
+    const p = pantalla();
+    p.desperta(); p.fotograma(); p.fotograma();
+    assert.equal(p.pintats, 2);
+    p.hiHa = false; p.fotograma();
+    assert.equal(p.pintats, 2, 'si no es veu, no pinta');
+    assert.equal(p.cua.size, 0, 'ni gasta');
+    p.hiHa = true; p.desperta(); p.fotograma(); p.fotograma();
+    assert.equal(p.pintats, 4);
+});
+
+test('ni un error en pintar ni un fotograma que no arriba mai no deixen la mesa congelada', () => {
+    const p = pantalla();
+    p.desperta(); p.falla = true; p.fotograma(); p.falla = false; p.fotograma();
+    assert.equal(p.pintats, 2, 'l\'error d\'un fotograma no s\'endú els següents');
+    p.cua.clear(); p.desperta(); p.fotograma();
+    assert.equal(p.pintats, 2, 'el navegador encara el pot donar: no se\'n demanen dos');
+    p.ara += 1500; p.desperta(); p.desperta();
+    assert.equal(p.cua.size, 1, 'perdut del tot: se\'n demana un altre, i només un');
+    p.fotograma();
+    assert.equal(p.pintats, 3);
+});
+
+test('el que fa el motor, la mida de la mesa i tornar a la finestra desperten el dibuix', () => {
+    const codi = llegeix('dj.js');
+    assert.match(codi, /onCanvi: \(\) => \{ brut = true; sona\(\); engegaBucle\(\); \}/);
+    assert.match(codi, /new ResizeObserver\(\(\) => \{ encaixaTaula\(\); engegaBucle\(\); \}\)/);
+    assert.match(codi, /mida\.observe\(el\.querySelector\('#dj'\)\)/);
+    assert.doesNotMatch(codi, /if \(hw\(\)\) mida\.observe/, 'amb la mesa de sempre, també');
+    assert.match(codi, /addEventListener\('visibilitychange', \(\) => engegaBucle\(\)\)/);
 });

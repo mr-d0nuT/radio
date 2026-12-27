@@ -374,6 +374,28 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
     }
 
     /**
+     * El que fa moure la mesa, fotograma a fotograma. Torna `desperta`: es pot cridar tantes vegades com
+     * es vulgui. S'atura quan no es veu, i res més no l'atura: el fotograma següent es demana abans de
+     * pintar, i si n'hi ha un que no arriba (en entrar i sortir de la pantalla completa en pot passar), se'n demana un altre.
+     */
+    function creaBucle(pinta, esVeu, { demana = f => root.requestAnimationFrame(f), cancela = i => root.cancelAnimationFrame(i), ara = () => performance.now() } = {}) {
+        const PERDUT = 1000;
+        let fotograma = 0, quan = 0;
+        function desperta() {
+            if (fotograma && ara() - quan < PERDUT) return;
+            if (fotograma) cancela(fotograma);
+            quan = ara(); fotograma = demana(volta);
+        }
+        function volta() {
+            fotograma = 0;
+            if (!esVeu()) return;
+            desperta();
+            pinta();
+        }
+        return desperta;
+    }
+
+    /**
      * `ctx()`: l'AudioContext. `grups()`: [{ id, nom, items: [{ id, titol, sub }] }].
      * `url(id)`, `portada(id)`: d'on surten la cançó i la imatge. `onSona(bool)`: comença o para.
      */
@@ -588,7 +610,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                 ctx: ctx(), memoria: mem,
                 llegeix: c => bytes(c, true), auto: true, seguent, estil,
                 xoc: (de, a, vel) => { const x = de && oides.llegeix(de.id), y = a && oides.llegeix(a.id); return x && y ? Sessio.xocDeTons(x, y, vel) : 0; },
-                onCanvi: () => { brut = true; sona(); },
+                onCanvi: () => { brut = true; sona(); engegaBucle(); },
             });
             return motor;
         }
@@ -966,10 +988,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, mig, w, 1);
         }
 
-        let fotograma = 0, signe = '';
-        function bucle() {
-            fotograma = 0;
-            if (!el || !visible()) return;
+        let signe = '';
+        function pintaTot() {
             if (brut || performance.now() - segonCabina > 250) pintaCabina();
             if (brut) pintaControls();
             if (llistaBruta) pintaLlista();
@@ -996,7 +1016,6 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                 }
             }
             if (hw()) pintaLlums();
-            fotograma = requestAnimationFrame(bucle);
         }
 
         // ---------------------------------------------------------- les taules
@@ -1046,7 +1065,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             signe = '';
             if (motor) [0, 1].forEach(pintaSencera);
         }
-        const mida = root.ResizeObserver ? new ResizeObserver(() => encaixaTaula()) : null;
+        const mida = root.ResizeObserver ? new ResizeObserver(() => { encaixaTaula(); engegaBucle(); }) : null;
 
         /** Canvia el que es veu; el que sona no se n'assabenta. */
         function posaSkin(id, { desa = true } = {}) {
@@ -1072,7 +1091,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             llums = hw() ? [...el.querySelectorAll('.hw-cos [data-hw],.hw-cos [data-llum]')].map(e => ({ e, que: e.dataset.llum || e.dataset.hw, d: n(e.dataset.d), i: e.dataset.i, alt: e.dataset.alt || '', v: 0 })) : [];
             vus = hw() ? [...el.querySelectorAll('.hw-vu')].map(e => ({ q: e.dataset.vu === 'm' ? 'm' : Number(e.dataset.vu), leds: [...e.children], k: 0 })) : [];
             signe = '';
-            if (mida) { mida.disconnect(); if (hw()) mida.observe(el.querySelector('#dj')); }
+            if (mida) { mida.disconnect(); mida.observe(el.querySelector('#dj')); }
             encaixaTaula();
             textos();
             if (oberta) el.querySelector('.dj-fitxa').hidden = false;
@@ -1132,8 +1151,9 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                 if (demanat && !trobada) toast(t().capTaula);
             } catch { if (demanat) toast(t().capTaula); }
         }
-        const visible = () => el.isConnected && el.offsetWidth > 0;
-        const engegaBucle = () => { if (!fotograma) fotograma = requestAnimationFrame(bucle); };
+        const visible = () => Boolean(el) && el.isConnected && el.offsetWidth > 0;
+        const engegaBucle = creaBucle(pintaTot, visible);
+        if (root.document) document.addEventListener('visibilitychange', () => engegaBucle());
 
         // ------------------------------------------------------------- dits
         const dits = new Map();                           // cada dit, el seu control: se'n poden moure uns quants alhora
@@ -1408,7 +1428,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         };
     }
 
-    const api = { createUI, llegeixCanco, creaMemoria, triaSeguent, filtra, TEXTOS };
+    const api = { createUI, creaBucle, llegeixCanco, creaMemoria, triaSeguent, filtra, TEXTOS };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJ = api;
 })(typeof window !== 'undefined' ? window : globalThis);
