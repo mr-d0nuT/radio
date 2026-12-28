@@ -3,6 +3,7 @@ package cat.mrdonut.radio;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ServiceWorkerClient;
 import android.webkit.ServiceWorkerController;
 import android.webkit.WebResourceRequest;
@@ -60,6 +61,15 @@ final class ClientRadio extends BridgeWebViewClient {
     public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
         WebResourceResponse r = respon(bridge, req);
         return r != null ? r : super.shouldInterceptRequest(view, req);
+    }
+
+    /** La pàgina s'ha quedat sense memòria: Android tancaria l'app sencera. Es torna a obrir sola. */
+    @Override
+    public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+        if (super.onRenderProcessGone(view, detail)) return true;
+        if (bridge.getActivity() == null) return false;
+        bridge.getActivity().recreate();
+        return true;
     }
 
     /** La resposta per a un episodi baixat, o null si la petició no és d'això. */

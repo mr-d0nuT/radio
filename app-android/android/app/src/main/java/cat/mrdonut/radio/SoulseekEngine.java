@@ -9,6 +9,11 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.LinkedHashMap;
+import java.net.SocketTimeoutException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -312,13 +317,15 @@ final class SoulseekEngine {
         public int read(byte[] b, int off, int len) throws IOException {
             if (len == 0) return 0;
             if (ensureData() < 0) return -1;
-            int n = fis.read(b, off, len);
+            FileInputStream f = fis;                                       // la WebView la pot tancar des d'un altre fil
+            if (f == null) return -1;
+            int n = f.read(b, off, len);
             if (n > 0) {
                 pos += n;
                 return n;
             }
             // Re-open on next read after EOF if still growing
-            try { fis.close(); } catch (IOException ignored) {}
+            try { f.close(); } catch (IOException ignored) {}
             fis = null;
             return read(b, off, len);
         }
@@ -338,9 +345,25 @@ final class SoulseekEngine {
     final Config config = new Config();
     final File downloadDir;
     private final EventListener listener;
-    private final ExecutorService pool = Executors.newCachedThreadPool();
-    private final ExecutorService serverWriter = Executors.newSingleThreadExecutor();
-    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+    // Un fil que peta no s'endu l'app: la feina d'aquell fil es perd, i prou
+    private static final ThreadFactory FILS = r -> {
+        Thread t = new Thread(r, "soulseek");
+        t.setUncaughtExceptionHandler((fil, e) -> System.err.println("[Soulseek] " + e));
+        return t;
+    };
+    private final ExecutorService pool = Executors.newCachedThreadPool(FILS);
+    /**
+     * Els que contesten una cerca. Una de popular en porta centenars de cop, i amb un fil per cadascun Android
+     * tancava l'app: se n'atenen uns quants alhora i els altres fan cua.
+     */
+    static final int VEINS_ALHORA = 48;
+    private final ExecutorService veins = new ThreadPoolExecutor(VEINS_ALHORA, VEINS_ALHORA, 20, TimeUnit.SECONDS, new LinkedBlockingQueue<>(), FILS);
+    { ((ThreadPoolExecutor) veins).allowCoreThreadTimeOut(true); }
+    /** Connexions obertes que ara no fan falta: no gasten fil, i si es tria una cançó seva ja hi som. De la més vella a la més nova. */
+    private static final int MAX_ADORMITS = 150;
+    private final Map<Socket, String> adormits = new LinkedHashMap<>();
+    private final ExecutorService serverWriter = Executors.newSingleThreadExecutor(FILS);
+    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(FILS);
     private final AtomicInteger tokenGen = new AtomicInteger(10000);
     private final AtomicInteger connectGen = new AtomicInteger(0);
 
@@ -439,7 +462,7 @@ final class SoulseekEngine {
             while (!server.isClosed()) {
                 try {
                     Socket incoming = server.accept();
-                    pool.execute(() -> handleIncomingSocket(incoming));
+                    veins.execute(() -> handleIncomingSocket(incoming));
                 } catch (IOException e) {
                     if (server.isClosed()) break;
                 }
@@ -537,6 +560,7 @@ final class SoulseekEngine {
             try { ps.close(); } catch (IOException ignored) {}
         }
         peerSockets.clear();
+        synchronized (adormits) { adormits.clear(); }
         status = "disconnected";
         listener.onStatusChanged();
     }
@@ -550,6 +574,7 @@ final class SoulseekEngine {
         GrowingFileInputStream.abortActiveLive();
         scheduler.shutdownNow();
         serverWriter.shutdownNow();
+        veins.shutdownNow();
         pool.shutdownNow();
     }
 
@@ -663,7 +688,8 @@ final class SoulseekEngine {
                 String ip = SoulseekProtocol.ipFromU32LE(r.u32());
                 int port = r.i32();
                 int token = r.i32();
-                pool.execute(() -> handleReverseConnect(username, connType, ip, port, token));
+                // Un fitxer que arriba no fa cua darrere dels que només contesten
+                ("F".equals(connType) || necessari(username) ? pool : veins).execute(() -> handleReverseConnect(username, connType, ip, port, token));
                 break;
             }
             case SoulseekProtocol.S_CANT_CONNECT_TO_PEER: {
@@ -796,7 +822,8 @@ final class SoulseekEngine {
                     dec.clearTrailing();
                     readPeerLoop(username, sock, trailing);
                 } else if ("F".equals(connType)) {
-                    handleIncomingFileSocket(username, sock, dec.trailingBytes());
+                    byte[] resta = dec.trailingBytes();
+                    pool.execute(() -> handleIncomingFileSocket(username, sock, resta));
                 } else {
                     sock.close();
                 }
@@ -829,10 +856,13 @@ final class SoulseekEngine {
 
     private CompletableFuture<Socket> ensurePeerSocket(String username) {
         Socket existing = peerSockets.get(username);
-        if (existing != null && !existing.isClosed()) {
+        boolean dormia;
+        synchronized (adormits) { dormia = existing != null && adormits.remove(existing) != null; }
+        if (existing != null && !existing.isClosed() && !dormia) {
             return CompletableFuture.completedFuture(existing);
         }
         return CompletableFuture.supplyAsync(() -> {
+            if (dormia && desperta(username, existing)) return existing;
             try {
                 PeerAddress addr = getPeerAddress(username).get(6, TimeUnit.SECONDS);
                 if (addr.port > 0 && !"0.0.0.0".equals(addr.ip)) {
@@ -860,6 +890,48 @@ final class SoulseekEngine {
         }, pool);
     }
 
+    /** Si d'aquest usuari s'espera res: una cançó, les seves carpetes o la seva fitxa. */
+    private boolean necessari(String username) {
+        if (browseWaiters.containsKey(username) || infoWaiters.containsKey(username)) return true;
+        for (DownloadEntry d : downloads.values()) if (d.isActive() && username.equals(d.username)) return true;
+        return false;
+    }
+
+    /** Deixa la connexió oberta sense cap fil. Torna false si fa falta. */
+    private boolean adorm(String username, Socket sock) {
+        Socket vell = null;
+        synchronized (adormits) {
+            if (necessari(username) || sock.isClosed() || peerSockets.get(username) != sock) return false;
+            adormits.put(sock, username);
+            if (adormits.size() > MAX_ADORMITS) {
+                vell = adormits.keySet().iterator().next();
+                peerSockets.remove(adormits.remove(vell), vell);
+            }
+        }
+        if (vell != null) { try { vell.close(); } catch (IOException ignored) {} }
+        return true;
+    }
+
+    /** Torna a escoltar una connexió adormida. Torna false si a l'altra banda ja han penjat. */
+    private boolean desperta(String username, Socket sock) {
+        byte[] primer = new byte[0];
+        try {
+            sock.setSoTimeout(1);
+            int b = sock.getInputStream().read();
+            if (b < 0) throw new IOException("han penjat");
+            primer = new byte[] { (byte) b };
+        } catch (SocketTimeoutException hiEs) {
+            // Ningú no diu res: és viva
+        } catch (IOException e) {
+            peerSockets.remove(username, sock);
+            try { sock.close(); } catch (IOException ignored) {}
+            return false;
+        }
+        byte[] resta = primer;
+        pool.execute(() -> readPeerLoop(username, sock, resta));
+        return true;
+    }
+
     private Socket connectDirect(String ip, int port, String connType, int timeoutMs) throws IOException {
         Socket s = new Socket();
         s.connect(new InetSocketAddress(ip, port), timeoutMs);
@@ -872,24 +944,41 @@ final class SoulseekEngine {
     private void readPeerLoop(String username, Socket sock, byte[] leading) {
         Socket prev = peerSockets.put(username, sock);
         if (prev != null && prev != sock) {
+            synchronized (adormits) { adormits.remove(prev); }
             try { prev.close(); } catch (IOException ignored) {}
         }
+        boolean dorm = false;
         try {
-            sock.setSoTimeout(300_000);
             SoulseekProtocol.FrameDecoder dec = new SoulseekProtocol.FrameDecoder();
             if (leading != null && leading.length > 0) {
                 for (byte[] f : dec.push(leading, leading.length)) handlePeerFrame(username, sock, f);
             }
             InputStream in = sock.getInputStream();
             byte[] buf = new byte[16384];
-            int n;
-            while ((n = in.read(buf)) != -1) {
-                for (byte[] f : dec.push(buf, n)) handlePeerFrame(username, sock, f);
+            while (true) {
+                boolean cal = necessari(username);
+                sock.setSoTimeout(cal ? 300_000 : 10_000);
+                int n;
+                try {
+                    n = in.read(buf);
+                } catch (SocketTimeoutException callat) {
+                    if (!cal && necessari(username)) continue;             // l'acaben de triar
+                    dorm = !cal && dec.trailingBytes().length == 0 && adorm(username, sock);
+                    if (!dorm && !cal && necessari(username)) continue;
+                    break;
+                }
+                if (n == -1) break;
+                List<byte[]> trames = dec.push(buf, n);
+                for (byte[] f : trames) handlePeerFrame(username, sock, f);
+                // Ja ha dit el que volia: que deixi el lloc a un altre
+                if (!trames.isEmpty() && dec.trailingBytes().length == 0 && adorm(username, sock)) { dorm = true; break; }
             }
         } catch (Exception ignored) {
         } finally {
-            peerSockets.remove(username, sock);
-            try { sock.close(); } catch (IOException ignored) {}
+            if (!dorm) {
+                peerSockets.remove(username, sock);
+                try { sock.close(); } catch (IOException ignored) {}
+            }
         }
     }
 

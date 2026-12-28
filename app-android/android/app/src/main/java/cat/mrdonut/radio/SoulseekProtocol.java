@@ -350,16 +350,20 @@ final class SoulseekProtocol {
         return out.toByteArray();
     }
 
+    /** Una resposta comprimida que en obrir-se no hi cap a la memòria del telèfon no val la pena. */
+    private static final int MAX_INFLAT = 32 * 1024 * 1024;
+
     static byte[] inflate(byte[] input) throws DataFormatException {
         Inflater inf = new Inflater();
         inf.setInput(input);
-        ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(256, input.length * 2));
+        ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(256, Math.min(MAX_INFLAT, input.length * 2)));
         byte[] tmp = new byte[8192];
         try {
             while (!inf.finished()) {
                 int n = inf.inflate(tmp);
-                if (n == 0 && inf.needsInput()) break;
+                if (n == 0 && (inf.needsInput() || inf.needsDictionary())) break;
                 out.write(tmp, 0, n);
+                if (out.size() > MAX_INFLAT) throw new DataFormatException("massa gran");
             }
         } finally {
             inf.end();

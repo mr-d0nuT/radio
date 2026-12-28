@@ -401,4 +401,79 @@ public class SoulseekEngineTest {
             m.shutdown();
         }
     }
+
+    /** Una cerca molt popular: contesten centenars d'usuaris, i cadascun deixa la connexió oberta. */
+    @Test
+    public void unaCercaMoltPopularNoOmpleElTelefonDeFils() throws Exception {
+        final int gent = 400;
+        List<Socket> oberts = new java.util.concurrent.CopyOnWriteArrayList<>(), rebuts = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try (ServerSocket srv = servidor(true, rebuts); ServerSocket veins = new ServerSocket(0, gent)) {
+            SoulseekEngine m = motor(srv, new java.util.concurrent.CopyOnWriteArrayList<>());
+            m.connect().get(5, TimeUnit.SECONDS);
+            SoulseekEngine.SearchSession cerca = m.startSearch("metallica sandman", false);
+            java.util.concurrent.atomic.AtomicInteger qui = new java.util.concurrent.atomic.AtomicInteger();
+            Thread t = new Thread(() -> {
+                try {
+                    while (true) {
+                        Socket s = veins.accept();
+                        oberts.add(s);
+                        String nom = "vei" + qui.incrementAndGet();
+                        s.getOutputStream().write(SoulseekProtocol.encodeFileSearchResponse(nom, cerca.token, Collections.singletonList(
+                                new SoulseekProtocol.FileEntry("Musica\\Metallica - Enter Sandman.mp3", 8_000_000L, "mp3", 320, 331, false, 0)), true, 100_000, 0));
+                        s.getOutputStream().flush();
+                    }
+                } catch (java.io.IOException tancat) { /* s'ha acabat la prova */ }
+            });
+            t.start();
+            int abans = Thread.activeCount(), pic = 0;
+            for (int i = 0; i < gent; i++) {
+                rebuts.get(0).getOutputStream().write(new SoulseekProtocol.ByteWriter().str("vei" + (i + 1)).str("P")
+                        .u32(SoulseekProtocol.ipToU32("127.0.0.1")).u32(veins.getLocalPort()).u32(5000 + i).frame32(SoulseekProtocol.S_CONNECT_TO_PEER));
+            }
+            rebuts.get(0).getOutputStream().flush();
+            long fins = System.currentTimeMillis() + 15_000;
+            while (System.currentTimeMillis() < fins && cerca.results.size() < gent) { pic = Math.max(pic, Thread.activeCount() - abans); Thread.sleep(5); }
+            pic = Math.max(pic, Thread.activeCount() - abans);
+            assertEquals("no se'n perd cap resposta", gent, cerca.results.size());
+            assertTrue("fils alhora: " + pic, pic <= 100);
+            // Es tria la d'un que ja havia contestat: se li demana per la mateixa connexió, sense tornar-hi a trucar
+            Thread.sleep(500);
+            int trucades = oberts.size();
+            Socket seu = oberts.get(gent - 1);
+            m.enqueueDownload("vei" + gent, "Musica\\Metallica - Enter Sandman.mp3", 8_000_000L, 320, 331, null);
+            seu.setSoTimeout(5_000);
+            SoulseekProtocol.FrameDecoder dec = new SoulseekProtocol.FrameDecoder();
+            byte[] b = new byte[4096];
+            boolean demanada = false;
+            while (!demanada) {
+                int n = seu.getInputStream().read(b);
+                assertTrue("la connexió segueix oberta", n > 0);
+                for (byte[] f : dec.push(b, n)) demanada |= f.length > 4 && new SoulseekProtocol.ByteReader(f).i32() == SoulseekProtocol.P_TRANSFER_REQUEST;
+            }
+            assertEquals(trucades, oberts.size());
+            m.shutdown();
+            for (Socket s : oberts) s.close();
+        }
+    }
+
+    /** La WebView només entén IOException: qualsevol altra cosa, llegint, tanca l'app. */
+    @Test
+    public void deixarUnaCancoMentreEsLlegeixNoPetaMai() throws Exception {
+        File f = Files.createTempFile("trk-tanca-", ".mp3").toFile();
+        f.deleteOnExit();
+        Files.write(f.toPath(), new byte[3_000_000]);
+        for (int volta = 0; volta < 300; volta++) {
+            InputStream in = new SoulseekEngine.GrowingFileInputStream(f, () -> true);
+            CompletableFuture<Throwable> com = new CompletableFuture<>();
+            Thread llegeix = new Thread(() -> {
+                try { byte[] b = new byte[512]; while (in.read(b) > 0) { /* fins que el tanquin */ } com.complete(null); }
+                catch (Throwable e) { com.complete(e); }
+            });
+            llegeix.start();
+            Thread.sleep(0, 200_000 + volta * 1000);
+            in.close();
+            Throwable e = com.get(5, TimeUnit.SECONDS);
+            assertTrue("volta " + volta + ": " + e, e == null || e instanceof java.io.IOException);
+        }
+    }
 }
