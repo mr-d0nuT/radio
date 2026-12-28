@@ -315,6 +315,18 @@ test('si els tons no lliguen, les melodies s\'encavalquen menys', async () => {
     assert.ok(mal < be * .6, `${mal} i ${be}`);
 });
 
+test('el motor diu a la mescla quants semitons més amunt sonarà la que entra', async () => {
+    const R = createRequire(import.meta.url)('../dj-rutines.js'), de_debo = R.preparaAra, vist = [];
+    R.preparaAra = (a, b, o) => { vist.push([o.puja, o.vel, o.repos.B.to]); return de_debo(a, b, o); };
+    try {
+        const { dj, passa } = await taula({ seguents: [{ id: 'y' }] });
+        await dj.carrega(0, { id: 'x' }); dj.fes('creuat', 0); dj.fes('a.play'); dj.fes('a.pitch', .5); await passa(5); dj.fes('automix'); await passa(2);
+    } finally { R.preparaAra = de_debo; }
+    const [puja, vel, to] = vist[0]; assert.ok(vel > 1.02, 'va més de pressa'); assert.equal(to, 0);
+    // A, accelerada, sona més amunt: la que entra, sense canviar de to, hi queda per sota
+    assert.ok(puja < -.3 && Math.abs(puja + 12 * Math.log2(vel)) < 1e-6, `${puja} a ${vel}`);
+});
+
 // ---------- El que demana una mesa de debò ----------
 test('CUE de mesa: el marca, hi sona mentre s\'aguanta, i amb PLAY s\'hi queda', async () => {
     const { dj, passa } = await taula();

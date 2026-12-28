@@ -73,13 +73,14 @@
 
     // ---- Escoltar una mescla escrita
     // El que queda d'una veu amb els mitjos a v. El mando és una campana a 1000 Hz, i una veu va de 700 a 3000: pels costats s'escapa.
-    // CAMPANA: quina part de la baixada, en dB, arriba a 700, 900, 1300, 2000 i 3000 Hz
-    const CAMPANA = [.7, .96, .8, .48, .32];
-    const eq = v => (v >= .5 ? 1 : v < .01 ? 0 : Math.sqrt(CAMPANA.reduce((n, q) => n + Math.pow(10, -3 * q * Math.pow(1 - v * 2, 1.4)), 0) / CAMPANA.length));
+    // CAMPANA: quina part de la baixada, en dB, arriba a 700, 900, 1300, 2000 i 3000 Hz. REPLA: el mateix dels aguts, que tallen a 3500 i
+    // també s'enduen la part de dalt de la veu: mitjos i aguts avall alhora ja no la deixen sentir
+    const CAMPANA = [.7, .96, .8, .48, .32], REPLA = [0, .01, .02, .12, .37], avall = v => Math.pow(Math.max(0, 1 - v * 2), 1.4);
+    const eq = (v, alt = .5) => (v < .01 ? 0 : Math.sqrt(CAMPANA.reduce((n, q, i) => n + Math.pow(10, -3 * (q * avall(v) + REPLA[i] * avall(alt))), 0) / CAMPANA.length));
     const passaAlt = a => (a < .04 ? 1 : 1 / Math.sqrt(1 + (20 * Math.pow(350, a) / 900) ** 4)), passaBaix = a => (a < .04 ? 1 : 1 / Math.sqrt(1 + (900 / (18000 * Math.pow(.005, a))) ** 4));
     const creua = (x, corba) => { const n = corba > .5 ? 16 : 2, g = y => Math.sin(Math.min(1, n * y) * Math.PI / 2); return [g(1 - x), g(x)]; };
     const CORBES = { s: x => x * x * (3 - 2 * x), exp: x => x * x };
-    const VEU = new Set(['vol', 'mig', 'hp', 'lp']), COMPTEN = new Set([...VEU, 'entra', 'salta', 'bucle', 'scratch', 'enrere', 'para']);
+    const VEU = new Set(['vol', 'mig', 'alt', 'hp', 'lp']), COMPTEN = new Set([...VEU, 'entra', 'salta', 'bucle', 'scratch', 'enrere', 'para']);
 
     /**
      * Escolta la línia. `x`: { linia, fi, p }, el que torna una rutina; `de` i `a`: els plats; `k`: cops de B per cada un de la línia; `repos`.
@@ -91,7 +92,7 @@
         if (!F[0].length && !F[1].length) return buit;
         const evs = x.linia.filter(e => e.plat === null ? e.fes === 'creuat' || e.fes === 'corba' : (e.plat === 'A' || e.plat === 'B') && COMPTEN.has(e.fes)).map((e, i) => ({ e, i })).sort((p, q) => p.e.t - q.e.t || p.i - q.i).map(q => q.e);
         const des = Math.min(0, evs.length ? evs[0].t : 0) - 1, fins = x.fi + 4, D = AJUST.pas;
-        const plat = [0, 1].map(d => { const r = repos ? repos[d ? 'B' : 'A'] : {}; return { m: { vol: 1, mig: .5, hp: 0, lp: 0, ...r }, r: { mig: (r && r.mig) || .5, vol: (r && r.vol) || 1 }, pos: d ? 0 : x.p.seu + des, toca: !d, k: d ? k : 1, volta: null, f: d ? -1 : quina(F[0], x.p.seu + des), g: d ? 0 : 1, fort: des }; });
+        const plat = [0, 1].map(d => { const r = repos ? repos[d ? 'B' : 'A'] : {}; return { m: { vol: 1, mig: .5, alt: .5, hp: 0, lp: 0, ...r }, r: { mig: (r && r.mig) || .5, alt: (r && r.alt) || .5, vol: (r && r.vol) || 1 }, pos: d ? 0 : x.p.seu + des, toca: !d, k: d ? k : 1, volta: null, f: d ? -1 : quina(F[0], x.p.seu + des), g: d ? 0 : 1, fort: des }; });
         const taula = { creuat: x0, corba: 0 }, rampes = new Map(), fets = new Map(), on = [], trams = [], obert = [null, null];
         let i = 0, alhora = 0;
         const apunta = (t, mena, d, f, v) => { if (v < .05) return; const clau = mena + d + '.' + f, ja = fets.get(clau); if (ja) { if (v > ja.v) ja.v = v; return; } const y = { t, mena, plat: d ? 'B' : 'A', v, frase: F[d][f] }; fets.set(clau, y); on.push(y); };
@@ -115,7 +116,7 @@
             }
             const G = creua(taula.creuat, taula.corba), canta = [0, 0];
             for (const d of [0, 1]) {
-                const p = plat[d], g = !p.toca || p.mans ? 0 : (p.m.vol / p.r.vol) ** 2 * G[d] * Math.min(1, eq(p.m.mig) / eq(p.r.mig)) * passaAlt(p.m.hp) * passaBaix(p.m.lp), sona = g >= AJUST.sent, sonava = p.g >= AJUST.sent, c = p.pos, ant = p.ant ?? c;
+                const p = plat[d], g = !p.toca || p.mans ? 0 : (p.m.vol / p.r.vol) ** 2 * G[d] * Math.min(1, eq(p.m.mig, p.m.alt) / eq(p.r.mig, p.r.alt)) * passaAlt(p.m.hp) * passaBaix(p.m.lp), sona = g >= AJUST.sent, sonava = p.g >= AJUST.sent, c = p.pos, ant = p.ant ?? c;
                 if (F[d].length) {
                     // La que se sentia i ja no, o ha saltat a un altre lloc: a mitja frase?
                     if (sonava && (!sona || salta[d]) && p.f >= 0) apunta(t, 'surt', d, p.f, tall(F[d], ant) * (sona ? 1 : lim(1.15 - (t - p.fort) / 16, .35, 1)));
@@ -144,20 +145,53 @@
         const suma = m => on.reduce((n, y) => n + (y.mena === m ? y.v : 0), 0);
         return { entra: suma('entra'), surt: suma('surt'), alhora, on, trams: [...trams, ...obert.filter(Boolean)] };
     }
+    // ---- Si els tons lliguen allà on es troben. El de tota la cançó és una mitjana: hi ha trossos que se'n van a una altra banda
+    // bloc: cada quants cops es torna a mirar; lliga: a partir de quina semblança de notes ja va bé, i xoca, per sota de quina gens;
+    // sencer: el que hi segueix comptant el to de tota la cançó
+    const TONS = { bloc: 16, minim: 4, lliga: .45, xoca: -.15, sencer: .3 };
+    /** Les notes que sonen a `x` a un cop, sumades a `on`. Torna si n'hi ha. */
+    function sumaNotes(x, cop, on) {
+        const w = x.veu.notes, c = 12 * Math.floor(Ritme.segonsDe(x.mapa, cop) / w.pas);
+        if (!(c >= 0 && c + 12 <= w.n.length)) return;
+        for (let i = 0; i < 12; i++) on[i] += w.n[c + i];
+    }
+    /** Quant grinyolen dos grapats de notes, 0…1, si el segon sona `puja` semitons amunt; null, si no hi ha prou notes. */
+    function grinyolen(a, b, puja) {
+        const n = Math.round(puja), ma = a.reduce((p, q) => p + q, 0) / 12, mb = b.reduce((p, q) => p + q, 0) / 12;
+        let ab = 0, aa = 0, bb = 0;
+        for (let i = 0; i < 12; i++) { const p = a[i] - ma, q = b[(((i - n) % 12) + 12) % 12] - mb; ab += p * q; aa += p * p; bb += q * q; }
+        if (!(ma > 1 && mb > 1 && aa && bb)) return null;
+        return lim((TONS.lliga - ab / Math.sqrt(aa * bb)) / (TONS.lliga - TONS.xoca) + .5 * Math.abs(puja - n), 0, 1);
+    }
+
+    const teNotes = x => Boolean(x.veu && x.veu.notes && x.veu.notes.n.length && x.mapa && x.mapa.length);
+
+    // Un bombo solt cada compàs marca el temps, però no fa ballar: n'hi ha d'haver un altre a tocar
+    const ferm = (m, c) => m.bombo(c) > 0 && [-2, -1, 1, 2].some(i => m.bombo(c + i) > 0);
+
     /**
      * Sobre què s'aguanta: una sala balla amb el bombo, i una mescla pot perdre'l quatre compassos per agafar aire, però no deu.
-     * `c`: el de cuida, amb `S` i `E`, mira() de cada cançó, i `xoc`, 0…1. Torna, en cops: `buit`, el tram més llarg sense bombo d'abans de
+     * `c`: el de cuida, amb `S` i `E`, mira() de cada cançó, i `xoc`, 0…1, el dels tons de tota la cançó; amb `puja`, quants semitons sona B
+     * per sobre d'A, es mira també quines notes hi ha a cada tros. Torna, en cops: `buit`, el tram més llarg sense bombo d'abans de
      * caure; `despres`, el de després; `nues`, el tram sense bombo on canta l'una i després l'altra; `pelada`, el que canta algú sense res
      * a sota; `xoquen`, els que la melodia
      * d'una sona sobre el baix o la melodia de l'altra i els tons no lliguen; i `lleig`, el que tot plegat resta.
      */
-    const FONS = { des: -40, fins: 32, pas: .5, buit: 16, despres: 6, nues: 2, pelada: 8, xoquen: 4, tons: .3, pesa: { buit: .15, despres: .2, nues: 1.6, pelada: .12, xoquen: .15 } };
-    function fonament(x, { S, E, de, a, k = 1, repos, x0 = 0, xoc = 0 }) {
+    const FONS = { des: -40, fins: 32, pas: .5, buit: 16, despres: 6, nues: 2, pelada: 8, xoquen: 4, tons: .3, pesa: { buit: .3, despres: .3, nues: 3, pelada: .5, xoquen: .15 } };
+    function fonament(x, { S, E, de, a, k = 1, repos, x0 = 0, xoc = 0, puja = null }) {
         const D = FONS.pas, des = Math.max(FONS.des, S.i0 - x.p.seu), F = [frases(de), frases(a)], M = [S, E], R = [repos.A, repos.B];
-        const V = ['A', 'B'].map((pl, d) => Object.fromEntries([['vol', 1], ['baix', .5], ['mig', .5], ['hp', 0]].map(([q, b]) => [q, valors(x.linia, pl, q, R[d][q] ?? b)]))), creuat = valors(x.linia, null, 'creuat', x0);
+        const V = ['A', 'B'].map((pl, d) => Object.fromEntries([['vol', 1], ['baix', .5], ['mig', .5], ['alt', .5], ['hp', 0]].map(([q, b]) => [q, valors(x.linia, pl, q, R[d][q] ?? b)]))), creuat = valors(x.linia, null, 'creuat', x0);
         const evs = x.linia.filter(e => (e.plat === 'A' || e.plat === 'B') && ['entra', 'salta', 'bucle', 'enrere', 'para'].includes(e.fes)).sort((p, q) => p.t - q.t);
         const plat = [{ pos: x.p.seu + des, toca: true, k: 1, volta: null }, { pos: 0, toca: false, k, volta: null }], caixa = valors(x.linia, null, 'caixa', 0), surt = { buit: 0, despres: 0, nues: 0, pelada: 0, xoquen: 0 };
-        let i = 0, sense = 0, tram = [0, 0];
+        const notes = puja !== null && teNotes(de) && teNotes(a), junts = notes ? puja + a.veu.notes.afina - de.veu.notes.afina : 0;
+        let i = 0, sense = 0, tram = [0, 0], bloc = [new Float64Array(12), new Float64Array(12)], cops = 0, pes = 0;
+        // Un tros on se senten totes dues ja està: si hi grinyolen, compta
+        const tanca = () => {
+            const q = notes && cops >= TONS.minim ? grinyolen(...bloc, junts) : null, v = q === null ? xoc : TONS.sencer * xoc + (1 - TONS.sencer) * q;
+            if (v > FONS.tons) { surt.xoquen += cops; pes += cops * Math.min(1, 2 * v); }
+            if (notes) bloc = [new Float64Array(12), new Float64Array(12)];
+            cops = 0;
+        };
         for (let t = des; t < FONS.fins; t += D) {
             while (i < evs.length && evs[i].t <= t + 1e-6) {
                 const e = evs[i++], p = plat[e.plat === 'B' ? 1 : 0], tard = Math.max(0, t - e.t) * p.k;
@@ -170,19 +204,23 @@
             const canta = [0, 0], mel = [0, 0], baix = [0, 0];
             plat.forEach((p, d) => {
                 const v = V[d], hp = v.hp.a(t), g = p.toca && !(d === 0 && t > x.fi) ? (v.vol.a(t) / (R[d].vol || 1)) ** 2 * (t > x.fi ? 1 : G[d]) : 0, c = Math.floor(p.pos + 1e-3);
-                if (g > AJUST.sent && v.baix.a(t) > .2 && hp < .32) { baix[d] = M[d].ple(c) > .15 ? 1 : 0; bombo = bombo || M[d].bombo(c) > 0; }
-                if (g * eq(v.mig.a(t)) * passaAlt(hp) > AJUST.sent) { canta[d] = quina(F[d], p.pos) >= 0 ? 1 : 0; mel[d] = Math.max(canta[d], M[d].mel(c) > .5 ? 1 : 0); }
-                if (p.toca) { p.pos += D * p.k; if (p.volta && p.pos >= p.volta[0] + p.volta[1] - 1e-6) p.pos -= p.volta[1]; }
+                if (g > AJUST.sent && v.baix.a(t) > .2 && hp < .32) { baix[d] = M[d].ple(c) > .15 ? 1 : 0; bombo = bombo || ferm(M[d], c); }
+                if (g * eq(v.mig.a(t), v.alt.a(t)) * passaAlt(hp) > AJUST.sent) { canta[d] = quina(F[d], p.pos) >= 0 ? 1 : 0; mel[d] = Math.max(canta[d], M[d].mel(c) > .5 ? 1 : 0); }
             });
+            if ((mel[0] && (mel[1] || baix[1])) || (mel[1] && baix[0])) {
+                if (notes) { sumaNotes(de, plat[0].pos, bloc[0]); sumaNotes(a, plat[1].pos, bloc[1]); }
+                cops += D; if (cops >= TONS.bloc) tanca();
+            }
+            for (const p of plat) if (p.toca) { p.pos += D * p.k; if (p.volta && p.pos >= p.volta[0] + p.volta[1] - 1e-6) p.pos -= p.volta[1]; }
             if (Math.abs(t) < 1e-6) sense = 0;
             sense = bombo ? 0 : sense + D;
             const on = t < 0 ? 'buit' : 'despres'; surt[on] = Math.max(surt[on], sense);
             if (!bombo && (canta[0] || canta[1]) && caixa.a(t) < .15) surt.pelada += D;
             if (bombo) tram = [0, 0, 0]; else { tram = [tram[0] + canta[0] * D, tram[1] + canta[1] * D, (tram[2] || 0) + D]; if (tram[0] >= FONS.nues && tram[1] >= FONS.nues) surt.nues = Math.max(surt.nues, tram[2]); }
-            if (xoc > FONS.tons && ((mel[0] && (mel[1] || baix[1])) || (mel[1] && baix[0]))) surt.xoquen += D;
         }
+        tanca();
         const w = FONS.pesa, mes = q => Math.max(0, surt[q] - FONS[q]);
-        return { ...surt, lleig: w.buit * mes('buit') + w.despres * mes('despres') + (surt.nues ? w.nues : 0) + w.pelada * mes('pelada') + w.xoquen * mes('xoquen') * Math.min(1, 2 * xoc) };
+        return { ...surt, lleig: w.buit * mes('buit') + w.despres * mes('despres') + (surt.nues ? w.nues : 0) + w.pelada * mes('pelada') + w.xoquen * mes('xoquen') * (surt.xoquen ? pes / surt.xoquen : 0) };
     }
     const lletja = v => AJUST.lleig * (v.entra + v.surt) + AJUST.junts * Math.max(0, v.alhora - .5);
 

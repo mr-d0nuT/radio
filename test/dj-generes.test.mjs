@@ -65,6 +65,15 @@ test('una gola que rellisca es distingeix d\'una tecla quieta', () => {
     assert.equal(escoltaVeu(new Float32Array(100), SR).veu.length, 0);
 });
 
+test('les notes: quines sonen a cada moment, encara que tot vagi una mica desafinat', () => {
+    const SR = 44100, to = (hz, t) => .2 * Math.sin(2 * Math.PI * hz * t), hz = st => 440 * 2 ** ((st - 69) / 12);
+    const x = Float32Array.from({ length: SR * 16 }, (_, i) => { const t = i / SR; return (t < 8 ? [60, 64, 67] : [62, 66, 69]).reduce((n, q) => n + to(hz(q + .2), t), 0); }), { notes } = escoltaVeu(x, SR);
+    assert.ok(Math.abs(notes.afina - .2) < .06, `afinació ${notes.afina}`);
+    const son = t => { const c = Math.floor(t / notes.pas); return [...notes.n.slice(c * 12, c * 12 + 12)].map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(q => q[1]).sort((a, b) => a - b); };
+    assert.deepEqual([son(4), son(12)], [[0, 4, 7], [2, 6, 9]]);
+    assert.ok(escoltaVeu(new Float32Array(SR * 8), SR).notes.n.every(v => v === 0));
+});
+
 test('els cues: on cau, què es tasta i qui canta sol', () => {
     const forca = Uint8Array.from({ length: 400 }, (_, c) => (c < 32 ? 40 : c < 64 ? 30 : c < 200 ? 228 : c < 232 ? 40 : 228)), pas = .5, veu = Uint8Array.from({ length: 400 }, (_, c) => (c >= 208 && c < 220 ? 95 : 0)), mel = Uint8Array.from({ length: 400 }, (_, c) => (c >= 72 && c < 88 ? 90 : 10));
     const c = cues({ mapa: [[0, 0, .5]], frase: [], inici: 0, forca, escala: 1, durada: 200, veu: { pas, veu, mel } });

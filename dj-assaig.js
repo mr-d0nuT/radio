@@ -15,20 +15,21 @@
     const Rutines = root.DJRutines || (typeof require !== 'undefined' ? require('./dj-rutines.js') : null);
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
 
-    const VERSIO = 3;                                     // si canvia el que es desa, es torna a escoltar
-    const ABANS = [1];                                    // aquests encara serveixen, mentre no s'hi torna: només els falta el brillo
+    const VERSIO = 4;                                     // si canvia el que es desa, es torna a escoltar
+    const ABANS = [1, 3];                                 // aquests encara serveixen, mentre no s'hi torna: només els falta el brillo, o les notes
     const ACTE = 10, SESSIONS = 32, NITS = 8;             // temes d'un acte; quants se n'assagen amb unes cançons, i amb quantes tries de cançons
     const SENTIDA = .06;                                  // el que resta cada cançó que ha sonat fa poc
     const MUT = .08;
+    const LLEIG = .5;                                     // el que resta una mescla que ni arreglant-la queda bé: val més una altra cançó
     const FEINA = 15000;                                  // i prou: el que hi pot pensar, com a molt, en ms de processador
     // ---- Per ajustar d'oïda: el que val cada rutina quan surt rodona. Rescatar és el que es fa quan no hi ha res millor
     const VAL = { redoble: 1, capes: 1, alhora: .95, flota: .9, respir: .9, anada: .85, bandes: .8, veu: .75, resposta: .7, tasta: .7, doble: .65, talls: .55, blend: .5, falsa: 1, tons: .92, rentat: .85, escalada: 1, engany: .95, quequeig: .82, scratch: .88 };
     /** Els moments: els que fan aixecar els braços, i els que se n'enduen un tros amunt. */
     const MOMENTS = new Set(['redoble', 'capes', 'escalada', 'engany', 'quequeig', 'scratch', 'falsa', 'tons', 'rentat']), CIMS = new Set(['redoble', 'escalada', 'engany', 'falsa']);
 
-    /** El que cal saber d'una cançó per assajar-la: uns deu mil bytes. `a`: el que torna dj-ritme.js; `veu`: el de dj-veu.js. */
+    /** El que cal saber d'una cançó per assajar-la: uns quinze mil bytes. `a`: el que torna dj-ritme.js; `veu`: el de dj-veu.js. */
     function resumeix(a, veu, durada) {
-        const net = { v: VERSIO, bpm: a.bpm, primer: a.primer, confianca: a.confianca, mapa: a.mapa, frase: a.frase, inici: a.inici, forca: a.forca && Uint8Array.from(a.forca), durada, veu: veu && { pas: veu.pas, veu: Uint8Array.from(veu.veu), mel: Uint8Array.from(veu.mel) } };
+        const net = { v: VERSIO, bpm: a.bpm, primer: a.primer, confianca: a.confianca, mapa: a.mapa, frase: a.frase, inici: a.inici, forca: a.forca && Uint8Array.from(a.forca), durada, veu: veu && { pas: veu.pas, veu: Uint8Array.from(veu.veu), mel: Uint8Array.from(veu.mel), ...(veu.notes && { notes: { ...veu.notes, n: Uint8Array.from(veu.notes.n) } }) } };
         if (!a.mapa || !a.mapa.length) return net;
         const m = mira({ ...net, escala: 1, ondes: a.ondes, cimAguts: a.cimAguts }), aguts = new Uint8Array(Math.max(0, m.i1 - m.i0));
         for (let i = 0; i < aguts.length; i++) aguts[i] = Math.round(100 * m.aguts(m.i0 + i));
@@ -59,25 +60,24 @@
     function nota(p, { sona, xoc, segur, gota, buit = 0, mut = 0 }) {
         const v = VAL[p.rutina];
         if (v === undefined) return -.6;                  // un rescat
-        return v * (.45 + .55 * lim(p.va, 0, 1)) + .2 * gota - .25 * xoc - .3 * (1 - segur) - .035 * lim(-3 - (p.brillo || 0), 0, 10) - .01 * Math.max(0, ESTADA[0] - 10 - sona) - .012 * Math.min(30, buit) - MUT * Math.min(8, mut);
+        return v * (.45 + .55 * lim(p.va, 0, 1)) + .2 * gota - .25 * xoc - .3 * (1 - segur) - .035 * lim(-3 - (p.brillo || 0), 0, 10) - .01 * Math.max(0, ESTADA[0] - 10 - sona) - .012 * Math.min(30, buit) - MUT * Math.min(8, mut) - LLEIG * Math.min(1.5, p.lleig || 0);
     }
 
     /**
-     * Assaja una sessió: `l`, [{ id, tempo, ... }]; `plats`, id → plat(); `r`, id → el que se n'ha sentit. `de`: { id, tempo, to }, la que ja sona, o null.
-     * Torna { nota, canvis: [{ de, a, rutina, nota, sona, to }] }. to: els semitons que s'ha mogut `a` per lligar.
+     * Assaja una sessió: `l`, [{ id, tempo, ... }]; `plats`, id → plat(); `r`, id → el que se n'ha sentit. `de`: { id, tempo }, la que ja sona, o null.
+     * Torna { nota, canvis: [{ de, a, rutina, nota, sona }] }.
      */
     function assaja(l, { plats, r, de = null, dosi = 2, llavor = 1, passat = [], trucs = [] }) {
         const canvis = [], fila = de ? [de, ...l] : l, ob = !de && l.length ? obertura(plats(l[0].id)) : null;
-        let entrat = ob ? ob.gota : fila.length ? onEntra(plats(de.id)) : 0, lliure = 8, toA = (de && de.to) || 0;
+        let entrat = ob ? ob.gota : fila.length ? onEntra(plats(de.id)) : 0, lliure = 8;
         for (let i = 0; i + 1 < fila.length; i++) {
-            const A = plats(fila[i].id), B = plats(fila[i + 1].id), vel = velDe(A, fila[i].tempo), xocDe = t => lim((Sessio.xocDeTons(r(fila[i].id), r(fila[i + 1].id), (i || de ? 1 : 1 / vel) * Math.pow(2, (t - toA) / 12)) - .35) / .65, 0, 1);
-            const to = Rutines.teRitme(A) && Rutines.teRitme(B) ? Rutines.quinTo(xocDe, Rutines.estira(A.bpm * vel, B.bpm)) : 0, xoc = xocDe(to);
-            const p = Rutines.prepara(A, B, { vel, des: entrat + lliure, viu: sortida(A, entrat, ESTADA, vel), xoc, repos: { A: { ...REPOS(), to: toA }, B: { ...REPOS(), to } }, passat, trucs, firma: true, dosi, atzar: daus(llavor, fila[i].id, fila[i + 1].id) });
+            const A = plats(fila[i].id), B = plats(fila[i + 1].id), vel = velDe(A, fila[i].tempo), viu = sortida(A, entrat, ESTADA, vel), puja = i || de ? 0 : -12 * Math.log2(vel), xoc = lim((Sessio.xocDeTons(r(fila[i].id), r(fila[i + 1].id), Math.pow(2, puja / 12)) - .35) / .65, 0, 1);
+            const p = Rutines.prepara(A, B, { vel, des: entrat + lliure, viu, xoc, puja, repos: { A: REPOS(), B: REPOS() }, passat, trucs, firma: true, dosi, atzar: daus(llavor, fila[i].id, fila[i + 1].id) });
             const sona = (p.seu - entrat) * 60 / (A.bpm * vel), g = B.memo.cues || (B.memo.cues = cues(B, true)), gota = g.gota && Math.abs(g.gota.cop - (p.cau ?? p.meu)) < 1 ? g.gota.v : 0;
             const pous = A.memo.forats || (A.memo.forats = forats(A)), buit = pous.reduce((n, f) => n + Math.max(0, Math.min(p.seu, f.cop + f.llarg) - Math.max(entrat, f.cop)), 0) * 60 / (A.bpm * vel);
-            canvis.push({ de: fila[i].id, a: fila[i + 1].id, rutina: p.rutina, sona, to, des: entrat, seu: p.seu, nota: nota(p, { sona, xoc, segur: Rutines.seguretat(A, B), gota, buit, mut: muda(A, entrat, p.seu) }) });
+            canvis.push({ de: fila[i].id, a: fila[i + 1].id, rutina: p.rutina, sona, des: entrat, seu: p.seu, nota: nota(p, { sona, xoc, segur: Rutines.seguretat(A, B), gota, buit, mut: muda(A, entrat, p.seu) }) });
             passat = [p.rutina, ...passat].slice(0, 8); trucs = [p.trucs, ...trucs].slice(0, 4);
-            entrat = p.meu ?? 0; lliure = 8 + (p.fi || 0); toA = to;
+            entrat = p.meu ?? 0; lliure = 8 + (p.fi || 0);
         }
         // Una mala mescla pesa més que deu de bones; i val més si no es fa sempre el mateix
         const n = canvis.length;
@@ -98,7 +98,7 @@
      */
     function* busca(xs, { totes = xs, feta = () => 0, sentida = () => 0, plats, r, de = null, dosi = 2, llavor = 1, quantes = SESSIONS, llarg = ACTE, passat, trucs }) {
         let bo = null;
-        const fins = totes.filter(Pastis.hiVa).map(x => ({ id: x.id, f: (x.b < 100 ? x.b * 2 : x.b) * 1.07 }));
+        const fins = totes.filter(Pastis.hiVa).map(x => ({ id: x.id, f: (x.b < 100 ? x.b * 2 : x.b) * Pastis.SEP[1] }));
         for (let i = 0; i < quantes; i++) {
             const seva = llavor * 1000 + i, l = Pastis.llista(xs, { llavor: seva, llarg, des: de ? de.tempo : 0 });
             if (!l.length) return null;
@@ -118,7 +118,7 @@
      */
     function creaGuio({ mapa, r, desat = () => null, sentida = () => 0, feta = () => 0, onCanvi = () => {}, programa = f => setTimeout(f, 24), ara = () => Date.now() }) {
         let acte = null, feina = null;
-        const plats = new Map(), tempos = new Map(), tos = new Map(), daus_ = new Map();
+        const plats = new Map(), tempos = new Map(), daus_ = new Map();
         /** El plat d'una cançó, si ja se n'ha desat el mapa. */
         function platDe(id) {
             const d = mapa(id);
@@ -155,11 +155,10 @@
         function adopta(b, de, amb) {
             acte = { ids: b.l.map(x => x.id), de: de && de.id, amb };
             for (const x of b.l) tempos.set(x.id, x.tempo);
-            for (const c of b.canvis || []) tos.set(c.a, c.to || 0);
             [de, ...b.l].forEach((x, i, f) => { if (x && f[i + 1]) daus_.set(x.id + '→' + f[i + 1].id, b.llavor); });
         }
         /** D'on se segueix: la que sona, amb el pols on és o on va. */
-        const pols = de => (de && { id: de.id, tempo: tempos.get(de.id) || (de.b < 100 ? de.b * 2 : de.b) || 0, to: tos.get(de.id) || 0 });
+        const pols = de => (de && { id: de.id, tempo: tempos.get(de.id) || (de.b < 100 ? de.b * 2 : de.b) || 0 });
         function comenca(xs, de, { dosi, llavor, sonades, passat, trucs }) {
             const tots = van(xs, sonades), amb = tots.filter(x => platDe(x.id)), prou = amb.length >= Math.min(6, tots.length), on = pols(de);
             if (!tots.length) return null;
@@ -255,13 +254,14 @@
                 const db = await obre(), abans = hiHa.get(id);
                 viu.set(id, d); hiHa.set(id, VERSIO);
                 if (!db) return;
-                await demana(calaix(db, 'readwrite').put(d, VERSIO + '·' + id)).catch(() => {});
-                if (abans !== undefined && abans !== VERSIO) await demana(calaix(db, 'readwrite').delete(abans + '·' + id)).catch(() => {});
+                // Si no hi cap, el d'abans es queda: val més que res
+                const desat = await demana(calaix(db, 'readwrite').put(d, VERSIO + '·' + id)).then(() => true, () => false);
+                if (desat && abans !== undefined && abans !== VERSIO) await demana(calaix(db, 'readwrite').delete(abans + '·' + id)).catch(() => {});
             },
         };
     }
 
-    const api = { creaMapes, creaGuio, VERSIO, ACTE, SESSIONS, VAL, resumeix, plat, daus, assaja, busca, velDe };
+    const api = { creaMapes, creaGuio, VERSIO, ACTE, SESSIONS, VAL, nota, resumeix, plat, daus, assaja, busca, velDe };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJAssaig = api;
 })(typeof window !== 'undefined' ? window : globalThis);

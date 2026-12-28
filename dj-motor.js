@@ -1225,8 +1225,10 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
         /** Ja ha fet la seva: s'ha acabat, l'automix l'ha deixat enrere, o parada passat el mig. */
         const gastada = d => Boolean(ultim.p[d].fi || plats[d].gastat || (!ultim.p[d].toca && pos(d) > plats[d].durada * .5));
 
-        /** Quant grinyolaran els tons, si la que entra es mou `to` semitons. Es posa al tempo de l'altra sense canviar de to. Fins a .35 no se sent. */
-        const xocDe = (de, a, to = 0) => lim((xoc(plats[de].canco, plats[a].canco, Math.pow(2, (to - plats[de].to) / 12) / (ultim.p[de].clau ? 1 : ultim.p[de].vel || 1)) - .35) / .65, 0, 1);
+        /** Quant grinyolaran els tons. La que entra es posa al tempo de l'altra sense canviar de to. Fins a .35 no se sent. */
+        const xocDe = (de, a) => lim((xoc(plats[de].canco, plats[a].canco, Math.pow(2, pujaDe(de) / 12)) - .35) / .65, 0, 1);
+        /** Quants semitons sonarà la que entra per sobre de la que hi ha, de com es van gravar. */
+        const pujaDe = de => -plats[de].to - (ultim.p[de].clau ? 0 : 12 * Math.log2(ultim.p[de].vel || 1));
         /** Per on entra la que ve, si algú ja ho ha triat: el seu CUE, o on l'han deixada. */
         const triat = d => { const x = plats[d]; return x.cue !== null || pos(d) > .05 ? (x.mapa ? Math.round(Ritme.copDe(x.mapa, pos(d))) : pos(d) * 2) : null; };
         const REPOS = ['baix', 'mig', 'alt', 'vol', 'eco', 'hp', 'lp', 'filtre', 'pong', 'ecoT', 'rev', 'aire', ...DINS];
@@ -1238,10 +1240,10 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
         function escriuMescla(de, a, mes) {
             const x0 = de === 0 ? taula.creuat : 1 - taula.creuat, ja = ultim.p[a].toca, A = reposDe(de), B = reposDe(a);
             B.vol = Math.max(B.vol, .9);
-            // Un semitò amunt o avall, si així lliguen: el durà tota l'estona que soni
-            if (!ja && taula.auto && teRitme(plats[de]) && teRitme(plats[a])) B.to = Rutines.quinTo(to => xocDe(de, a, to), Rutines.estira(plats[de].bpm * (ultim.p[de].vel || 1), plats[a].bpm));
             const { firma = false, dosi = 1, estada = null, atzar } = estil(plats[de].canco, plats[a].canco) || {}, x = plats[de];
-            return (mes.ara ? Rutines.preparaAra : prepara)(plats[de], plats[a], { vel: ultim.p[de].vel || 1, des: compteDe(de), fix: ja ? null : triat(a), xoc: xocDe(de, a, B.to), x0: ja ? x0 : 0, repos: { A, B }, girat: ja && plats[a].baix > plats[de].baix, ja, passat, trucs, firma, dosi, ...(atzar && { atzar }), viu: estada && teRitme(x) ? sortida(x, Ritme.copDe(x.mapa, x.entrat ?? pos(de)), estada, ultim.p[de].vel || 1) : null, ...opcions, ...mes, to: B.to });
+            const des = compteDe(de), viu = estada && teRitme(x) ? sortida(x, Ritme.copDe(x.mapa, x.entrat ?? pos(de)), estada, ultim.p[de].vel || 1) : null;
+            if (!ja) B.to = 0;
+            return (mes.ara ? Rutines.preparaAra : prepara)(plats[de], plats[a], { vel: ultim.p[de].vel || 1, des, fix: ja ? null : triat(a), xoc: xocDe(de, a), puja: pujaDe(de), x0: ja ? x0 : 0, repos: { A, B }, girat: ja && plats[a].baix > plats[de].baix, ja, passat, trucs, firma, dosi, ...(atzar && { atzar }), viu, ...opcions, ...mes });
         }
         /** I cap al nucli: A i B passen a ser els plats de debò, i el crossfader mira cap on toca. */
         function enviaLinia(p, de, a, finals) {
@@ -1339,7 +1341,7 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             const p = quan || escriuMescla(de, a, { ara: true });
             const repos = [reposDe(0), reposDe(1)], finals = { '-1.creuat': a, '-1.corba': taula.corba };
             repos[a].vol = Math.max(repos[a].vol, .9);
-            if (!ja) x.to = repos[a].to = p.to || 0;
+            if (!ja) x.to = repos[a].to = 0;
             for (const q of REPOS) finals[a + '.' + q] = repos[a][q];
             Object.assign(guard, { pla: p, t0: ctx.currentTime, repos, corba: taula.corba, des: ja ? null : pos(a) });
             passat = [p.rutina, ...passat].slice(0, 8); trucs = [p.trucs || [], ...trucs].slice(0, 4); deute = null;

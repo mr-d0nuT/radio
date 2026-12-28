@@ -23,7 +23,7 @@ test('un sol pols per a tota la sessió, que puja i no torna enrere, sense passa
         const l = llista(biblioteca, { llavor });
         for (const [i, x] of l.entries()) {
             const v = x.tempo / x.b;
-            assert.ok(v >= .96 - 1e-4 && v <= 1.07 + 1e-4, `${x.b} → ${x.tempo}`);
+            assert.ok(v >= .96 - 1e-4 && v <= 1.05 + 1e-4, `${x.b} → ${x.tempo}`);
             if (i) assert.ok(x.tempo >= l[i - 1].tempo - 1e-6 && x.tempo <= l[i - 1].tempo * 1.03, `${l[i - 1].tempo} → ${x.tempo}`);
         }
         assert.ok(l[0].tempo >= 138 && l.at(-1).tempo >= 160 && l.at(-1).tempo <= TEMPO + .1, `${l[0].tempo} ${l.at(-1).tempo}`);
@@ -92,7 +92,7 @@ test('del house al rave sense cap salt: cap tema no es frena ni s\'accelera més
         const l = llista(xs, { llavor, llarg: 10 });
         assert.ok(l.length >= 5, `${l.length}`);
         l.forEach((x, i) => {
-            assert.ok(x.tempo >= x.b * .95 && x.tempo <= x.b * 1.0701, `${x.b} a ${x.tempo}`);
+            assert.ok(x.tempo >= x.b * .95 && x.tempo <= x.b * 1.0501, `${x.b} a ${x.tempo}`);
             if (i) assert.ok(x.tempo >= l[i - 1].tempo && x.tempo <= l[i - 1].tempo * 1.0251, `${l[i - 1].tempo} → ${x.tempo}`);
         });
     }

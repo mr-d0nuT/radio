@@ -130,6 +130,25 @@ test('una mescla s\'aguanta sobre un bombo: sense base massa estona, de veu a ve
     const xoca = quin(plat(PISTA), plat(PISTA, [], mel), junts, { xoc: .6 }); assert.ok(xoca.xoquen >= 31 && xoca.lleig > 1.5, JSON.stringify(xoca));
 });
 
+// Un acord fins a un cop, i des d'allà un altre
+const amb = (x, acords, afina = 0) => { const pas = .75, n = new Uint8Array(Math.ceil(x.durada / pas) * 12).fill(4); for (let c = 0; c * 12 < n.length; c++) for (const q of acords.filter(a => a[0] * PER <= c * pas + .01).at(-1)[1]) n[c * 12 + ((q % 12) + 12) % 12] = 120; return { ...x, veu: { ...x.veu, notes: { pas, afina, n } } }; };
+test('els tons es miren al tros on es troben, i no a la cançó sencera', () => {
+    const { mira } = req('../dj-estructura.js'), { fonament } = req('../dj-frases.js'), DO = [0, 4, 7], junts = linia([-32, 'B', 'entra', { cop: 32 }], [-32, 'B', 'baix', 0], [-32, null, 'creuat', .5], [0, 'B', 'baix', .5], [0, 'A', 'vol', 0]);
+    const A = plat(PISTA), B = plat(PISTA, [], { mel: 90 }), mes = (n, xs) => xs.map(q => q + n);
+    const quin = (a, b, o) => fonament({ linia: junts, fi: 1, p: { seu: 200, meu: 64 } }, { S: mira(a), E: mira(b), de: a, a: b, k: 1, repos: repos(), xoc: 0, puja: 0, ...o });
+    const a = amb(A, [[0, DO]]);
+    assert.equal(quin(a, amb(B, [[0, DO]])).lleig, 0);
+    // El mateix to a la fitxa, però al tros on es troben, un semitò de diferència
+    const xoca = quin(a, amb(B, [[0, mes(1, DO)], [100, DO]])); assert.ok(xoca.xoquen >= 31 && xoca.lleig > 1, JSON.stringify(xoca));
+    // I a l'inrevés: la fitxa diu que no, i allà lliguen
+    assert.equal(quin(a, amb(B, [[0, DO], [100, mes(1, DO)]]), { xoc: .8 }).lleig, 0);
+    // Si B es mou un semitò, o si està afinada un semitò més avall, compta com sonarà
+    assert.equal(quin(a, amb(B, [[0, mes(1, DO)]]), { puja: -1 }).lleig, 0);
+    assert.equal(quin(a, amb(B, [[0, mes(1, DO)]], -.4), { puja: -.6 }).lleig, 0);
+    // Sense les notes d'una de les dues, o sense saber quant es mou, com sempre: el to de tota la cançó
+    for (const [b, o] of [[B, {}], [amb(B, [[0, DO]]), { puja: null }]]) { assert.equal(quin(a, b, o).lleig, 0); assert.ok(quin(a, b, { ...o, xoc: .6 }).lleig > 1.5); }
+});
+
 test('si a l\'hora de sortir A no té bombo, se\'n surt just abans que marxi, o quan ja ha tornat', () => {
     const { mira } = req('../dj-estructura.js'), b = plat([[64, 1, .5], [448, 1, 1]]);
     const on = trossos => { const a = plat(trossos), S = mira(a), xs = [1, 2, 3, 4, 5, 6].map(i => prepara(a, b, { des: 80, viu: { des: 346, fins: 410 }, repos: repos(), firma: true, dosi: 2, atzar: () => (i * .37) % 1 }).seu);
@@ -137,4 +156,27 @@ test('si a l\'hora de sortir A no té bombo, se\'n surt just abans que marxi, o 
     assert.ok(on([[320, 1, 1], [128, 0, .6], [256, 1, 1]]).every(s => s <= 336));                 // marxa poc abans: s'hi avança
     assert.ok(on([[272, 1, 1], [144, 0, .6], [288, 1, 1]]).every(s => s > 416 && s <= 464));      // torna de seguida: s'espera
     assert.ok(on([[704, 1, 1]]).every(s => s >= 340 && s <= 412));                                // amb bombo pertot, on tocava
+});
+
+test('els aguts també s\'enduen veu: amb els mitjos i els aguts avall, una frase queda tallada', () => {
+    // Amb els mitjos a .15 la veu encara se sent (.33); amb els aguts a .17 a sobre, ja no (.22, el que surt dels filtres de debò)
+    const a = plat(PISTA, [[180, 192]]), b = plat(PISTA), quin = (...l) => escolta({ linia: linia(...l), fi: 8, p: { seu: 200, meu: 64 } }, { de: a, a: b, repos: repos() });
+    assert.equal(quin([-15, 'A', 'mig', .15]).surt, 0, 'només els mitjos: segueix');
+    assert.equal(quin([-15, 'A', 'alt', .17]).surt, 0, 'només els aguts: segueix');
+    assert.ok(quin([-24, 'A', 'alt', .17], [-15, 'A', 'mig', .15]).surt > .7, 'tots dos: tallada');
+});
+
+test('un bombo solt cada compàs no és ritme: la sala s\'hi queda sense base igual', () => {
+    const { fonament } = req('../dj-frases.js'), { mira } = req('../dj-estructura.js'), b = plat(PISTA);
+    const buit = tros => { const a = plat([[160, 1, 1], ...tros, [312, 1, 1]]); return fonament({ linia: linia([0, 'B', 'entra', { cop: 64 }], [0, null, 'creuat', 1]), fi: 8, p: { seu: 200, meu: 64 } }, { S: mira(a), E: mira(b), de: a, a: b, repos: repos() }).buit; };
+    assert.ok(buit(Array.from({ length: 10 }, () => [[1, 1, .7], [3, 0, .5]]).flat()) > 30, 'un de cada quatre: quaranta cops sense base');
+    assert.ok(buit(Array.from({ length: 20 }, () => [[1, 1, .7], [1, 0, .5]]).flat()) < 3, 'un de cada dos ja fa ballar');
+    assert.ok(buit([[40, 1, 1]]) < 1);
+});
+
+test('la mescla sencera es tria amb les notes d\'on es troben, i duu apuntat el que no ha pogut arreglar', () => {
+    const DO = [0, 4, 7], mes = DO.map(q => q + 1), A = plat(PISTA), B = plat([[64, 1, .5], [448, 1, 1]], [], { mel: 90 });
+    const lleig = (b, o = {}) => { let n = 0; for (let i = 1; i < 9; i++) n += prepara(amb(A, [[0, DO]]), b, { des: 100, viu: { des: 300, fins: 360 }, repos: repos(), firma: true, dosi: 1, nomes: 'blend', puja: 0, atzar: () => i * .37 % 1, ...o }).lleig; return n; };
+    assert.ok(lleig(amb(B, [[0, mes]])) > lleig(amb(B, [[0, DO]])) + 2, `${lleig(amb(B, [[0, mes]]))} ${lleig(amb(B, [[0, DO]]))}`);
+    assert.ok(lleig(amb(B, [[0, mes]]), { puja: -1 }) < lleig(amb(B, [[0, mes]])) - 2);
 });

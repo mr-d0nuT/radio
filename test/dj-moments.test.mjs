@@ -183,7 +183,7 @@ test('la mà rasca el disc a temps, sense clics, i en deixar-lo anar la cançó 
 });
 
 // ---- Les rutines, tocades de debò
-const { prepara, quinTo } = req('../dj-rutines.js');
+const { prepara } = req('../dj-rutines.js');
 const { guanyCreuat } = Plats;
 const REPOS = { baix: .5, mig: .5, alt: .5, vol: 1, eco: 0, hp: 0, lp: 0, filtre: .5, pong: 0, ecoT: 0, rev: 0, aire: 0, to: 0, bomba: 0, gel: 0 };
 /** Un plat fet de trossos [cops, bombo 0…1, ple 0…1], i qui canta: [[cop, llarg, veu, mel]…], de 0 a 100. */
@@ -251,12 +251,6 @@ test('els moments només es fan amb qui s\'hi presta', () => {
     assert.ok(!surt('engany', A(), sense), 'si B no canta abans de caure, l\'engany seria un forat'); assert.ok(!surt('quequeig', A(), B(), { xoc: 1 }));
     const canta = plat([[64, 1, .8], [320, 1, 1], [64, 1, .5]], 140, [[0, 400, 95, 40]]);
     for (const r of ['scratch', 'quequeig']) assert.ok(!surt(r, canta, B()), r + ': a sobre d\'algú que canta, no');
-});
-
-test('un semitò, si així lliguen; i mai amunt si ja va massa de pressa', () => {
-    const xoc = bo => to => (to === bo ? 0 : .9);
-    assert.deepEqual([quinTo(xoc(0)), quinTo(xoc(1)), quinTo(xoc(-1)), quinTo(xoc(5))], [0, 1, -1, 0]);
-    assert.equal(quinTo(to => (to === 0 ? .55 : 0), 1.05), -1, 'més de pressa i més agut sona a revolucionat'); assert.equal(quinTo(to => (to === 0 ? .3 : 0)), 0, 'per poca cosa no val la pena');
 });
 
 const { tocs } = req('../dj-moments.js');

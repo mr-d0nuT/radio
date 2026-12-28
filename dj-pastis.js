@@ -443,7 +443,7 @@
     const SEUS = /\b(pastis|buenri|sisu|ruboy|xavi (bcn|metralla)|d ?vstor|dakoma|skudero|ruiz sound|new limit|pont aeri|xque|scorpia|chasis|dj (ray|sul|nervio|konik|gerard|marta)|hixxy|scott brown|dune|netherworld|makina)\b/;
 
     const BAIXA = 3, PONT = .965;                         // el que pot baixar el pols sense que es noti, en BPM, i el que baixa cada cançó de pont
-    const LLARG = 38, SEP = [.96, 1.07];                  // quants temes, i entre quins límits es pot moure el tempo de cadascun: més de pressa, ja sona revolucionat
+    const LLARG = 38, SEP = [.96, 1.05];                  // quants temes, i entre quins límits es pot moure el tempo de cadascun: a les sessions de debò, vuit de cada deu no passen del cinc per cent
     /** Un número 0…1 per a cada cançó i cada llista: sempre el mateix, i així afegir-ne una no ho remena tot. */
     function sort(llavor, id) { let h = 2166136261; for (const c of llavor + '·' + id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return ((h ^ h >>> 15) >>> 0) / 4294967296; }
 
@@ -488,7 +488,7 @@
         const tria = [], noms = ponts.map(p => Sessio.paraules(p.titol));
         for (const x of bons) { if (tria.length >= llarg) break; const w = Sessio.paraules(x.titol); if (noms.some(n => Sessio.mateixTema(n, w))) continue; tria.push(x); noms.push(w); }
         // L'ordre: de menys a més, amb una mica d'atzar
-        const clau = x => (x.b - 134) / 34 + (x.dau - .5) * .16;
+        const clau = x => (x.b - 134) / 34 + (x.dau - .5) * .08;
         tria.sort((a, b) => clau(a) - clau(b));
         // Els tons: es canvien de lloc dos veïns si així lliga millor i cap no se'n va lluny
         const xoc = (a, b) => (a && b ? Sessio.xocDeTons(a, b) : 0), n = tria.length;
@@ -503,9 +503,9 @@
         // El pols de cadascuna: puja fins al de la sessió, sense estirar cap tema més del compte ni tornar enrere
         const dalt = tria.map(x => Math.min(TEMPO, x.b * SEP[1]));
         for (let i = n - 2; i >= 0; i--) dalt[i] = Math.min(dalt[i], dalt[i + 1]);
-        const fi = n ? Math.min(dalt[n - 1], acte ? tria[n - 1].b * 1.035 : Infinity) : 0;
+        const fi = n ? Math.min(dalt[n - 1], acte ? tria[n - 1].b * 1.015 : Infinity) : 0;
         // Es comença a prop d'on són els primers: estirar-los tots del tot, sense que calgui, només els gasta
-        const peu = des || (n ? Math.min(150, tria[0].b * (acte ? 1.015 : 1.04)) : 0);
+        const peu = des || (n ? Math.min(150, tria[0].b * (acte ? 1 : 1.04)) : 0);
         let ara = des ? des - BAIXA : 0;
         return ponts.concat(tria.flatMap((x, i) => {
             const vol = peu + (fi - peu) * Math.min(1, 1.25 * i / Math.max(1, n - 1)), baix = x.b * SEP[0];
@@ -521,7 +521,7 @@
     /** Si n'hi ha prou de ballables per fer-ne una sessió com cal: vuit, o tres si són la majoria. La resta sona després. */
     const esSeva = xs => { const n = xs.filter(hiVa).length; return n >= 8 || (n >= 3 && n >= xs.length * .6); };
 
-    const api = { TEMPO, GUST, delSeuGust, hiVa, esSeva, llista, DOSIS, AJUST, perfil, dosifica, escull, rutines };
+    const api = { TEMPO, SEP, GUST, delSeuGust, hiVa, esSeva, llista, DOSIS, AJUST, perfil, dosifica, escull, rutines };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJPastis = api;
 })(typeof window !== 'undefined' ? window : globalThis);

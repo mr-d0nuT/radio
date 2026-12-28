@@ -129,8 +129,9 @@ test('AUTOMIX NOW cau a principi de frase, aviat i amb una mescla de debò', () 
 });
 
 test('els mapes es desen, i els d\'una altra versió no compten', async () => {
+    let ple = false;
     const dades = new Map([['0·vella', { v: 0 }]]), acaba = x => { const r = { result: x }; queueMicrotask(() => r.onsuccess()); return r; };
-    const idb = { open: () => acaba({ transaction: () => ({ objectStore: () => ({ getAllKeys: () => acaba([...dades.keys()]), get: k => acaba(dades.get(k)), delete: k => { dades.delete(k); return acaba(); }, put: (v, k) => { dades.set(k, v); return acaba(k); } }) }) }) };
+    const idb = { open: () => acaba({ transaction: () => ({ objectStore: () => ({ getAllKeys: () => acaba([...dades.keys()]), get: k => acaba(dades.get(k)), delete: k => { dades.delete(k); return acaba(); }, put: (v, k) => { if (ple) { const r = { error: new Error('ple') }; queueMicrotask(() => r.onerror()); return r; } dades.set(k, v); return acaba(k); } }) }) }) };
     const m = creaMapes(idb);
     await m.obre(); assert.equal(m.te('vella'), false);
     await m.desa('nova', { v: VERSIO }); assert.equal(dades.size, 2);
@@ -143,6 +144,11 @@ test('els mapes es desen, i els d\'una altra versió no compten', async () => {
     assert.deepEqual([q.te('passada'), q.vell('passada'), q.vell('nova'), q.vell('cap')], [true, true, false, false]);
     await q.porta(['passada']); assert.deepEqual(q.llegeix('passada'), { v: 1 });
     await q.desa('passada', { v: VERSIO }); assert.deepEqual([q.vell('passada'), dades.has('1·passada'), dades.has(VERSIO + '·passada')], [false, false, true]);
+    // Els de la versió 3 tampoc no es perden. I si el nou no hi cap, el d'abans es queda on era
+    dades.set('3·plena', { v: 3 }); ple = true;
+    const t = creaMapes(idb); await t.obre(); assert.deepEqual([t.te('plena'), t.vell('plena')], [true, true]);
+    await t.desa('plena', { v: VERSIO }); ple = false; assert.deepEqual([t.llegeix('plena'), dades.has('3·plena')], [{ v: VERSIO }, true], 'no hi cabia');
+    const w = creaMapes(idb); await w.obre(); await w.porta(['plena']); assert.deepEqual([w.te('plena'), w.llegeix('plena')], [true, { v: 3 }]);
     const sense = creaMapes(null);
     await sense.desa('x', { v: 1 }); assert.deepEqual([sense.te('x'), sense.llegeix('x')], [true, { v: 1 }]);
 });
@@ -151,4 +157,22 @@ test('es carrega abans que els plats, i també sense connexió', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), on = f => html.indexOf(`src="${f}"`);
     assert.ok(on('dj-veu.js') < on('dj-sessio.js') && on('dj-rutines.js') < on('dj-assaig.js') && on('dj-assaig.js') < on('dj-motor.js') && on('dj-assaig.js') > 0);
     assert.ok(sw.includes("'./dj-assaig.js'"));
+});
+
+test('una mescla que ha quedat lletja resta en triar la sessió, i les notes de cada tros es desen', () => {
+    const { nota } = req('../dj-assaig.js'), { prepara } = req('../dj-rutines.js'), com = { sona: 160, xoc: 0, segur: 1, gota: .8 }, p = { rutina: 'capes', va: .8, brillo: 0 };
+    assert.ok(nota({ ...p, lleig: 1 }, com) < nota({ ...p, lleig: 0 }, com) - .3);
+    assert.ok(nota({ ...p, lleig: 9 }, com) > nota({ ...p, lleig: 0 }, com) - 1, 'una de dolenta no ho esborra tot');
+    const notes = { pas: .75, afina: .1, n: Uint8Array.from({ length: 24 }, (_, i) => i) }, d = resumeix({ bpm: 140, primer: 0, confianca: 1, mapa: [], forca: null }, { pas: .1, veu: [1], mel: [2], notes }, 100);
+    assert.deepEqual(d.veu.notes, notes);
+    const a = plat(canco('a', 140).mapa), b = plat(canco('b', 140, 1).mapa), m = { ...MANDOS(), to: 0, bomba: 0, gel: 0 };
+    assert.equal(typeof prepara(a, b, { des: 100, viu: { des: 380, fins: 440 }, repos: { A: m, B: { ...m } }, firma: true, dosi: 2, atzar: () => .3 }).lleig, 'number');
+});
+
+test('s\'assaja el que sonarà: cap cançó es puja ni es baixa de to per fer-la lligar', () => {
+    const R = req('../dj-rutines.js'), { busca } = req('../dj-assaig.js'), s = sala(12), P = new Map([...s.tot].filter(([k]) => k !== 'lenta').map(([k, x]) => [k, plat(x.mapa)])), de_debo = R.prepara, vist = [];
+    R.prepara = (a, b, o) => { vist.push([o.repos.A.to || 0, o.repos.B.to || 0, o.puja, o.vel]); return de_debo(a, b, o); };
+    try { for (const _ of busca(s.xs.filter(x => x.id !== 'lenta'), { plats: id => P.get(id), r: s.r, dosi: 2, llavor: 3, quantes: 4 })); } finally { R.prepara = de_debo; }
+    assert.ok(vist.length > 8, vist.length + ' mescles');
+    for (const [a, b, puja, vel] of vist) { assert.deepEqual([a, b], [0, 0]); assert.ok(Math.abs(puja) < 1e-9 || Math.abs(puja + 12 * Math.log2(vel)) < 1e-9, `puja ${puja}`); }
 });

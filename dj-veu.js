@@ -8,12 +8,16 @@
  * queda quieta. Es mira quant es mou l'espectre, en tres bandes, i quin color té, i se sumen amb
  * uns pesos apresos de cançons amb la lletra sincronitzada i d'instrumentals. Un sintetitzador que
  * rellisca encara l'enganya algun cop: és una pista, no una certesa.
+ *
+ * I de passada, quines notes sonen a cada moment: dues cançons del mateix to poden grinyolar justament
+ * al tros on es troben, i dues de tons llunyans, no. Tres quarts de segon per casella, dotze notes.
  */
 (function (root) {
     'use strict';
 
     /**
-     * `mono`: la cançó, a `sr` mostres per segon. Torna { pas, veu, mel }: 0…100, cada `pas` segons.
+     * `mono`: la cançó, a `sr` mostres per segon. Torna { pas, veu, mel, notes }: 0…100, cada `pas` segons.
+     * notes: { pas, afina, n }: do, do sostingut… si, 0…200, dotze per casella; 100 és el que hi acostuma a haver.
      * Corre dins d'un Worker: res de fora.
      */
     function escoltaVeu(mono, sr) {
@@ -28,6 +32,21 @@
             // Tres bandes en passos de vint-i-cinc cèntims
             const bandes = [[250, 700], [700, 2000], [2000, 5500]].map(([a, b]) => Array.from({ length: Math.round(48 * Math.log2(b / a)) }, (_, i) => a * Math.pow(2, i / 48) / hz * N));
             const ant = bandes.map(b => new Float64Array(b.length)), ara = bandes.map(b => new Float64Array(b.length)), P = new Float64Array(N / 2), M = new Float64Array(NM);
+            // Les notes: els pics que duren tres finestres, que un cop de caixa no en té. En cinquens de semitò, fins que se sap com està afinada
+            const n0 = Math.ceil(180 / hz * N), nB = Math.floor(2000 / hz * N) - n0 + 1, tres = [0, 1, 2].map(() => new Float64Array(nB)), QT = 8, C = Math.ceil(T / QT), fines = new Float32Array(C * 60);
+            let sx = 0, sy = 0;
+            const notes = t => {
+                const [a, b, c] = tres, g = tres[t % 3], v = i => Math.min(a[i], b[i], c[i]);
+                for (let i = 0; i < nB; i++) g[i] = P[n0 + i];
+                if (t < 2) return;
+                for (let i = 1; i < nB - 1; i++) {
+                    const y = v(i), e = v(i - 1), d = v(i + 1);
+                    if (y < e || y <= d || y < 1e-4) continue;
+                    const st = 69 + 12 * Math.log2((n0 + i + (e - d) / (2 * (e - 2 * y + d) || 1)) * hz / N / 440), w = Math.sqrt(y), an = 2 * Math.PI * st;
+                    sx += w * Math.cos(an); sy += w * Math.sin(an);
+                    fines[((t / QT) | 0) * 60 + ((Math.round(st * 5) % 60) + 60) % 60] += w;
+                }
+            };
             for (let t = 0; t < T; t++) {
                 if (t % 2 === 0) {
                     const dos = t + 1 < T;
@@ -37,6 +56,7 @@
                 const g = t % 2 ? -1 : 1;
                 let tot = 1e-9;
                 for (let i = 0; i < N / 2; i++) { const j = (N - i) % N, a = (g > 0 ? re[i] + re[j] : im[i] + im[j]) / 2, b = (g > 0 ? im[i] - im[j] : re[j] - re[i]) / 2; P[i] = Math.sqrt(a * a + b * b); tot += P[i] * P[i]; }
+                notes(t);
                 for (let m = 0; m < NM; m++) { const a = vores[m], b = vores[m + 1], c = vores[m + 2]; let s = 1e-6; for (let i = Math.ceil(a); i <= c; i++) s += P[i] * P[i] * (i < b ? (i - a) / (b - a) : (c - i) / (c - b)); M[m] = Math.log(s); }
                 const o = t * NF;
                 for (let c = 0; c < NC; c++) { let s = 0; for (let m = 0; m < NM; m++) s += M[m] * Math.cos(Math.PI * c * (m + .5) / NM); x[o + c] = s / NM; }
@@ -53,10 +73,18 @@
                 });
                 x[o + NF - 1] = Math.log(tot);
             }
-            return { pas: H / hz, NF, T, x };
+            // Cada cinquè de semitò, a la nota que li toca un cop afinada; el que cau entremig de dues no es compta
+            const afina = Math.atan2(sy, sx) / (2 * Math.PI), dotze = new Float32Array(C * 12), sumes = [];
+            for (let c = 0; c < C; c++) {
+                let q = 0;
+                for (let f = 0; f < 60; f++) { const st = f / 5 - afina, k = Math.round(st), lluny = Math.abs(st - k); if (lluny < .35) { const w = fines[c * 60 + f] * (1 - 2 * lluny); dotze[c * 12 + (k + 12) % 12] += w; q += w; } }
+                if (q > 0) sumes.push(q);
+            }
+            const ref = sumes.sort((a, b) => a - b)[sumes.length >> 1] || 1;
+            return { pas: H / hz, NF, T, x, notes: { pas: QT * H / hz, afina: Math.round(afina * 100) / 100, n: Uint8Array.from(dotze, v => Math.min(200, Math.round(v / ref * 400))) } };
         }
-        const { pas, NF, T, x } = mirades(mono, sr), veu = new Uint8Array(T), mel = new Uint8Array(T), W = 7, NP = PES.mig.length;
-        if (!T) return { pas, veu, mel };
+        const { pas, NF, T, x, notes } = mirades(mono, sr), veu = new Uint8Array(T), mel = new Uint8Array(T), W = 7, NP = PES.mig.length;
+        if (!T) return { pas, veu, mel, notes };
         // El volum es compta des del que té la cançó quan va forta
         const forts = Array.from({ length: T }, (_, t) => x[t * NF]).sort((a, b) => a - b), dalt = forts[Math.floor((T - 1) * .9)];
         for (let t = 0; t < T; t++) x[t * NF] -= dalt;
@@ -72,7 +100,7 @@
             veu[t] = Math.round(100 * callat / (1 + Math.exp(-v)));
             mel[t] = Math.round(100 * callat * Math.max(0, Math.min(1, (-.12 - s[18] / n) / .45)));
         }
-        return { pas, veu, mel };
+        return { pas, veu, mel, notes };
     }
 
     const api = { escoltaVeu };
