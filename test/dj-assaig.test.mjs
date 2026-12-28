@@ -194,3 +194,15 @@ test('un acte de dues cançons no guanya per tenir poc a fallar', () => {
     assert.ok(valor({ nota: 1.5, canvis: c.slice(0, 1) }, l(2), 10) < valor({ nota: 1.3, canvis: c }, l(10), 10));
     assert.ok(valor({ nota: 1.5, canvis: c.slice(0, 1) }, l(2), 2) > valor({ nota: 1.3, canvis: c.slice(0, 1) }, l(2), 2), 'si només n\'hi ha dues, dues');
 });
+
+test('arreglant l\'acte, cap cançó no s\'accelera més d\'un 5 %, ni quan es baixa de pols amb cançons de pont', () => {
+    const R = req('../dj-rutines.js'), { busca } = req('../dj-assaig.js'), s = sala(24), P = new Map(), xs = s.xs.filter(x => x.id !== 'lenta').map((x, i) => ({ ...x, b: 118 + (i * 7) % 34 })), de_debo = R.prepara;
+    for (const x of xs) P.set(x.id, plat(canco(x.id, x.b, 0).mapa));
+    R.prepara = (A, B, o) => ({ ...de_debo(A, B, o), lleig: daus(1, A.bpm, B.bpm)() < .5 ? 1.5 : 0 });
+    try {
+        for (const de of [null, ...[136, 142, 148].map(tempo => ({ id: xs[0].id, tempo }))]) for (const llavor of [1, 2, 3]) {
+            let bo; for (const b of busca(de ? xs.slice(1) : xs, { plats: id => P.get(id), r: s.r, de, dosi: 2, llavor })) bo = b;
+            for (const x of bo.l) assert.ok(x.tempo <= x.b * 1.0501 + .01, `${de ? 'seguint a ' + de.tempo : 'de zero'}, llavor ${llavor}: ${x.b} a ${x.tempo}`);
+        }
+    } finally { R.prepara = de_debo; }
+});

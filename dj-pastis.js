@@ -472,7 +472,7 @@
                 const x = van.filter(y => fins(y) >= ara && !ponts.some(p => p.id === y.id)).pop();
                 if (!x) break;
                 ara = Math.max(base, ara * PONT, (x.b < 100 ? x.b * 2 : x.b) * SEP[0]);
-                ponts.push({ ...x, b: x.b < 100 ? x.b * 2 : x.b, tempo: Math.round(ara * 100) / 100 });
+                ponts.push({ ...x, b: x.b < 100 ? x.b * 2 : x.b, tempo: Math.round(ara * 100) / 100, pont: true });
             }
             if (base && ara <= base + BAIXA) { des = ara; llarg -= ponts.length; const hi = new Set(ponts.map(p => p.id)); xs = van.filter(x => !hi.has(x.id) && fins(x) >= ara - BAIXA); }
             else { des = 0; ponts.length = 0; }

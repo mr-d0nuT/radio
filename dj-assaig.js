@@ -100,9 +100,11 @@
     function retoca(bo, xs, { de, provades, r, dau }) {
         const hi = new Set(bo.l.map(x => x.id)), noms = new Map(bo.l.map(x => [x.id, Sessio.paraules(x.titol)])), xoc = (a, b) => (a && b ? Sessio.xocDeTons(r(a.id), r(b.id)) : 0);
         const lliures = xs.filter(x => Pastis.hiVa(x) && !hi.has(x.id) && !(de && x.id === de.id)).map(x => ({ ...x, b: x.b < 100 ? x.b * 2 : x.b, w: Sessio.paraules(x.titol) }));
+        // Les de pont ja baixen el pols tant com es pot: no es toquen, i la resta surt des d'on el deixen
+        const ponts = bo.l.filter(x => x.pont).length, des = ponts ? bo.l[ponts - 1].tempo : de ? de.tempo : 0;
         for (const c of [...bo.canvis].sort((a, b) => a.nota - b.nota).slice(0, 3)) {
             const j = bo.l.findIndex(x => x.id === c.a), idees = [];
-            for (const k of [j, j - 1]) if (k >= 0) {
+            for (const k of [j, j - 1]) if (k >= ponts) {
                 const vell = bo.l[k], bones = lliures.filter(x => Math.abs(x.b - vell.b) <= 6 && ![...noms].some(([id, w]) => id !== vell.id && Sessio.mateixTema(w, x.w)))
                     .map(x => ({ x, v: xoc(bo.l[k - 1] || de, x) + xoc(x, bo.l[k + 1]) + .02 * Math.abs(x.b - vell.b) - .15 * (x.e || .5) + .1 * dau() })).sort((a, b) => a.v - b.v).slice(0, 4);
                 for (const { x } of bones) { const { w, ...net } = x; idees.push([...bo.l.slice(0, k), net, ...bo.l.slice(k + 1)]); }
@@ -113,8 +115,10 @@
             for (let q = 0; q < mig; q++) for (const l of [idees[q], idees[q + mig]]) {
                 if (!l || provades.has(l.map(x => x.id).join())) continue;
                 provades.add(l.map(x => x.id).join());
-                const amb = Pastis.polsa(l, { des: de ? de.tempo : 0 });
-                if (amb.length >= bo.l.length) return amb;
+                const amb = [...l.slice(0, ponts), ...Pastis.polsa(l.slice(ponts), { des })];
+                // Una de lenta darrere d'una de ràpida s'hauria d'accelerar massa per atrapar-la
+                const corre = (t, x) => t > x.b * Pastis.SEP[1] + .01, passada = amb.some((x, i) => corre(x.tempo, x) || (i >= ponts && i && corre(amb[i - 1].tempo, x)));
+                if (amb.length >= bo.l.length && !passada) return amb;
             }
         }
         return null;
