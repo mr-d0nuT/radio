@@ -689,7 +689,12 @@ registerProcessor('surt4',class extends AudioWorkletProcessor{
 constructor(){super();this.nou()}
 nou(){this.b=new ArrayBuffer(4+${BLOC}*8);new Uint8Array(this.b)[0]=0x41;this.s=new Int16Array(this.b,4);this.i=0}
 process(e){const c=e[0],n=c[0]?c[0].length:128;for(let i=0;i<n;i++){for(let k=0;k<4;k++){const v=c[k]?c[k][i]:0;this.s[this.i++]=v<=-1?-32768:v>=1?32767:v*32767}
-if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return true}})`;
+if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return true}});
+registerProcessor('antena',class extends AudioWorkletProcessor{
+constructor(){super();this.nou()}
+nou(){this.b=new Float32Array(2048);this.i=0}
+process(e,o){const c=e[0],E=c[0],D=c[1]||E,s=o[0],n=s[0].length;for(let k=0;k<n;k++){this.b[this.i]=E?E[k]:0;this.b[1024+this.i]=D?D[k]:0;if(++this.i===1024){this.port.postMessage(this.b,[this.b.buffer]);this.nou()}}
+if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
 
     // ---------------------------------------------------------------- anàlisi
     /**
@@ -900,6 +905,23 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
             if (ctx.setSinkId) await ctx.setSinkId({ type: 'none' }).catch(() => {});
             canvi();
         }
+
+        /**
+         * El mateix que surt a la sala, també a `onBloc`, en blocs de 1024 mostres (els de l'esquerra i, al darrere, els de la dreta).
+         * null: es treu. `aLaSala(false)`: aquí calla, perquè ja sona en un altre lloc.
+         */
+        let ant = null;
+        async function antena(onBloc) {
+            await engega();
+            if (ant) { ant.node.port.onmessage = null; ant.node.disconnect(); ant.sala.disconnect(); sostre.disconnect(ant.node); ant = null; sostre.connect(ctx.destination); }
+            if (!onBloc || taula.quatre) return false;
+            ant = { node: new AudioWorkletNode(ctx, 'antena', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }), sala: ctx.createGain() };
+            ant.node.port.onmessage = e => onBloc(e.data);
+            sostre.disconnect(ctx.destination);
+            sostre.connect(ant.node); ant.node.connect(ant.sala); ant.sala.connect(ctx.destination);
+            return true;
+        }
+        const aLaSala = si => { if (ant) suau(ant.sala.gain, si ? 1 : 0, .05); };
 
         /** Cada deu mil·lisegons, el nucli diu on és tot. És l'únic rellotge que hi ha: si no hi ha so, no passa res. */
         function rep(m) {
@@ -1508,7 +1530,7 @@ if(this.i===${BLOC}*4){this.port.postMessage(this.b,[this.b]);this.nou()}}return
 
         return {
             espectre,
-            fes, carrega, pos, cop, nivell, plats, taula, engega, quatreCanals, hz: ctx.sampleRate,
+            fes, carrega, pos, cop, nivell, plats, taula, engega, quatreCanals, antena, aLaSala, hz: ctx.sampleRate,
             /** Tots dos sonen, a la mateixa velocitat. */
             quadrat: d => ultim.p.every(p => p.toca) && Math.abs(plats[0].bpm * ultim.p[0].vel - plats[1].bpm * ultim.p[1].vel) < .05 && Boolean(plats[d].bpm),
             estat: d => ultim.p[d], sona: () => ultim.p.some(p => p.toca), mesclant: () => Boolean(mescla),

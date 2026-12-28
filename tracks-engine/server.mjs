@@ -11,6 +11,7 @@ import crypto from 'node:crypto';
 import { WsHub } from './ws.mjs';
 import { fetchSpotifyList } from './spotify.mjs';
 import * as carpetes from './carpetes.mjs';
+import { creaEmissora } from './emissora.mjs';
 
 function timingSafeEqualStr(a, b) {
     const ba = Buffer.from(String(a || ''), 'utf8');
@@ -211,6 +212,7 @@ const STATIC_MIME = {
 
 export function createTracksServer({ engine, store, staticDir = null }) {
     const ws = new WsHub();
+    const emissora = creaEmissora();
 
     const forwardEvents = [
         'status', 'search_started', 'search_results', 'download',
@@ -242,7 +244,7 @@ export function createTracksServer({ engine, store, staticDir = null }) {
 
         // Public health probe
         if (pathname === '/health' && req.method === 'GET') {
-            return sendJson(res, 200, { ok: true, service: 'tracks-engine', status: engine.status });
+            return sendJson(res, 200, { ok: true, service: 'tracks-engine', status: engine.status, emissora: true });
         }
 
         // Automatic loopback pairing for the official web app (no manual token copy-paste!)
@@ -379,6 +381,21 @@ export function createTracksServer({ engine, store, staticDir = null }) {
                     const info = engine.getStreamInfo(streamMatch[1]);
                     if (!info) return sendJson(res, 404, { error: 'Audio file not ready' });
                     return serveAudioStream(req, res, info);
+                }
+
+                // El DJ per AirPlay: només des del mateix ordinador
+                if (pathname === '/api/emissora' && (req.method === 'POST' || req.method === 'GET')) {
+                    if (!isLoopbackRemote(req)) return sendJson(res, 403, { error: 'Local only' });
+                    if (req.method === 'GET') return emissora.escolta(res);
+                    const trossos = [];
+                    let mida = 0;
+                    for await (const t of req) {
+                        if ((mida += t.length) > 1024 * 1024) return sendJson(res, 413, { error: 'Too large' });
+                        trossos.push(t);
+                    }
+                    if (mida) emissora.rep(Buffer.concat(trossos));
+                    res.writeHead(204);
+                    return res.end();
                 }
 
                 // Les carpetes de cançons de l'app per a Mac: només des del mateix ordinador, i només les triades

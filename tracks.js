@@ -306,7 +306,7 @@
     /** Els botons de qui obre Spoty des d'un navegador, que no té motor: cap a l'app. */
     function bridgeButtons(platform) {
         const obre = { id: 'obre-mac', text: 'openMacBtn', ico: '💻', led: 'led-or encen', href: 'donutradio://obre' };
-        const mac = { id: 'baixa-mac', text: 'downloadMacBtn', ico: '⬇️', led: 'led-blau', href: 'https://github.com/mr-d0nuT/radio/releases/download/mac-v1.2/Radio-Mac.zip' };
+        const mac = { id: 'baixa-mac', text: 'downloadMacBtn', ico: '⬇️', led: 'led-blau', href: 'https://github.com/mr-d0nuT/radio/releases/download/mac-v1.3/Radio-Mac.zip' };
         const apk = { id: 'baixa-apk', text: 'downloadApkBtn', ico: '📱', led: 'led-verd', href: 'https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk' };
         return platform === 'mac' ? [obre, mac] : platform === 'android' ? [apk] : [mac, apk];
     }
@@ -2244,6 +2244,17 @@
         /** La Biblioteca, tal com la vol la pestanya DJ: tot junt, preferides i cada llista. */
         const perDJ = {
             carrega: carregaDesades,
+            /** On s'emet el DJ perquè surti per AirPlay (antena.js); '' si el motor d'aquest ordinador no en sap. */
+            async emissora() {
+                const base = native ? '' : normalizeBaseUrl(conn.url);
+                if (!base) return '';
+                try {
+                    const h = await (await fetch(base + '/health', { cache: 'no-store' })).json();
+                    if (!h.emissora) return '';
+                    await ensureAutoToken(base, false);
+                    return streamUrlWithToken(conn.url, '/api/emissora', conn.token);
+                } catch (e) { return ''; }
+            },
             grups() {
                 const fitxa = x => ({ id: x.id, titol: nomDe(x), sub: [x.album, formatBadge(x)].filter(Boolean).join(' · '), portada: portadaDe(x.id) });
                 const { groups, loose } = groupLibrary(state.library, state.playlists);

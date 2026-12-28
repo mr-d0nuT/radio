@@ -36,6 +36,7 @@
     <script src="dj-moments.js"></script>
     <script src="dj-rutines.js"></script>
     <script src="dj-assaig.js"></script>
+    <script src="antena.js"></script>
     <script src="dj-motor.js"></script>
     <script src="dj-skins.js"></script>
     <script src="dj-aspecte.js"></script>
@@ -1551,16 +1552,16 @@
 
         // Altaveus de la WiFi ({sala} = el nom de l'altaveu o del grup)
         const ALTAVEUS_TEXT = {
-            es: { altSafari: 'Para el Sonos, abre la radio en Safari y usa AirPlay', altNoCast: 'Ningún Chromecast disponible', altBtn: 'Altavoces', altPlayOn: 'Reproducir en', altThis: 'Este dispositivo', altSearching: 'Buscando altavoces…', altNone: 'No hay altavoces en esta WiFi', altAgain: 'Buscar otra vez', altOn: 'En {sala}', altPaused: 'En pausa · {sala}', altConnecting: 'Conectando con {sala}…', altNoPlay: 'No suena en {sala}', altUnreachable: 'No se ha podido conectar con {sala}', altLost: '{sala} está reproduciendo otra cosa', altVol: 'Volumen' },
-            ca: { altSafari: 'Per al Sonos, obre la ràdio amb Safari i fes servir AirPlay', altNoCast: 'Cap Chromecast disponible', altBtn: 'Altaveus', altPlayOn: 'Reproduir a', altThis: 'Aquest dispositiu', altSearching: 'Buscant altaveus…', altNone: 'No hi ha altaveus en aquesta WiFi', altAgain: 'Tornar a buscar', altOn: 'A {sala}', altPaused: 'En pausa · {sala}', altConnecting: 'Connectant amb {sala}…', altNoPlay: 'No sona a {sala}', altUnreachable: 'No s\'ha pogut connectar amb {sala}', altLost: '{sala} està reproduint una altra cosa', altVol: 'Volum' },
-            en: { altSafari: 'For Sonos, open the radio in Safari and use AirPlay', altNoCast: 'No Chromecast available', altBtn: 'Speakers', altPlayOn: 'Play on', altThis: 'This device', altSearching: 'Looking for speakers…', altNone: 'No speakers on this WiFi', altAgain: 'Search again', altOn: 'On {sala}', altPaused: 'Paused · {sala}', altConnecting: 'Connecting to {sala}…', altNoPlay: 'Won\'t play on {sala}', altUnreachable: 'Couldn\'t connect to {sala}', altLost: '{sala} is playing something else', altVol: 'Volume' },
-            pt: { altSafari: 'Para o Sonos, abra a rádio no Safari e use AirPlay', altNoCast: 'Nenhum Chromecast disponível', altBtn: 'Colunas', altPlayOn: 'Reproduzir em', altThis: 'Este dispositivo', altSearching: 'A procurar colunas…', altNone: 'Não há colunas nesta WiFi', altAgain: 'Procurar de novo', altOn: 'Em {sala}', altPaused: 'Em pausa · {sala}', altConnecting: 'A ligar a {sala}…', altNoPlay: 'Não toca em {sala}', altUnreachable: 'Não foi possível ligar a {sala}', altLost: '{sala} está a reproduzir outra coisa', altVol: 'Volume' },
-            fr: { altSafari: 'Pour le Sonos, ouvrez la radio dans Safari et utilisez AirPlay', altNoCast: 'Aucun Chromecast disponible', altBtn: 'Enceintes', altPlayOn: 'Lire sur', altThis: 'Cet appareil', altSearching: 'Recherche d\'enceintes…', altNone: 'Aucune enceinte sur ce WiFi', altAgain: 'Chercher à nouveau', altOn: 'Sur {sala}', altPaused: 'En pause · {sala}', altConnecting: 'Connexion à {sala}…', altNoPlay: 'Ne joue pas sur {sala}', altUnreachable: 'Impossible de se connecter à {sala}', altLost: '{sala} joue autre chose', altVol: 'Volume' },
-            it: { altSafari: 'Per il Sonos, apri la radio in Safari e usa AirPlay', altNoCast: 'Nessun Chromecast disponibile', altBtn: 'Altoparlanti', altPlayOn: 'Riproduci su', altThis: 'Questo dispositivo', altSearching: 'Ricerca altoparlanti…', altNone: 'Nessun altoparlante su questa WiFi', altAgain: 'Cerca di nuovo', altOn: 'Su {sala}', altPaused: 'In pausa · {sala}', altConnecting: 'Connessione a {sala}…', altNoPlay: 'Non suona su {sala}', altUnreachable: 'Impossibile connettersi a {sala}', altLost: '{sala} sta riproducendo altro', altVol: 'Volume' },
-            de: { altSafari: 'Für Sonos die Radio-App in Safari öffnen und AirPlay nutzen', altNoCast: 'Kein Chromecast verfügbar', altBtn: 'Lautsprecher', altPlayOn: 'Abspielen auf', altThis: 'Dieses Gerät', altSearching: 'Suche Lautsprecher…', altNone: 'Keine Lautsprecher in diesem WLAN', altAgain: 'Erneut suchen', altOn: 'Auf {sala}', altPaused: 'Pausiert · {sala}', altConnecting: 'Verbinde mit {sala}…', altNoPlay: 'Spielt nicht auf {sala}', altUnreachable: 'Keine Verbindung zu {sala}', altLost: '{sala} spielt etwas anderes', altVol: 'Lautstärke' },
-            zh: { altSafari: '要使用 Sonos，请在 Safari 中打开并使用 AirPlay', altNoCast: '没有可用的 Chromecast', altBtn: '音箱', altPlayOn: '播放到', altThis: '本设备', altSearching: '正在搜索音箱…', altNone: '此 WiFi 中没有音箱', altAgain: '重新搜索', altOn: '在 {sala} 播放', altPaused: '已暂停 · {sala}', altConnecting: '正在连接 {sala}…', altNoPlay: '{sala} 无法播放', altUnreachable: '无法连接到 {sala}', altLost: '{sala} 正在播放其他内容', altVol: '音量' },
-            ja: { altSafari: 'Sonos で聴くには Safari で開いて AirPlay を使ってください', altNoCast: '利用できる Chromecast がありません', altBtn: 'スピーカー', altPlayOn: '再生先', altThis: 'このデバイス', altSearching: 'スピーカーを検索中…', altNone: 'このWiFiにスピーカーがありません', altAgain: '再検索', altOn: '{sala} で再生中', altPaused: '一時停止 · {sala}', altConnecting: '{sala} に接続中…', altNoPlay: '{sala} では再生できません', altUnreachable: '{sala} に接続できませんでした', altLost: '{sala} は別のものを再生中です', altVol: '音量' },
-            ar: { altSafari: 'لـ Sonos، افتح الراديو في Safari واستخدم AirPlay', altNoCast: 'لا يوجد Chromecast متاح', altBtn: 'مكبرات الصوت', altPlayOn: 'التشغيل على', altThis: 'هذا الجهاز', altSearching: 'جارٍ البحث عن مكبرات الصوت…', altNone: 'لا توجد مكبرات صوت على هذه الشبكة', altAgain: 'البحث مجددًا', altOn: 'على {sala}', altPaused: 'متوقف مؤقتًا · {sala}', altConnecting: 'جارٍ الاتصال بـ {sala}…', altNoPlay: 'لا يعمل على {sala}', altUnreachable: 'تعذّر الاتصال بـ {sala}', altLost: '{sala} يشغّل شيئًا آخر', altVol: 'مستوى الصوت' }
+            es: { altDj: 'Para oír el DJ en el altavoz: Centro de control → Sonido, y elígelo ahí', altSafari: 'Para el Sonos, abre la radio en Safari y usa AirPlay', altNoCast: 'Ningún Chromecast disponible', altBtn: 'Altavoces', altPlayOn: 'Reproducir en', altThis: 'Este dispositivo', altSearching: 'Buscando altavoces…', altNone: 'No hay altavoces en esta WiFi', altAgain: 'Buscar otra vez', altOn: 'En {sala}', altPaused: 'En pausa · {sala}', altConnecting: 'Conectando con {sala}…', altNoPlay: 'No suena en {sala}', altUnreachable: 'No se ha podido conectar con {sala}', altLost: '{sala} está reproduciendo otra cosa', altVol: 'Volumen' },
+            ca: { altDj: "Per sentir el DJ a l'altaveu: Centre de control → So, i tria'l allà", altSafari: 'Per al Sonos, obre la ràdio amb Safari i fes servir AirPlay', altNoCast: 'Cap Chromecast disponible', altBtn: 'Altaveus', altPlayOn: 'Reproduir a', altThis: 'Aquest dispositiu', altSearching: 'Buscant altaveus…', altNone: 'No hi ha altaveus en aquesta WiFi', altAgain: 'Tornar a buscar', altOn: 'A {sala}', altPaused: 'En pausa · {sala}', altConnecting: 'Connectant amb {sala}…', altNoPlay: 'No sona a {sala}', altUnreachable: 'No s\'ha pogut connectar amb {sala}', altLost: '{sala} està reproduint una altra cosa', altVol: 'Volum' },
+            en: { altDj: 'To hear the DJ on the speaker: Control Centre → Sound, and pick it there', altSafari: 'For Sonos, open the radio in Safari and use AirPlay', altNoCast: 'No Chromecast available', altBtn: 'Speakers', altPlayOn: 'Play on', altThis: 'This device', altSearching: 'Looking for speakers…', altNone: 'No speakers on this WiFi', altAgain: 'Search again', altOn: 'On {sala}', altPaused: 'Paused · {sala}', altConnecting: 'Connecting to {sala}…', altNoPlay: 'Won\'t play on {sala}', altUnreachable: 'Couldn\'t connect to {sala}', altLost: '{sala} is playing something else', altVol: 'Volume' },
+            pt: { altDj: 'Para ouvir o DJ na coluna: Central de Controlo → Som, e escolha-a aí', altSafari: 'Para o Sonos, abra a rádio no Safari e use AirPlay', altNoCast: 'Nenhum Chromecast disponível', altBtn: 'Colunas', altPlayOn: 'Reproduzir em', altThis: 'Este dispositivo', altSearching: 'A procurar colunas…', altNone: 'Não há colunas nesta WiFi', altAgain: 'Procurar de novo', altOn: 'Em {sala}', altPaused: 'Em pausa · {sala}', altConnecting: 'A ligar a {sala}…', altNoPlay: 'Não toca em {sala}', altUnreachable: 'Não foi possível ligar a {sala}', altLost: '{sala} está a reproduzir outra coisa', altVol: 'Volume' },
+            fr: { altDj: "Pour écouter le DJ sur l'enceinte : Centre de contrôle → Son, et choisissez-la", altSafari: 'Pour le Sonos, ouvrez la radio dans Safari et utilisez AirPlay', altNoCast: 'Aucun Chromecast disponible', altBtn: 'Enceintes', altPlayOn: 'Lire sur', altThis: 'Cet appareil', altSearching: 'Recherche d\'enceintes…', altNone: 'Aucune enceinte sur ce WiFi', altAgain: 'Chercher à nouveau', altOn: 'Sur {sala}', altPaused: 'En pause · {sala}', altConnecting: 'Connexion à {sala}…', altNoPlay: 'Ne joue pas sur {sala}', altUnreachable: 'Impossible de se connecter à {sala}', altLost: '{sala} joue autre chose', altVol: 'Volume' },
+            it: { altDj: "Per sentire il DJ sull'altoparlante: Centro di Controllo → Suono, e sceglilo lì", altSafari: 'Per il Sonos, apri la radio in Safari e usa AirPlay', altNoCast: 'Nessun Chromecast disponibile', altBtn: 'Altoparlanti', altPlayOn: 'Riproduci su', altThis: 'Questo dispositivo', altSearching: 'Ricerca altoparlanti…', altNone: 'Nessun altoparlante su questa WiFi', altAgain: 'Cerca di nuovo', altOn: 'Su {sala}', altPaused: 'In pausa · {sala}', altConnecting: 'Connessione a {sala}…', altNoPlay: 'Non suona su {sala}', altUnreachable: 'Impossibile connettersi a {sala}', altLost: '{sala} sta riproducendo altro', altVol: 'Volume' },
+            de: { altDj: 'DJ über den Lautsprecher: Kontrollzentrum → Ton, dort auswählen', altSafari: 'Für Sonos die Radio-App in Safari öffnen und AirPlay nutzen', altNoCast: 'Kein Chromecast verfügbar', altBtn: 'Lautsprecher', altPlayOn: 'Abspielen auf', altThis: 'Dieses Gerät', altSearching: 'Suche Lautsprecher…', altNone: 'Keine Lautsprecher in diesem WLAN', altAgain: 'Erneut suchen', altOn: 'Auf {sala}', altPaused: 'Pausiert · {sala}', altConnecting: 'Verbinde mit {sala}…', altNoPlay: 'Spielt nicht auf {sala}', altUnreachable: 'Keine Verbindung zu {sala}', altLost: '{sala} spielt etwas anderes', altVol: 'Lautstärke' },
+            zh: { altDj: '要在音箱上收听 DJ：控制中心 → 声音，在那里选择音箱', altSafari: '要使用 Sonos，请在 Safari 中打开并使用 AirPlay', altNoCast: '没有可用的 Chromecast', altBtn: '音箱', altPlayOn: '播放到', altThis: '本设备', altSearching: '正在搜索音箱…', altNone: '此 WiFi 中没有音箱', altAgain: '重新搜索', altOn: '在 {sala} 播放', altPaused: '已暂停 · {sala}', altConnecting: '正在连接 {sala}…', altNoPlay: '{sala} 无法播放', altUnreachable: '无法连接到 {sala}', altLost: '{sala} 正在播放其他内容', altVol: '音量' },
+            ja: { altDj: 'DJ をスピーカーで聴くには：コントロールセンター → サウンドで選択', altSafari: 'Sonos で聴くには Safari で開いて AirPlay を使ってください', altNoCast: '利用できる Chromecast がありません', altBtn: 'スピーカー', altPlayOn: '再生先', altThis: 'このデバイス', altSearching: 'スピーカーを検索中…', altNone: 'このWiFiにスピーカーがありません', altAgain: '再検索', altOn: '{sala} で再生中', altPaused: '一時停止 · {sala}', altConnecting: '{sala} に接続中…', altNoPlay: '{sala} では再生できません', altUnreachable: '{sala} に接続できませんでした', altLost: '{sala} は別のものを再生中です', altVol: '音量' },
+            ar: { altDj: 'لسماع الـ DJ على مكبر الصوت: مركز التحكم ← الصوت، واختره من هناك', altSafari: 'لـ Sonos، افتح الراديو في Safari واستخدم AirPlay', altNoCast: 'لا يوجد Chromecast متاح', altBtn: 'مكبرات الصوت', altPlayOn: 'التشغيل على', altThis: 'هذا الجهاز', altSearching: 'جارٍ البحث عن مكبرات الصوت…', altNone: 'لا توجد مكبرات صوت على هذه الشبكة', altAgain: 'البحث مجددًا', altOn: 'على {sala}', altPaused: 'متوقف مؤقتًا · {sala}', altConnecting: 'جارٍ الاتصال بـ {sala}…', altNoPlay: 'لا يعمل على {sala}', altUnreachable: 'تعذّر الاتصال بـ {sala}', altLost: '{sala} يشغّل شيئًا آخر', altVol: 'مستوى الصوت' }
         };
         Object.keys(ALTAVEUS_TEXT).forEach(k => Object.assign(i18nExtra[k], ALTAVEUS_TEXT[k]));
 
@@ -6776,7 +6777,7 @@
         // On GitHub serveix sempre la darrera APK publicada.
         const APK_URL = 'https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk';
         // La darrera app per a Mac (CFBundleShortVersionString de mac/Info.plist).
-        const MAC_VERSIO = '1.2';
+        const MAC_VERSIO = '1.3';
         const MAC_URL = 'https://github.com/mr-d0nuT/radio/releases/download/mac-v' + MAC_VERSIO + '/Radio-Mac.zip';
 
         /** Quina app per a Mac és aquesta: '1.2'; '' si és de les que encara no ho sabien dir (1.0 i 1.1); null si no ho és. */
@@ -7046,12 +7047,82 @@
         let airplayActiu = false;
 
         function mostraAirPlay() {
+            // El DJ no surt de cap <audio>: té la seva antena.
+            if (mode === 'dj' || (djUI && djUI.sona())) { djPerAirPlay(); return; }
             preferNatiu = true;
             // Tot dins del mateix toc: el navegador només obre el selector així.
             // També en pausa: un element lligat a Web Audio no surt per AirPlay al Mac,
             // ni el que sona la nostra baixada (MediaSource).
-            if ((audioCors || audio.__propi) && currentStation) { candMode = 1; if (audio.paused) candAutoplay = false; loadCandidate(); }
-            try { audio.webkitShowPlaybackTargetPicker(); } catch (e) {}
+            if ((audioCors || audio.__propi) && currentStation) {
+                candMode = 1;
+                if (audio.paused) candAutoplay = false;
+                if (currentStation.episodi && audio.currentTime > 1) saltPendent = { st: currentStation, on: audio.currentTime };
+                loadCandidate();
+            }
+            obreSelectorDe(audio);
+        }
+
+        /** El selector no s'obre fins que el reproductor té metadades: acabat de carregar, el primer toc no feia res. */
+        function obreSelectorDe(el) {
+            const obre = () => { try { el.webkitShowPlaybackTargetPicker(); } catch (e) {} };
+            if (el.readyState >= 1) obre();
+            else if (el.src) el.addEventListener('loadedmetadata', obre, { once: true });
+        }
+
+        // El DJ surt per la Web Audio, que AirPlay no s'emporta. Per això s'emet
+        // com un directe dins del mateix Mac (antena.js), i el que va a l'altaveu
+        // és l'<audio> que l'escolta. Mentre no hi arriba, el DJ sona aquí; quan
+        // hi és, aquí calla. Hi arriba uns segons tard, com tot el que va per AirPlay.
+        let antenaDJ = null;
+
+        async function djPerAirPlay() {
+            if (antenaDJ) { if (antenaDJ.el) obreSelectorDe(antenaDJ.el); return; }
+            const a = antenaDJ = { el: null, emissor: null, fora: 0 };
+            const url = window.Antena && Antena.potEmetre(window) && ensureDJ() ? await ensureTracksUI().perDJ.emissora() : '';
+            if (antenaDJ !== a) return;
+            if (!url) { antenaDJ = null; toast(t().altDj, 9000); return; }
+            try {
+                let emissor = null;
+                const { va, hz } = await djUI.antena(bloc => { if (emissor) emissor.rep(bloc); });
+                if (!va || !Antena.FREQ.includes(hz)) throw new Error('sense antena');
+                if (antenaDJ !== a) { if (!antenaDJ) djUI.antena(null); return; }
+                emissor = a.emissor = Antena.creaAntena({
+                    hz, onFalla: () => { if (antenaDJ === a) apagaAntenaDJ(); },
+                    envia: async b => { const r = await fetch(url, { method: 'POST', body: b }); if (!r.ok) throw new Error('emissora ' + r.status); }
+                });
+            } catch (e) { if (antenaDJ === a) { apagaAntenaDJ(); toast(t().altDj, 9000); } return; }
+            const el = a.el = new Audio();
+            el.style.display = 'none';
+            el.volume = 0.001;                    // mut, WebKit el pararia tot sol
+            document.body.appendChild(el);
+            const posa = () => { if (antenaDJ !== a) return; el.src = url + '&v=' + Date.now(); el.play().catch(() => {}); };
+            ['ended', 'error'].forEach(ev => el.addEventListener(ev, () => setTimeout(posa, 800)));
+            el.addEventListener('webkitcurrentplaybacktargetiswirelesschanged', () => {
+                if (antenaDJ !== a) return;
+                const fora = !!el.webkitCurrentPlaybackTargetIsWireless;
+                el.volume = fora ? 1 : 0.001;
+                djUI.aLaSala(!fora);
+                airplayActiu = fora; marcaBotoAltaveu();
+                clearTimeout(a.fora);
+                // Han tornat a triar el Mac: l'antena ja no fa falta
+                if (!fora) a.fora = setTimeout(() => { if (antenaDJ === a) apagaAntenaDJ(); }, 3000);
+            });
+            // Si al final no es tria cap altaveu, tampoc
+            a.fora = setTimeout(() => { if (antenaDJ === a && !el.webkitCurrentPlaybackTargetIsWireless) apagaAntenaDJ(); }, 120000);
+            obreSelectorDe(Object.assign(el, { src: url }));
+            el.play().catch(() => {});
+        }
+
+        function apagaAntenaDJ() {
+            const a = antenaDJ;
+            if (!a) return;
+            antenaDJ = null;
+            clearTimeout(a.fora);
+            if (a.emissor) a.emissor.tanca();
+            if (a.el) { try { a.el.pause(); a.el.removeAttribute('src'); a.el.load(); } catch (e) {} a.el.remove(); }
+            if (djUI) djUI.antena(null).catch(() => {});
+            airplayActiu = !!audio.webkitCurrentPlaybackTargetIsWireless;
+            marcaBotoAltaveu();
         }
 
         function vigilaAirPlay(el) {
@@ -7882,7 +7953,7 @@
             }
         });
         // Mentre sona en un altaveu, el que faci l'àudio d'aquí no compta.
-        el.addEventListener('play', () => { if (djUI) djUI.calla(); if (desti) return; isPlaying = true; setPlayIcons(true); });
+        el.addEventListener('play', () => { if (djUI) djUI.calla(); apagaAntenaDJ(); if (desti) return; isPlaying = true; setPlayIcons(true); });
         el.addEventListener('waiting', () => { if (!desti) setStatus('loading'); });
         el.addEventListener('playing', () => {
             if (desti) return;

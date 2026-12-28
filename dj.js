@@ -1602,6 +1602,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             /** La porta de la mesa: les mateixes ordres que la pantalla. */
             fes: (ordre, v) => faMotor().fes(ordre, v),
             motor: () => motor,
+            /** El so del DJ cap a un altre lloc (antena.js); `aLaSala`: si també sona aquí. */
+            antena: async f => (f || motor ? { va: await faMotor().antena(f), hz: faMotor().hz } : { va: false }), aLaSala: si => { if (motor) motor.aLaSala(si); },
             /** Quina taula es veu, i canviar-la. */
             skin: () => skin, posaSkin, aparell,
         };
