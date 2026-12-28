@@ -59,6 +59,11 @@ test('tracks.js validates login and create-account forms (password x2)', () => {
     assert.equal(Tracks.validateAuthForm({ username: 'u', password: '', hasSavedPassword: false, isSignup: false }), 'MISSING_PASS');
     assert.equal(Tracks.friendlyAuthError('INVALIDPASS', true, t), t.errUserTaken);
     assert.equal(Tracks.friendlyAuthError('INVALIDPASS', false, t), t.errBadPass);
+    // El motor hi és i contesta: qui no deixa passar és la xarxa, i no se n'ha de donar la culpa al navegador
+    for (const l of ['ca', 'es', 'en']) for (const e of ['connect ECONNREFUSED 208.76.170.59:2242', 'getaddrinfo ENOTFOUND server.slsknet.org', 'connect ETIMEDOUT', 'Connection timeout', 'failed to connect to server.slsknet.org/208.76.170.59 (port 2242): connect failed: EHOSTUNREACH'])
+        assert.equal(Tracks.friendlyAuthError(e, false, Tracks.tr(l)), Tracks.tr(l).errXarxa, l + ': ' + e);
+    assert.match(Tracks.tr('es').errXarxa, /Soulseek.*Biblioteca/s);
+    for (const e of ['Load failed', 'Failed to fetch']) assert.equal(Tracks.friendlyAuthError(e, false, t), t.errEngineOffline, e);
     const sug = Tracks.suggestUsername(() => 0.42);
     assert.match(sug, /^donut_[a-z]+\d{3,4}$/);
 });

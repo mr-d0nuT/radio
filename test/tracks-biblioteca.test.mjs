@@ -267,6 +267,31 @@ test('al Mac també s\'esborra l\'arxiu, com a Android', async () => {
     assert.deepEqual(crides, ['/api/library/a?deleteFile=1']);
 });
 
+test('al Mac, si la xarxa no deixa arribar a Soulseek: ho diu, obre la Biblioteca i hi entra sol quan canvia', async () => {
+    const tancada = 'connect ECONNREFUSED 208.76.170.59:2242', res = (d, ok = true) => ({ ok, status: ok ? 200 : 500, json: async () => d });
+    for (const [com, cancons] of [['disconnected', CANCONS], ['error', CANCONS], ['error', []]]) {
+        const escolten = {}; let oberta = false, trucades = 0;
+        globalThis.window = { addEventListener: (n, f) => { escolten[n] = f; } };
+        globalThis.WebSocket = class {};
+        globalThis.fetch = async url => {
+            const u = new URL(url);
+            if (u.pathname === '/api/connect') { trucades++; return oberta ? res({ status: 'connected' }) : res({ error: tancada }, false); }
+            return res({ '/api/library': { items: cancons }, '/api/status': com === 'error' ? { status: 'error', lastError: tancada } : { status: com }, '/api/config': { username: 'veina', hasPassword: true }, '/api/bootstrap': { token: 'prova' } }[u.pathname] || {});
+        };
+        const p = pantalla();
+        Tracks.createUI({ onStopTrack() {}, getLang: () => 'ca', toast() {} }).mount(p);
+        await espera(); await espera();
+        assert.equal(p.te('data-trk-lib-play', 'a'), cancons.length > 0, com + ': la Biblioteca, si hi ha res');
+        await p.prem('data-trk-tab', 'search');
+        assert.ok(p.innerHTML.includes(Tracks.esc(t.errXarxa)), com + ': diu que és la xarxa');
+        assert.ok(!p.innerHTML.includes(Tracks.esc(t.errEngineOffline)));
+        oberta = true; const abans = trucades;
+        await escolten.online(); await espera();
+        assert.equal(trucades, abans + 1);
+        assert.ok(p.innerHTML.includes('id="trk-search-form"'), com + ': ja és a dins');
+    }
+});
+
 const EN = id => ({ stationuuid: 'trk-' + id });
 
 test('el mateix botó: play, pausa i continuar on era, sense tornar a començar', async () => {

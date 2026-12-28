@@ -312,7 +312,12 @@
     }
 
     function isEngineUnreachableError(msg) {
-        return /(load failed|failed to fetch|networkerror|econnrefused)/i.test(String(msg || ''));
+        return /(load failed|failed to fetch|networkerror)/i.test(String(msg || ''));
+    }
+
+    /** El motor hi és, però des d'aquesta xarxa no arriba a Soulseek: passa a moltes wifis d'empresa. */
+    function esXarxaTancada(msg) {
+        return /(ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|E(NET|HOST)UNREACH|connection (timeout|closed|reset|refused)|failed to connect|unable to resolve host|connect timed out)/i.test(String(msg || ''));
     }
 
     function friendlyAuthError(msg, isSignup, t) {
@@ -320,6 +325,7 @@
         if (isEngineUnreachableError(s)) {
             return t.errEngineOffline || s;
         }
+        if (esXarxaTancada(s)) return t.errXarxa || s;
         if (/INVALIDPASS/i.test(s)) {
             return isSignup ? t.errUserTaken : t.errBadPass;
         }
@@ -369,6 +375,7 @@
             errPassMismatch: 'Les dues contrasenyes no coincideixen.',
             errUserTaken: 'Aquest usuari ja existeix (o la contrasenya no coincideix). Prova un altre nom.',
             errBadPass: 'Usuari o contrasenya incorrectes.',
+            errXarxa: 'Des d\'aquesta xarxa no s\'arriba a Soulseek. A les wifis d\'empresa sol estar tallat: prova-ho amb les dades del mòbil o amb una altra wifi, i hi entrarà sol. La teva Biblioteca sona igualment.',
             errEngineOffline: 'Un navegador no pot fer de motor de Spoty. L\'app sí: el porta a dins, tant al Mac com a Android. Obre-la i ja està.',
             openMacBtn: 'Obrir l\'app Ràdio',
             downloadMacBtn: 'Baixar l\'app per a Mac',
@@ -451,6 +458,7 @@
             errPassMismatch: 'Las dos contraseñas no coinciden.',
             errUserTaken: 'Ese usuario ya existe (o la contraseña no coincide). Prueba otro nombre.',
             errBadPass: 'Usuario o contraseña incorrectos.',
+            errXarxa: 'Desde esta red no se llega a Soulseek. En las wifis de empresa suele estar cortado: prueba con los datos del móvil o con otra wifi y entrará solo. Tu Biblioteca suena igual.',
             errEngineOffline: 'Un navegador no puede hacer de motor de Spoty. La app sí: lo lleva dentro, tanto en el Mac como en Android. Ábrela y ya está.',
             openMacBtn: 'Abrir la app Ràdio',
             downloadMacBtn: 'Descargar la app para Mac',
@@ -533,6 +541,7 @@
             errPassMismatch: 'The two passwords do not match.',
             errUserTaken: 'That username already exists (or wrong password). Try another name.',
             errBadPass: 'Wrong username or password.',
+            errXarxa: 'Soulseek cannot be reached from this network. Company wifi often blocks it: try mobile data or another wifi and it will sign in by itself. Your Library still plays.',
             errEngineOffline: 'A browser cannot run the Spoty engine. The app can: it is built in, on Mac and on Android. Just open it.',
             openMacBtn: 'Open the Ràdio app',
             downloadMacBtn: 'Download the Mac app',
@@ -1405,6 +1414,34 @@
             });
         }
 
+        // ---------- Tornar a entrar sol (app del Mac) ----------
+        // Si la xarxa no deixa arribar a Soulseek, s'hi torna quan canvia i cada minut. Sense repintar fins que
+        // hi és: potser algú està escrivint la contrasenya
+        const CADA_MAC = 60;
+        let macTimer = null, macEscolta = false;
+        async function tornaAlMac() {
+            clearTimeout(macTimer);
+            const pot = () => !native && !noEntris && !state.submittingAuth && state.status !== 'connected' && state.config && state.config.username && state.config.hasPassword;
+            if (!pot()) return;
+            try {
+                let st = await api('/api/status');
+                if (/INVALID|BANNED|RELOGGED/i.test(String(st.lastError || '')) || !pot()) return;
+                if (st.status !== 'connected' && st.status !== 'connecting') st = await api('/api/connect', { method: 'POST' });
+                if (st.status === 'connected') { state.error = ''; state.status = st.status; state.engineInfo = st; render(); return; }
+            } catch (e) { if (!esXarxaTancada(e.message)) return; }
+            macTimer = setTimeout(tornaAlMac, CADA_MAC * 1000);
+        }
+        /** No s'ha pogut entrar: es diu per què, i si és cosa de la xarxa, s'hi tornarà. */
+        function noHaEntrat(e, isSignup = false) {
+            state.error = friendlyAuthError(e.message, isSignup, lang());
+            if (native || !esXarxaTancada(e.message)) return;
+            clearTimeout(macTimer);
+            macTimer = setTimeout(tornaAlMac, CADA_MAC * 1000);
+            if (macEscolta || typeof window === 'undefined' || !window.addEventListener) return;
+            macEscolta = true;
+            window.addEventListener('online', tornaAlMac);
+        }
+
         /** En tornar a l'app, o quan torna la xarxa: ara mateix, sense esperar el torn. */
         function despertaEntrada() {
             if (noEntris === 'altre') noEntris = '';
@@ -1953,12 +1990,17 @@
                                 }
                                 render();
                             })
-                            .catch(() => {
+                            .catch(async e => {
                                 state.status = 'disconnected';
+                                noHaEntrat(e);
+                                await desades;
+                                obreDesades();
                                 render();
                             });
                     }
                 }
+                // En engegar-se, el motor del Mac ja ho ha provat: si no ha pogut, que se sàpiga per què
+                if (!native && st.status === 'error' && st.lastError && !/MISSING_CREDENTIALS/.test(st.lastError)) noHaEntrat({ message: st.lastError });
                 state.downloads = dls.downloads || [];
                 state.uploads = ups.uploads || [];
                 await desades;
@@ -4647,7 +4689,7 @@
                     notify('🎉 ' + t.welcomeToast);
                     await loadAll();
                 } catch (e) {
-                    state.error = friendlyAuthError(e.message, isSignup, t);
+                    noHaEntrat(e, isSignup);
                 } finally {
                     state.submittingAuth = false;
                     render();
