@@ -500,6 +500,12 @@
             tria[i] = b; tria[j] = a;
             if (total() >= abansD - .05) { tria[i] = a; tria[j] = b; }
         }
+        return ponts.concat(polsa(tria, { des, acte }));
+    }
+
+    /** El tempo de cada cançó, en aquest ordre. La que cauria massa lluny se'n va. `des`: el de la que ja sona; `acte`: si és una llista curta. */
+    function polsa(tria, { des = 0, acte = true } = {}) {
+        const n = tria.length;
         // El pols de cadascuna: puja fins al de la sessió, sense estirar cap tema més del compte ni tornar enrere
         const dalt = tria.map(x => Math.min(TEMPO, x.b * SEP[1]));
         for (let i = n - 2; i >= 0; i--) dalt[i] = Math.min(dalt[i], dalt[i + 1]);
@@ -507,7 +513,7 @@
         // Es comença a prop d'on són els primers: estirar-los tots del tot, sense que calgui, només els gasta
         const peu = des || (n ? Math.min(150, tria[0].b * (acte ? 1 : 1.04)) : 0);
         let ara = des ? des - BAIXA : 0;
-        return ponts.concat(tria.flatMap((x, i) => {
+        return tria.flatMap((x, i) => {
             const vol = peu + (fi - peu) * Math.min(1, 1.25 * i / Math.max(1, n - 1)), baix = x.b * SEP[0];
             const t = ara ? lim(Math.max(vol, baix), ara, Math.min(dalt[i], ara * (i ? 1.025 : 1.045))) : lim(vol, baix, dalt[0]);
             // Encara massa lluny: frenar-la fins aquí la deixaria sense força. Ja sortirà quan s'hi hagi pujat
@@ -515,13 +521,13 @@
             ara = t;
             const { nota, dau, ...net } = x;
             return [{ ...net, tempo: Math.round(t * 100) / 100 }];
-        }));
+        });
     }
 
     /** Si n'hi ha prou de ballables per fer-ne una sessió com cal: vuit, o tres si són la majoria. La resta sona després. */
     const esSeva = xs => { const n = xs.filter(hiVa).length; return n >= 8 || (n >= 3 && n >= xs.length * .6); };
 
-    const api = { TEMPO, SEP, GUST, delSeuGust, hiVa, esSeva, llista, DOSIS, AJUST, perfil, dosifica, escull, rutines };
+    const api = { TEMPO, SEP, GUST, delSeuGust, hiVa, esSeva, llista, polsa, DOSIS, AJUST, perfil, dosifica, escull, rutines };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJPastis = api;
 })(typeof window !== 'undefined' ? window : globalThis);

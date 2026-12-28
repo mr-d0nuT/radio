@@ -172,14 +172,18 @@
      */
     function cues(x, curta = false) {
         const fs = frases(x), pous = curta ? forats(x) : [], m = mira(x), lluny = Math.min(m.fi - 32, m.i0 + Math.max(96, (m.fi - m.i0) * (curta ? .6 : .45))), dalt = mitjana(m.ple, m.i0, m.fi) || 1;
+        const gotes = [];
         let gota = null, ganxo = null, frase = null, crit = null, bombo = null, net = 9;
         // Caure a mitja frase, no: només si acaba de començar, que llavors se la pot sentir des del principi (cuida, a dj-frases.js)
         const enmig = (fs, c) => { const f = fs[quina(fs, c)]; return f && c - f.cop > 4 ? tall(fs, c) : .4 * tall(fs, c); };
         const millor = (a, b) => (!a || b.v > a.v ? b : a);
         for (let c = m.i0; c <= lluny; c++) if (m.pos(c) % 16 === 0) {
             const b = mitjana(m.bombo, c, c + 16), p = mitjana(m.ple, c, c + 16), puja = Math.max(0, b - mitjana(m.bombo, c - 8, c));
-            if (b > .6 && plena(m, c) >= PLENA) gota = millor(gota, { cop: c, v: Math.min(1, .35 * b + .25 * Math.min(1, p / dalt) + .25 * puja + (m.pos(c) === 0 ? .15 : 0)) - .0012 * (c - m.i0) - .8 * pesaPou(pous, c) - (curta ? .02 * falta(x, c) + .016 * Math.min(40, buits(x, pous, c)) : 0) - .3 * enmig(fs, c) });
+            if (b > .6 && plena(m, c) >= PLENA) gotes.push({ cop: c, v: Math.min(1, .35 * b + .25 * Math.min(1, p / dalt) + .25 * puja + (m.pos(c) === 0 ? .15 : 0)) - .0012 * (c - m.i0) - .8 * pesaPou(pous, c) - (curta ? .02 * falta(x, c) + .016 * Math.min(40, buits(x, pous, c)) : 0) - .3 * enmig(fs, c) });
         }
+        for (const g of gotes) gota = millor(gota, g);
+        // Per si la millor no lliga amb la que sona: les que li van al darrere, de més bona a menys
+        const altres = gota ? gotes.filter(g => Math.abs(g.cop - gota.cop) >= 16 && g.v > gota.v - .35).sort((a, b) => b.v - a.v).slice(0, 4) : [];
         // Es tasta el que ve just després de la gota: que en sentir-la sencera es reconegui
         const des = gota ? gota.cop : m.i0;
         for (let c = Math.max(m.i0, des - 16); c <= Math.min(m.fi - 8, des + 48); c++) if (m.pos(c) % 8 === 0) {
@@ -200,7 +204,7 @@
             }
             if (c <= lluny && m.bombo(c) && m.pos(c) % 4 === 0) { const q = m.ple(c) + m.veu(c) + m.mel(c); if (q < net - .02 && m.ple(c) > .2) { net = q; bombo = c; } }
         }
-        return { gota, ganxo, frase, crit, bombo };
+        return { gota, altres, ganxo, frase, crit, bombo };
     }
 
     /**

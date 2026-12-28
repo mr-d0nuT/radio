@@ -414,18 +414,27 @@
 
     /**
      * Una rutina ja escrita, sense deixar ningú amb la paraula a la boca: s'escolta, s'arregla, i si tot i així talla una frase es
-     * prova en un altre final de frase d'A. `y`: el que ha tornat; `S`: A, amb els llocs que ja no es volen.
+     * prova en un altre final de frase d'A. I si cap sortida no ho deixa net, per una altra entrada de B: on surt l'una i on entra
+     * l'altra es trien juntes. `y`: el que ha tornat; `S`: A, amb els llocs que ja no es volen.
      */
-    const PROVES = 4;
+    const PROVES = 4, ENTRADES = 2;
     function neta(r, y, S, c) {
         let bo = null;
-        for (let i = 0; y; i++) {
-            const com = { de: c.de, a: c.a, k: y.junts ? c.k : c.propi, repos: c.repos }, { x, lleig: veus } = Frases.cuida(y, com);
-            const lleig = veus + (x.p.meu === null ? 0 : Frases.fonament(x, { ...com, S: c.S, E: c.E, xoc: c.xoc, puja: c.puja }).lleig);
-            if (!bo || x.va * Math.exp(-lleig) > bo.va * Math.exp(-bo.lleig)) bo = { ...x, lleig };
-            if (lleig < .3 || c.ara || i + 1 >= PROVES || S.vetats.has(y.p.seu)) break;
-            S.vetats.add(y.p.seu);
-            y = RUTINES[r]({ ...c, S });
+        const prova = (y, S, C, voltes) => {
+            for (let i = 0; y; i++) {
+                const com = { de: c.de, a: c.a, k: y.junts ? c.k : c.propi, repos: c.repos }, { x, lleig: veus } = Frases.cuida(y, com);
+                const lleig = veus + (x.p.meu === null ? 0 : Frases.fonament(x, { ...com, S: c.S, E: c.E, xoc: c.xoc, puja: c.puja }).lleig);
+                if (!bo || x.va * Math.exp(-lleig) > bo.va * Math.exp(-bo.lleig)) bo = { ...x, lleig };
+                if (lleig < .3 || c.ara || i + 1 >= voltes || S.vetats.has(y.p.seu)) break;
+                S.vetats.add(y.p.seu);
+                y = RUTINES[r]({ ...c, S, C });
+            }
+        };
+        prova(y, S, c.C, PROVES);
+        if (bo && !c.ara && c.fix === null) for (const gota of c.C.altres || []) {
+            if (bo.lleig < .3) break;
+            const S2 = { ...S, vetats: new Set() }, C = { ...c.C, gota };
+            prova(RUTINES[r]({ ...c, S: S2, C }), S2, C, ENTRADES);
         }
         return bo;
     }

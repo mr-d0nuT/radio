@@ -146,22 +146,25 @@
         return { entra: suma('entra'), surt: suma('surt'), alhora, on, trams: [...trams, ...obert.filter(Boolean)] };
     }
     // ---- Si els tons lliguen allà on es troben. El de tota la cançó és una mitjana: hi ha trossos que se'n van a una altra banda
-    // bloc: cada quants cops es torna a mirar; lliga: a partir de quina semblança de notes ja va bé, i xoca, per sota de quina gens;
-    // sencer: el que hi segueix comptant el to de tota la cançó
-    const TONS = { bloc: 16, minim: 4, lliga: .45, xoca: -.15, sencer: .3 };
+    // bloc: cada quants cops es torna a mirar; xoca: a partir de quina fricció ja no es pot sentir més malament; frega: el que
+    // molesten dues notes que sonen alhora, segons a quants semitons són: a un, molt; a dos, una mica; el tríton, mig
+    const TONS = { bloc: 16, minim: 4, xoca: .01, frega: [0, 1, .3, 0, 0, 0, .5, 0, 0, 0, .3, 1] };
     /** Les notes que sonen a `x` a un cop, sumades a `on`. Torna si n'hi ha. */
     function sumaNotes(x, cop, on) {
         const w = x.veu.notes, c = 12 * Math.floor(Ritme.segonsDe(x.mapa, cop) / w.pas);
         if (!(c >= 0 && c + 12 <= w.n.length)) return;
         for (let i = 0; i < 12; i++) on[i] += w.n[c + i];
     }
-    /** Quant grinyolen dos grapats de notes, 0…1, si el segon sona `puja` semitons amunt; null, si no hi ha prou notes. */
+    /**
+     * Quant grinyolen dos grapats de notes, 0…1, si el segon sona `puja` semitons amunt; null, si no n'hi ha prou. Dues cançons plenes de
+     * notes freguen sempre una mica: el que compta és si ho fan més que en qualsevol dels altres onze tons (d'AutoMashUpper, Davies 2014).
+     */
     function grinyolen(a, b, puja) {
-        const n = Math.round(puja), ma = a.reduce((p, q) => p + q, 0) / 12, mb = b.reduce((p, q) => p + q, 0) / 12;
-        let ab = 0, aa = 0, bb = 0;
-        for (let i = 0; i < 12; i++) { const p = a[i] - ma, q = b[(((i - n) % 12) + 12) % 12] - mb; ab += p * q; aa += p * p; bb += q * q; }
-        if (!(ma > 1 && mb > 1 && aa && bb)) return null;
-        return lim((TONS.lliga - ab / Math.sqrt(aa * bb)) / (TONS.lliga - TONS.xoca) + .5 * Math.abs(puja - n), 0, 1);
+        const ma = a.reduce((p, q) => p + q, 0), mb = b.reduce((p, q) => p + q, 0), baix = Math.floor(puja), r = puja - baix;
+        if (!(ma > 12 && mb > 12)) return null;
+        const f = Array.from({ length: 12 }, (_, s) => { let v = 0; for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) v += a[i] * b[j] * TONS.frega[(j + s - i + 12) % 12]; return v / ma / mb; });
+        const a_ = n => f[((n % 12) + 12) % 12], fora = Math.max(0, Math.abs(puja - Math.round(puja)) - .3);   // a mig camí de dos tons, desafina sempre
+        return lim(((1 - r) * a_(baix) + r * a_(baix + 1) - f.reduce((p, q) => p + q, 0) / 12) / TONS.xoca, 0, 1 - 2 * fora) + 2 * fora;
     }
 
     const teNotes = x => Boolean(x.veu && x.veu.notes && x.veu.notes.n.length && x.mapa && x.mapa.length);
@@ -174,10 +177,9 @@
      * `c`: el de cuida, amb `S` i `E`, mira() de cada cançó, i `xoc`, 0…1, el dels tons de tota la cançó; amb `puja`, quants semitons sona B
      * per sobre d'A, es mira també quines notes hi ha a cada tros. Torna, en cops: `buit`, el tram més llarg sense bombo d'abans de
      * caure; `despres`, el de després; `nues`, el tram sense bombo on canta l'una i després l'altra; `pelada`, el que canta algú sense res
-     * a sota; `xoquen`, els que la melodia
-     * d'una sona sobre el baix o la melodia de l'altra i els tons no lliguen; i `lleig`, el que tot plegat resta.
+     * a sota; `xoquen`, els que se senten totes dues i els tons no lliguen; i `lleig`, el que tot plegat resta.
      */
-    const FONS = { des: -40, fins: 32, pas: .5, buit: 16, despres: 6, nues: 2, pelada: 8, xoquen: 4, tons: .3, pesa: { buit: .3, despres: .3, nues: 3, pelada: .5, xoquen: .15 } };
+    const FONS = { des: -40, fins: 32, pas: .5, buit: 16, despres: 6, nues: 2, pelada: 8, xoquen: 4, tons: .3, juntes: .04, pesa: { buit: .3, despres: .3, nues: 3, pelada: .5, xoquen: .15 } };
     function fonament(x, { S, E, de, a, k = 1, repos, x0 = 0, xoc = 0, puja = null }) {
         const D = FONS.pas, des = Math.max(FONS.des, S.i0 - x.p.seu), F = [frases(de), frases(a)], M = [S, E], R = [repos.A, repos.B];
         const V = ['A', 'B'].map((pl, d) => Object.fromEntries([['vol', 1], ['baix', .5], ['mig', .5], ['alt', .5], ['hp', 0]].map(([q, b]) => [q, valors(x.linia, pl, q, R[d][q] ?? b)]))), creuat = valors(x.linia, null, 'creuat', x0);
@@ -187,8 +189,8 @@
         let i = 0, sense = 0, tram = [0, 0], bloc = [new Float64Array(12), new Float64Array(12)], cops = 0, pes = 0;
         // Un tros on se senten totes dues ja està: si hi grinyolen, compta
         const tanca = () => {
-            const q = notes && cops >= TONS.minim ? grinyolen(...bloc, junts) : null, v = q === null ? xoc : TONS.sencer * xoc + (1 - TONS.sencer) * q;
-            if (v > FONS.tons) { surt.xoquen += cops; pes += cops * Math.min(1, 2 * v); }
+            const q = notes ? (cops >= TONS.minim ? grinyolen(...bloc, junts) : 0) : null;
+            if (q !== null) { surt.xoquen += cops * q; pes += cops * q; } else if (xoc > FONS.tons) { surt.xoquen += cops; pes += cops * Math.min(1, 2 * xoc); }
             if (notes) bloc = [new Float64Array(12), new Float64Array(12)];
             cops = 0;
         };
@@ -201,13 +203,15 @@
             }
             const G = creua(creuat.a(t), 0);
             let bombo = false;
-            const canta = [0, 0], mel = [0, 0], baix = [0, 0];
+            const canta = [0, 0], mel = [0, 0], baix = [0, 0], sona = [0, 0];
             plat.forEach((p, d) => {
                 const v = V[d], hp = v.hp.a(t), g = p.toca && !(d === 0 && t > x.fi) ? (v.vol.a(t) / (R[d].vol || 1)) ** 2 * (t > x.fi ? 1 : G[d]) : 0, c = Math.floor(p.pos + 1e-3);
+                const dalt = g * eq(v.mig.a(t), v.alt.a(t)) * passaAlt(hp); sona[d] = Math.max(dalt, v.baix.a(t) > .2 && hp < .32 ? g : 0);
                 if (g > AJUST.sent && v.baix.a(t) > .2 && hp < .32) { baix[d] = M[d].ple(c) > .15 ? 1 : 0; bombo = bombo || ferm(M[d], c); }
-                if (g * eq(v.mig.a(t), v.alt.a(t)) * passaAlt(hp) > AJUST.sent) { canta[d] = quina(F[d], p.pos) >= 0 ? 1 : 0; mel[d] = Math.max(canta[d], M[d].mel(c) > .5 ? 1 : 0); }
+                if (dalt > AJUST.sent) { canta[d] = quina(F[d], p.pos) >= 0 ? 1 : 0; mel[d] = Math.max(canta[d], M[d].mel(c) > .5 ? 1 : 0); }
             });
-            if ((mel[0] && (mel[1] || baix[1])) || (mel[1] && baix[0])) {
+            // Amb les notes a la mà, tot el que se sent de l'una i de l'altra hi compta; sense, només quan hi ha melodia pel mig
+            if (notes ? Math.min(...sona) > FONS.juntes : (mel[0] && (mel[1] || baix[1])) || (mel[1] && baix[0])) {
                 if (notes) { sumaNotes(de, plat[0].pos, bloc[0]); sumaNotes(a, plat[1].pos, bloc[1]); }
                 cops += D; if (cops >= TONS.bloc) tanca();
             }

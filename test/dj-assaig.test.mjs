@@ -176,3 +176,21 @@ test('s\'assaja el que sonarà: cap cançó es puja ni es baixa de to per fer-la
     assert.ok(vist.length > 8, vist.length + ' mescles');
     for (const [a, b, puja, vel] of vist) { assert.deepEqual([a, b], [0, 0]); assert.ok(Math.abs(puja) < 1e-9 || Math.abs(puja + 12 * Math.log2(vel)) < 1e-9, `puja ${puja}`); }
 });
+
+test('la pitjor mescla de l\'acte s\'arregla: una altra cançó, un altre ordre o sense ella', () => {
+    const R = req('../dj-rutines.js'), { busca } = req('../dj-assaig.js'), s = sala(24), P = new Map([...s.tot].map(([k, x]) => [k, plat(x.mapa)])), de_debo = R.prepara;
+    // Gairebé la meitat de les parelles no lliguen, i no hi ha manera de saber quines sense assajar-les
+    const dolenta = (a, b) => daus(1, a, b)() < .45;
+    R.prepara = (A, B, o) => { const p = de_debo(A, B, o), a = [...P].find(q => q[1] === A)[0], b = [...P].find(q => q[1] === B)[0]; return { ...p, lleig: dolenta(a, b) ? 1.5 : 0 }; };
+    let mal = 0, n = 0;
+    try {
+        for (const llavor of [1, 2, 3, 4]) { let bo; for (const b of busca(s.xs, { plats: id => P.get(id), r: s.r, dosi: 2, llavor })) bo = b; mal += bo.canvis.filter(c => dolenta(c.de, c.a)).length; n += bo.canvis.length; assert.equal(new Set(bo.l.map(x => x.id)).size, bo.l.length, 'cap de repetida'); for (let i = 1; i < bo.l.length; i++) assert.ok(bo.l[i].tempo >= bo.l[i - 1].tempo - .02, 'el pols no torna enrere'); }
+    } finally { R.prepara = de_debo; }
+    assert.ok(mal <= n * .1, `${mal} de dolentes en ${n}`);
+});
+
+test('un acte de dues cançons no guanya per tenir poc a fallar', () => {
+    const { valor } = req('../dj-assaig.js'), l = n => Array.from({ length: n }, () => ({ e: .5, p: 0, b: 134, tempo: 134 })), c = Array(9).fill({ rutina: 'capes' });
+    assert.ok(valor({ nota: 1.5, canvis: c.slice(0, 1) }, l(2), 10) < valor({ nota: 1.3, canvis: c }, l(10), 10));
+    assert.ok(valor({ nota: 1.5, canvis: c.slice(0, 1) }, l(2), 2) > valor({ nota: 1.3, canvis: c.slice(0, 1) }, l(2), 2), 'si només n\'hi ha dues, dues');
+});

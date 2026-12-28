@@ -17,7 +17,7 @@
 
     const VERSIO = 4;                                     // si canvia el que es desa, es torna a escoltar
     const ABANS = [1, 3];                                 // aquests encara serveixen, mentre no s'hi torna: només els falta el brillo, o les notes
-    const ACTE = 10, SESSIONS = 32, NITS = 8;             // temes d'un acte; quants se n'assagen amb unes cançons, i amb quantes tries de cançons
+    const ACTE = 10, SESSIONS = 32, REPARA = 12, NITS = 8;             // temes d'un acte; quants se n'assagen amb unes cançons, a partir de quin, un sí i un no, s'arregla el millor, i amb quantes tries de cançons
     const SENTIDA = .06;                                  // el que resta cada cançó que ha sonat fa poc
     const MUT = .08;
     const LLEIG = .5;                                     // el que resta una mescla que ni arreglant-la queda bé: val més una altra cançó
@@ -90,7 +90,35 @@
     const empenta = l => l.reduce((n, x) => n + (x.e || .5) + .3 * (x.p || 0) + .4 * lim((x.b - 134) / 16, 0, 1), 0) / Math.max(1, l.length);
 
     /** El que val un acte sencer: les mescles, l'empenta, que pugi, i que hi hagi moments dels que fan aixecar els braços. */
-    const valor = (s, l) => s.nota + .8 * empenta(l) + .05 * Math.min(4, s.canvis.filter(c => MOMENTS.has(c.rutina)).length) + .04 * Math.min(3, new Set(s.canvis.map(c => c.rutina).filter(q => MOMENTS.has(q))).size) + (s.canvis.slice(-3).some(c => CIMS.has(c.rutina)) ? .04 : 0) + .012 * lim(l[l.length - 1].tempo - l[0].tempo, 0, 10);
+    const CURT = 6;                                        // un acte de dues o tres cançons surt rodó perquè no hi ha gairebé res a fallar
+    const valor = (s, l, n = 0) => s.nota - .15 * Math.max(0, Math.min(CURT, n) - l.length) + .8 * empenta(l) + .05 * Math.min(4, s.canvis.filter(c => MOMENTS.has(c.rutina)).length) + .04 * Math.min(3, new Set(s.canvis.map(c => c.rutina).filter(q => MOMENTS.has(q))).size) + (s.canvis.slice(-3).some(c => CIMS.has(c.rutina)) ? .04 : 0) + .012 * lim(l[l.length - 1].tempo - l[0].tempo, 0, 10);
+
+    /**
+     * El millor acte, amb la seva pitjor mescla canviada: una altra cançó al lloc de la que hi arriba o de la que se'n va,
+     * dues girades, o sense ella. Torna la llista, encara per assajar, o null si ja no queda res per provar.
+     */
+    function retoca(bo, xs, { de, provades, r, dau }) {
+        const hi = new Set(bo.l.map(x => x.id)), noms = new Map(bo.l.map(x => [x.id, Sessio.paraules(x.titol)])), xoc = (a, b) => (a && b ? Sessio.xocDeTons(r(a.id), r(b.id)) : 0);
+        const lliures = xs.filter(x => Pastis.hiVa(x) && !hi.has(x.id) && !(de && x.id === de.id)).map(x => ({ ...x, b: x.b < 100 ? x.b * 2 : x.b, w: Sessio.paraules(x.titol) }));
+        for (const c of [...bo.canvis].sort((a, b) => a.nota - b.nota).slice(0, 3)) {
+            const j = bo.l.findIndex(x => x.id === c.a), idees = [];
+            for (const k of [j, j - 1]) if (k >= 0) {
+                const vell = bo.l[k], bones = lliures.filter(x => Math.abs(x.b - vell.b) <= 6 && ![...noms].some(([id, w]) => id !== vell.id && Sessio.mateixTema(w, x.w)))
+                    .map(x => ({ x, v: xoc(bo.l[k - 1] || de, x) + xoc(x, bo.l[k + 1]) + .02 * Math.abs(x.b - vell.b) - .15 * (x.e || .5) + .1 * dau() })).sort((a, b) => a.v - b.v).slice(0, 4);
+                for (const { x } of bones) { const { w, ...net } = x; idees.push([...bo.l.slice(0, k), net, ...bo.l.slice(k + 1)]); }
+                if (k + 1 < bo.l.length) idees.push([...bo.l.slice(0, k), bo.l[k + 1], vell, ...bo.l.slice(k + 2)]);
+            }
+            // Primer una idea de cada lloc, i no totes les d'un
+            const mig = Math.ceil(idees.length / 2);
+            for (let q = 0; q < mig; q++) for (const l of [idees[q], idees[q + mig]]) {
+                if (!l || provades.has(l.map(x => x.id).join())) continue;
+                provades.add(l.map(x => x.id).join());
+                const amb = Pastis.polsa(l, { des: de ? de.tempo : 0 });
+                if (amb.length >= bo.l.length) return amb;
+            }
+        }
+        return null;
+    }
 
     /**
      * Busca el millor acte. `xs`: les que queden, [{ id, titol, sub, genere, ...el que se n'ha sentit }]. `de`: { id, tempo } o null.
@@ -99,12 +127,14 @@
     function* busca(xs, { totes = xs, feta = () => 0, sentida = () => 0, plats, r, de = null, dosi = 2, llavor = 1, quantes = SESSIONS, llarg = ACTE, passat, trucs }) {
         let bo = null;
         const fins = totes.filter(Pastis.hiVa).map(x => ({ id: x.id, f: (x.b < 100 ? x.b * 2 : x.b) * Pastis.SEP[1] }));
+        const provades = new Set();
         for (let i = 0; i < quantes; i++) {
-            const seva = llavor * 1000 + i, l = Pastis.llista(xs, { llavor: seva, llarg, des: de ? de.tempo : 0 });
+            const nou = bo && i >= REPARA && i % 2 ? retoca(bo, xs, { de, provades, r, dau: daus(llavor, i, 'repara') }) : null, seva = nou ? bo.llavor : llavor * 1000 + i;
+            const l = nou || Pastis.llista(xs, { llavor: seva, llarg, des: de ? de.tempo : 0 });
             if (!l.length) return null;
             const s = assaja(l, { plats, r, de: de && plats(de.id) ? de : null, dosi, llavor: seva, passat, trucs }), hi = new Set(l.map(x => x.id)), cim = l[l.length - 1].tempo;
             // Pujar on ningú més no arriba deixa la sessió sense sortida: han de quedar cançons per seguir des d'allà
-            const queden = fins.filter(x => !hi.has(x.id)), tall = queden.length >= 3 && queden.filter(x => x.f >= cim).length < 2 ? .6 : 0, v = valor(s, l) - tall - .12 * s.canvis.reduce((n, c) => n + feta(c.de, c.a), 0) - SENTIDA * l.reduce((n, x) => n + sentida(x.id), 0);
+            const queden = fins.filter(x => !hi.has(x.id)), tall = queden.length >= 3 && queden.filter(x => x.f >= cim).length < 2 ? .6 : 0, v = valor(s, l, Math.min(llarg, fins.length)) - tall - .12 * s.canvis.reduce((n, c) => n + feta(c.de, c.a), 0) - SENTIDA * l.reduce((n, x) => n + sentida(x.id), 0);
             if (!bo || v > bo.v) bo = { v, l, nota: s.nota, canvis: s.canvis, llavor: seva };
             yield bo;
         }
@@ -261,7 +291,7 @@
         };
     }
 
-    const api = { creaMapes, creaGuio, VERSIO, ACTE, SESSIONS, VAL, nota, resumeix, plat, daus, assaja, busca, velDe };
+    const api = { creaMapes, creaGuio, VERSIO, ACTE, SESSIONS, VAL, nota, resumeix, plat, daus, assaja, valor, busca, velDe };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJAssaig = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -149,6 +149,20 @@ test('els tons es miren al tros on es troben, i no a la cançó sencera', () => 
     for (const [b, o] of [[B, {}], [amb(B, [[0, DO]]), { puja: null }]]) { assert.equal(quin(a, b, o).lleig, 0); assert.ok(quin(a, b, { ...o, xoc: .6 }).lleig > 1.5); }
 });
 
+test('els tons també xoquen quan només se sent el fons: es compara amb els dotze tons que podria tenir', () => {
+    const { mira } = req('../dj-estructura.js'), { fonament } = req('../dj-frases.js'), LA = [9, 0, 4], junts = linia([-32, 'B', 'entra', { cop: 32 }], [-32, null, 'creuat', .5], [0, 'A', 'vol', 0]);
+    // Cap de les dues no té melodia a la fitxa: només baix i notes de fons
+    const a = amb(plat(PISTA), [[0, LA]]), quin = (acord, puja = 0, l = junts) => { const b = amb(plat(PISTA), [[0, acord]]); return fonament({ linia: l, fi: 1, p: { seu: 200, meu: 64 } }, { S: mira(a), E: mira(b), de: a, a: b, k: 1, repos: repos(), xoc: 0, puja }); };
+    assert.equal(quin(LA).lleig, 0, 'el mateix acord');
+    assert.equal(quin([0, 4, 7]).lleig, 0, 'el relatiu');
+    const xoca = quin(LA.map(q => q + 1)); assert.ok(xoca.xoquen > 24 && xoca.lleig > 1.5, JSON.stringify(xoca));
+    assert.equal(quin(LA.map(q => q + 1), -1).lleig, 0, 'compta com sonarà');
+    // A mig semitò de l'acord bo ja frega, però no tant com un de sencer
+    const mig = quin(LA, .5); assert.ok(mig.lleig > 0 && mig.xoquen <= xoca.xoquen, JSON.stringify(mig));
+    // I si B entra amb els greus i els mitjos tancats, no hi ha res que pugui xocar
+    assert.equal(quin(LA.map(q => q + 1), 0, [...junts, ...linia([-32, 'B', 'baix', 0], [-32, 'B', 'mig', 0], [-32, 'B', 'alt', 0])]).xoquen, 0);
+});
+
 test('si a l\'hora de sortir A no té bombo, se\'n surt just abans que marxi, o quan ja ha tornat', () => {
     const { mira } = req('../dj-estructura.js'), b = plat([[64, 1, .5], [448, 1, 1]]);
     const on = trossos => { const a = plat(trossos), S = mira(a), xs = [1, 2, 3, 4, 5, 6].map(i => prepara(a, b, { des: 80, viu: { des: 346, fins: 410 }, repos: repos(), firma: true, dosi: 2, atzar: () => (i * .37) % 1 }).seu);
@@ -179,4 +193,16 @@ test('la mescla sencera es tria amb les notes d\'on es troben, i duu apuntat el 
     const lleig = (b, o = {}) => { let n = 0; for (let i = 1; i < 9; i++) n += prepara(amb(A, [[0, DO]]), b, { des: 100, viu: { des: 300, fins: 360 }, repos: repos(), firma: true, dosi: 1, nomes: 'blend', puja: 0, atzar: () => i * .37 % 1, ...o }).lleig; return n; };
     assert.ok(lleig(amb(B, [[0, mes]])) > lleig(amb(B, [[0, DO]])) + 2, `${lleig(amb(B, [[0, mes]]))} ${lleig(amb(B, [[0, DO]]))}`);
     assert.ok(lleig(amb(B, [[0, mes]]), { puja: -1 }) < lleig(amb(B, [[0, mes]])) - 2);
+});
+
+test('si cap sortida d\'A no ho deixa net, es busca una altra entrada de B', () => {
+    const DO = [0, 4, 7], mes = DO.map(q => q + 1), A = amb(plat(PISTA), [[0, DO]]);
+    // B té dues gotes: la primera, la que faria servir sempre, grinyola amb A; la segona, no
+    const B0 = plat([[64, 1, .5], [32, 0, .3], [96, 1, 1], [32, 0, .3], [288, 1, 1]], [], { mel: 90 }), c = cues(B0, true);
+    assert.ok(c.altres.length && c.altres.length <= 4, JSON.stringify(c.altres)); assert.ok(c.altres.every(g => Math.abs(g.cop - c.gota.cop) >= 16 && g.v <= c.gota.v));
+    const bona = c.altres[0].cop, B = amb(B0, bona > c.gota.cop ? [[0, mes], [bona - 48, DO]] : [[0, DO], [bona + 40, mes]]);
+    const xs = [1, 2, 3, 4, 5, 6, 7, 8].map(i => prepara(A, B, { des: 100, viu: { des: 300, fins: 360 }, repos: repos(), firma: true, dosi: 1, nomes: 'capes', puja: 0, atzar: () => i * .37 % 1 }));
+    assert.ok(xs.some(p => p.rutina === 'capes' && Math.abs(p.meu - c.gota.cop) >= 16 && p.lleig < .3), JSON.stringify(xs.map(p => [p.rutina, p.meu, p.lleig])));
+    // Si algú ha triat per on entra, es respecta
+    assert.equal(prepara(A, B, { des: 100, fix: 96, viu: { des: 300, fins: 360 }, repos: repos(), firma: true, dosi: 1, nomes: 'capes', puja: 0, atzar: () => .3 }).meu, 96);
 });
