@@ -15,6 +15,7 @@
     const { sort } = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
     const { segonsDe } = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
     const { rasca, FRASES } = root.DJPatrons || (typeof require !== 'undefined' ? require('./dj-patrons.js') : null);
+    const { bessones } = root.DJParaules || (typeof require !== 'undefined' ? require('./dj-paraules.js') : null);
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
 
     // ---- Per ajustar d'oïda
@@ -27,6 +28,8 @@
         lluny: 24, entrecites: 64,                        // i els cops de cançó neta que queden entre l'una i l'altra
         caixa: .8, esclat: [[0, 0], [0, .45], [.4, .9]], epileg: [0, .3, .55], aguanta: [1, .7, .46], empenta: 1.12, forat: [0, 0, .14],      // el redoble de caixa, l'esclat (a les netes i a les grans), cada quant torna a caure; i la mà al volum: fins on aguanta la pujada, quant empeny a l'1 i què queda al mig cop d'abans
         penjat: { mig: .58, cop: .4, primer: .45 },       // el compàs de la falsa caiguda: com de plena hi ha d'anar B, de mitjana, al cop més buit i al primer, contra el seu ple
+        pregunta: .2, fonda: .5,                          // fins on s'aprima la frase que es queda penjada, i quants greus hi queden: amb menys, no s'hi sent
+        crida: 1.6,                                       // quant pugen els mitjos de la que diu la paraula que tothom espera
         pell: .06,                                        // els mitjos que queden als trossos dels malabars
         apartat: [.5, .36],                               // quan es desmunta el bombo: què en queda, primer i després
     };
@@ -363,7 +366,32 @@
             return { rutina: 'traspas', p: { seu, meu, llarg: 0, baix: 0, bucle: 0 }, linia: o.linia, fi: 8.25, junts: true, trucs: ['traspas'],
                 va: (C.gota ? C.gota.v : .6) * frase * crida * (1 - .5 * xoc), motiu: 'la frase d\'A l\'acaba la nova' };
         }
-        return { escalada, engany, quequeig, scratch, falsa, rentat, tons, suspens, clava, malabars, traspas };
+        /**
+         * Paraula: la mateixa, dita per dues cançons. A es queda enganxada a la frase just abans de dir-la, dues vegades sencera i dues més només
+         * el final, cada cop més prima; i quan tothom la té a la punta de la llengua, la diu B, sola, i a l'1 següent hi cau tot. La tallada és
+         * on comença la paraula, no on cau la graella. No canten mai alhora.
+         */
+        function paraula(c) {
+            const { S, E, de, a, viu, des, ara, fix, repos: { A, B }, k, junts, xoc, nomes } = c, DIU = .14, LLARG = 4;
+            if (ara || !junts || !de.paraules || !a.paraules) return null;
+            const T = 3 * LLARG, tria = bessones(de, a, { xoc }).map(x => ({ ...x, seu: Math.round(x.a + (x.cau - x.b) / k) })).find(x => (fix === null || fix === undefined || Math.abs(fix - x.cau) < .5)
+                && x.seu - T - 8 > des && x.seu < S.i1 - 2 && (nomes || !viu || (x.seu >= viu.des && x.seu <= viu.fins)) && canten(E.bombo, x.cau, x.cau + 16) >= .85);
+            if (!tria) return null;
+            const seu = tria.seu, diuA = tria.a - seu, diuB = (tria.b - tria.cau) / k, tall = Math.min(diuA, diuB) - .06, obre = diuB - Math.min(DIU, Math.max(.04, tria.buitB / 2)), o = escriu(), { mou, posa, fa } = o, volta = seu + tall - LLARG;
+            fa(tall - T, 'A', 'bucle', { cop: volta, temps: LLARG }); fa(tall - LLARG, 'A', 'bucle', { cop: volta + LLARG / 2, temps: LLARG / 2 });
+            // La pregunta s'aprima, però s'ha de sentir fins al final: els greus baixen sense marxar del tot, i la veu puja una mica
+            mou(tall - LLARG, 'A', 'baix', A.baix, A.baix * AJUST.fonda, 2); mou(tall - LLARG, 'A', 'hp', 0, AJUST.pregunta, LLARG - .1); mou(tall - LLARG, 'A', 'mig', A.mig, Math.min(.72, A.mig * 1.3), LLARG / 2);
+            entra(o, c, tria.cau, Math.floor(diuB) - 2); posa(Math.floor(diuB) - 2.1, 'B', { vol: 0 });
+            posa(tall - .5, null, { corba: 0, creuat: .5 });
+            // Entre la darrera paraula d'A i la de B no hi pot haver música sola: si no es toquen, l'eco de la pregunta hi fa de pont
+            if (obre - tall > .2) { posa(tall - .6, 'A', { pong: 1, ecoT: .5 }); posa(tall - .4, 'A', { eco: .65 }); }
+            // La paraula, despullada però ben gran: sense greus, i amb la veu, que és als mitjos, amunt
+            posa(tall, 'A', { vol: 0 }); posa(obre, 'B', diuB > -.45 ? { vol: B.vol } : { vol: B.vol, baix: 0, hp: .18, mig: Math.min(.8, B.mig * AJUST.crida), alt: Math.min(.7, B.alt * 1.2) });
+            cau(o, A, B, 0); fa(8, 'A', 'bucle', { temps: 0 });
+            return { rutina: 'paraula', p: { seu, meu: tria.cau, llarg: 0, baix: 0, bucle: 0 }, linia: o.linia, fi: 8.25, junts: true, trucs: ['paraula'],
+                va: lim(tria.val / 3, 0, 1.3), motiu: `«… ${tria.abans.slice(-4).join(' ')}» i «${tria.t}» la diu la nova` };
+        }
+        return { escalada, engany, quequeig, scratch, falsa, rentat, tons, suspens, clava, malabars, traspas, paraula };
     }
 
     /** Les que s'han de sentir venir de lluny. */

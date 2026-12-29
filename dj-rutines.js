@@ -352,20 +352,20 @@
     }
 
     const RUTINES = { blend: barreja, doble, tasta, veu, redoble, talls, ...Pastis.rutines({ escriu, tallDe, canten, finestra }), ...Moments.rutines({ escriu, tallDe, canten, finestra }), rescat };
-    const JUNTES = new Set(['blend', 'doble', 'tasta', 'veu', 'talls', 'respir', 'capes', 'resposta', 'anada', 'flota', 'alhora', 'bandes', 'quequeig', 'scratch', 'tons', 'malabars', 'traspas']);
+    const JUNTES = new Set(['blend', 'doble', 'tasta', 'veu', 'talls', 'respir', 'capes', 'resposta', 'anada', 'flota', 'alhora', 'bandes', 'quequeig', 'scratch', 'tons', 'malabars', 'traspas', 'paraula']);
     /** Els trucs de cada rutina de sempre, perquè no se'n repeteixi cap de seguida. */
     const TRUCS = { redoble: ['redoble'], talls: ['pingpong'], enrere: ['enrere'] };
     /** De quina mena és una rutina: les maneres de rescatar compten com una. */
     const mena = r => (RESCATS[r] ? 'rescat' : r);
 
     // Una mala mescla pesa més que deu de bones. Com més s'hi juga una rutina, més segur ha de ser el ritme de totes dues
-    const RISC = { blend: 0, rescat: 0, doble: .75, veu: .65, respir: .7, capes: .7, flota: .7, bandes: .7, alhora: .8, tasta: .75, redoble: .8, talls: .85, resposta: .85, anada: .85, escalada: .8, engany: .8, quequeig: .75, scratch: .75, falsa: .5, rentat: .6, tons: .75, suspens: .75, clava: .75, malabars: .85, traspas: .8 };
+    const RISC = { blend: 0, rescat: 0, doble: .75, veu: .65, respir: .7, capes: .7, flota: .7, bandes: .7, alhora: .8, tasta: .75, redoble: .8, talls: .85, resposta: .85, anada: .85, escalada: .8, engany: .8, quequeig: .75, scratch: .75, falsa: .5, rentat: .6, tons: .75, suspens: .75, clava: .75, malabars: .85, traspas: .8, paraula: .85 };
     /** Les que fan caure B a l'1: allà hi ha d'haver un bombo que no falli. */
-    const CAUEN = new Set(['capes', 'redoble', 'talls', 'resposta', 'anada', 'flota', 'alhora', 'bandes', 'escalada', 'engany', 'quequeig', 'scratch', 'falsa', 'rentat', 'tons', 'suspens', 'clava', 'malabars', 'traspas']);
+    const CAUEN = new Set(['capes', 'redoble', 'talls', 'resposta', 'anada', 'flota', 'alhora', 'bandes', 'escalada', 'engany', 'quequeig', 'scratch', 'falsa', 'rentat', 'tons', 'suspens', 'clava', 'malabars', 'traspas', 'paraula']);
     /** Dues pujades seguides ja no pugen. */
     const PUJADES = new Set(['redoble', 'escalada', 'engany', 'quequeig', 'falsa', 'rentat']);
     /** Els que es noten: quantes mescles de descans demanen, segons la intensitat. Si a cada mescla hi ha un truc, deixa de ser un truc: a festival, una sí i una no. */
-    const DISCRETS = new Set(['net', 'relleu', 'tall', 'retorn', 'falsa', 'sec']), VISTOSES = new Set(['redoble', 'talls', 'resposta', 'anada', 'escalada', 'engany', 'quequeig', 'scratch', 'rentat', 'tons', 'malabars', 'traspas']), DESCANS = [4, 2, 1];
+    const DISCRETS = new Set(['net', 'relleu', 'tall', 'retorn', 'falsa', 'sec']), VISTOSES = new Set(['redoble', 'talls', 'resposta', 'anada', 'escalada', 'engany', 'quequeig', 'scratch', 'rentat', 'tons', 'malabars', 'traspas', 'paraula']), DESCANS = [4, 2, 1];
     const vistosa = t => (t || []).some(x => !DISCRETS.has(x));
     const descansa = (trucs, dosi) => trucs.slice(0, DESCANS[dosi]).some(vistosa);
     /** Fins on ens podem refiar del ritme de totes dues, 0…1: que s'hagi sentit clar, i que la graella no balli. */
@@ -402,7 +402,7 @@
     const brilloDe = ({ p, inici }, { S, E, k }) => (p.meu === null ? 0 : salta(S, Math.max(S.i0, p.seu + Math.min(-8, inici) - 16), E, Math.round(p.cau ?? p.meu + (p.llarg || 0) * k)));
     const FOSC = [5, 13];
     /** Les que sorprenen només ho fan si no es veuen venir: en tota una estona, una de cada i prou. */
-    const SORPRESES = new Set(['escalada', 'engany', 'quequeig', 'scratch', 'respir', 'talls', 'falsa', 'rentat', 'tons', 'suspens', 'clava', 'malabars', 'traspas']);
+    const SORPRESES = new Set(['escalada', 'engany', 'quequeig', 'scratch', 'respir', 'talls', 'falsa', 'rentat', 'tons', 'suspens', 'clava', 'malabars', 'traspas', 'paraula']);
     /**
      * I si tot i així toca passar a una de més fosca, entra amb els aguts una mica amunt, la meitat del que hi falta i mai més
      * de quatre dB i mig; quan l'orella ja s'hi ha fet, tornen a lloc a poc a poc i ningú no ho nota.

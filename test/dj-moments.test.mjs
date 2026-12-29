@@ -565,3 +565,26 @@ test('a la mateixa cançó, sempre els mateixos tocs i als mateixos llocs; i a u
     for (const y of [fes('una'), fes('una', 13), fes('una', 21)]) assert.deepEqual(y, a);
     assert.ok(new Set(['una', 'dues', 'tres', 'quatre', 'cinc'].map(q => fes(q).join())).size >= 3);
 });
+
+test('paraula: A es queda a mitja frase, la diu B sola i sense greus, i a l\'1 cau; no canten mai alhora', () => {
+    const PA = 60 / 140, PB = 60 / 143, diu = (P, xs) => xs.map(([t, c, d = .8]) => [t, c * P, (c + d) * P, .9]);
+    const a = plat([[64, 1, .5], [384, 1, .9], [48, 1, .5]], 140, [[0, 480, 95, 90]]), b = plat([[64, 1, .4], [32, 0, .6], [480, 1, 1], [64, 1, .5]], 143, [[88, 20, 95, 95]]);
+    a.paraules = diu(PA, [['give', 298], ['me', 299], ['the', 300], ['moonlight', 301.9]]); b.paraules = diu(PB, [['oh', 88], ['moonlight', 94, 1.6], ['again', 97]]);
+    const p = fes1('paraula', b, {}, a); assert.deepEqual([p.rutina, p.meu, p.seu], ['paraula', 96, 304]);
+    const cops = [];
+    segueix(p, 143, (t, A, B, x) => {
+        if (t < -2.2) assert.ok(A > .95 && B < 1e-3, `encara és d'A: ${t}`);
+        else if (t > -1.95 && t < 6) assert.ok(A < 1e-3 && B > .4, `ja és de la nova: ${t}`);
+        else assert.ok(Math.min(A, B) < 1e-3, `totes dues al ${t}`);
+        if (t > -1.9 && t < -.05) assert.ok(x.c[1].m.baix < .02, `la paraula, sense greus: ${x.c[1].m.baix}`);
+        if (t > .3 && t < 6) assert.ok(x.c[1].m.baix > .4 && x.c[1].m.hp < .02, 'i la caiguda, sencera');
+        if (t > -14 && t < -2.2) cops.push([t, x.p[0].pos / PA / SR]);
+    });
+    // A no arriba mai a dir-la: la volta s'acaba just on comença
+    for (const [t, c] of cops) assert.ok(c < 301.9 && c > 297.7, `al ${t.toFixed(2)} s'hi sent el cop ${c.toFixed(2)}`);
+    // Si es toquen, res pel mig; si la nova triga una mica més a dir-la, l'eco de la pregunta omple el forat
+    const eco = q => q.linia.filter(e => e.plat === 'A' && e.fes === 'eco' && e.val > 0 && e.t < 0); assert.equal(eco(p).length, 0);
+    const tard = fes1('paraula', b, {}, { ...a, paraules: diu(PA, [['give', 298], ['me', 299], ['the', 300], ['moonlight', 301.65]]) }); assert.equal(tard.rutina, 'paraula'); assert.equal(eco(tard).length, 1);
+    // Sense paraules, o si la nova no diu la mateixa, no hi és
+    assert.notEqual(fes1('paraula', { ...b, paraules: null }, {}, a).rutina, 'paraula'); assert.notEqual(fes1('paraula', { ...b, paraules: diu(PB, [['sunrise', 94]]) }, {}, a).rutina, 'paraula');
+});

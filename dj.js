@@ -19,6 +19,7 @@
     const Pastis = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
     const Assaig = root.DJAssaig || (typeof require !== 'undefined' ? require('./dj-assaig.js') : null);
     const Cabina = root.DJCabina || (typeof require !== 'undefined' ? require('./dj-cabina.js') : null);
+    const Midi = root.DJMidi || (typeof require !== 'undefined' ? require('./dj-midi.js') : null);
     const Motor = root.DJMotor || (typeof require !== 'undefined' ? require('./dj-motor.js') : null);
 
     const TEXTOS = {
@@ -193,6 +194,8 @@
 #dj .dj-a{--c:var(--a)}#dj .dj-b{--c:var(--b)}
 #dj .led-taronja{--led:255,122,92}
 #dj button{touch-action:manipulation}
+#dj .dj-apren{position:absolute;z-index:30;left:50%;top:8px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:calc(100% - 16px);padding:8px 10px 8px 16px;border-radius:14px;background:rgba(14,15,20,.95);box-shadow:0 0 0 2px #ffd23c,0 10px 30px rgba(0,0,0,.7);color:#fff}
+.dj-apren div{display:grid;gap:1px;min-width:0}.dj-apren div b{font-size:17px;color:#ffd23c}.dj-apren div span{font-size:13px;line-height:1.25}.dj-apren em{font-style:normal;font-size:12px;opacity:.7;margin:0 4px}
 /* Premut o encès: el cristall s'omple de color i s'il·lumina per dins, amb les capes del botó de play */
 #dj .btn-led{--clar:240,244,255;--ple:112,122,150;--fosc:30,34,48}
 #dj .led-verd{--clar:150,255,190;--ple:14,170,72;--fosc:2,74,32}
@@ -423,11 +426,11 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         const posades = new Set();
         let el = null, motor = null, darrera = '', cerca = '', vista = [], brut = true, sonava = false, llistaBruta = true, bloqueig = null, desti = -1, temaDit = null;
         const estatPlats = [{}, {}];                      // el que ja hi ha pintat
-        let skin = Skins.ORIGINAL, llums = [], agulles = [0, 0, 0], passada = 0, aparellVist = '', midi = null;
+        let skin = Skins.ORIGINAL, llums = [], agulles = [0, 0, 0], passada = 0, aparellVist = '', cable = null, numark = null, aprenent = null, nomMidi = '', rellotgeMidi = null, novaDita = 0;
         try { if (Skins.taulaDe(root.localStorage.getItem('radioDJtaula'))) skin = root.localStorage.getItem('radioDJtaula'); } catch {}
         const hw = () => skin !== Skins.ORIGINAL;
         const mans = Skins.creaMans({
-            fes: (ordre, v) => { const m = faMotor(); if (ordre.endsWith('.cascos') && !m.taula.quatre && !m.plats[LLETRA.indexOf(ordre[0])].cascos) toast(t().cascosNo); return m.fes(ordre, v); },
+            fes: (ordre, v) => fesMans(ordre, v),
             motor: () => motor, canvi: () => { brut = true; },
             sense: () => toast(t().senseFeina), energia: () => canviaDosi(), senseFx: () => senseBotoFx,
             llista(que, v) {
@@ -720,7 +723,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         }
 
         // ------------------------------------------------------------- mesa
-        let mesa = null, marcada = -1, feina = Promise.resolve(), quatre = false;
+        let mesa = null, marcada = -1, feina = Promise.resolve(), quatre = false, nomes2 = false;
         const inversa = si => { try { if (si === undefined) return root.localStorage.getItem('radioDJinvers') === '1'; root.localStorage.setItem('radioDJinvers', si ? '1' : '0'); } catch {} return Boolean(si); };
         /** El TEMPO de les taules de debò va així: amunt, més lent. A la pantalla de sempre, amunt és més ràpid. */
         const sentit = () => ((hw() || connectada()) && !inversa() ? -1 : 1);
@@ -733,13 +736,13 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         function revisaSo() {
             if (!taula) return;
             feina = feina.then(async () => {
-                const actiu = sonava || Boolean(el && visible()), vull = connectada() && mesa.info.canals >= 4 && actiu;
-                taula.desperta({ on: sonava || (connectada() && actiu) }).catch(() => {});
+                const actiu = sonava || Boolean(el && visible()), vull = actiu && (connectada() ? mesa.info.canals >= 4 : Boolean(nomMidi) && !nomes2);
+                taula.desperta({ on: sonava || ((connectada() || Boolean(nomMidi)) && actiu) }).catch(() => {});
                 if (vull && !quatre) {
                     const m = faMotor();
                     await m.quatreCanals(mesa.bloc);
                     quatre = await mesa.so(m.hz);
-                    if (!quatre) { await m.quatreCanals(null); mesa.info.canals = 2; }
+                    if (!quatre) { await m.quatreCanals(null); if (connectada()) mesa.info.canals = 2; else nomes2 = true; }
                 } else if (!vull && quatre) {
                     quatre = false;
                     mesa.soFora();
@@ -1232,6 +1235,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             } else dj.style.removeProperty('--hp');
             dj.classList.toggle('amb-llista', ambLlista);
             const lloc = dj.querySelector('.hw-lloc');
+            Skins.recolloca(lloc.firstElementChild, t, lloc.clientWidth, lloc.clientHeight);
             const { raco } = Skins.encaixa(lloc.firstElementChild, lloc.clientWidth, lloc.clientHeight, dret, 290);
             Skins.rotula(lloc.firstElementChild);
             dj.classList.toggle('costat', Boolean(raco));
@@ -1278,6 +1282,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             if (oberta) el.querySelector('.dj-fitxa').hidden = false;
             brut = llistaBruta = true;
             pintaMesa();
+            if (pasApren) pintaApren(pasApren);
             engegaBucle();
         }
         const caresDe = on => on.querySelectorAll('.hw-jog').forEach(j => Aspecte.cara([...j.classList].find(c => c.startsWith('t-')).slice(2)));
@@ -1289,8 +1294,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             const x = document.createElement('div');
             x.className = 'dj-taules'; x.dir = 'ltr';
             const targeta = (id, nom, sota, dins) => `<div role="button" tabindex="0" class="dj-taula${id === skin ? ' ara' : ''}" data-tria="${id}"><div class="mostra">${dins}</div><b>${esc(nom)}</b><small>${esc(sota)}</small></div>`;
-            const pot = root.navigator && navigator.requestMIDIAccess && !taula && !midi;
-            x.innerHTML = `<header><b>${esc(t().taules)}</b>${pot ? boto({ text: t().detecta, led: 'blau', dades: { detecta: '1' }, classe: 'led-m' }) : ''}${boto({ ico: 'creu', titol: t().surt, dades: { tanca: '1' }, classe: 'led-m' })}</header><div class="graella">${Skins.TAULES.map((s, i) => targeta(s.id, s.nom, (i + 1) + ' · ' + s.marca, Skins.htmlTaula(s))).join('')}${targeta(Skins.ORIGINAL, t().original, '11 · DJ', '<span class="primera"><s style="--c:86,196,255"></s><u></u><s style="--c:255,122,92"></s></span>')}</div>`;
+            const pot = !nomMidi && cableMidi().hiHa;
+            x.innerHTML = `<header><b>${esc(t().taules)}</b>${pot ? boto({ text: t().detecta, led: 'blau', dades: { detecta: '1' }, classe: 'led-m' }) : ''}${nomMidi ? boto({ text: tm().ajusta, led: 'blau', dades: { apren: '1' }, classe: 'led-m' }) : ''}${boto({ ico: 'creu', titol: t().surt, dades: { tanca: '1' }, classe: 'led-m' })}</header><div class="graella">${Skins.TAULES.map((s, i) => targeta(s.id, s.nom, (i + 1) + ' · ' + s.marca, Skins.htmlTaula(s))).join('')}${targeta(Skins.ORIGINAL, t().original, '11 · DJ', '<span class="primera"><s style="--c:86,196,255"></s><u></u><s style="--c:255,122,92"></s></span>')}</div>`;
             // De mostra: ni es toquen ni es llegeixen (i porten botons, que no poden anar dins d'un altre)
             x.querySelectorAll('.hw-cos').forEach(c => { c.setAttribute('aria-hidden', 'true'); c.inert = true; });
             document.body.appendChild(x);
@@ -1299,7 +1304,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             x.addEventListener('click', e => {
                 const b = e.target.closest('.dj-taula,header button');
                 if (!b) return;
-                if (b.dataset.tria) { posaSkin(b.dataset.tria); tancaTaules(); } else if (b.dataset.detecta) buscaMidi(true); else tancaTaules();
+                if (b.dataset.tria) { posaSkin(b.dataset.tria); tancaTaules(); } else if (b.dataset.detecta) buscaMidi(true); else if (b.dataset.apren) { tancaTaules(); apren(); } else tancaTaules();
             });
             x.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.dj-taula')) { e.preventDefault(); e.target.click(); } });
             const ara = x.querySelector('.ara');
@@ -1309,28 +1314,105 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
 
         /** S'ha endollat un aparell: si és una taula de les dibuixades, la pantalla es torna ella. */
         function aparell({ nom = '', fabricant = 0, hi = true }) {
-            if (!hi) { aparellVist = ''; return false; }
+            if (!hi) { if (nom === nomMidi) deixaMidi(); aparellVist = ''; return false; }
             if (!Skins.esTaula({ nom, fabricant }) || aparellVist === nom) return false;
             aparellVist = nom;
             const id = Skins.idDe(nom), x = Skins.taulaDe(id);
             toast(t().mesaOk + ': ' + (x ? x.nom : nom));
             if (x) { posaSkin(id); tancaTaules(); }
+            if (x && x.midi) posaMidi(nom);
             return Boolean(x);
         }
 
         /** A l'ordinador, els noms els diu el navegador; el primer cop demana permís, i només si es busca. */
         async function buscaMidi(demanat = false) {
-            if (!root.navigator || !navigator.requestMIDIAccess || taula) return;
-            try {
-                if (!demanat) { const p = await navigator.permissions.query({ name: 'midi' }); if (p.state !== 'granted') return; }
-                if (!midi) {
-                    midi = await navigator.requestMIDIAccess();
-                    midi.onstatechange = e => { if (e.port.type === 'input') aparell({ nom: e.port.name || '', hi: e.port.state === 'connected' }); };
+            const c = cableMidi();
+            if (!c.hiHa) return;
+            try { await c.obre(demanat); } catch { /* sense permís, com si no n'hi hagués cap */ }
+            if (demanat) setTimeout(() => { if (!aparellVist) toast(t().capTaula); }, 400);
+        }
+
+        // ---- La Party Mix III, per MIDI: el que es toca a la taula prem el que hi ha a la pantalla
+        const tm = () => Midi.TEXTOS[lang()] || Midi.TEXTOS.en;
+        const cableMidi = () => cable || (cable = Midi.creaCable({
+            onAparell: e => { if (aparell(e) && e.hi) mostra(); },
+            onEntra(octets, nom) {
+                if (nom && nom !== nomMidi) return;
+                for (const m of Midi.separa(octets)) {
+                    if (aprenent) { aprenent.entra(m); continue; }
+                    if (!numark) continue;
+                    if ((m[0] & 0xF0) === 0x90 && m[2]) faMotor().engega().catch(() => {});
+                    if (!numark.entra(m) && performance.now() - novaDita > 8000) { novaDita = performance.now(); toast(tm().nova); }
                 }
-                aparellVist = demanat ? '' : aparellVist;
-                const trobada = [...midi.inputs.values()].filter(p => p.state === 'connected').some(p => aparell({ nom: p.name || '' }));
-                if (demanat && !trobada) toast(t().capTaula);
-            } catch { if (demanat) toast(t().capTaula); }
+            },
+        }));
+        const fesMans = (ordre, v) => { const m = faMotor(), d = LLETRA.indexOf(ordre[0]); if (ordre.endsWith('.cascos') && !m.taula.quatre && !m.plats[d].cascos) toast(t().cascosNo); return m.fes(ordre, v); };
+        const munta1 = mapa => Midi.creaTaula({
+            mapa, mans, fes: fesMans, sentit: () => (inversa() ? 1 : -1), sona: d => Boolean(motor && motor.estat(d).toca),
+            valor(ordre) {
+                if (!motor) return null;
+                const [q, k] = ordre.split('.'), d = LLETRA.indexOf(q);
+                return !k ? motor.taula[q] ?? null : k === 'pitch' ? (motor.estat(d).vel - 1) / Motor.MAX_PITCH : motor.plats[d][k] ?? null;
+            },
+        });
+        function posaMidi(nom) {
+            nomMidi = nom;
+            const mapa = Midi.llegeixMapa(root.localStorage, nom);
+            clearInterval(rellotgeMidi);
+            rellotgeMidi = setInterval(() => {
+                if (aprenent) aprenent.tic();
+                else if (numark) for (const m of numark.llums(Math.floor(performance.now() / 260) % 2 === 0)) cable.envia(m, nomMidi);
+            }, 40);
+            if (mapa) numark = munta1(mapa); else apren();
+            cascosMidi();
+        }
+        function deixaMidi() {
+            clearInterval(rellotgeMidi); rellotgeMidi = null;
+            if (numark) numark.deixa();
+            numark = null; aprenent = null; nomMidi = '';
+            pintaApren(null);
+            cascosMidi();
+        }
+        /** La taula és també la targeta de so: si el so hi va i té quatre canals, els cascos hi preescolten. */
+        async function cascosMidi() {
+            if (taula) {                                  // a l'app d'Android, pel mateix camí que la Traktor; la targeta surt una mica després
+                nomes2 = false;
+                setTimeout(revisaSo, nomMidi ? 1500 : 0);
+                return;
+            }
+            if (!motor) return;
+            const vull = Boolean(nomMidi) && motor.canals() >= 4;
+            if (vull !== motor.taula.quatre) await motor.quatreCanals(vull ? true : null).catch(() => {});
+        }
+        function apren() {
+            if (!nomMidi) return;
+            if (numark) { numark.deixa(); numark = null; }
+            const id = Skins.idDe(nomMidi), nom = nomMidi;
+            if (id) posaSkin(id);
+            aprenent = Midi.creaAprenent({
+                ara: () => performance.now(), previ: Midi.llegeixMapa(root.localStorage, nom), onPas: pintaApren,
+                onFi(m) { aprenent = null; if (Object.keys(m.de).length) { Midi.desaMapa(root.localStorage, nom, m); toast(tm().apunt); } numark = munta1(m); },
+            });
+            aprenent.comenca();
+        }
+        /** Què s'ha de tocar ara: una franja a dalt, i la peça encesa a la taula. */
+        let pasApren = null;
+        function pintaApren(x) {
+            pasApren = x;
+            if (!el) return;
+            el.querySelectorAll('.hw-apren').forEach(e => e.classList.remove('hw-apren'));
+            let b = el.querySelector('.dj-apren');
+            if (!x) { if (b) b.remove(); return; }
+            if (!b) {
+                b = document.createElement('div'); b.className = 'dj-apren'; b.dir = 'auto';
+                b.innerHTML = `<div role="status"><b></b><span></span></div><em></em>${boto({ text: tm().enrere, dades: { q: 'enrere' }, classe: 'led-m' })}${boto({ text: tm().salta, dades: { q: 'salta' }, classe: 'led-m' })}${boto({ text: tm().fet, led: 'verd', dades: { q: 'acaba' }, classe: 'led-m' })}`;
+                b.addEventListener('click', e => { const q = e.target.closest('[data-q]'); if (q && aprenent) aprenent[q.dataset.q](); });
+                el.querySelector('#dj').appendChild(b);
+            }
+            const d = Midi.diu(x, lang());
+            b.querySelector('b').textContent = d.nom; b.querySelector('span').textContent = d.que; b.querySelector('em').textContent = d.n;
+            const p = el.querySelector('.hw-cos ' + Midi.lloc(x.nom));
+            if (p) p.classList.add('hw-apren');
         }
         const visible = () => Boolean(el) && el.isConnected && el.offsetWidth > 0;
         const engegaBucle = creaBucle(pintaTot, visible);
@@ -1354,6 +1436,12 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         }
 
         function baixa(e) {
+            if (aprenent && e.target.closest('.hw-cos')) {        // ensenyant-li la taula, tocar una peça de la pantalla és triar-la
+                const x = e.target.closest('[data-hw],[data-ctl],[data-hw-gira],[data-dj-disc]');
+                e.preventDefault();
+                if (x) aprenent.ves(Midi.peca(x.dataset));
+                return;
+            }
             const ctl = e.target.closest('[data-ctl]'), disc = e.target.closest('[data-dj-disc]'), tot = e.target.closest('[data-dj-tot]'), ones = e.target.closest('.dj-ones'), punt = e.target.closest('.dj-punt');
             const lliure = !ctl && !disc && !e.target.closest('[data-hw],[data-hw-gira],[data-hw-mut]'), veina = lliure ? pecaAprop(e) : null, on = veina || e.target;
             const b = on.closest('[data-hw]'), gira = on.closest('[data-hw-gira]'), mut = on.closest('[data-hw-mut]');

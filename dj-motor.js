@@ -724,7 +724,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
         canco: null, carregant: false, error: '', bpm: 0, primer: 0, mapa: null, frase: [], inici: 0, forca: null, escala: 1, confianca: 0, durada: 0, ondes: null, cue: null, punts: Array(8).fill(null), auto: Array(8).fill(null), cita: 0,
         cascos: false, slip: false, reves: false, previ: false, midaBucle: 4, pre: .5, vol: 1, baix: .5, mig: .5, alt: .5, filtre: .5, hp: 0, lp: 0, eco: 0, pong: 0, ecoT: 0, rev: 0, aire: 0, to: 0, bomba: 0, gel: 0, guany: 1, toc: [], tocs: null,
         fx: [.5, .4, .5], fxPosats: [false, false, false], fxTria: 0, fxTemps: .5, fxPads: [], mates: [false, false, false], entrada: null, rodant: false,
-        veu: null, etiqueta: '', genere: 'mig', quiGenere: 'oïda',
+        veu: null, paraules: null, etiqueta: '', genere: 'mig', quiGenere: 'oïda',
     });
 
     /** Els temps de l'eco, en cops. */
@@ -883,12 +883,13 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
 
         /**
          * Sala als canals 1 i 2, cascos al 3 i 4. El navegador no sap treure'n quatre: els
-         * blocs (16 bits entrellaçats, amb 4 bytes al davant) van a `onBloc`. null: torna a l'estèreo.
+         * blocs (16 bits entrellaçats, amb 4 bytes al davant) van a `onBloc`. true: directament a la
+         * targeta, si en té quatre (`canals`). null: torna a l'estèreo.
          */
         let surt4 = null;
         async function quatreCanals(onBloc) {
             await engega();
-            if (surt4) { surt4.port.onmessage = null; surt4.disconnect(); surt4 = null; }
+            if (surt4) { if (surt4.port) surt4.port.onmessage = null; surt4.disconnect(); surt4 = null; ctx.destination.channelCount = Math.min(2, ctx.destination.maxChannelCount || 2); ctx.destination.channelInterpretation = 'speakers'; }
             sostre.disconnect(); sostre.connect(cascos.sala); cascos.vol.disconnect();
             taula.quatre = Boolean(onBloc);
             if (!onBloc) { sostre.connect(ctx.destination); if (ctx.setSinkId) await ctx.setSinkId('').catch(() => {}); canvi(); return; }
@@ -899,6 +900,12 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
                 font.connect(est).connect(parteix);
                 parteix.connect(ajunta, 0, i * 2); parteix.connect(ajunta, 1, i * 2 + 1);
             });
+            if (onBloc === true) {                       // la targeta de so de la taula ja en té quatre, i el navegador hi arriba
+                ctx.destination.channelCount = 4; ctx.destination.channelInterpretation = 'discrete';
+                (surt4 = ajunta).connect(ctx.destination);
+                canvi();
+                return;
+            }
             surt4 = new AudioWorkletNode(ctx, 'surt4', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 4, channelCountMode: 'explicit', channelInterpretation: 'discrete' });
             surt4.port.onmessage = e => onBloc(e.data);
             ajunta.connect(surt4).connect(ctx.destination);                  // en surt silenci: només el fa córrer
@@ -1022,7 +1029,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
                 const escala = desat.bpm ? 1 : desat.escala || 1, bpm = desat.bpm || a.bpm * escala, primer = desat.primer ?? a.primer;
                 const ritme = desat.bpm || !(a.mapa && a.mapa.length) ? { mapa: bpm ? [[primer, 0, 60 / bpm]] : null, frase: [], inici: 0, forca: null } : { mapa: a.mapa, frase: a.frase, inici: a.inici, forca: a.forca };
                 const cue = desat.cue ?? null, inici = des ?? cue ?? 0;
-                Object.assign(x, { carregant: false, sr: ctx.sampleRate, durada: so.duration, gastat: false, ondes: a.ondes, cimAguts: a.cimAguts, cimMitjos: a.cimMitjos, nivells: a.nivells || null, confianca: desat.bpm ? 1 : a.confianca, guany: a.guany, serie: a.guany, bpm, primer, ...ritme, escala: 1, entrat: null, to: 0, bomba: 0, gel: 0, tocs: null, tocat: false, veu: null, etiqueta, so: { bpm: a.bpm, mapa: a.mapa, forca: a.forca }, aMa: Boolean(desat.bpm), cue, punts: Array.from({ length: 8 }, (_, i) => (desat.punts || [])[i] ?? null), toc: [], previ: false, reves: false, entrada: null, rodant: false });
+                Object.assign(x, { carregant: false, sr: ctx.sampleRate, durada: so.duration, gastat: false, ondes: a.ondes, cimAguts: a.cimAguts, cimMitjos: a.cimMitjos, nivells: a.nivells || null, confianca: desat.bpm ? 1 : a.confianca, guany: a.guany, serie: a.guany, bpm, primer, ...ritme, escala: 1, entrat: null, to: 0, bomba: 0, gel: 0, tocs: null, tocat: false, veu: null, paraules: a.paraules || null, etiqueta, so: { bpm: a.bpm, mapa: a.mapa, forca: a.forca }, aMa: Boolean(desat.bpm), cue, punts: Array.from({ length: 8 }, (_, i) => (desat.punts || [])[i] ?? null), toc: [], previ: false, reves: false, entrada: null, rodant: false });
                 if (escala !== 1) compta(x, escala);
                 posaGenere(x);
                 envia({ k: 'slip', d, on: false }); x.slip = false;
@@ -1145,7 +1152,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             treuPunt(d, i) { plats[d].punts[i] = plats[d].auto[i] = null; desa(d); },
             /** Fora el disc: el plat queda buit, i els mandos on eren. */
             treu(d) {
-                Object.assign(plats[d], { canco: null, ondes: null, durada: 0, bpm: 0, primer: 0, mapa: null, frase: [], forca: null, escala: 1, veu: null, cue: null, punts: Array(8).fill(null), auto: Array(8).fill(null), cita: 0, guany: 1, toc: [], gastat: false, previ: false, reves: false, slip: false, entrada: null, rodant: false, to: 0, bomba: 0, gel: 0, tocs: null });
+                Object.assign(plats[d], { canco: null, ondes: null, durada: 0, bpm: 0, primer: 0, mapa: null, frase: [], forca: null, escala: 1, veu: null, paraules: null, cue: null, punts: Array(8).fill(null), auto: Array(8).fill(null), cita: 0, guany: 1, toc: [], gastat: false, previ: false, reves: false, slip: false, entrada: null, rodant: false, to: 0, bomba: 0, gel: 0, tocs: null });
                 envia({ k: 'treu', d });
                 ultim.p[d] = { pos: 0, v: 0, vel: 1, toca: false, ma: false, fi: false, bucle: null };
                 aplica(d);
@@ -1653,7 +1660,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             volumVist: () => lim(taula.volum * (linia ? taula.mestre ?? 1 : 1), 0, 1),
             /** El plat que fa sentir una frase abans d'entrar, o -1. */
             cita: () => (linia && linia.cita !== undefined ? linia.cita : -1),
-            fes, carrega, pos, cop, nivell, plats, taula, engega, quatreCanals, antena, aLaSala, hz: ctx.sampleRate,
+            fes, carrega, pos, cop, nivell, plats, taula, engega, quatreCanals, canals: () => ctx.destination.maxChannelCount || 2, antena, aLaSala, hz: ctx.sampleRate,
             /** Tots dos sonen, a la mateixa velocitat. */
             quadrat: d => ultim.p.every(p => p.toca) && Math.abs(plats[0].bpm * ultim.p[0].vel - plats[1].bpm * ultim.p[1].vel) < .05 && Boolean(plats[d].bpm),
             estat: d => ultim.p[d], sona: () => ultim.p.some(p => p.toca), mesclant: () => Boolean(mescla),
