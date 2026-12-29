@@ -706,17 +706,23 @@
         :is(#mode-dj, #btn-mode[data-mode="dj"])             { --led: 86, 196, 255;  --clar: 200, 238, 255; --ple: 18, 104, 190; --fosc: 4, 32, 80; }
 
         /* El botó de la capçalera: el mode que hi ha posat, encès amb el seu color */
-        #btn-mode {
-            height: 42px; padding: 0 12px 0 8px; gap: 8px; border-radius: 13px; min-width: 0; flex-shrink: 1; color: #fff;
+        /* El de dalt i els que en cauen fan la mateixa mida, digui el que digui cadascun: hi cap el nom més llarg */
+        #btn-mode { width: 216px; }
+        #btn-mode, #modes-panel .mode-btn {
+            height: 42px; padding: 0 12px 0 8px; gap: 8px; border-radius: 13px; min-width: 0; color: #fff; justify-content: flex-start;
             font-family: 'Outfit', -apple-system, sans-serif; font-size: 15px; font-weight: 600; text-transform: uppercase; letter-spacing: .1em;
-            text-shadow: 0 0 9px rgba(var(--led), .95); --vora: .7; --to: .34;
+        }
+        :is(#btn-mode, #modes-panel) .mode-ico { width: 26px; height: 26px; }
+        :is(#btn-mode, #modes-panel) .ocell { width: 22px; height: 22px; }
+        #btn-mode {
+            flex-shrink: 1; text-shadow: 0 0 9px rgba(var(--led), .95); --vora: .7; --to: .34;
         }
         #btn-mode::before { opacity: 1; width: 22px; margin-left: -11px; }
         #btn-mode::after { animation: ledRespira 2.8s ease-in-out infinite; }
         #btn-mode > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-        #btn-mode .mode-ico { width: 26px; height: 26px; filter: drop-shadow(0 0 5px rgba(var(--led), .8)); }
-        #btn-mode .ocell { width: 22px; height: 22px; filter: drop-shadow(0 0 4px rgba(70,130,255,.9)); }
-        #btn-mode .fletxa { width: 12px; height: 12px; opacity: .75; transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
+        #btn-mode .mode-ico { filter: drop-shadow(0 0 5px rgba(var(--led), .8)); }
+        #btn-mode .ocell { filter: drop-shadow(0 0 4px rgba(70,130,255,.9)); }
+        #btn-mode .fletxa { width: 12px; height: 12px; margin-left: auto; flex-shrink: 0; opacity: .75; transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
         #btn-mode[aria-expanded="true"] .fletxa { transform: rotate(180deg); }
         /* Acaba d'arribar un mode nou: la icona gira, el nom entra i surt una ona de llum */
         #btn-mode.neix > .mode-ico { animation: modeIcona .55s cubic-bezier(.2,1.5,.4,1) both; }
@@ -732,10 +738,9 @@
         }
         #modes-vel.obert { opacity: 1; }
         /* Les làmines: el cristall encès del play, en gran */
-        #modes-panel:not(.hidden-app) { position: fixed; z-index: 300; display: grid; gap: 10px; width: min(310px, calc(100vw - 16px)); perspective: 900px; }
+        #modes-panel:not(.hidden-app) { position: fixed; z-index: 300; display: grid; gap: 10px; perspective: 900px; }
         #modes-panel .mode-btn {
-            position: relative; height: 64px; padding: 0 18px 0 13px; gap: 14px; border-radius: 17px; overflow: hidden; cursor: pointer;
-            color: #fff; font-size: 18px; line-height: 1; text-shadow: 0 0 10px rgba(var(--clar), .8), 0 1px 2px rgba(0,0,0,.5);
+            position: relative; width: 100%; overflow: hidden; cursor: pointer; line-height: 1; text-shadow: 0 0 10px rgba(var(--clar), .8), 0 1px 2px rgba(0,0,0,.5);
             transform-origin: 50% 0; backface-visibility: hidden; -webkit-tap-highlight-color: transparent;
             background:
                 radial-gradient(70% 70% at 50% 112%, rgba(var(--clar), .8), rgba(var(--led), .45) 45%, transparent 78%),
@@ -745,16 +750,16 @@
         }
         #modes-panel .mode-btn.mode-on { display: none; }
         #modes-panel .mode-btn::before {
-            content: ''; position: absolute; left: 9px; right: 9px; top: 7px; height: 42%; pointer-events: none;
-            border-radius: 11px 11px 50% 50% / 11px 11px 26% 26%; background: linear-gradient(180deg, rgba(255,255,255,.5), rgba(255,255,255,.04));
+            content: ''; position: absolute; left: 7px; right: 7px; top: 6px; height: 40%; pointer-events: none;
+            border-radius: 7px 7px 50% 50% / 7px 7px 26% 26%; background: linear-gradient(180deg, rgba(255,255,255,.5), rgba(255,255,255,.04));
         }
         #modes-panel .mode-btn::after {
             content: ''; position: absolute; top: -20%; bottom: -20%; left: 0; width: 38%; pointer-events: none;
             background: linear-gradient(90deg, transparent, rgba(255,255,255,.7), transparent); transform: translateX(-190%) skewX(-20deg);
         }
         #modes-panel .mode-btn > * { position: relative; z-index: 1; }
-        #modes-panel .mode-ico { width: 38px; height: 38px; filter: drop-shadow(0 0 7px rgba(var(--clar), .75)); }
-        #modes-panel .ocell { width: 32px; height: 32px; margin-left: auto; filter: drop-shadow(0 0 7px rgba(70,130,255,.95)); }
+        #modes-panel .mode-ico { filter: drop-shadow(0 0 5px rgba(var(--clar), .75)); }
+        #modes-panel .ocell { margin-left: auto; filter: drop-shadow(0 0 4px rgba(70,130,255,.95)); }
         #modes-panel .mode-btn:active { filter: brightness(1.25); }
         #modes-panel .mode-btn:focus-visible { outline: 2px solid rgb(var(--clar)); outline-offset: 3px; }
         @media (hover: hover) { #modes-panel .mode-btn:hover { filter: brightness(1.16); } }
@@ -765,11 +770,11 @@
         #modes-panel.obert .mode-btn > span { animation: modeNom .45s ease-out calc(.2s + var(--i) * 80ms) both; }
         #modes-panel.tanca .mode-btn { animation: modePuja .2s ease-in calc((2 - var(--i)) * 35ms) both; }
         @keyframes modeCau {
-            0% { opacity: 0; transform: translateY(calc(-50px - var(--i) * 74px)) rotateX(-100deg) scale(.55); }
+            0% { opacity: 0; transform: translateY(calc(-46px - var(--i) * 52px)) rotateX(-100deg) scale(.55); }
             45% { opacity: 1; }
             100% { opacity: 1; transform: none; }
         }
-        @keyframes modePuja { to { opacity: 0; transform: translateY(calc(-30px - var(--i) * 50px)) rotateX(-80deg) scale(.7); } }
+        @keyframes modePuja { to { opacity: 0; transform: translateY(calc(-26px - var(--i) * 36px)) rotateX(-80deg) scale(.7); } }
         @keyframes modeLlampec { from { transform: translateX(-190%) skewX(-20deg); } to { transform: translateX(420%) skewX(-20deg); } }
         @keyframes modeIcona { from { opacity: 0; transform: scale(.1) rotate(-220deg); } to { opacity: 1; transform: none; } }
         @keyframes modeNom { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
@@ -950,8 +955,9 @@
         @media (max-width: 420px) {
             #player-bar, #add-form { padding-left: 12px; padding-right: 12px; }
             #main-title { gap: 6px; }
-            #btn-mode { font-size: 13.5px; letter-spacing: .05em; padding: 0 9px 0 6px; gap: 6px; }
-            #btn-mode .ocell { display: none; }
+            #btn-mode { width: 164px; }
+            #btn-mode, #modes-panel .mode-btn { font-size: 13.5px; letter-spacing: .05em; padding: 0 9px 0 6px; gap: 6px; }
+            :is(#btn-mode, #modes-panel) .ocell { display: none; }
             /* Amb la velocitat del podcast, o amb els plats, són cinc botons: més junts, que hi càpiguen */
             #header-utils:has(#btn-velocitat:not(.hidden)), .al-dj #header-utils { gap: 3px; }
             #header-utils:has(#btn-velocitat:not(.hidden)) .btn-led, .al-dj #header-utils .btn-led { width: 27px; min-width: 27px; height: 27px; padding: 0; }
@@ -959,10 +965,11 @@
         }
         @media (max-width: 370px) {
             #header-left, #main-title { gap: 4px; } #header-utils { gap: 4px; }
-            #btn-mode { font-size: 12px; letter-spacing: 0; padding: 0 6px 0 5px; gap: 4px; }
-            #btn-mode .mode-ico { width: 22px; height: 22px; } #btn-mode .fletxa { width: 9px; height: 9px; }
+            #btn-mode { width: 130px; }
+            #btn-mode, #modes-panel .mode-btn { font-size: 12px; letter-spacing: 0; padding: 0 6px 0 5px; gap: 4px; }
+            :is(#btn-mode, #modes-panel) .mode-ico { width: 22px; height: 22px; } #btn-mode .fletxa { width: 9px; height: 9px; }
         }
-        @media (max-width: 335px) { #logo-donut { height: 38px; } #btn-mode .fletxa { display: none; } #btn-mode { font-size: 11px; } }
+        @media (max-width: 335px) { #logo-donut { height: 38px; } #btn-mode .fletxa { display: none; } #btn-mode { width: 108px; } #btn-mode, #modes-panel .mode-btn { font-size: 11px; } }
 
         /* Mòbil dret: la barra fa dues files. A dalt la caràtula, el títol, el cor i el play;
            a sota la resta de botons, repartits. Tots en una fila deixaven el títol en una lletra.
@@ -3803,7 +3810,7 @@
             tancaAltaveus(); tancaDormir(); tancaVelocitat(); tancaBanderes();
             MODES.filter(m => m !== mode).forEach((m, i) => byId('mode-' + m).style.setProperty('--i', i));
             const q = b.getBoundingClientRect();
-            p.style.left = Math.max(8, Math.min(Math.round(q.left), window.innerWidth - Math.min(310, window.innerWidth - 16) - 8)) + 'px';
+            p.style.left = q.left + 'px'; p.style.width = q.width + 'px';      // si a la capçalera s'ha hagut d'encongir, ells també
             p.style.top = Math.round(q.bottom + 12) + 'px';
             vel.style.setProperty('--ox', Math.round(q.left + q.width / 2) + 'px');
             vel.style.setProperty('--oy', Math.round(q.top + q.height / 2) + 'px');

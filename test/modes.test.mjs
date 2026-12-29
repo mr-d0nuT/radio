@@ -38,7 +38,8 @@ test('en tocar-lo surten els altres tres dins de la pantalla; fora o un altre co
     ctx.obreModes();
     assert.ok(els['modes-panel'].classList.contains('obert') && !els['modes-panel'].classList.contains('hidden-app'));
     assert.deepEqual(['podcasts', 'tracks', 'dj'].map(m => els['mode-' + m].style['--i']), [0, 1, 2]);
-    assert.ok(parseInt(els['modes-panel'].style.left) + 310 <= 360);
+    // Igual d'amples que el de dalt, i just a sota
+    assert.deepEqual([els['modes-panel'].style.left, els['modes-panel'].style.width], ['50px', '120px']);
     ctx.obreModes(); passaTemps();
     assert.ok(els['modes-panel'].classList.contains('hidden-app') && els['modes-vel'].classList.contains('hidden-app'));
     assert.equal(els['btn-mode'].attrs['aria-expanded'], 'false');
@@ -51,6 +52,14 @@ test('el triat vola cap al botó i es posa un sol cop, encara que s\'hi toqui du
     assert.ok(els['mode-dj'].mou.length === 1 && els['mode-podcasts'].mou.length === 1 && !els['mode-radio']?.mou.length);
     assert.equal(els['btn-mode'].dataset.mode, 'dj');
     assert.ok(els['modes-panel'].classList.contains('hidden-app'));
+});
+
+test('els del desplegable fan la mateixa mida que el de dalt, a qualsevol pantalla', () => {
+    const css = html.slice(0, html.indexOf('</style>'));
+    // Alt, lletra, icona i marges s'escriuen un sol cop per a tots dos; i cap regla no els en dona uns altres només als de baix
+    assert.match(css, /#btn-mode, #modes-panel \.mode-btn \{[^}]*height: 42px;[^}]*font-size: 15px/);
+    for (const [, dins] of css.matchAll(/(?<!, )#modes-panel \.mode-btn \{([^}]*)\}/g)) assert.doesNotMatch(dins, /(^|[ ;])(height|font-size|padding|gap|border-radius|letter-spacing):/, dins);
+    for (const [r] of css.matchAll(/^ *#btn-mode(?: \.mode-ico)? \{[^}]*(?:font-size|height|padding)[^}]*\}/gm)) assert.fail('només al de dalt: ' + r);
 });
 
 test('cap mode deixa marc buit al voltant', () => {
