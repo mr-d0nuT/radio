@@ -12,9 +12,20 @@
     'use strict';
     const { fader, relleu, pica, llanca } = root.DJPatrons || (typeof require !== 'undefined' ? require('./dj-patrons.js') : null);
     const { cues, mitjana, aguanta, trossos, plena, PLENA, forats, hiHaPou, pesaPou, falta, hiCap, esclata } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const { frases } = root.DJFrases || (typeof require !== 'undefined' ? require('./dj-frases.js') : null);
     const Sessio = root.DJSessio || (typeof require !== 'undefined' ? require('./dj-sessio.js') : null);
 
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
+    /** El forat més ample, d'un parell de cops o més, que qui canta deixa entre dues frases i toca [a, z]: [d'on, fins on], o null. */
+    function entreFrases(x, a, z) {
+        const fs = frases(x);
+        let bo = null;
+        for (let i = 0; i + 1 < fs.length; i++) {
+            const [u, w] = [Math.max(a, fs[i].fi), fs[i + 1].cop];
+            if (u <= z && w - u >= 2 && (!bo || w - u > bo[1] - bo[0])) bo = [u, w];
+        }
+        return bo;
+    }
     /** 0 precís, 1 club, 2 festival. */
     const DOSIS = ['precis', 'club', 'festival'];
     // ---- Per ajustar d'oïda
@@ -199,8 +210,9 @@
             if (aguts) { mou(-T, 'A', 'alt', undefined, A.alt * .5, 8); mou(mig - 4, 'A', 'mig', undefined, fons, 4); mou(mig, 'B', 'alt', undefined, B.alt, 1); if (capa.bombo <= .7) mou(mig, 'B', 'hp', .68, .3, 1); }
             else if (totes) {
                 // El filtre se n'enduu la melodia de dalt a baix, i B troba el lloc net: d'A en queden el bombo i el baix
-                const q = seu - T - 8 > des ? 8 : 0;
-                mou(-T - q, 'A', 'lp', 0, .74, q || 4, 's'); mou(-T - q / 2, 'A', 'mig', undefined, A.mig * .5, 4); mou(mig - 4, 'B', 'alt', undefined, B.alt, 4);
+                // Si hi canta, pel forat entre dues frases: ni en talla una a mitges ni en deixa començar una altra
+                const q = seu - T - 8 > des ? 8 : 0, forat = entreFrases(de, Math.max(des, seu - T - 12), seu - T + 4), t0 = forat ? forat[0] - seu : -T - q, dura = forat ? Math.min(8, forat[1] - forat[0]) : q || 4;
+                mou(t0, 'A', 'lp', 0, .74, dura, 's'); mou(t0 + dura / 2, 'A', 'mig', undefined, A.mig * .5, dura / 2); mou(mig - 4, 'B', 'alt', undefined, B.alt, 4);
             } else { mou(-T, 'A', 'mig', undefined, fons, T / 8); mou(mig - 4, 'B', 'alt', undefined, B.alt, 4); }
             // Els bombos, per torns; si B no en té, el d'A respira
             if (capa.bombo > .7) { posa(mig, 'B', { hp: 0, bomba: 0 }); linia.push(...relleu({ t: mig, dura: T / 4, cada: T === 64 ? 4 : 2, A: A.baix, B: B.baix })); posa(raf, 'B', { baix: 0, hp: .3, bomba }); posa(raf, 'A', { baix: A.baix }); trucsFets.push('relleu'); }

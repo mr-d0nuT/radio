@@ -270,6 +270,9 @@ test('capes: si totes dues porten melodia, la que surt calla de seguida i no dei
     assert.equal(lp.length, 1); assert.deepEqual([lp[0].t, lp[0].t + lp[0].dura], [T - 8, T]);
     const hz = req('../dj-motor.js').nucliPlats().hzAguts(lp[0].fins); assert.ok(hz > 200 && hz < 450, `${hz} Hz`);
     assert.ok(!p.linia.some(e => e.plat === 'A' && e.fes === 'mig' && (e.fins ?? e.val) > .3), 'i no li tornen els mitjos');
+    // Si A canta, el filtre passa pel forat entre dues frases: ni en talla una a mitges ni en deixa començar una altra
+    const s0 = fes(10).seu, v = tard([[0, 448, 0, 10], [s0 - 52, 15.4, 85, 60], [s0 - 34, 12, 85, 60], [s0 - 18, 11, 85, 60]]), f = v.linia.find(e => e.plat === 'A' && e.fes === 'lp');
+    assert.equal(v.seu, s0); assert.ok(f.t >= -37 && f.t + f.dura <= -33.5, `el filtre va de ${f.t} a ${f.t + f.dura}`);
 });
 
 test('de la pista al rock, o al revés: solapament curt, cua curta, i mai el disc enrere', () => {
