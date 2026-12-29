@@ -24,9 +24,9 @@
     const LLEIG = .5;                                     // el que resta una mescla que ni arreglant-la queda bé: val més una altra cançó
     const FEINA = 15000;                                  // i prou: el que hi pot pensar, com a molt, en ms de processador
     // ---- Per ajustar d'oïda: el que val cada rutina quan surt rodona. Rescatar és el que es fa quan no hi ha res millor
-    const VAL = { redoble: 1, capes: 1, alhora: .95, flota: .9, respir: .9, anada: .85, bandes: .8, veu: .75, resposta: .7, tasta: .7, doble: .65, talls: .55, blend: .5, falsa: 1, tons: .92, rentat: .85, escalada: 1, engany: .95, quequeig: .82, scratch: .88 };
+    const VAL = { redoble: 1, capes: 1, alhora: .95, flota: .9, respir: .9, anada: .85, bandes: .8, veu: .75, resposta: .7, tasta: .7, doble: .65, talls: .55, blend: .5, falsa: 1, tons: .92, rentat: .85, escalada: 1, engany: .95, quequeig: .82, scratch: .88, suspens: 1 };
     /** Els moments: els que fan aixecar els braços, i els que se n'enduen un tros amunt. */
-    const MOMENTS = new Set(['redoble', 'capes', 'escalada', 'engany', 'quequeig', 'scratch', 'falsa', 'tons', 'rentat']), CIMS = new Set(['redoble', 'escalada', 'engany', 'falsa']);
+    const MOMENTS = new Set(['redoble', 'capes', 'escalada', 'engany', 'quequeig', 'scratch', 'falsa', 'tons', 'rentat', 'suspens']), CIMS = new Set(['redoble', 'suspens', 'escalada', 'engany', 'falsa']);
 
     /** El que cal saber d'una cançó per assajar-la: uns quinze mil bytes. `a`: el que torna dj-ritme.js; `veu`: el de dj-veu.js; `etiqueta`: el gènere que duu escrit el fitxer. */
     function resumeix(a, veu, durada, etiqueta = '') {

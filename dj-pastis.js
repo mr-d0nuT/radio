@@ -20,7 +20,7 @@
     // ---- Per ajustar d'oïda
     const AJUST = {
         // Com a les seves sessions: sobretot capes llargues i netes; la resta és sal
-        pesos: { respir: 11, capes: 13, flota: 13, alhora: 6, bandes: 7, resposta: 3, anada: 4, blend: 5, veu: 3, redoble: 4, tasta: 2, doble: 2, talls: 1.5, rescat: 2, escalada: 3, engany: 2.6, quequeig: 2.2, scratch: 3, falsa: 6, rentat: 2.4, tons: 2.4 },
+        pesos: { respir: 11, capes: 13, flota: 13, alhora: 6, bandes: 7, resposta: 3, anada: 4, blend: 5, veu: 3, redoble: 4, tasta: 2, doble: 2, talls: 1.5, rescat: 2, escalada: 3, engany: 2.6, quequeig: 2.2, scratch: 3, falsa: 6, rentat: 2.4, tons: 2.4, suspens: 6 },
         estira: .08, estiraFirma: .08,                    // quant es pot estirar un tema
         // Après d'una sessió seva, mesurada cop a cop: sis de cada deu temes nous entren al respir, sense greus, i d'aquí a la caiguda
         // hi van de quatre a setze compassos; i els greus se'n van els tres o quatre cops d'abans d'una frase
@@ -33,9 +33,9 @@
     };
     /** Quant pesa cada rutina segons la intensitat. El que no hi surt, igual. */
     const DOSI = [
-        { redoble: .4, talls: .2, tasta: .7, resposta: .5, anada: .3, alhora: .6, respir: 1.2, escalada: .3, engany: .2, quequeig: .3, scratch: .2, falsa: .6, rentat: .4, tons: .2 },
+        { redoble: .4, talls: .2, tasta: .7, resposta: .5, anada: .3, alhora: .6, respir: 1.2, escalada: .3, engany: .2, quequeig: .3, scratch: .2, falsa: .6, rentat: .4, tons: .2, suspens: .7 },
         {},
-        { redoble: 1.6, talls: 2.5, tasta: 1.5, resposta: 1.6, anada: 2, alhora: 1.6, bandes: 1.4, blend: .5, doble: .7, escalada: 1.3, engany: 1.8, quequeig: 1.8, scratch: 1.8, falsa: 1.5, rentat: 1.6, tons: 1.7 },
+        { redoble: 1.6, talls: 2.5, tasta: 1.5, resposta: 1.6, anada: 2, alhora: 1.6, bandes: 1.4, blend: .5, doble: .7, escalada: 1.3, engany: 1.8, quequeig: 1.8, scratch: 1.8, falsa: 1.5, rentat: 1.6, tons: 1.7, suspens: 1.3 },
     ];
     const dosifica = (pesos, dosi) => Object.fromEntries(Object.entries(pesos).map(([r, p]) => [r, p * (DOSI[dosi][r] ?? 1)]));
     const perfil = (firma = false) => ({ pont: false, pesos: AJUST.pesos, llargs: [64, 32, 16], estira: firma ? AJUST.estiraFirma : AJUST.estira });
@@ -180,7 +180,8 @@
             if (seu === null || canten(S.bombo, seu - T, seu) < .6) { T = 32; seu = tallDe(S, { des, ara, viu, abans: T, bombo: 3 }); }
             if (seu === null) return null;
             // Totes dues amb la seva melodia, i la de B ja de camí: juntes es trepitgen. La d'A calla abans, i no queda cua
-            const totes = canten(S.mel, seu - T, seu) > .45 && !capaDe(E, C, meu, T, k).volta && canten(E.mel, meu - T * k, meu) > .45;
+            // Cantar també és dur melodia, i el que compta és el final: allà és on B ja la porta oberta
+            const totes = Math.max(canten(S.mel, seu - 32, seu), canten(S.veu, seu - 32, seu)) > .45 && !capaDe(E, C, meu, T, k).volta && canten(E.mel, meu - 32 * k, meu) > .45;
             if (totes) T = 32;
             const base = canten(S.bombo, seu - T, seu), capa = capaDe(E, C, meu, T, k), CA = cues(de), o = escriu(), { linia, mou, posa, fa } = o;
             if (base < .6 || canten(S.bombo, seu - 16, seu) < .6) return null;       // la base és d'A, i fins a l'últim cop
@@ -351,6 +352,7 @@
                     for (const m of llocs) {
                         const f = m + L * k, base = canten(E.bombo, m, f), cos = canten(E.ple, m, f) / E.dalt;
                         if (base < .9 || cos < .5 || plena(E, Math.round(f)) < PLENA) continue;
+                        if (veu > .35 && canten(E.veu, m, f) > .35) continue;          // dues veus alhora, mai
                         const xoquen = canten(E.mel, m, f) * mel * (.35 + .9 * xoc) + 1.5 * canten(E.veu, m, f) * veu;
                         const v = .75 * mel + .25 * Math.min(1, cos) - xoquen + (C.gota && Math.abs(f - C.gota.cop) < 1 ? .3 : 0) + (E.pos(m) === 0 ? .05 : 0) + (S.pos(t.cop) === 0 ? .05 : 0) - .001 * (m - E.i0) - .6 * pesaPou(pous, f) - .02 * falta(a, m);
                         if (!bo || v > bo.v) bo = { v, seu: t.cop, meu: m, L, xoquen };

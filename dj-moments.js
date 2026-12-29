@@ -240,7 +240,42 @@
             return { rutina: 'tons', p: { seu, meu, llarg: 0, baix: 0, bucle: 0 }, linia: o.linia, fi: 8.25, junts: true, trucs: ['tons'], rull: [-4, -1],
                 va: (C.gota ? C.gota.v : .6) * bombo * (.35 + .65 * Math.min(1, bo)) * (1 - xoc) * (1 - .5 * canta), motiu: 'una nota de B, tocada com un teclat a sobre del ritme d\'A' };
         }
-        return { escalada, engany, quequeig, scratch, falsa, rentat, tons };
+        /**
+         * Quants cops dura el buit que qui va fer la cançó hi va deixar just abans de caure al cop `c`: un o dos, o 0 si no n'hi ha.
+         * Sense bombo i fluix, però no mut, i que s'hi noti la baixada; i que no hi agonitzi una frase que ja venia cantada d'abans.
+         */
+        function buitDe(m, fs, c) {
+            const cau = canten(m.ple, c, c + 4);
+            if (canten(m.bombo, c, c + 16) < .9) return 0;
+            for (const n of [2, 1]) {
+                const g = c - n, fluix = q => !m.bombo(q) && m.ple(q) > .12 * cau && m.ple(q) < .62 * cau;
+                if (g - 1 >= m.i0 && fluix(g) && fluix(c - 1) && !fs.some(f => f.cop < g - .25 && f.fi > g + .25) && (m.bombo(g - 1) || m.ple(g - 1) > 1.35 * m.ple(g))) return n;
+            }
+            return 0;
+        }
+        /**
+         * Suspens: A va plena, sense que se li toqui res, fins al buit que B ja porta abans de caure. Allà es talla en sec, se sent aquell
+         * buit tot sol, amb el que hi va deixar qui la va fer, i cau. No sonen mai alhora: tant és si els tons no lliguen.
+         */
+        function suspens(c) {
+            const { S, E, a, viu, des, ara, fix, C, repos: { A, B }, junts } = c, T = 16;
+            if (ara) return null;
+            const fb = frases(a), on = fix !== null && fix !== undefined ? [{ cop: fix, v: C.gota ? C.gota.v : .6 }] : [C.gota, ...(C.gota && C.altres || [])].filter(Boolean);
+            let gota = null, n = 0;
+            for (const g of on) if ((n = buitDe(E, fb, g.cop))) { gota = g; break; }
+            if (!gota) return null;
+            const seu = tallDe(S, { viu, des, ara, abans: T, bombo: 3 }), meu = gota.cop;
+            if (seu === null || canten(S.bombo, seu - T, seu - n) < .85) return null;
+            const o = escriu(), { posa } = o;
+            posa(-T, 'B', { vol: 0 });
+            entra(o, c, meu, junts ? -8 : -n);
+            // Una mica abans del cop: que el bombo d'A d'allà ja no s'hi arribi a sentir
+            posa(-n - .03, 'A', { vol: 0 }); posa(-n - .03, null, { corba: 0, creuat: .5 }); posa(-n - (junts ? .02 : 0), 'B', { vol: B.vol });
+            cau(o, A, B, 0);
+            return { rutina: 'suspens', p: { seu, meu, llarg: 0, baix: 0, bucle: 0 }, linia: o.linia, fi: 8.25, junts, trucs: ['suspens'],
+                va: gota.v * canten(S.bombo, seu - T, seu - n) * (.6 + .4 * Math.min(1, canten(S.ple, seu - 8, seu - n) / (S.dalt || 1))), motiu: `silenci de ${n === 1 ? 'un cop' : 'dos cops'}, el que B ja porta abans de caure` };
+        }
+        return { escalada, engany, quequeig, scratch, falsa, rentat, tons, suspens };
     }
 
     /** Les que s'han de sentir venir de lluny. */

@@ -217,9 +217,33 @@ const fets = new Map(), soroll = (s, bpm) => { const clau = s + '·' + bpm; if (
 const soroll_ = (s, bpm) => { let q = 5; return new Float32Array(SR * s).map((_, i) => { q = (q * 16807) % 2147483647; const f = (i / SR * bpm / 60) % 1; return .3 * Math.sin(2 * Math.PI * 330 * i / SR) + (f < .12 ? .5 * Math.sin(2 * Math.PI * 55 * i / SR) : 0) + .02 * (q / 1073741823 - 1); }); };
 
 const PUJA = () => plat([[64, 1, .8], [128, 1, 1], [32, 0, .6], [160, 1, 1], [64, 1, .5]], 140, [[190, 34, 0, 80]]);
-for (const quina of ['escalada', 'engany', 'quequeig', 'scratch', 'falsa', 'rentat', 'tons']) test(`${quina}: a cada intensitat, tot a temps, sense dos greus alhora, i la taula queda com estava`, () => {
+/** B amb el buit que hi va deixar qui la va fer: `buit`, els cops d'abans de caure. */
+const ambBuit = (buit = [2, 0, .35], canta = []) => plat([[64, 1, .4], [32 - buit[0], 0, .7], buit, [480, 1, 1], [64, 1, .5]], 143, canta);
+test('suspens: A va plena fins al buit que B ja porta, es talla en sec, se sent el buit de B tot sol, i cau', () => {
+    const op = { des: 60, xoc: 0, nomes: 'suspens', firma: true, dosi: 2, viu: { des: 150, fins: 260 }, atzar: () => .5 }, cop = 60 / 140 * SR, fes = (b, mes = {}, a = A()) => prepara(a, b, { ...op, repos: { A: { ...REPOS }, B: { ...REPOS } }, ...mes });
+    for (const n of [1, 2]) for (const xoc of [0, .9]) {
+        const p = fes(ambBuit([n, 0, .35]), { xoc }); assert.equal(p.rutina, 'suspens', `${n} ${xoc}`); assert.equal(p.meu, 96);
+        const x = taula([[soroll(130, 140), 140], [soroll(150, 143), 143]]), nivell = d => () => { const cr = guanyCreuat(x.creuat, x.corba); return x.c[d].m.vol ** 2 * cr[d] * x.p[d].toca; };
+        x.ordre({ k: 'ves', d: 0, pos: (p.seu - 36) * cop }); engega(x);
+        x.ordre({ k: 'linia', id: 1, ref: 0, seu: p.seu, fi: p.fi, linia: p.linia.map(e => ({ ...e, d: e.plat ? 'AB'.indexOf(e.plat) : -1 })) });
+        const o = Array.from({ length: 5 }, () => [new Float32Array(128), new Float32Array(128)]), a = nivell(0), b = nivell(1);
+        for (let i = 0; i < 40 * cop / 128; i++) {
+            x.omple(o, 128); if (!x.linia) continue; const t = x.linia.t;
+            if (t < -n - .1) { assert.ok(b() < 1e-3, `B se sent al ${t}`); assert.ok(a() > .95 && x.c[0].m.hp < .01 && x.c[0].m.baix === .5, `A ha d'anar plena al ${t}`); }
+            if (t > -n + .03) { assert.ok(a() < 1e-3, `A encara se sent al ${t}`); assert.ok(b() > .95 * guanyCreuat(.5, 0)[1] && x.c[1].m.hp < .01, `B ha de ser-hi sencera al ${t}`); }
+        }
+    }
+    // Sense buit, o massa llarg, o ple de silenci, o que és la cua d'una frase cantada, o que cau en un bombo pelat: no
+    const no = (b, a, q) => assert.notEqual(fes(b, {}, a).rutina, 'suspens', q);
+    no(B(143), undefined, 'sense buit'); no(ambBuit([4, 0, .35]), undefined, 'massa llarg'); no(ambBuit([2, 0, .03]), undefined, 'silenci'); no(ambBuit([2, 0, .35], [[84, 11.5, 95, 40]]), undefined, 'hi acaba una frase');
+    no(plat([[64, 1, .4], [30, 0, .7], [2, 0, .1], [32, 1, .3], [448, 1, 1]], 143), undefined, 'bombo pelat');
+    // I una A que ja va sense bombo no té res a tallar
+    no(ambBuit(), plat([[48, 1, .8], [288, 0, .5], [48, 1, .5]], 140), 'A sense bombo');
+});
+
+for (const quina of ['escalada', 'engany', 'quequeig', 'scratch', 'falsa', 'rentat', 'tons', 'suspens']) test(`${quina}: a cada intensitat, tot a temps, sense dos greus alhora, i la taula queda com estava`, () => {
     for (const dosi of [0, 1, 2]) for (const q of [.05, .5, .95]) for (const bpm of ['escalada', 'falsa', 'rentat'].includes(quina) ? [143, 172] : [143]) {
-        const on = `${quina} ${dosi} ${q} ${bpm}`, p = prepara(quina === 'falsa' ? PUJA() : A(), B(bpm), { des: 60, xoc: 0, nomes: quina, firma: true, dosi, viu: { des: 150, fins: 260 }, atzar: () => q, repos: { A: { ...REPOS }, B: { ...REPOS, to: 1 } } });
+        const on = `${quina} ${dosi} ${q} ${bpm}`, p = prepara(quina === 'falsa' ? PUJA() : A(), quina === 'suspens' ? ambBuit() : B(bpm), { des: 60, xoc: 0, nomes: quina, firma: true, dosi, viu: { des: 150, fins: 260 }, atzar: () => q, repos: { A: { ...REPOS }, B: { ...REPOS, to: 1 } } });
         assert.equal(p.rutina, quina, on);
         assert.ok(p.seu >= 150 && p.seu <= 268 && p.inici >= -33 && p.fi <= 33, `${on}: ${p.seu} ${p.inici} ${p.fi}`);
         const x = taula([[soroll(130, 140), 140], [soroll(150, bpm), bpm]]);

@@ -353,9 +353,9 @@
     const mena = r => (RESCATS[r] ? 'rescat' : r);
 
     // Una mala mescla pesa més que deu de bones. Com més s'hi juga una rutina, més segur ha de ser el ritme de totes dues
-    const RISC = { blend: 0, rescat: 0, doble: .75, veu: .65, respir: .7, capes: .7, flota: .7, bandes: .7, alhora: .8, tasta: .75, redoble: .8, talls: .85, resposta: .85, anada: .85, escalada: .8, engany: .8, quequeig: .75, scratch: .75, falsa: .5, rentat: .6, tons: .75 };
+    const RISC = { blend: 0, rescat: 0, doble: .75, veu: .65, respir: .7, capes: .7, flota: .7, bandes: .7, alhora: .8, tasta: .75, redoble: .8, talls: .85, resposta: .85, anada: .85, escalada: .8, engany: .8, quequeig: .75, scratch: .75, falsa: .5, rentat: .6, tons: .75, suspens: .75 };
     /** Les que fan caure B a l'1: allà hi ha d'haver un bombo que no falli. */
-    const CAUEN = new Set(['capes', 'redoble', 'talls', 'resposta', 'anada', 'flota', 'alhora', 'bandes', 'escalada', 'engany', 'quequeig', 'scratch', 'falsa', 'rentat', 'tons']);
+    const CAUEN = new Set(['capes', 'redoble', 'talls', 'resposta', 'anada', 'flota', 'alhora', 'bandes', 'escalada', 'engany', 'quequeig', 'scratch', 'falsa', 'rentat', 'tons', 'suspens']);
     /** Dues pujades seguides ja no pugen. */
     const PUJADES = new Set(['redoble', 'escalada', 'engany', 'quequeig', 'falsa', 'rentat']);
     /** Els que es noten: quantes mescles de descans demanen, segons la intensitat. Si a cada mescla hi ha un truc, deixa de ser un truc: a festival, una sí i una no. */
@@ -396,7 +396,7 @@
     const brilloDe = ({ p, inici }, { S, E, k }) => (p.meu === null ? 0 : salta(S, Math.max(S.i0, p.seu + Math.min(-8, inici) - 16), E, Math.round(p.cau ?? p.meu + (p.llarg || 0) * k)));
     const FOSC = [5, 13];
     /** Les que sorprenen només ho fan si no es veuen venir: en tota una estona, una de cada i prou. */
-    const SORPRESES = new Set(['escalada', 'engany', 'quequeig', 'scratch', 'respir', 'talls', 'falsa', 'rentat', 'tons']);
+    const SORPRESES = new Set(['escalada', 'engany', 'quequeig', 'scratch', 'respir', 'talls', 'falsa', 'rentat', 'tons', 'suspens']);
     /**
      * I si tot i així toca passar a una de més fosca, entra amb els aguts una mica amunt, la meitat del que hi falta i mai més
      * de quatre dB i mig; quan l'orella ja s'hi ha fet, tornen a lloc a poc a poc i ningú no ho nota.

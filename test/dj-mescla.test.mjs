@@ -261,6 +261,9 @@ test('capes: si totes dues porten melodia, la que surt calla de seguida i no dei
     const fes = mel => prepara(A(mel), B, { des: 60, xoc: 0, nomes: 'capes', fix: 128, firma: true, dosi: 1, viu: { des: 150, fins: 250 }, atzar: () => .5, repos: { A: REPOS, B: REPOS } });
     const entra = p => p.linia.find(e => e.fes === 'entra').t, para = p => p.linia.find(e => e.fes === 'para' && e.plat === 'A').t;
     assert.deepEqual([entra(fes(10)), para(fes(10))], [-64, 32], 'si només canta la nova, com sempre');
+    // I encara que A només hi canti a l'últim tros, o que el que porti sigui veu
+    const tard = trams => prepara({ ...canta(plat(TEMA), trams), genere: 'trance' }, B, { des: 60, xoc: 0, nomes: 'capes', fix: 128, firma: true, dosi: 1, viu: { des: 150, fins: 250 }, atzar: () => .5, repos: { A: REPOS, B: REPOS } });
+    for (const quin of [[0, 90], [70, 20]]) { const s0 = fes(10).seu, q = tard([[0, 448, 0, 10], [s0 - 32, 32, ...quin]]); if (q.seu === s0) assert.deepEqual([entra(q), para(q) <= 4], [-32, true], quin.join()); else assert.fail('ha de sortir pel mateix lloc: ' + q.seu); }
     const p = fes(90), T = entra(p), lp = p.linia.filter(e => e.plat === 'A' && e.fes === 'lp');
     assert.equal(p.rutina, 'capes'); assert.equal(T, -32); assert.ok(para(p) <= 4 && p.fi <= 4.5, `${para(p)} ${p.fi}`);
     // Amb el filtre, de dalt a baix, i quan entra B ja només en queden el bombo i el baix
@@ -343,6 +346,9 @@ test('la melodia d\'A flota a sobre del ritme de B: just quan A es queda sense b
     assert.deepEqual([p.seu, p.meu + p.llarg], [192, 64], JSON.stringify({ ...p, linia: 0 }));
     // Sense melodia al respir no hi ha res que floti; i si els tons no lliguen i B també canta, tampoc
     assert.notEqual(prepara({ ...canta(plat(TEMA), [[192, 64, 0, 10]]), genere: 'makina' }, ambEntrada(), op).rutina, 'flota');
+    // Dues veus alhora, mai: si A hi canta, B no hi pot cantar també
+    const amb = (x, trams) => ({ ...canta(x, trams), genere: 'makina' }), A = amb(ambRespir(), [[192, 64, 60, 95]]);
+    assert.equal(prepara(A, amb(ambEntrada(), [[0, 384, 0, 20]]), op).rutina, 'flota'); assert.notEqual(prepara(A, amb(ambEntrada(), [[0, 384, 42, 20]]), op).rutina, 'flota');
     assert.notEqual(prepara(ambRespir(), { ...canta(plat(TEMA, 143), [[0, 384, 0, 80]]), genere: 'makina' }, { ...op, xoc: 1 }).rutina, 'flota');
 });
 
