@@ -31,7 +31,7 @@
         pregunta: .2, fonda: .5,                          // fins on s'aprima la frase que es queda penjada, i quants greus hi queden: amb menys, no s'hi sent
         crida: 1.6,                                       // quant pugen els mitjos de la que diu la paraula que tothom espera
         pell: .06,                                        // els mitjos que queden als trossos dels malabars
-        costats: { dura: [3.7, 5], canta: .7, v: 1.3 },                // la veu que es passeja: quants segons, on, i les ganes de fer-ho
+        costats: { dura: [3.7, 5], canta: .7, v: 1.3, quant: [0, .4, .45] },      // la veu que es passeja: quants segons, on, les ganes, i a quantes cançons (a totes, ja no sorprèn)
         apartat: [.5, .36],                               // quan es desmunta el bombo: què en queda, primer i després
     };
 
@@ -683,7 +683,7 @@
             if (bombo > .92 && canta < .3 && segueix < .5) { if (aguanta(m, c - 4, c)) posa('tall', .7); if (dosi) { posa('repica', .85); posa('batega', .5); } }
             if (canta > .55 && segueix < .3) posa('llanca', .9);
         }
-        const banda = dosi && costats(x, m, des, fins)[0];
+        const banda = dau('passeig') < AJUST.costats.quant[dosi] && costats(x, m, des, fins)[0];
         if (banda) pot.push({ c: banda.c, nom: 'costats', v: AJUST.costats.v + dau(banda.c + 'costats'), mes: banda });
         for (const y of pot) y.v -= vist(y.nom);
         let fetes = 0;
