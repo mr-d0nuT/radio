@@ -23,7 +23,7 @@
         baixa: .7, cua: 6,                                // el vent que torna a baixar després de caure: quant, i en quants cops
         bomba: .55,                                       // com respira amb el bombo nou el que queda del vell
         pou: { mut: .2, fil: .1, min: 5, max: 72 },                         // una aturada que se salta: per sota de què no hi sona res, o només un fil; des de quants cops, i el salt més llarg
-        mans: [[0, 1], [2, 3], [4, 7]], cites: [[0, 1], [1, 1], [1, 2]],      // a cada cançó, quantes vegades hi va la mà i quantes hi sona un tros d'una altra, segons la intensitat
+        mans: [[0, 0], [1, 2], [4, 7]], cites: [[0, 0], [1, 1], [1, 2]],      // a cada cançó, quantes vegades hi va la mà i quantes hi sona un tros d'una altra, segons la intensitat
         lluny: 24, entrecites: 64,                        // i els cops de cançó neta que queden entre l'una i l'altra
         caixa: .8, esclat: [[0, 0], [0, .45], [.4, .9]], epileg: [0, .3, .55], aguanta: [1, .7, .46], empenta: 1.12, forat: [0, 0, .14],      // el redoble de caixa, l'esclat (a les netes i a les grans), cada quant torna a caure; i la mà al volum: fins on aguanta la pujada, quant empeny a l'1 i què queda al mig cop d'abans
         penjat: { mig: .58, cop: .4, primer: .45 },       // el compàs de la falsa caiguda: com de plena hi ha d'anar B, de mitjana, al cop més buit i al primer, contra el seu ple

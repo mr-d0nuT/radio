@@ -21,7 +21,7 @@
     const ACTE = 10, SESSIONS = 32, REPARA = 12, NITS = 8;             // temes d'un acte; quants se n'assagen amb unes cançons, a partir de quin, un sí i un no, s'arregla el millor, i amb quantes tries de cançons
     const SENTIDA = .06;                                  // el que resta cada cançó que ha sonat fa poc
     const MUT = .08;
-    const LLEIG = .5;                                     // el que resta una mescla que ni arreglant-la queda bé: val més una altra cançó
+    const LLEIG = .9;                                     // el que resta una mescla que ni arreglant-la queda bé: val més una altra cançó
     const FEINA = 15000;                                  // i prou: el que hi pot pensar, com a molt, en ms de processador
     // ---- Per ajustar d'oïda: el que val cada rutina quan surt rodona. Rescatar és el que es fa quan no hi ha res millor
     const VAL = { redoble: 1, capes: 1, alhora: .95, flota: .9, respir: .9, anada: .85, bandes: .8, veu: .75, resposta: .7, tasta: .7, doble: .65, talls: .55, blend: .5, falsa: 1, tons: .92, rentat: .85, escalada: 1, engany: .95, quequeig: .82, scratch: .88, suspens: 1, clava: .85, malabars: .95 };
@@ -62,10 +62,10 @@
     const velDe = (x, tempo) => { const v = tempo / x.bpm; return v > 1.5 ? v / 2 : v < .75 ? v * 2 : v; };
 
     /** La nota d'un canvi, si fa no fa 0…1. `sona`: segons que haurà sonat A; `buit`: quants d'aquests s'haurà enfonsat. */
-    function nota(p, { sona, xoc, segur, gota, buit = 0, mut = 0 }) {
-        const v = VAL[p.rutina];
+    function nota(p, { sona, xoc, segur, gota, buit = 0, mut = 0, dosi = 2 }) {
+        const v = VAL[p.rutina], net = dosi ? 1 : 1.6;   // a precís no hi ha cap truc que ho tapi: que lligui
         if (v === undefined) return -.6;                  // un rescat
-        return v * (.45 + .55 * lim(p.va, 0, 1)) + .2 * gota - .25 * xoc - .3 * (1 - segur) - .035 * lim(-3 - (p.brillo || 0), 0, 10) - .01 * Math.max(0, ESTADA[0] - 10 - sona) - .012 * Math.min(30, buit) - MUT * Math.min(8, mut) - LLEIG * Math.min(1.5, p.lleig || 0);
+        return v * (.45 + .55 * lim(p.va, 0, 1)) + .2 * gota - .35 * net * xoc - .3 * (1 - segur) - .035 * lim(-3 - (p.brillo || 0), 0, 10) - .01 * Math.max(0, ESTADA[0] - 10 - sona) - .012 * Math.min(30, buit) - MUT * Math.min(8, mut) - LLEIG * net * Math.min(1.1, p.lleig || 0);
     }
 
     /**
@@ -90,7 +90,7 @@
             const p = Rutines.prepara(A, B, { vel, des: entrat + lliure, viu, xoc, puja, repos: { A: REPOS(), B: REPOS() }, millor: true, firma: true, dosi, atzar: dausDe(fila[i].id, fila[i + 1].id) });
             const sona = (p.seu - entrat) * 60 / (A.bpm * vel), g = B.memo.cues || (B.memo.cues = cues(B, true)), gota = g.gota && Math.abs(g.gota.cop - (p.cau ?? p.meu)) < 1 ? g.gota.v : 0;
             const pous = A.memo.forats || (A.memo.forats = forats(A)), buit = pous.reduce((n, f) => n + Math.max(0, Math.min(p.seu, f.cop + f.llarg) - Math.max(entrat, f.cop)), 0) * 60 / (A.bpm * vel);
-            canvis.push({ de: fila[i].id, a: fila[i + 1].id, rutina: p.rutina, sona, des: entrat, seu: p.seu, nota: nota(p, { sona, xoc, segur: Rutines.seguretat(A, B), gota, buit, mut: muda(A, entrat, p.seu) }) });
+            canvis.push({ de: fila[i].id, a: fila[i + 1].id, rutina: p.rutina, sona, des: entrat, seu: p.seu, nota: nota(p, { sona, xoc, segur: Rutines.seguretat(A, B), gota, buit, mut: muda(A, entrat, p.seu), dosi }) });
             entrat = p.meu ?? 0; lliure = 8 + (p.fi || 0);
         }
         // Una mala mescla pesa més que deu de bones; i val més si no es fa sempre el mateix
@@ -100,17 +100,22 @@
     }
 
     /** Com de forta és una llista: les que tenen empenta, i de pressa. */
-    const empenta = l => l.reduce((n, x) => n + (x.e || .5) + .3 * (x.p || 0) + .4 * lim((x.b - 134) / 16, 0, 1), 0) / Math.max(1, l.length);
+    const empenta = (l, dosi = 2) => l.reduce((n, x) => n + (x.e || .5) + .3 * (x.p || 0) + [0, .1, .4][dosi] * lim((x.b - 134) / 16, 0, 1), 0) / Math.max(1, l.length);
 
     /** El que val un acte sencer: les mescles, l'empenta, que pugi, i que hi hagi moments dels que fan aixecar els braços. */
     const CURT = 6;                                        // un acte de dues o tres cançons surt rodó perquè no hi ha gairebé res a fallar
-    const valor = (s, l, n = 0) => s.nota - .15 * Math.max(0, Math.min(CURT, n) - l.length) + .8 * empenta(l) + .05 * Math.min(4, s.canvis.filter(c => MOMENTS.has(c.rutina)).length) + .04 * Math.min(3, new Set(s.canvis.map(c => c.rutina).filter(q => MOMENTS.has(q))).size) + (s.canvis.slice(-3).some(c => CIMS.has(c.rutina)) ? .04 : 0) + .012 * lim(l[l.length - 1].tempo - l[0].tempo, 0, 10);
+    const valor = (s, l, n = 0, dosi = 2) => {
+        const puja = l[l.length - 1].tempo - l[0].tempo, festa = [0, .5, 1][dosi];
+        // Precís, com més pla millor; club, uns deu BPM i prou; festival, amunt
+        const pols = [-.02 * Math.max(0, Math.abs(puja) - 4), .012 * lim(puja, 0, 10) - .02 * Math.max(0, puja - 12), .012 * lim(puja, 0, 10)][dosi];
+        return s.nota - .15 * Math.max(0, Math.min(CURT, n) - l.length) + .8 * empenta(l, dosi) + festa * (.05 * Math.min(4, s.canvis.filter(c => MOMENTS.has(c.rutina)).length) + .04 * Math.min(3, new Set(s.canvis.map(c => c.rutina).filter(q => MOMENTS.has(q))).size) + (s.canvis.slice(-3).some(c => CIMS.has(c.rutina)) ? .04 : 0)) + pols;
+    };
 
     /**
      * El millor acte, amb la seva pitjor mescla canviada: una altra cançó al lloc de la que hi arriba o de la que se'n va,
      * dues girades, o sense ella. Torna la llista, encara per assajar, o null si ja no queda res per provar.
      */
-    function retoca(bo, xs, { de, provades, r, dau }) {
+    function retoca(bo, xs, { de, provades, r, dau, dosi }) {
         const hi = new Set(bo.l.map(x => x.id)), noms = new Map(bo.l.map(x => [x.id, Sessio.paraules(x.titol)])), xoc = (a, b) => (a && b ? Sessio.xocDeTons(r(a.id), r(b.id)) : 0);
         const lliures = xs.filter(x => Pastis.hiVa(x) && !hi.has(x.id) && !(de && x.id === de.id)).map(x => ({ ...x, b: x.b < 100 ? x.b * 2 : x.b, w: Sessio.paraules(x.titol) }));
         // Les de pont ja baixen el pols tant com es pot: no es toquen, i la resta surt des d'on el deixen
@@ -128,7 +133,7 @@
             for (let q = 0; q < mig; q++) for (const l of [idees[q], idees[q + mig]]) {
                 if (!l || provades.has(l.map(x => x.id).join())) continue;
                 provades.add(l.map(x => x.id).join());
-                const amb = [...l.slice(0, ponts), ...Pastis.polsa(l.slice(ponts), { des })];
+                const amb = [...l.slice(0, ponts), ...Pastis.polsa(l.slice(ponts), { des, dosi })];
                 // Una de lenta darrere d'una de ràpida s'hauria d'accelerar massa per atrapar-la
                 const corre = (t, x) => t > x.b * Pastis.SEP[1] + .01, passada = amb.some((x, i) => corre(x.tempo, x) || (i >= ponts && i && corre(amb[i - 1].tempo, x)));
                 if (amb.length >= bo.l.length && !passada) return amb;
@@ -146,12 +151,12 @@
         const fins = totes.filter(Pastis.hiVa).map(x => ({ id: x.id, f: (x.b < 100 ? x.b * 2 : x.b) * Pastis.SEP[1] }));
         const provades = new Set();
         for (let i = 0; i < quantes; i++) {
-            const nou = bo && i >= REPARA && i % 2 ? retoca(bo, xs, { de, provades, r, dau: daus(llavor, i, 'repara') }) : null, seva = nou ? bo.llavor : llavor * 1000 + i;
-            const l = nou || Pastis.llista(xs, { llavor: seva, llarg, des: de ? de.tempo : 0 });
+            const nou = bo && i >= REPARA && i % 2 ? retoca(bo, xs, { de, provades, r, dau: daus(llavor, i, 'repara'), dosi }) : null, seva = nou ? bo.llavor : llavor * 1000 + i;
+            const l = nou || Pastis.llista(xs, { llavor: seva, llarg, des: de ? de.tempo : 0, dosi });
             if (!l.length) continue;                       // d'aquí no se'n pot seguir; potser d'una altra tria, sí
             const s = assaja(l, { plats, r, de: de && plats(de.id) ? de : null, dosi, passat }), hi = new Set(l.map(x => x.id)), cim = l[l.length - 1].tempo;
             // Pujar on ningú més no arriba deixa la sessió sense sortida: han de quedar cançons per seguir des d'allà
-            const queden = fins.filter(x => !hi.has(x.id)), tall = queden.length >= 3 && queden.filter(x => x.f >= cim).length < 2 ? .6 : 0, v = valor(s, l, Math.min(llarg, fins.length)) - tall - .12 * s.canvis.reduce((n, c) => n + feta(c.de, c.a), 0) - SENTIDA * l.reduce((n, x) => n + sentida(x.id), 0);
+            const queden = fins.filter(x => !hi.has(x.id)), tall = queden.length >= 3 && queden.filter(x => x.f >= cim).length < 2 ? .6 : 0, v = valor(s, l, Math.min(llarg, fins.length), dosi) - tall - .12 * s.canvis.reduce((n, c) => n + feta(c.de, c.a), 0) - SENTIDA * l.reduce((n, x) => n + sentida(x.id), 0);
             if (!bo || v > bo.v) bo = { v, l, nota: s.nota, canvis: s.canvis, llavor: seva };
             yield bo;
         }
@@ -252,7 +257,7 @@
             const tots = van(xs, sonades), amb = tots.filter(x => platDe(x.id)), prou = amb.length >= Math.min(6, tots.length), on = pols(de);
             if (!tots.length) return null;
             // Sense mapes encara no es pot assajar: una llista curta i de les bones, que ja és la meitat de la feina
-            if (!prou) { const l = Pastis.llista(tots, { llavor: llavor * 1000, llarg: ACTE, des: on ? on.tempo : 0 }); return { fet: { l, llavor: llavor * 1000 }, on, amb: amb.length }; }
+            if (!prou) { const l = Pastis.llista(tots, { llavor: llavor * 1000, llarg: ACTE, des: on ? on.tempo : 0, dosi }); return { fet: { l, llavor: llavor * 1000 }, on, amb: amb.length }; }
             return { tasca: { amb, on, seva: llavor * 100 + (de ? tempos.size : 0), dosi, passat }, on, amb: amb.length, gastat: 0 };
         }
         /** Aquí mateix, fins a `ms`. */

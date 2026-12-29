@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
-const { llista, esSeva, delSeuGust, GUST, TEMPO } = createRequire(import.meta.url)('../dj-pastis.js');
+const { llista, esSeva, delSeuGust, GUST, TEMPO, dosifica, AJUST } = createRequire(import.meta.url)('../dj-pastis.js');
 let q = 11;
 const dau = () => (q = (q * 7919 + 13) % 100003) / 100003;
 const tema = (i, b, mes = {}) => ({ id: 'c' + i, titol: `Nom${i} Tema${i}`, sub: '', b, c: 1, e: .6 + dau() * .3, p: .8, t: i % 12, m: 1, a: 0, k: .6, s: 240, ...mes });
@@ -109,4 +109,41 @@ test('cap cançó no es planifica més lenta del que és: sola, frenada, avorrei
             if (abans) assert.ok(Math.abs(abans / x.b - 1) < .07, `${llavor}/${des}: de ${abans} a una de ${x.b}`);
         });
     } assert.ok(llarga >= 8, `des de ${des}, com a molt ${llarga}`); }
+});
+
+test('cada mode té el seu pols: precís, tranquil i pla; club, al mig i puja; festival, a dalt de tot', () => {
+    const med = l => [...l].sort((a, b) => a - b)[l.length >> 1], VISTOSES = ['redoble', 'talls', 'resposta', 'anada', 'escalada', 'engany', 'quequeig', 'scratch', 'rentat', 'tons', 'malabars', 'falsa', 'alhora'];
+    for (const [nom, xs] of [['ampla', Array.from({ length: 90 }, (_, i) => tema(3000 + i, 120 + (i * 7) % 31))], ['estreta', Array.from({ length: 60 }, (_, i) => tema(3200 + i, 131 + (i * 5) % 14))]]) {
+        const [p, c, f] = [0, 1, 2].map(dosi => {
+            const ls = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(llavor => llista(xs, { llavor, llarg: 10, dosi }));
+            for (const l of ls) l.forEach((x, i) => { assert.ok(x.tempo >= x.b - .01 && x.tempo <= x.b * 1.0501, `${nom} ${dosi}: ${x.b} a ${x.tempo}`); if (i) assert.ok(x.tempo <= l[i - 1].tempo * 1.0551); });
+            return { mig: med(ls.flatMap(l => l.map(x => x.tempo))), puja: med(ls.map(l => l[l.length - 1].tempo - l[0].tempo)), llarg: med(ls.map(l => l.length)) };
+        }), on = `${nom} ${JSON.stringify([p, c, f])}`, pas = nom === 'ampla' ? 7 : 2;
+        assert.ok(c.mig - p.mig >= pas && f.mig - c.mig >= pas, on);
+        assert.ok(p.puja <= 5 && c.puja > p.puja, on);
+        assert.ok(Math.min(p.llarg, c.llarg, f.llarg) >= 7, on);
+    }
+    const pes = d => dosifica(AJUST.pesos, d);
+    for (const r of VISTOSES) assert.equal(pes(0)[r], 0, `${r} a precís`);
+    for (const r of ['redoble', 'malabars', 'escalada']) assert.ok(pes(1)[r] < .6 * pes(2)[r] && pes(1)[r] > 0, r);
+    assert.ok(pes(0).blend > pes(1).blend && pes(1).blend > pes(2).blend);
+});
+
+test('si es canvia de mode a mitja sessió, el pols hi va de mica en mica', () => {
+    const xs = Array.from({ length: 90 }, (_, i) => tema(3000 + i, 120 + (i * 7) % 31));
+    for (const llavor of [1, 2, 3, 4, 5]) {
+        const l = llista(xs, { llavor, llarg: 10, dosi: 0, des: 150 }), t = [150, ...l.map(x => x.tempo)];
+        for (let i = 1; i < t.length; i++) assert.ok(t[i] >= t[i - 1] * .96 && t[i] <= t[i - 1] * 1.0551, `${llavor}: ${t}`);
+        assert.ok(t[t.length - 1] < 143, `${llavor}: ${t}`);
+    }
+});
+
+test('de precís a festival es puja per esglaons, i sempre hi ha llista', () => {
+    const xs = Array.from({ length: 90 }, (_, i) => tema(3000 + i, 120 + (i * 7) % 31));
+    for (const des of [122, 128, 134]) for (const llavor of [1, 2, 3, 4, 5]) {
+        const l = llista(xs, { llavor, llarg: 10, dosi: 2, des }), t = [des, ...l.map(x => x.tempo)];
+        assert.ok(l.length >= 7, `${des}/${llavor}: ${t}`);
+        for (let i = 1; i < t.length; i++) assert.ok(t[i] >= t[i - 1] * .96 && t[i] <= t[i - 1] * 1.0551, `${des}/${llavor}: ${t}`);
+        assert.ok(t[t.length - 1] > des * 1.06, `${des}/${llavor}: ${t}`);
+    }
 });

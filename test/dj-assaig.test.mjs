@@ -288,3 +288,11 @@ test('l\'assaig sap de quin gènere és cada cançó, el mateix que hi troba el 
     assert.equal(plat(resumeix(a, m.veu, m.durada, 'Hard Rock'), { genere: 'house' }).genere, 'house', 'la mà, sempre');
     assert.equal(plat(resumeix(a, m.veu, m.durada, 'Hard Rock'), { escala: .5 }).genere, 'rock');
 });
+
+test('a precís, uns tons que no lliguen i una veu tallada pesen més que a festival', () => {
+    const { nota } = req('../dj-assaig.js'), com = { sona: 160, segur: 1, gota: 1 }, p = { rutina: 'blend', va: .9, brillo: 0 };
+    const perd = (dosi, mal, xoc) => nota(p, { ...com, xoc: 0, dosi }) - nota({ ...p, ...mal }, { ...com, xoc, dosi });
+    assert.equal(nota(p, { ...com, xoc: 0, dosi: 0 }), nota(p, { ...com, xoc: 0, dosi: 2 }));
+    assert.ok(perd(0, {}, .6) > 1.5 * perd(2, {}, .6)); assert.ok(perd(0, { lleig: .6 }, 0) > 1.5 * perd(2, { lleig: .6 }, 0));
+    assert.equal(perd(1, {}, .6), perd(2, {}, .6));
+});

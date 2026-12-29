@@ -31,7 +31,7 @@
     // ---- Per ajustar d'oïda
     const AJUST = {
         // Com a les seves sessions: sobretot capes llargues i netes; la resta és sal
-        pesos: { respir: 11, capes: 13, flota: 13, alhora: 6, bandes: 7, resposta: 3, anada: 4, blend: 5, veu: 3, redoble: 4, tasta: 2, doble: 2, talls: 1.5, rescat: 2, escalada: 3, engany: 2.6, quequeig: 2.2, scratch: 3, falsa: 6, rentat: 2.4, tons: 2.4, suspens: 6, clava: 3, malabars: 5 },
+        pesos: { respir: 11, capes: 13, flota: 13, alhora: 6, bandes: 7, resposta: 3, anada: 4, blend: 5, veu: 3, redoble: 4, tasta: 2, doble: 2, talls: 1.5, rescat: 2, escalada: 3, engany: 2.6, quequeig: 2.2, scratch: 3, falsa: 6, rentat: 2.4, tons: 2.4, suspens: 6, clava: 3, malabars: 3.5 },
         estira: .08, estiraFirma: .08,                    // quant es pot estirar un tema
         // Après d'una sessió seva, mesurada cop a cop: sis de cada deu temes nous entren al respir, sense greus, i d'aquí a la caiguda
         // hi van de quatre a setze compassos; i els greus se'n van els tres o quatre cops d'abans d'una frase
@@ -44,8 +44,10 @@
     };
     /** Quant pesa cada rutina segons la intensitat. El que no hi surt, igual. */
     const DOSI = [
-        { redoble: .4, talls: .2, tasta: .7, resposta: .5, anada: .3, alhora: .6, respir: 1.2, escalada: .3, engany: .2, quequeig: .3, scratch: .2, falsa: .6, rentat: .4, tons: .2, suspens: .7, clava: .8, malabars: .2 },
-        {},
+        // Precís: capes i fosos, llargs; cap truc ni cap caiguda de cop
+        { blend: 1.5, bandes: 1.4, doble: 1.5, capes: 1.3, flota: 1.3, respir: .9, veu: 1.2, redoble: 0, talls: 0, tasta: 0, resposta: 0, anada: 0, alhora: 0, escalada: 0, engany: 0, quequeig: 0, scratch: 0, falsa: 0, rentat: 0, tons: 0, suspens: 0, clava: 0, malabars: 0 },
+        // Club: el mateix, amb una de grossa de tant en tant
+        { blend: 1.2, bandes: 1.2, doble: 1.2, redoble: .5, talls: .4, resposta: .7, anada: .5, alhora: .8, escalada: .4, engany: .4, quequeig: .4, scratch: .4, falsa: .7, rentat: .5, tons: .5, suspens: .8, clava: .7, malabars: .4 },
         { redoble: 1.6, talls: 2.5, tasta: 1.5, resposta: 1.6, anada: 2, alhora: 1.6, bandes: 1.4, blend: .5, doble: .7, escalada: 1.3, engany: 1.8, quequeig: 1.8, scratch: 1.8, falsa: 1.5, rentat: 1.6, tons: 1.7, suspens: 1.3, clava: 1.2, malabars: 1.5 },
     ];
     const dosifica = (pesos, dosi) => Object.fromEntries(Object.entries(pesos).map(([r, p]) => [r, p * (DOSI[dosi][r] ?? 1)]));
@@ -466,6 +468,15 @@
     const BAIXA = 3, PONT = .965;                         // el que pot baixar el pols sense que es noti, en BPM, i el que baixa cada cançó de pont
     const PAS = 1.055;                                    // el que puja el pols, com a molt, d'una cançó sola a la següent
     const LLARG = 38, SEP = [.96, 1.05];                  // quants temes, i entre quins límits es pot moure el tempo de cadascun (per sota, només per entrar-hi): a les sessions de debò, vuit de cada deu no passen del cinc per cent
+    /**
+     * El pols de cada intensitat, dins del que hi ha per triar: `on`, entre quines de la més lenta (0) a la més ràpida (1) s'obre un
+     * acte; `ample` i `pes`, quant se'n poden apartar les altres; `puja`, els BPM que pot guanyar, com a molt; `fi`, quant s'estira l'última.
+     */
+    const MODES = [
+        { on: [.04, .2], ample: 2, pes: .35, puja: 3, fi: 1.01 },
+        { on: [.2, .36], ample: 4, pes: .14, puja: 8, fi: 1.015 },
+        { on: [.65, .85], ample: 5, pes: .07, puja: Infinity, fi: 1.015 },
+    ];
     /** Un número 0…1 per a cada cançó i cada llista: sempre el mateix, i així afegir-ne una no ho remena tot. */
     function sort(llavor, id) { let h = 2166136261; for (const c of llavor + '·' + id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return ((h ^ h >>> 15) >>> 0) / 4294967296; }
 
@@ -483,11 +494,19 @@
      * `des`: el pols on ja s'és. Se segueix des d'allà amb les que hi arriben; si en queden poques, abans es baixa a poc a poc,
      * amb una o dues cançons de pont, fins on n'hi hagi prou per tornar a pujar. Si ni això, es torna a començar.
      */
-    function llista(xs, { llavor = 1, abans = [], llarg = LLARG, des = 0 } = {}) {
-        const ponts = [];
+    function llista(xs, { llavor = 1, abans = [], llarg = LLARG, des = 0, dosi } = {}) {
+        const ponts = [], mode = llarg <= 12 ? MODES[dosi] : undefined;
+        // On s'obriria, i fins on pot pujar: si ja se n'ha passat, s'hi torna
+        let seva = 0, mig = 0;
+        if (mode) {
+            const bs = xs.filter(hiVa).map(x => (x.b < 100 ? x.b * 2 : x.b)).sort((a, b) => a - b), q = mode.on[0] + (mode.on[1] - mode.on[0]) * sort(llavor, 'zona');
+            seva = bs[Math.floor(q * bs.length)] || 0;
+            // Es puja: les de sobre hi són tan bones com les de sota. Si totes van si fa no fa igual, menys
+            if (mode.puja < Infinity && bs.length) mig = Math.min(mode.puja, .4 * (bs[Math.floor(.9 * bs.length)] - bs[Math.floor(.1 * bs.length)])) / 2;
+        }
         if (des) {
             const fins = x => (x.b < 100 ? x.b * 2 : x.b) * SEP[1], van = xs.filter(hiVa).sort((a, b) => fins(b) - fins(a)), prou = Math.min(llarg, 8, van.length);
-            const base = prou && des >= 118 ? Math.min(des, fins(van[prou - 1])) : 0;
+            const pot = prou && des >= 118 ? Math.min(des, fins(van[prou - 1])) : 0, base = pot && seva && des > seva + mode.puja ? Math.min(pot, seva) : pot;
             let ara = des;
             while (base && ara > base + BAIXA && ponts.length < 3) {
                 // De pont, la més justa que encara hi arribi: les altres faran falta per pujar
@@ -496,11 +515,14 @@
                 ara = Math.max(base, ara * PONT, x.b < 100 ? x.b * 2 : x.b);
                 ponts.push({ ...x, b: x.b < 100 ? x.b * 2 : x.b, tempo: Math.round(ara * 100) / 100, pont: true });
             }
-            if (base && ara <= base + BAIXA) { des = ara; llarg -= ponts.length; const hi = new Set(ponts.map(p => p.id)); xs = van.filter(x => !hi.has(x.id) && fins(x) >= ara - BAIXA); }
+            if (base && ara <= pot + BAIXA) { des = ara; llarg -= ponts.length; const hi = new Set(ponts.map(p => p.id)); xs = van.filter(x => !hi.has(x.id) && fins(x) >= ara - BAIXA); }
             else { des = 0; ponts.length = 0; }
         }
         // Un acte té el seu pols: unes nits s'obre amb house, d'altres ja amb trance, i des d'allà es puja
-        const acte = llarg <= 12, zona = acte && !des ? 126 + 20 * sort(llavor, 'zona') : 0, rapida = b => (zona ? -.06 * Math.max(0, Math.abs(b - zona) - 7) : .9 * lim((b - 134) / 22, 0, 1));
+        // Si les de dalt són massa lluny per arribar-hi d'un salt, un acte d'esglaons: de tot el que hi ha pel camí
+        const acte = llarg <= 12, puja = Boolean(mode && des && dosi === 2 && des < seva * .96), zona = mode ? (!des ? seva : dosi < 2 ? lim(seva, des * .98, des * 1.03) : puja ? des * 1.05 : 0) : acte && !des ? 126 + 20 * sort(llavor, 'zona') : 0;
+        const { ample, pes } = puja ? { ample: des * .05, pes: .35 } : mode || { ample: 7, pes: .06 };
+        const rapida = b => (zona ? -pes * Math.max(0, Math.abs(b - zona - mig) - ample) : .9 * lim((b - 134) / 22, 0, 1));
         const bons = [];
         for (const x of xs) if (hiVa(x)) {
             const seu = delSeuGust(x.titol, x.sub), b = x.b < 100 ? x.b * 2 : x.b, vist = abans.reduce((n, l, i) => n + (l.includes(x.id) ? .55 / (i + 1) : 0), 0);
@@ -522,21 +544,21 @@
             tria[i] = b; tria[j] = a;
             if (total() >= abansD - .05) { tria[i] = a; tria[j] = b; }
         }
-        return ponts.concat(polsa(tria, { des, acte }));
+        return ponts.concat(polsa(tria, { des, acte, dosi: mode && dosi }));
     }
 
     /** El tempo de cada cançó, en aquest ordre. La que cauria massa lluny se'n va. `des`: el de la que ja sona; `acte`: si és una llista curta. */
-    function polsa(tria, { des = 0, acte = true } = {}) {
-        const n = tria.length;
+    function polsa(tria, { des = 0, acte = true, dosi } = {}) {
+        const n = tria.length, mode = MODES[dosi] || { puja: Infinity, fi: 1.015 };
         // El pols de cadascuna: puja fins al de la sessió, sense estirar cap tema més del compte ni tornar enrere
         const dalt = tria.map(x => Math.min(TEMPO, x.b * SEP[1]));
         for (let i = n - 2; i >= 0; i--) dalt[i] = Math.min(dalt[i], dalt[i + 1]);
-        const fi = n ? Math.min(dalt[n - 1], acte ? tria[n - 1].b * 1.015 : Infinity) : 0;
+        const fi = n ? Math.min(dalt[n - 1], acte ? tria[n - 1].b * mode.fi : Infinity) : 0;
         // Es comença a prop d'on són els primers: estirar-los tots del tot, sense que calgui, només els gasta
-        const peu = des || (n ? Math.min(150, tria[0].b * (acte ? 1 : 1.04)) : 0);
+        const peu = des || (n ? Math.min(150, tria[0].b * (acte ? 1 : 1.04)) : 0), cim = Math.min(fi, peu + mode.puja);
         let ara = des ? des - BAIXA : 0, seva = des;     // seva: a quant va, sola, l'última que s'hi queda
         return tria.flatMap((x, i) => {
-            const vol = peu + (fi - peu) * Math.min(1, 1.25 * i / Math.max(1, n - 1)), baix = x.b * SEP[0];
+            const vol = peu + (cim - peu) * Math.min(1, 1.25 * i / Math.max(1, n - 1)), baix = x.b * SEP[0];
             const t = ara ? lim(Math.max(vol, baix), ara, Math.min(dalt[i], ara * (i ? 1.025 : 1.045))) : lim(vol, baix, dalt[0]);
             // Encara massa lluny: frenar-la fins aquí la deixaria sense força. Ja sortirà quan s'hi hagi pujat
             if (acte && ara && (t < baix * .99 || x.b > seva * PAS)) return [];
@@ -550,7 +572,7 @@
     /** Si n'hi ha prou de ballables per fer-ne una sessió com cal: vuit, o tres si són la majoria. La resta sona després. */
     const esSeva = xs => { const n = xs.filter(hiVa).length; return n >= 8 || (n >= 3 && n >= xs.length * .6); };
 
-    const api = { TEMPO, SEP, GUST, sort, delSeuGust, hiVa, esSeva, llista, polsa, DOSIS, AJUST, perfil, dosifica, escull, rutines };
+    const api = { TEMPO, SEP, GUST, sort, delSeuGust, hiVa, esSeva, llista, polsa, DOSIS, AJUST, MODES, perfil, dosifica, escull, rutines };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJPastis = api;
 })(typeof window !== 'undefined' ? window : globalThis);
