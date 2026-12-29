@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const req = createRequire(import.meta.url);
-const { creaGuio, creaMapes, resumeix, plat, daus, velDe, ACTE, VERSIO } = req('../dj-assaig.js');
+const { aten, creaGuio, creaMapes, resumeix, plat, daus, velDe, ACTE, VERSIO } = req('../dj-assaig.js');
 const { mira, obertura } = req('../dj-estructura.js'), { preparaAra, mena, RESCATS } = req('../dj-rutines.js');
 
 /** Una cançó de pista: entrada pelada, tema, pou i gota. `d`: per fer-les diferents. */
@@ -205,4 +205,56 @@ test('arreglant l\'acte, cap cançó no s\'accelera més d\'un 5 %, ni quan es b
             for (const x of bo.l) assert.ok(x.tempo <= x.b * 1.0501 + .01, `${de ? 'seguint a ' + de.tempo : 'de zero'}, llavor ${llavor}: ${x.b} a ${x.tempo}`);
         }
     } finally { R.prepara = de_debo; }
+});
+
+/** Un Worker de mentida, amb el que s'hi executa de debò: tot hi passa copiat, com al navegador. */
+function obrerDeProva(rebuts = []) {
+    const w = { onmessage: null, onerror: null }, dins = { postMessage: m => queueMicrotask(() => w.onmessage && w.onmessage({ data: structuredClone(m) })) };
+    let hora = 0;
+    aten(dins, { programa: f => setImmediate(f), ara: () => (hora += 5) });
+    w.postMessage = m => { rebuts.push(m); const c = structuredClone(m); setImmediate(() => dins.onmessage({ data: c })); };
+    return w;
+}
+const finsQue = async f => { for (let i = 0; i < 20000 && !f(); i++) await new Promise(r => setImmediate(r)); assert.ok(f(), 'no ha acabat mai'); };
+
+test('amb un obrer, l\'assaig no fa res al fil que dibuixa, i en surt exactament la mateixa sessió', async () => {
+    const s = sala(8), fets = new Set(['p01→p02', 'p03→p04']), feta = (de, a) => Number(fets.has(de + '→' + a)), sentida = id => Number(id === 'p05'), cua = []; let avisos = 0;
+    const comu = { mapa: s.mapa, r: s.r, feta, sentida, ara: () => 0 };
+    const sol = creaGuio({ ...comu, programa: f => cua.push(f) });
+    sol.assaja(s.xs, null, O); while (cua.length) cua.shift()();
+    const rebuts = [], amb = creaGuio({ ...comu, fetes: () => fets, programa: () => assert.fail('assaja al fil que dibuixa'), obrer: () => obrerDeProva(rebuts), onCanvi: () => avisos++ });
+    amb.assaja(s.xs, null, O);
+    await finsQue(() => avisos);
+    const a = sol.ordre(s.xs, null, O), b = amb.ordre(s.xs, null, O);
+    assert.deepEqual(b, a); assert.deepEqual(b.map(amb.tempo), a.map(sol.tempo));
+    assert.equal(amb.daus(b[0], b[1])(), sol.daus(a[0], a[1])(), 'i els mateixos daus');
+    // Els mapes pesen: cadascun hi va un sol cop
+    const abans = rebuts.flatMap(m => m.mapes || []).length;
+    amb.assaja(s.xs.filter(x => x.id !== b[0]), s.r(b[0]), { ...O, dosi: 1 });
+    await finsQue(() => avisos > 1);
+    assert.equal(abans, 8); assert.equal(rebuts.flatMap(m => m.mapes || []).length, 8);
+});
+
+test('si l\'obrer no arrenca, s\'assaja aquí mateix; i el que ja no cal, no s\'adopta', async () => {
+    const s = sala(), cua = []; let avisos = 0, w;
+    const g = creaGuio({ mapa: s.mapa, r: s.r, programa: f => cua.push(f), onCanvi: () => avisos++, obrer: () => (w = { postMessage() {}, terminate() {} }) });
+    g.assaja(s.xs, null, O); assert.equal(cua.length, 0);
+    w.onerror(); assert.equal(cua.length, 1);
+    while (cua.length) cua.shift()();
+    assert.equal(avisos, 1);
+    const h = creaGuio({ mapa: s.mapa, r: s.r, onCanvi: () => avisos++, obrer: () => (w = { postMessage() {}, terminate() {} }) });
+    h.assaja(s.xs, null, O); h.oblida();
+    w.onmessage({ data: { n: 1, fi: true, bo: { v: 1, llavor: 1, l: [{ id: 'p01', tempo: 140 }] } } });
+    assert.equal(avisos, 1);
+});
+
+test('escriure una mescla mira cada cançó un cop, i no centenars: si no, els discos s\'aturen just quan comença', () => {
+    let mirades = 0;
+    const viva = x => { const { memo, forca, ...y } = plat(x.mapa); return Object.defineProperty({ ...y, ondes: new Uint8Array(3 * 100 * Math.ceil(y.durada)).fill(90), cimAguts: 1 }, 'forca', { enumerable: true, get() { mirades++; return forca; } }); };
+    const A = viva(canco('a', 140, 1)), B = viva(canco('b', 141, 2)), o = () => ({ des: 230, atzar: daus(3, 'a', 'b'), firma: true, dosi: 2, vel: 1, repos: { A: MANDOS(), B: MANDOS() } });
+    const p = preparaAra(A, B, o());
+    assert.ok(mirades < 60, `${mirades} mirades`);
+    // I en surt la mateixa mescla que mirant-ho cada vegada
+    const amb = x => ({ ...x, memo: {} });
+    assert.deepEqual(p, preparaAra(amb(A), amb(B), o()));
 });

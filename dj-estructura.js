@@ -19,6 +19,8 @@
         if (x.memo) return x.memo.mira || (x.memo.mira = miraDeDebo(x));       // les d'un assaig no canvien
         return miraDeDebo(x);
     }
+    /** La mateixa cançó, però recordant el que se n'ha mirat mentre duri un pla: hi pregunta centenars de vegades, i les dels plats no ho recorden. */
+    const recorda = x => (x.memo ? x : { ...x, memo: {} });
     function miraDeDebo(x) {
         const n = x.escala || 1, q = x.forca && x.forca.length ? x.forca : null;
         const i0 = Math.max(0, Math.ceil(Ritme.copDe(x.mapa, 0) - .02)), i1 = Math.floor(Ritme.copDe(x.mapa, x.durada));
@@ -227,7 +229,7 @@
         return { cop: bo.cop, gota: g.cop, mut: mut(bo.cop, g.cop) };
     }
 
-    const api = { muda, aguanta, obertura, mira, mitjana, trossos, plena, PLENA, salta, forats, hiHaPou, pesaPou, sortida, falta, hiCap, ESTADA, repetible, cues };
+    const api = { recorda, muda, aguanta, obertura, mira, mitjana, trossos, plena, PLENA, salta, forats, hiHaPou, pesaPou, sortida, falta, hiCap, ESTADA, repetible, cues };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJEstructura = api;
 })(typeof window !== 'undefined' ? window : globalThis);

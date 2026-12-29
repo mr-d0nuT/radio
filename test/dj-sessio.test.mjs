@@ -132,3 +132,18 @@ test('d\'una cançó escoltada en passa tot el que se n\'ha tret, i es torna a e
     o.demana([{ id: 'vella' }]);
     assert.equal(o.falten(), 0);
 });
+
+test('mentre es mescla no se n\'escolta cap de nova; després, segueix sola', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const mem = new Map(), llegides = []; let mescla = true;
+    const o = S.creaOida({
+        memoria: { llegeix: id => mem.get(id) || null, desa: (id, v) => mem.set(id, v) }, ocupat: () => mescla,
+        llegeix: async c => { llegides.push(c.id); return new ArrayBuffer(8); },
+        descodifica: async () => ({ duration: 200, sampleRate: SR, numberOfChannels: 1, getChannelData: () => new Float32Array(8) }), treballa: async () => ({ b: 120 }),
+    });
+    const passa = async () => { for (let i = 0; i < 40; i++) await new Promise(r => setImmediate(r)); };
+    o.demana([{ id: 'x' }, { id: 'y' }]); await passa(); t.mock.timers.tick(5000); await passa();
+    assert.deepEqual([llegides, o.falten()], [[], 2]);
+    mescla = false; t.mock.timers.tick(1000); await passa();
+    assert.deepEqual([llegides, o.falten()], [['x', 'y'], 0]);
+});

@@ -182,25 +182,40 @@
 
     /** L'equalitzador gràfic d'un canal: columnes de leds, amb la punta que cau a poc a poc. */
     function creaEspectre() {
-        const n = 14, files = 9, barres = new Float32Array(n), puntes = [new Float32Array(n), new Float32Array(n)], era = ['', ''];
+        const n = 14, files = 9, barres = new Float32Array(n), puntes = [new Float32Array(n), new Float32Array(n)], era = ['', ''], fons = ['', ''];
+        /** Tots els leds d'un canal, encesos i apagats, pintats un sol cop: a cada fotograma només se'n copia el tros que toca. */
+        function leds(d, w, h) {
+            if (fons[d] && fons[d].w === w && fons[d].h === h) return fons[d];
+            const a = w / n, b = h / files, fa = alfa => {
+                const c = root.document.createElement('canvas'), g = c.getContext('2d');
+                c.width = w; c.height = h; g.globalAlpha = alfa;
+                for (let i = 0; i < n; i++) for (let f = 0; f < files; f++) {
+                    g.fillStyle = f > files - 2 ? '#ff3344' : f > files - 4 ? '#ffc53d' : d ? '#ff8a4a' : '#3ddcff';
+                    g.fillRect(i * a + a * .1, h - (f + 1) * b + b * .16, a * .8, b * .68);
+                }
+                return c;
+            };
+            return (fons[d] = { w, h, ences: fa(1), apagat: fa(.13) });
+        }
         return function pinta(c, d, llegeix) {
-            const dpr = Math.min(root.devicePixelRatio || 1, 2), w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
-            if (!w || !h) return;
+            // Mesurar-lo a cada fotograma obliga a recol·locar tota la taula: amb un cop per segon n'hi ha prou
+            const ara = performance.now(), m = c._mida && ara - c._mida.quan < 1000 ? c._mida : (c._mida = { quan: ara, W: c.clientWidth, H: c.clientHeight });
+            const dpr = Math.min(root.devicePixelRatio || 1, 2), w = Math.round(m.W * dpr), h = Math.round(m.H * dpr);
+            if (!w || !h) { c._mida = null; return; }
             llegeix(barres);
             let clau = w + 'x' + h;
             for (let i = 0; i < n; i++) { puntes[d][i] = Math.max(barres[i], puntes[d][i] - .018); clau += Math.ceil(barres[i] * files) + '.' + Math.ceil(puntes[d][i] * files) + ','; }
             if (era[d] === clau && c.width === w) return;
             era[d] = clau;
             if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-            const g = c.getContext('2d'), a = w / n, b = h / files;
-            g.clearRect(0, 0, w, h);
-            for (let i = 0; i < n; i++) for (let f = 0; f < files; f++) {
-                const on = f < Math.ceil(barres[i] * files), punta = f === Math.ceil(puntes[d][i] * files) - 1;
-                g.fillStyle = f > files - 2 ? '#ff3344' : f > files - 4 ? '#ffc53d' : d ? '#ff8a4a' : '#3ddcff';
-                g.globalAlpha = on ? 1 : punta ? .85 : .13;
-                g.fillRect(i * a + a * .1, h - (f + 1) * b + b * .16, a * .8, b * .68);
+            const g = c.getContext('2d'), a = w / n, b = h / files, { ences, apagat } = leds(d, w, h);
+            const tros = (i, de, fins) => { const x = Math.round(i * a), y = Math.round(h - fins * b), W = Math.round((i + 1) * a) - x, H = Math.round(h - de * b) - y; if (W > 0 && H > 0) g.drawImage(ences, x, y, W, H, x, y, W, H); };
+            g.clearRect(0, 0, w, h); g.drawImage(apagat, 0, 0);
+            for (let i = 0; i < n; i++) {
+                const on = Math.ceil(barres[i] * files), punta = Math.ceil(puntes[d][i] * files);
+                if (on) tros(i, 0, on);
+                if (punta > on) { g.globalAlpha = .85; tros(i, punta - 1, punta); g.globalAlpha = 1; }
             }
-            g.globalAlpha = 1;
         };
     }
 

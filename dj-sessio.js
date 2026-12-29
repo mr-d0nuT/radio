@@ -264,10 +264,11 @@ onmessage=e=>{const{E,D,sr,seg}=e.data;try{if(D)for(let i=0;i<E.length;i++)E[i]=
      * Escolta cançons d'una en una (o de dues en dues), sense aturar res del que sona.
      * `onSentida(id, { a, veu, durada })`: tot el que se n'ha tret, i no només el resum.
      * `llegeix(canco)`: els bytes. `memoria`: { llegeix(id), desa(id, dades) }. `sap(dades)`: si amb el que se'n sap ja n'hi ha prou. `onCanvi()`: n'hi ha una de nova.
+     * `ocupat()`: ara no és moment de començar-ne cap (es mescla); d'aquí a una estona s'hi torna.
      * `repassa(id)`: ja se'n sap prou, però s'hi tornarà quan no en quedi cap altra per escoltar.
      */
-    function creaOida({ llegeix, memoria, sap = o => Boolean(o), repassa = () => false, onCanvi = () => {}, onSentida = () => {}, alhora = 1, descodifica = null, treballa = null }) {
-        let cua = [], repas = [], actives = new Map(), obrers = [], fallen = new Set(), tanca = null;
+    function creaOida({ llegeix, memoria, sap = o => Boolean(o), repassa = () => false, onCanvi = () => {}, onSentida = () => {}, ocupat = () => false, alhora = 1, descodifica = null, treballa = null }) {
+        let cua = [], repas = [], actives = new Map(), obrers = [], fallen = new Set(), tanca = null, torna = null;
         const HZ = 44100;
         const obre = descodifica || (d => new OfflineAudioContext(1, 1, HZ).decodeAudioData(d));
         function obrer() {
@@ -291,7 +292,8 @@ onmessage=e=>{const{E,D,sr,seg}=e.data;try{if(D)for(let i=0;i<E.length;i++)E[i]=
             return x.r || x;
         }
         function segueix() {
-            clearTimeout(tanca);
+            clearTimeout(tanca); clearTimeout(torna);
+            if ((cua.length || repas.length) && ocupat()) { torna = setTimeout(segueix, 1000); return; }
             while (cua.length ? actives.size < alhora : repas.length && !actives.size) {      // el repàs, d'una en una
                 const deNou = !cua.length, canco = (deNou ? repas : cua).shift();
                 actives.set(canco.id, deNou);

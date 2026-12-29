@@ -113,11 +113,11 @@
         const mel = xs.find(c => c.mena === 'melodia' && c.v > .35);
         for (const c of [...veus, ...(mel ? [mel] : [])]) { const t = retalla(x, canals, sr, c); if (t.forca > .012) surt.push(t); if (await pausa() === false) return []; }
         // Sirenes: es miren els respirs, que és on n'hi ha
-        let bo = null, i = 0;
+        let bo = null;
         for (const c of xs.filter(c => c.mena === 'sirena').slice(0, 32)) {
             const s = sirena(prim(canals, sr, lloc(c.cop), lloc(c.cop + c.llarg)), sr);
             if (s > .3 && (!bo || s > bo.v)) bo = { ...c, v: s };
-            if (++i % 6 === 0 && await pausa() === false) return [];
+            if (await pausa() === false) return [];        // d'una en una: sis de seguides ja es veien als discos
         }
         if (bo) { const t = retalla(x, canals, sr, bo); if (t.forca > .012) surt.push(t); }
         return surt;

@@ -10,7 +10,7 @@
  */
 (function (root) {
     'use strict';
-    const { cues, mitjana, aguanta, mira, trossos, forats, hiHaPou } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const { recorda, cues, mitjana, aguanta, mira, trossos, forats, hiHaPou } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const { frases, tall } = root.DJFrases || (typeof require !== 'undefined' ? require('./dj-frases.js') : null);
     const { rasca, FRASES } = root.DJPatrons || (typeof require !== 'undefined' ? require('./dj-patrons.js') : null);
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -436,6 +436,7 @@
     }
 
     function tocs(x, { des, fins, A, dosi = 1, atzar = Math.random, darrers = [], mostres = [] }) {
+        x = recorda(x);
         const a_sorts = ([a, b]) => a + Math.floor(atzar() * (b - a + 1)), mans = a_sorts(AJUST.mans[dosi]), cites = mostres.length ? a_sorts(AJUST.cites[dosi]) : 0, vist = nom => (darrers[0] === nom ? 1.2 : darrers.slice(0, 4).includes(nom) ? .5 : 0);
         const m = mira(x), fs = frases(x), pot = [], c4 = (f, a, b) => mitjana(f, a, b);
         if (!m.sap) return [];

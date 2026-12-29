@@ -146,37 +146,80 @@
     }
 
     /**
+     * Cada nit, unes altres: si sempre es busqués entre totes, sempre guanyarien les mateixes. De les que hi ha se'n
+     * treuen unes quantes a sorts, i les que han sonat fa poc tenen menys números.
+     */
+    function aSorts(xs, llavor, sentida) {
+        const n = Math.max(ACTE + 6, Math.ceil(xs.length * .55));
+        if (xs.length <= n) return xs;
+        const num = new Map(xs.map(x => [x.id, daus(llavor, x.id, 'sorts')() + .6 * sentida(x.id)]));
+        return [...xs].sort((a, b) => num.get(a.id) - num.get(b.id)).slice(0, n);
+    }
+    /** Una tria de cançons, trenta-dos assajos; una altra tria… i de tot plegat, el millor. Cada volta dona el millor fins ara. */
+    function* nits({ amb, on, seva, dosi, passat, trucs }, { feta, sentida, plats, r }) {
+        let bo = null;
+        for (let k = 0; k < NITS; k++) for (const b of busca(aSorts(amb, seva + k * 7919, sentida), { totes: amb, feta, sentida, plats, r, de: on, dosi, llavor: seva + k * 7919, passat, trucs })) { if (!bo || b.v > bo.v) bo = b; yield bo; }
+        return bo;
+    }
+    /** Fa anar el generador de `f` fins que s'acaba o passen `ms`. */
+    function corre(f, ms, ara) {
+        const t0 = ara();
+        for (;;) { const q = f.g.next(); if (q.value) f.bo = q.value; if (q.done) { f.fi = true; return; } const t = ara() - t0; if (t > ms) { f.gastat += t; return; } }
+    }
+    /** El plat d'una cançó. `d`: el que ha desat resumeix(); `m`: el que s'hi ha tocat a mà. */
+    const platAmb = (d, m) => (d.mapa && d.mapa.length ? plat(d, m) : null);
+
+    /**
+     * L'altre costat de creaGuio(), dins d'un Worker (dj-obrer.js): un sol assaig pot tardar mig segon en una tauleta, i si es fes
+     * al fil que dibuixa els discos s'encallarien. Rep { n, mapes: [{ id, d, m }], tasca, de, fetes, sentides }, i torna { n, bo, fi } cada
+     * cop que en troba una de millor. Amb una feina nova, o { n, para: true }, deixa la que feia.
+     */
+    function aten(fil, { programa = f => setTimeout(f, 0), ara = () => Date.now() } = {}) {
+        const plats = new Map();
+        let feina = null;
+        fil.onmessage = ({ data }) => {
+            feina = null;
+            for (const { id, d, m } of data.mapes || []) plats.set(id, platAmb(d, m));
+            if (data.para) return;
+            const { n, tasca, de } = data, sent = new Map(tasca.amb.map(x => [x.id, x])), fetes = new Set(data.fetes), sentides = new Set(data.sentides);
+            if (de) sent.set(tasca.on.id, de);
+            const f = feina = { gastat: 0, bo: null, g: nits(tasca, { plats: id => plats.get(id) || null, r: id => sent.get(id), feta: (x, y) => (fetes.has(x + '→' + y) ? 1 : 0), sentida: id => (sentides.has(id) ? 1 : 0) }) };
+            const passa = () => {
+                if (feina !== f) return;
+                const abans = f.bo;
+                corre(f, 40, ara);
+                const fi = Boolean(f.fi) || f.gastat >= FEINA, { bo } = f;
+                if (fi) feina = null;
+                if (fi || bo !== abans) fil.postMessage({ n, fi, bo: bo && { v: bo.v, llavor: bo.llavor, l: bo.l.map(x => ({ id: x.id, tempo: x.tempo })) } });
+                if (!fi) programa(passa);
+            };
+            passa();
+        };
+    }
+
+    /**
      * El guió de la nit: què ve després del que sona. `mapa(id)`: el que ha desat resumeix(), o null; `r(id)`: el que se n'ha
      * sentit; `desat(id)`: el que s'hi ha tocat a mà; `sentida(id)`: 1 si ha sonat fa poc, 0 si no;
-     * `feta(de, a)`: 1 si aquest canvi ja s'ha tocat. Assaja a estones, sense encallar la pantalla; `onCanvi()`, quan té un acte nou.
+     * `feta(de, a)`: 1 si aquest canvi ja s'ha tocat. `onCanvi()`, quan té un acte nou.
+     * Assaja en un Worker, si `obrer()` en torna un; si no, aquí mateix, a estones. L'obrer no pot cridar `feta`: `fetes()` li'n dona la llista, 'de→a'.
      */
-    function creaGuio({ mapa, r, desat = () => null, sentida = () => 0, feta = () => 0, onCanvi = () => {}, programa = f => setTimeout(f, 24), ara = () => Date.now() }) {
-        let acte = null, feina = null;
-        const plats = new Map(), tempos = new Map(), daus_ = new Map();
+    function creaGuio({ mapa, r, desat = () => null, sentida = () => 0, feta = () => 0, fetes = () => [], obrer = () => null, onCanvi = () => {}, programa = f => setTimeout(f, 24), ara = () => Date.now() }) {
+        let acte = null, feina = null, fil, torn = 0;
+        const enviats = new Map(), plats = new Map(), tempos = new Map(), daus_ = new Map();
         /** El plat d'una cançó, si ja se n'ha desat el mapa. */
         function platDe(id) {
             const d = mapa(id);
             if (!d) return null;
             const m = desat(id) || {}, clau = [m.bpm, m.primer, m.escala, m.genere].join(), fet = plats.get(id);
             if (fet && fet.d === d && fet.clau === clau) return fet.x;
-            const x = d.mapa && d.mapa.length ? plat(d, m) : null;
-            plats.set(id, { d, clau, x });
+            const x = platAmb(d, m);
+            plats.set(id, { d, clau, m, x });
             return x;
         }
         /** Les que hi van. De les que ja han sonat, una altra versió s'espera. */
         function van(xs, sonades) {
             const totes = xs.filter(Pastis.hiVa), noms = sonades.map(Sessio.paraules), noves = totes.filter(x => { const w = Sessio.paraules(x.titol); return !noms.some(n => Sessio.mateixTema(n, w)); });
             return noves.length >= 3 ? noves : totes;
-        }
-        /**
-         * Cada nit, unes altres: si sempre es busqués entre totes, sempre guanyarien les mateixes. De les que hi ha se'n
-         * treuen unes quantes a sorts, i les que han sonat fa poc tenen menys números.
-         */
-        function aSorts(xs, llavor) {
-            const n = Math.max(ACTE + 6, Math.ceil(xs.length * .55));
-            if (xs.length <= n) return xs;
-            const num = new Map(xs.map(x => [x.id, daus(llavor, x.id, 'sorts')() + .6 * sentida(x.id)]));
-            return [...xs].sort((a, b) => num.get(a.id) - num.get(b.id)).slice(0, n);
         }
         /** El que queda de l'acte a partir de `de`, si encara val. */
         function queda(xs, de) {
@@ -198,50 +241,68 @@
             if (!tots.length) return null;
             // Sense mapes encara no es pot assajar: una llista curta i de les bones, que ja és la meitat de la feina
             if (!prou) { const l = Pastis.llista(tots, { llavor: llavor * 1000, llarg: ACTE, des: on ? on.tempo : 0 }); return { fet: { l, llavor: llavor * 1000 }, on, amb: amb.length }; }
-            // Una tria de cançons, trenta-dos assajos; una altra tria… i de tot plegat, el millor. Si han de tocar abans, el millor fins ara
-            const seva = llavor * 100 + (de ? tempos.size : 0);
-            function* nits() {
-                let bo = null;
-                for (let k = 0; k < NITS; k++) for (const b of busca(aSorts(amb, seva + k * 7919), { totes: amb, feta, sentida, plats: platDe, r, de: on, dosi, llavor: seva + k * 7919, passat, trucs })) { if (!bo || b.v > bo.v) bo = b; yield bo; }
-                return bo;
+            return { tasca: { amb, on, seva: llavor * 100 + (de ? tempos.size : 0), dosi, passat, trucs }, on, amb: amb.length, gastat: 0 };
+        }
+        /** Aquí mateix, fins a `ms`. */
+        function aqui(f, ms) {
+            f.g = f.g || nits(f.tasca, { feta, sentida, plats: platDe, r });
+            corre(f, ms, ara);
+        }
+        function acaba(f) {
+            feina = null;
+            if (f.bo) { adopta(f.bo, f.on, f.amb); acte.clau = f.acte; onCanvi(); }
+        }
+        function aEstones(f) {
+            const passa = () => {
+                if (feina !== f) return;
+                aqui(f, 12);
+                if (!f.fi && f.gastat < FEINA) programa(passa); else acaba(f);
+            };
+            programa(passa);
+        }
+        /** Tot a l'obrer: els mapes, que pesen, només el primer cop. Torna cert si se'n fa càrrec. */
+        function aFora(f) {
+            if (fil === undefined) {
+                fil = obrer();
+                if (fil) {
+                    fil.onmessage = ({ data }) => { const g = feina; if (!g || g.torn !== data.n) return; if (data.bo) g.bo = data.bo; if (data.fi) acaba(g); };
+                    fil.onerror = () => { fil = null; if (feina) aEstones(feina); };
+                }
             }
-            return { g: nits(), on, amb: amb.length, gastat: 0 };
+            if (!fil) return false;
+            const { amb, on } = f.tasca, mapes = [];
+            for (const id of new Set([...(on ? [on.id] : []), ...amb.map(x => x.id)])) {
+                const x = platDe(id), p = plats.get(id);
+                if (x && enviats.get(id) !== x) { enviats.set(id, x); mapes.push({ id, d: p.d, m: p.m }); }
+            }
+            f.torn = ++torn;
+            fil.postMessage({ n: torn, mapes, tasca: f.tasca, de: on && r(on.id), fetes: [...fetes()], sentides: amb.filter(x => sentida(x.id)).map(x => x.id) });
+            return true;
         }
-        /** Fa anar el generador fins que s'acaba o passen `ms`. */
-        function corre(f, ms) {
-            const t0 = ara();
-            for (;;) { const q = f.g.next(); if (q.value) f.bo = q.value; if (q.done) { f.fi = true; return; } const t = ara() - t0; if (t > ms) { f.gastat += t; return; } }
-        }
+        const deixa = () => { if (feina && feina.torn && fil) fil.postMessage({ para: true }); feina = null; };
         return {
             /** Quan toca, assaja el que ve sense fer esperar ningú. `clau`: el que, si canvia, fa tornar-hi. */
             assaja(xs, de, o) {
                 const clau = [o.clau, o.dosi, o.llavor, de && de.id].join(), q = queda(xs, de), mapes = van(xs, o.sonades).filter(x => platDe(x.id)).length;
                 if (feina && feina.clau === clau) return;
-                feina = null;
+                deixa();
                 // L'acte que hi ha encara serveix, si no és que ara se'n sap molt més que quan es va fer
                 if (q.length && acte.clau === o.clau + o.dosi && mapes < acte.amb * 1.3 + 2) return;
                 const f = comenca(xs, de, o);
                 if (!f) return;
                 if (f.fet) { if (!q.length || acte.clau !== o.clau + o.dosi) { adopta(f.fet, f.on, f.amb); acte.clau = o.clau + o.dosi; onCanvi(); } return; }
-                feina = f; f.clau = clau;
-                const passa = () => {
-                    if (feina !== f) return;
-                    corre(f, 12);
-                    if (!f.fi && f.gastat < FEINA) return programa(passa);
-                    feina = null;
-                    if (f.bo) { adopta(f.bo, f.on, f.amb); acte.clau = o.clau + o.dosi; onCanvi(); }
-                };
-                programa(passa);
+                feina = f; f.clau = clau; f.acte = o.clau + o.dosi;
+                if (!aFora(f)) aEstones(f);
             },
             /** Tot el que queda, en ordre. Si no hi ha cap acte a punt, se n'assaja un de pressa; amb `mira`, només s'ensenya el que hi ha. */
             ordre(xs, de, o) {
                 let q = queda(xs, de);
                 if (!q.length || acte.clau !== o.clau + o.dosi) {
-                    const f = feina && feina.clau === [o.clau, o.dosi, o.llavor, de && de.id].join() ? feina : o.mira ? null : comenca(xs, de, o);
+                    const meva = feina && feina.clau === [o.clau, o.dosi, o.llavor, de && de.id].join(), f = meva ? feina : o.mira ? null : comenca(xs, de, o);
                     if (o.mira) q = f && f.bo ? f.bo.l.map(x => x.id) : [];
                     else if (f) {
-                        if (f.g) corre(f, 220);
-                        if (feina === f) feina = null;
+                        if (!f.fet && !(f.torn && f.bo)) aqui(f, 220);      // l'obrer potser encara no ha dit res
+                        if (meva) deixa();
                         const b = f.fet || f.bo;
                         if (b) { adopta(b, f.on, f.amb); acte.clau = o.clau + o.dosi; q = queda(xs, de); }
                     }
@@ -253,7 +314,7 @@
             tempo: id => tempos.get(id) || null,
             /** Els daus amb què s'havia assajat aquest canvi. */
             daus: (de, a) => (daus_.has(de + '→' + a) ? daus(daus_.get(de + '→' + a), de, a) : undefined),
-            oblida() { acte = null; feina = null; },
+            oblida() { acte = null; deixa(); },
         };
     }
 
@@ -295,7 +356,7 @@
         };
     }
 
-    const api = { creaMapes, creaGuio, VERSIO, ACTE, SESSIONS, VAL, nota, resumeix, plat, daus, assaja, valor, busca, velDe };
+    const api = { creaMapes, creaGuio, aten, VERSIO, ACTE, SESSIONS, VAL, nota, resumeix, plat, daus, assaja, valor, busca, velDe };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJAssaig = api;
 })(typeof window !== 'undefined' ? window : globalThis);

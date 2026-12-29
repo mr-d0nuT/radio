@@ -8,7 +8,7 @@
 (function (root) {
     'use strict';
     const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
-    const { mira, mitjana, repetible, cues, plena, PLENA, salta, forats, pesaPou, falta } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const { recorda, mira, mitjana, repetible, cues, plena, PLENA, salta, forats, pesaPou, falta } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const Pastis = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
     const Frases = root.DJFrases || (typeof require !== 'undefined' ? require('./dj-frases.js') : null);
     const Moments = root.DJMoments || (typeof require !== 'undefined' ? require('./dj-moments.js') : null);
@@ -517,6 +517,7 @@
      * Torna { rutina, seu, meu, llarg, baix, bucle, linia, inici, fi, junts, motius, pont, candidats }. inici: el primer cop on passa res.
      */
     function prepara(de, a, { vel = 1, des = 0, ara = false, fix = null, xoc = 0, x0 = 0, repos, ja = false, girat = false, passat = [], atzar = Math.random, nomes = '', firma = false, dosi = 1, trucs = [], viu = null, curt = false, puja = null } = {}) {
+        de = recorda(de); a = recorda(a);
         if (repos) repos = { A: { to: 0, bomba: 0, gel: 0, ...repos.A }, B: { to: 0, bomba: 0, gel: 0, ...repos.B } };
         const ritme = teRitme(de) && teRitme(a), motius = [], surt = (rutina, p, r, mes = {}) => ({ rutina, ...p, linia: r.linia, fi: r.fi, inici: Math.min(0, ...r.linia.map(e => e.t)), motius, pont: false, candidats: [], trucs: [], firma: false, ...mes });
         if (!ritme) {
@@ -562,6 +563,7 @@
      * enmig d'una frase, tothom. Si no se'n saben les frases o no n'hi surt cap de bona, al compàs que ve, com sempre.
      */
     function preparaAra(de, a, o) {
+        de = recorda(de); a = recorda(a);
         const frases = x => teRitme(x) && Boolean((x.frase || []).length && (x.forca || []).length);
         if (!o.ja && frases(de) && frases(a)) {
             const p = prepara(de, a, { ...o, ara: false, curt: true, viu: { des: o.des, fins: o.des + ESPERA + COPS_MESCLA } });
