@@ -151,6 +151,9 @@
     const PROP = 15;                                      // segons
     const desDOn = (x, entrat) => { const m = x.memo || {}, g = (m.cues || (m.cues = cues(x, true))).gota, c = g ? g.cop : mira(x).i0; return Math.abs(c - entrat) * 60 / x.bpm <= PROP ? c : entrat; };
 
+    /** Quant creix de cop en caure al cop `c`, 0…1: d'un respir pelat a tot, 1; si ja anava plena, 0. */
+    const esclata = (m, c) => Math.max(0, Math.min(1, (mitjana(m.ple, c, c + 16) - mitjana(m.ple, c - 16, c)) / (.6 * (m.dalt || 1))));
+
     /** Si hi pot entrar per aquí: que després li quedi temps de sonar. Una de curta, gairebé del principi. */
     const hiCap = (x, cop) => falta(x, cop) <= falta(x, mira(x).i0) + 10;
     /** Entrant-hi per un cop, quants segons s'enfonsarà mentre soni. */
@@ -236,7 +239,7 @@
         return { cop: bo.cop, gota: g.cop, mut: mut(bo.cop, g.cop) };
     }
 
-    const api = { recorda, muda, aguanta, obertura, mira, mitjana, trossos, plena, PLENA, salta, forats, hiHaPou, pesaPou, sortida, desDOn, falta, hiCap, ESTADA, repetible, cues };
+    const api = { recorda, muda, aguanta, obertura, mira, mitjana, trossos, plena, PLENA, salta, forats, hiHaPou, pesaPou, sortida, desDOn, esclata, falta, hiCap, ESTADA, repetible, cues };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJEstructura = api;
 })(typeof window !== 'undefined' ? window : globalThis);

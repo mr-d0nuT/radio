@@ -8,7 +8,7 @@
 (function (root) {
     'use strict';
     const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
-    const { recorda, mira, mitjana, repetible, cues, plena, PLENA, salta, forats, pesaPou, falta } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const { recorda, mira, mitjana, repetible, cues, plena, PLENA, salta, forats, pesaPou, falta, esclata } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const Pastis = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
     const Frases = root.DJFrases || (typeof require !== 'undefined' ? require('./dj-frases.js') : null);
     const Moments = root.DJMoments || (typeof require !== 'undefined' ? require('./dj-moments.js') : null);
@@ -265,7 +265,7 @@
         mou(6, null, 'creuat', .5, 1, 1.5);
         fa(8, 'A', 'para');
         return { rutina: 'redoble', p: { seu, meu, llarg: 0, baix: 0, bucle: 0 }, linia, fi: 8.25, junts,
-            rull: [-Math.min(T, 8), -.05], va: (C.gota ? C.gota.v : .6) * bombo * (junts ? 1 : .8), motiu: `redoble de ${T} cops` };
+            rull: [-Math.min(T, 8), -.05], va: (C.gota ? C.gota.v : .6) * bombo * (junts ? 1 : .8) * (.85 + .45 * esclata(E, meu)), motiu: `redoble de ${T} cops` };
     }
 
     /** Fader Chops: ara l'una, ara l'altra, cada cop més de pressa. No sonen mai alhora, i així tant és el to i qui canti. */

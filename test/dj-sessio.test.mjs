@@ -123,12 +123,12 @@ test('d\'una cançó escoltada en passa tot el que se n\'ha tret, i es torna a e
     const mem = new Map([['vella', { b: 140 }]]), sentides = [], mapes = new Set();
     const o = S.creaOida({
         memoria: { llegeix: id => mem.get(id) || null, desa: (id, v) => mem.set(id, v) }, sap: (d, id) => Boolean(d) && mapes.has(id),
-        llegeix: async () => new ArrayBuffer(8), descodifica: async () => ({ duration: 200, sampleRate: SR, numberOfChannels: 1, getChannelData: () => new Float32Array(8) }),
-        treballa: async () => ({ r: { b: 141 }, a: { mapa: [] }, veu: { pas: 1 } }), onSentida: (id, x) => { mapes.add(id); sentides.push([id, x.durada, x.veu.pas]); },
+        llegeix: async () => new ArrayBuffer(8), etiqueta: () => 'Trance', descodifica: async () => ({ duration: 200, sampleRate: SR, numberOfChannels: 1, getChannelData: () => new Float32Array(8) }),
+        treballa: async () => ({ r: { b: 141 }, a: { mapa: [] }, veu: { pas: 1 } }), onSentida: (id, x) => { mapes.add(id); sentides.push([id, x.durada, x.veu.pas, x.etiqueta]); },
     });
     o.demana([{ id: 'vella' }]);
     for (let i = 0; i < 50 && o.falten(); i++) await new Promise(r => setImmediate(r));
-    assert.deepEqual([sentides, mem.get('vella')], [[['vella', 200, 1]], { b: 141 }]);
+    assert.deepEqual([sentides, mem.get('vella')], [[['vella', 200, 1, 'Trance']], { b: 141 }]);
     o.demana([{ id: 'vella' }]);
     assert.equal(o.falten(), 0);
 });

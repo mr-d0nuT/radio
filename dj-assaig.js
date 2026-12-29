@@ -10,13 +10,14 @@
     'use strict';
     const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
     const { muda, mira, cues, sortida, desDOn, obertura, forats, ESTADA } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const Generes = root.DJGeneres || (typeof require !== 'undefined' ? require('./dj-generes.js') : null);
     const Sessio = root.DJSessio || (typeof require !== 'undefined' ? require('./dj-sessio.js') : null);
     const Pastis = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
     const Rutines = root.DJRutines || (typeof require !== 'undefined' ? require('./dj-rutines.js') : null);
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
 
-    const VERSIO = 4;                                     // si canvia el que es desa, es torna a escoltar
-    const ABANS = [1, 3];                                 // aquests encara serveixen, mentre no s'hi torna: només els falta el brillo, o les notes
+    const VERSIO = 5;                                     // si canvia el que es desa, es torna a escoltar
+    const ABANS = [4, 1, 3];                                 // aquests encara serveixen, mentre no s'hi torna: només els falta el brillo, o les notes
     const ACTE = 10, SESSIONS = 32, REPARA = 12, NITS = 8;             // temes d'un acte; quants se n'assagen amb unes cançons, a partir de quin, un sí i un no, s'arregla el millor, i amb quantes tries de cançons
     const SENTIDA = .06;                                  // el que resta cada cançó que ha sonat fa poc
     const MUT = .08;
@@ -27,9 +28,9 @@
     /** Els moments: els que fan aixecar els braços, i els que se n'enduen un tros amunt. */
     const MOMENTS = new Set(['redoble', 'capes', 'escalada', 'engany', 'quequeig', 'scratch', 'falsa', 'tons', 'rentat']), CIMS = new Set(['redoble', 'escalada', 'engany', 'falsa']);
 
-    /** El que cal saber d'una cançó per assajar-la: uns quinze mil bytes. `a`: el que torna dj-ritme.js; `veu`: el de dj-veu.js. */
-    function resumeix(a, veu, durada) {
-        const net = { v: VERSIO, bpm: a.bpm, primer: a.primer, confianca: a.confianca, mapa: a.mapa, frase: a.frase, inici: a.inici, forca: a.forca && Uint8Array.from(a.forca), durada, veu: veu && { pas: veu.pas, veu: Uint8Array.from(veu.veu), mel: Uint8Array.from(veu.mel), ...(veu.notes && { notes: { ...veu.notes, n: Uint8Array.from(veu.notes.n) } }) } };
+    /** El que cal saber d'una cançó per assajar-la: uns quinze mil bytes. `a`: el que torna dj-ritme.js; `veu`: el de dj-veu.js; `etiqueta`: el gènere que duu escrit el fitxer. */
+    function resumeix(a, veu, durada, etiqueta = '') {
+        const net = { v: VERSIO, etiqueta, bpm: a.bpm, primer: a.primer, confianca: a.confianca, mapa: a.mapa, frase: a.frase, inici: a.inici, forca: a.forca && Uint8Array.from(a.forca), durada, veu: veu && { pas: veu.pas, veu: Uint8Array.from(veu.veu), mel: Uint8Array.from(veu.mel), ...(veu.notes && { notes: { ...veu.notes, n: Uint8Array.from(veu.notes.n) } }) } };
         if (!a.mapa || !a.mapa.length) return net;
         const m = mira({ ...net, escala: 1, ondes: a.ondes, cimAguts: a.cimAguts }), aguts = new Uint8Array(Math.max(0, m.i1 - m.i0));
         for (let i = 0; i < aguts.length; i++) aguts[i] = Math.round(100 * m.aguts(m.i0 + i));
@@ -38,7 +39,9 @@
 
     /** Un plat com els del motor, per a dj-rutines.js. `desat`: el que s'hi ha tocat a mà. */
     function plat(d, desat) {
-        const { bpm, primer, escala = 1, genere = '' } = desat || {}, com = { ...d, genere, escala: 1, memo: {} };
+        const { bpm, primer, escala = 1, genere: aMa } = desat || {}, v = d && d.veu && d.veu.veu.length ? d.veu.veu.reduce((n, q) => n + q, 0) / d.veu.veu.length / 100 : null;
+        // El mateix gènere que hi trobarà el plat: d'ell depèn quina mescla es fa
+        const genere = Generes.genereDe({ aMa, etiqueta: d && d.etiqueta, so: d || {}, veu: v }).genere, com = { ...d, genere, escala: 1, memo: {} };
         if (bpm) return { ...com, bpm, primer: primer ?? d.primer, mapa: [[primer ?? d.primer, 0, 60 / bpm]], frase: [], inici: 0, forca: null, aguts: null, confianca: 1 };
         if (escala === 1) return com;
         return { ...com, escala, bpm: d.bpm * escala, mapa: d.mapa.map(([t, i, m]) => [t, i * escala, m / escala]), frase: d.frase.map(([c, q]) => [Math.round(c * escala), Math.round(q * escala) % 32]), aguts: null };

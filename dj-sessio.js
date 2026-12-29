@@ -262,12 +262,12 @@ onmessage=e=>{const{E,D,sr,seg}=e.data;try{if(D)for(let i=0;i<E.length;i++)E[i]=
 
     /**
      * Escolta cançons d'una en una (o de dues en dues), sense aturar res del que sona.
-     * `onSentida(id, { a, veu, durada })`: tot el que se n'ha tret, i no només el resum.
+     * `onSentida(id, { a, veu, durada, etiqueta })`: tot el que se n'ha tret, i no només el resum. `etiqueta(bytes)`: el gènere que hi ha escrit.
      * `llegeix(canco)`: els bytes. `memoria`: { llegeix(id), desa(id, dades) }. `sap(dades)`: si amb el que se'n sap ja n'hi ha prou. `onCanvi()`: n'hi ha una de nova.
      * `ocupat()`: ara no és moment de començar-ne cap (es mescla); d'aquí a una estona s'hi torna.
      * `repassa(id)`: ja se'n sap prou, però s'hi tornarà quan no en quedi cap altra per escoltar.
      */
-    function creaOida({ llegeix, memoria, sap = o => Boolean(o), repassa = () => false, onCanvi = () => {}, onSentida = () => {}, ocupat = () => false, alhora = 1, descodifica = null, treballa = null }) {
+    function creaOida({ llegeix, memoria, sap = o => Boolean(o), repassa = () => false, onCanvi = () => {}, onSentida = () => {}, ocupat = () => false, alhora = 1, descodifica = null, treballa = null, etiqueta = () => '' }) {
         let cua = [], repas = [], actives = new Map(), obrers = [], fallen = new Set(), tanca = null, torna = null;
         const HZ = 44100;
         const obre = descodifica || (d => new OfflineAudioContext(1, 1, HZ).decodeAudioData(d));
@@ -285,10 +285,11 @@ onmessage=e=>{const{E,D,sr,seg}=e.data;try{if(D)for(let i=0;i<E.length;i++)E[i]=
         async function una(canco) {
             const dades = await llegeix(canco);
             if (massaGros(dades)) throw new Error('llarga');
+            const genere = etiqueta(dades);                       // descodificar buida els bytes: abans
             const so = await obre(dades);
             if (so.duration > 1200) throw new Error('llarga');
             const x = await calcula(so.getChannelData(0).slice(), so.numberOfChannels > 1 ? so.getChannelData(1).slice() : null, so.sampleRate, so.duration);
-            if (x.a) onSentida(canco.id, { a: x.a, veu: x.veu, durada: so.duration });
+            if (x.a) onSentida(canco.id, { a: x.a, veu: x.veu, durada: so.duration, etiqueta: genere });
             return x.r || x;
         }
         function segueix() {

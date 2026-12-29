@@ -450,7 +450,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         const orella = Sessio.creaOida({
             llegeix: c => bytes(c, false), memoria: oides, sap: sapTot,
             repassa: id => mapes.vell(id), ocupat: () => Boolean(motor && motor.mesclant()),
-            onSentida: (id, { a, veu, durada }) => { mapes.desa(id, Assaig.resumeix(a, veu, durada)); },
+            etiqueta: Generes.etiqueta,
+            onSentida: (id, { a, veu, durada, etiqueta }) => { mapes.desa(id, Assaig.resumeix(a, veu, durada, etiqueta)); },
             alhora: (root.navigator && navigator.hardwareConcurrency >= 8 && !/Android|iPhone|iPad/i.test(navigator.userAgent)) ? 2 : 1,
             onCanvi: () => { revisio++; brut = true; if (!rellotgePinta) rellotgePinta = setTimeout(() => { rellotgePinta = null; llistaBruta = true; assaja(); if (!triades.size && !orella.falten() && motor && motor.taula.auto && motor.sona()) escolta(); }, orella.falten() ? (motor && motor.sona() ? 3000 : 900) : 0); },
         });

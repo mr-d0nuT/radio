@@ -287,6 +287,15 @@ test('de la pista al rock, o al revés: solapament curt, cua curta, i mai el dis
     }
 });
 
+test('com més gran és el salt de B quan cau, més val arribar-hi amb un redoble, i menys anar-la destapant', () => {
+    // La mateixa cançó, i abans de caure, gairebé plena o gairebé buida
+    const B = abans => ({ ...canta(plat([[64, 1, .6], [32, 1, abans], [352, 1, 1]], 143), [[0, 448, 0, 10]]), genere: 'makina' });
+    const de = abans => Object.fromEntries(prepara(ambRespir(), B(abans), { des: 60, xoc: 0, fix: 96, firma: true, millor: true, dosi: 2, viu: { des: 150, fins: 250 }, atzar: () => .5, repos: { A: REPOS, B: REPOS } }).candidats.map(x => [x.rutina, x.punts]));
+    const plena = de(.95), buida = de(.3);
+    assert.ok(plena.redoble && plena.bandes, JSON.stringify(plena));
+    assert.ok(buida.redoble / buida.bandes > 1.5 * plena.redoble / plena.bandes, JSON.stringify([plena, buida]));
+});
+
 test('bandes: la melodia de B es destapa sempre al començament d\'una frase seva, i mai a mitges', () => {
     // B: ritme, un respir de 32 cops i cau. La melodia, on digui cada cas
     const B = (trams, mel) => ({ ...canta(plat(trams, 143), mel), genere: 'makina' }), RESPIR = [[64, 1, .6], [32, 0, .6], [352, 1, 1]];

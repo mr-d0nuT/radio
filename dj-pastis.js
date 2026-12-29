@@ -11,7 +11,7 @@
 (function (root) {
     'use strict';
     const { fader, relleu, pica, llanca } = root.DJPatrons || (typeof require !== 'undefined' ? require('./dj-patrons.js') : null);
-    const { cues, mitjana, aguanta, trossos, plena, PLENA, forats, hiHaPou, pesaPou, falta, hiCap } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const { cues, mitjana, aguanta, trossos, plena, PLENA, forats, hiHaPou, pesaPou, falta, hiCap, esclata } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const Sessio = root.DJSessio || (typeof require !== 'undefined' ? require('./dj-sessio.js') : null);
 
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -427,7 +427,7 @@
             fa(16, 'A', 'para');
             const canta = Math.min(canten(S.veu, seu - M, seu), canten(E.veu, capa.cop + 16 * k, capa.cop + (16 + M) * k));
             return { rutina: 'bandes', p: { seu, meu, llarg: 16, baix: 0, bucle: 0 }, linia, fi: 16.25, junts: true, trucs: [],
-                va: (C.gota ? C.gota.v : .6) * (.3 + .7 * base) * (.8 + .2 * Math.min(1, 2 * xoc)) * (1 - .5 * canta), motiu: 'canvia de mans per bandes: plats, mitjos i greus' };
+                va: (C.gota ? C.gota.v : .6) * (.3 + .7 * base) * (.8 + .2 * Math.min(1, 2 * xoc)) * (1 - .5 * canta) * (1 - .5 * esclata(E, meu)), motiu: 'canvia de mans per bandes: plats, mitjos i greus' };
         }
         return { respir, capes, resposta, anada, flota, alhora, bandes };
     }

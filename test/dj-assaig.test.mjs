@@ -279,3 +279,12 @@ test('escriure una mescla mira cada cançó un cop, i no centenars: si no, els d
     const amb = x => ({ ...x, memo: {} });
     assert.deepEqual(p, preparaAra(amb(A), amb(B), o()));
 });
+
+test('l\'assaig sap de quin gènere és cada cançó, el mateix que hi troba el plat: si no, assaja una mescla i en toca una altra', () => {
+    const { genereDe } = req('../dj-generes.js'), { mapa: m } = canco('x', 140), a = { ...m, ondes: null };
+    const de = (e, veu = m.veu) => plat(resumeix(a, veu, m.durada, e)).genere;
+    assert.equal(de(''), genereDe({ so: m, veu: 0 }).genere); assert.notEqual(de(''), '');
+    assert.equal(de('Hard Rock'), 'rock'); assert.equal(de('House'), 'trance', 'a 140, l\'oïda mana sobre l\'etiqueta');
+    assert.equal(plat(resumeix(a, m.veu, m.durada, 'Hard Rock'), { genere: 'house' }).genere, 'house', 'la mà, sempre');
+    assert.equal(plat(resumeix(a, m.veu, m.durada, 'Hard Rock'), { escala: .5 }).genere, 'rock');
+});
