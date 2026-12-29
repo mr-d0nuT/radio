@@ -300,6 +300,10 @@ test('com més gran és el salt de B quan cau, més val arribar-hi amb un redobl
     const plena = de(.95), buida = de(.3);
     assert.ok(plena.redoble && plena.bandes, JSON.stringify(plena));
     assert.ok(buida.redoble / buida.bandes > 1.5 * plena.redoble / plena.bandes, JSON.stringify([plena, buida]));
+    // I ensenyar-ne la melodia abans també li'n treu: el que perd capes davant del redoble és això, i no només el que el redoble guanya
+    const { esclata, mira } = req('../dj-estructura.js'), e = abans => esclata(mira(B(abans)), 96), va = (r, abans) => prepara(ambRespir(), B(abans), { des: 60, xoc: 0, nomes: r, fix: 96, firma: true, dosi: 2, viu: { des: 150, fins: 250 }, atzar: () => .5, repos: { A: REPOS, B: REPOS } }).va;
+    const sense = abans => va('redoble', abans) / (.85 + .45 * e(abans)), perd = (va('capes', .3) / sense(.3)) / (va('capes', .95) / sense(.95));
+    assert.ok(e(.3) > .95 && e(.95) < .5, `${e(.3)} ${e(.95)}`); assert.ok(Math.abs(perd - .82) < .02, `${perd}`);
 });
 
 test('bandes: la melodia de B es destapa sempre al començament d\'una frase seva, i mai a mitges', () => {

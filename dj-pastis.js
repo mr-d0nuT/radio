@@ -218,8 +218,9 @@
             if (capa.bombo > .7) { posa(mig, 'B', { hp: 0, bomba: 0 }); linia.push(...relleu({ t: mig, dura: T / 4, cada: T === 64 ? 4 : 2, A: A.baix, B: B.baix })); posa(raf, 'B', { baix: 0, hp: .3, bomba }); posa(raf, 'A', { baix: A.baix }); trucsFets.push('relleu'); }
             else for (let t = mig + 7; t < raf; t += 8) { posa(t, 'A', { baix: 0 }); posa(t + 1, 'A', { baix: A.baix }); }
             const n = -fi;
+            // Una caiguda que ho deu tot a la sorpresa val menys si ja se n'ha sentit la melodia
             if (!net) posa(raf, 'B', { bomba: 0 });
-            const va = (C.gota ? C.gota.v : .6) * (.3 + .7 * base) * (.45 + .55 * capa.mel) * (1 - .55 * guerra) * (T === 64 ? 1 : .9), com = { rutina: 'capes', junts: true, linia, trucs: trucsFets, va, motiu: `la base d'A amb la melodia de B, ${T / 4} compassos` };
+            const va = (C.gota ? C.gota.v : .6) * (.3 + .7 * base) * (.45 + .55 * capa.mel) * (1 - .55 * guerra) * (T === 64 ? 1 : .9) * (diferents ? 1 : 1 - .6 * Math.max(0, esclata(E, meu) - .7)), com = { rutina: 'capes', junts: true, linia, trucs: trucsFets, va, motiu: `la base d'A amb la melodia de B, ${T / 4} compassos` };
             if (net) {
                 // Un cop de respir, i B cau amb els greus; d'A en queda el que B no té
                 if (capa.volta) { fa(0, 'B', 'bucle', { temps: 0 }); fa(0, 'B', 'salta', { cop: meu }); }
