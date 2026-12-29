@@ -13,6 +13,7 @@
     const { recorda, cues, mitjana, aguanta, mira, trossos, forats, hiHaPou } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const { frases, tall } = root.DJFrases || (typeof require !== 'undefined' ? require('./dj-frases.js') : null);
     const { sort } = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
+    const { segonsDe } = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
     const { rasca, FRASES } = root.DJPatrons || (typeof require !== 'undefined' ? require('./dj-patrons.js') : null);
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
 
@@ -26,6 +27,7 @@
         lluny: 24, entrecites: 64,                        // i els cops de cançó neta que queden entre l'una i l'altra
         caixa: .8, esclat: [[0, 0], [0, .45], [.4, .9]], epileg: [0, .3, .55], aguanta: [1, .7, .46], empenta: 1.12, forat: [0, 0, .14],      // el redoble de caixa, l'esclat (a les netes i a les grans), cada quant torna a caure; i la mà al volum: fins on aguanta la pujada, quant empeny a l'1 i què queda al mig cop d'abans
         penjat: { mig: .58, cop: .4, primer: .45 },       // el compàs de la falsa caiguda: com de plena hi ha d'anar B, de mitjana, al cop més buit i al primer, contra el seu ple
+        pell: .06,                                        // els mitjos que queden als trossos dels malabars
         apartat: [.5, .36],                               // quan es desmunta el bombo: què en queda, primer i després
     };
 
@@ -275,7 +277,72 @@
             return { rutina: 'suspens', p: { seu, meu, llarg: 0, baix: 0, bucle: 0 }, linia: o.linia, fi: 8.25, junts, trucs: ['suspens'],
                 va: gota.v * canten(S.bombo, seu - T, seu - n) * (.6 + .4 * Math.min(1, canten(S.ple, seu - 8, seu - n) / (S.dalt || 1))), motiu: `silenci de ${n === 1 ? 'un cop' : 'dos cops'}, el que B ja porta abans de caure` };
         }
-        return { escalada, engany, quequeig, scratch, falsa, rentat, tons, suspens };
+        /**
+         * Clava: el tall més net que hi ha. A va a tope fins a l'últim cop, sense que se li toqui res, i a l'1 hi ha la nova, sencera.
+         * No sonen mai alhora, i per això és on més val quan no hi ha manera de quadrar-les. Si B ja porta el seu buit, aquell fa més.
+         */
+        function clava(c) {
+            const { S, E, a, viu, des, ara, fix, C, repos: { A, B }, junts, xoc } = c, T = 16, meu = fix ?? (C.gota && C.gota.cop);
+            if (ara || meu === null || meu === undefined || buitDe(E, frases(a), meu)) return null;
+            const seu = tallDe(S, { viu, des, ara, abans: T, bombo: 3 });
+            // Tot ho fa el contrast: A hi ha d'arribar plena, i B hi ha de caure amb bombo des del primer cop
+            if (seu === null || canten(S.bombo, seu - T, seu) < .85 || canten(E.bombo, meu, meu + 4) < .9) return null;
+            const o = escriu(), { posa } = o;
+            posa(-T, 'B', { vol: 0 });
+            entra(o, c, meu, junts ? -8 : -1);
+            posa(-.03, 'A', { vol: 0 });
+            cau(o, A, B, 0);
+            return { rutina: 'clava', p: { seu, meu, llarg: 0, baix: 0, bucle: 0 }, linia: o.linia, fi: 8.25, junts, trucs: ['clava'],
+                va: (C.gota ? C.gota.v : .6) * canten(S.bombo, seu - T, seu) * (junts ? .55 + .2 * xoc : 1), motiu: junts ? 'un tall en sec, de l\'una a l\'altra' : 'tempos massa lluny: un tall en sec' };
+        }
+        /**
+         * El que val la pena picar entre els cops `a` i `z`: dos bombos, els més foscos, i dos espetecs, caixa, picada de mans o xarles, que
+         * poden ser a contratemps; i on ningú no canti. Sense ones no se sap què espetega: els bombos als cops parells i la resta als senars.
+         */
+        function picades(x, m, a, z) {
+            const w = x.ondes && x.mapa ? x.ondes : null, so = (c, b) => {
+                const p = Math.max(0, Math.round(segonsDe(x.mapa, c) * 100)); let t = 0;
+                for (let i = p; i < p + 8; i++) t += w[i * 3 + b] || 0;
+                return t / 2040;
+            };
+            const tots = [[], []];
+            for (let c = Math.max(m.i0, a); c < Math.min(m.i1 - 1, z); c++) if (m.bombo(c)) {
+                const net = -2 * m.veu(c) - .4 * m.mel(c), parell = m.pos(c) % 2 === 0;
+                tots[0].push({ c, v: net + (w ? so(c, 0) - so(c, 2) : parell ? 1 : 0) });
+                for (const q of w ? [c, c + .5] : [c]) tots[1].push({ c: q, v: net + (w ? 1.5 * so(q, 2) - .5 * so(q, 0) : parell ? 0 : 1) });
+            }
+            return tots.map(l => l.sort((p, q) => q.v - p.v || p.c - q.c).slice(0, 2).map(q => q.c));
+        }
+        /** Dos compassos: [cop, plat, 0 bombo o 1 caixa, quina de les dues]. Un compàs que pregunta, un que s'accelera, i el redoble de mans. */
+        const MALABARS = [[-8, 'A', 0, 0], [-7.5, 'A', 0, 0], [-7, 'B', 1, 0], [-6, 'A', 0, 1], [-5.5, 'B', 0, 0], [-5, 'B', 1, 1], [-4.5, 'A', 0, 0],
+            [-4, 'B', 0, 1], [-3.5, 'A', 0, 0], [-3, 'B', 1, 0], [-2.5, 'A', 0, 1], [-2, 'B', 0, 0], [-1.5, 'A', 1, 0], [-1, 'B', 1, 0], [-.75, 'A', 1, 1], [-.5, 'B', 1, 0], [-.25, 'A', 1, 1]];
+        /**
+         * Malabars: un ritme nou, fet amb els bombos i les caixes de totes dues, ara una mà i ara l'altra, i mai alhora.
+         * Dos compassos de bateria sola, i B cau. Els greus de cada bombo hi són: si els tons no lliguen, val menys.
+         */
+        function malabars(c) {
+            const { S, E, de, a, viu, des, ara, fix, C, repos: { A, B }, junts, xoc } = c, T = 8, meu = fix ?? (C.gota && C.gota.cop);
+            if (ara || !junts || meu === null || meu === undefined) return null;
+            const seu = tallDe(S, { viu, des, ara, abans: 16, bombo: 3, roda: [T, 4] });
+            if (seu === null) return null;
+            const base = Math.min(canten(S.bombo, seu - 16, seu), canten(E.bombo, meu, meu + 32)), P = { A: picades(de, S, seu - 32, seu), B: picades(a, E, meu, meu + 32) };
+            if (base < .85 || [...P.A, ...P.B].some(l => l.length < 2)) return null;
+            const o = escriu(), { posa, fa } = o, canta = canten(S.veu, seu - T, seu);
+            fa(-T - .5, 'B', 'entra', { cop: P.B[0][0], junts: true, clau: true }); posa(-T - .6, 'B', { vol: 0 }); posa(-T - .5, null, { corba: 0, creuat: .5 });
+            // Només bateria: sense els mitjos en queden el bombo i l'espetec, i les melodies de l'una i l'altra no es trepitgen
+            posa(-T - .03, 'A', { mig: AJUST.pell }); posa(-T - .5, 'B', { mig: AJUST.pell });
+            MALABARS.forEach(([t, qui, caixa, n]) => {
+                const altre = qui === 'A' ? 'B' : 'A';
+                const m = qui === 'A' ? A : B;
+                fa(t, qui, 'salta', { cop: P[qui][caixa][n] }); posa(t, altre, { vol: 0 });
+                posa(t, qui, { vol: m.vol, baix: caixa ? 0 : m.baix, alt: m.alt * (caixa ? 1.3 : .7) });
+            });
+            fa(0, 'B', 'salta', { cop: meu });
+            cau(o, A, B, 0); posa(8, 'A', { baix: A.baix, mig: A.mig, alt: A.alt });
+            return { rutina: 'malabars', p: { seu, meu, llarg: 0, baix: 0, bucle: 0 }, linia: o.linia, fi: 8.25, junts: true, trucs: ['malabars'], rull: [-T, -.05],
+                va: (C.gota ? C.gota.v : .6) * base * (1 - .4 * xoc) * (1 - .6 * canta), motiu: 'un ritme nou, fet amb els bombos i les caixes de totes dues' };
+        }
+        return { escalada, engany, quequeig, scratch, falsa, rentat, tons, suspens, clava, malabars };
     }
 
     /** Les que s'han de sentir venir de lluny. */

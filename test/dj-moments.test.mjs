@@ -241,8 +241,57 @@ test('suspens: A va plena fins al buit que B ja porta, es talla en sec, se sent 
     no(ambBuit(), plat([[48, 1, .8], [288, 0, .5], [48, 1, .5]], 140), 'A sense bombo');
 });
 
-for (const quina of ['escalada', 'engany', 'quequeig', 'scratch', 'falsa', 'rentat', 'tons', 'suspens']) test(`${quina}: a cada intensitat, tot a temps, sense dos greus alhora, i la taula queda com estava`, () => {
-    for (const dosi of [0, 1, 2]) for (const q of [.05, .5, .95]) for (const bpm of ['escalada', 'falsa', 'rentat'].includes(quina) ? [143, 172] : [143]) {
+/** Toca una mescla i digues, tros a tros, què se sent de cada plat: f(t, a, b, x). */
+function segueix(p, bpm, f) {
+    const cop = 60 / 140 * SR, x = taula([[soroll(130, 140), 140], [soroll(150, bpm), bpm]]), o = Array.from({ length: 5 }, () => [new Float32Array(128), new Float32Array(128)]);
+    x.ordre({ k: 'ves', d: 0, pos: (p.seu - 36) * cop }); engega(x);
+    x.ordre({ k: 'linia', id: 1, ref: 0, seu: p.seu, fi: p.fi, linia: p.linia.map(e => ({ ...e, d: e.plat ? 'AB'.indexOf(e.plat) : -1 })) });
+    for (let i = 0; i < 40 * cop / 128; i++) { x.omple(o, 128); if (!x.linia) continue; const cr = guanyCreuat(x.creuat, x.corba), v = d => x.c[d].m.vol ** 2 * cr[d] * x.p[d].toca; f(x.linia.t, v(0), v(1), x); }
+}
+const DUR = { des: 60, xoc: 0, firma: true, dosi: 2, viu: { des: 150, fins: 260 }, atzar: () => .5 }, fes1 = (nomes, b, mes = {}, a = A()) => prepara(a, b, { ...DUR, nomes, repos: { A: { ...REPOS }, B: { ...REPOS } }, ...mes });
+
+test('clava: A a tope fins a l\'últim cop, sense tocar-li res, i a l\'1 la nova sencera; vagin o no al mateix tempo', () => {
+    for (const bpm of [143, 172]) {
+        const p = fes1('clava', B(bpm)); assert.deepEqual([p.rutina, p.meu], ['clava', 96], `${bpm}`);
+        segueix(p, bpm, (t, a, b, x) => {
+            if (t < -.06) { assert.ok(a > .95 && x.c[0].m.hp < .01 && x.c[0].m.baix === .5, `A ha d'anar plena al ${t}`); assert.ok(b < 1e-3, `B se sent al ${t}`); }
+            if (t > .03 && t < 6) { assert.ok(a < 1e-3, `A encara hi és al ${t}`); assert.ok(b > .95 * guanyCreuat(.5, 0)[1] && x.c[1].m.hp < .01 && x.c[1].m.baix === .5, `B ha de ser-hi sencera al ${t}`); }
+        });
+    }
+    const no = (b, a, q) => assert.notEqual(fes1('clava', b, {}, a).rutina, 'clava', q);
+    no(ambBuit(), undefined, 'si B ja porta un buit, el seu buit fa més'); no(B(143), plat([[48, 1, .8], [288, 0, .5], [48, 1, .5]], 140), 'A sense bombo no té res a tallar');
+    // Quan no hi ha manera de quadrar-les és quan més val
+    assert.ok(fes1('clava', B(172)).va > 1.4 * fes1('clava', B(143)).va);
+});
+
+test('malabars: vuit cops fets a trossos de totes dues, ara una i ara l\'altra, sempre a temps, sense buits ni dues alhora, i B cau', () => {
+    const p = fes1('malabars', B(143)), PA = 60 / 140 * SR, PB = 60 / 143 * SR; assert.deepEqual([p.rutina, p.meu], ['malabars', 96]);
+    let qui = null, canvis = 0, calla = 0, abans = -99; const llocs = [];
+    segueix(p, 143, (t, a, b, x) => {
+        if (t < -8.02) { assert.ok(a > .95 && b < 1e-3, `abans, A sola: ${t}`); return; }
+        if (t > .03) { if (t < 6) assert.ok(a < 1e-3 && b > .4, `ha caigut B: ${t}`); return; }
+        assert.ok(Math.min(a, b) < 1e-3, `totes dues al ${t}`); if (t < -.01) assert.ok(x.c[a > b ? 0 : 1].m.mig < .13, `al ${t} s'hi sent la melodia: mitjos ${x.c[a > b ? 0 : 1].m.mig}`); calla = Math.max(a, b) < .2 ? calla + (t - abans) : 0; abans = t; assert.ok(calla < .08, `buit al ${t}`);
+        const ara = a > b ? 0 : 1; if (ara !== qui) { canvis++; qui = ara; }
+        const lloc = ara ? x.p[1].pos / PB : x.p[0].pos / PA, just = Math.round(t * 4) / 4;
+        if (t - just >= 0 && t - just < .012 && (just * 2) % 1 === 0) llocs.push([ara, lloc - (t - just), just]);
+    });
+    assert.ok(canvis >= 7, `només ${canvis} canvis de mans`);
+    // Cada tros comença al començament d'un cop amb bombo, de debò, i no a mig aire
+    for (const [d, l, t] of llocs) if (p.linia.some(e => e.fes === 'salta' && Math.abs(e.t - t) < .05 && e.plat === 'AB'[d])) assert.ok(Math.abs(2 * l - Math.round(2 * l)) < .06, `${'AB'[d]} al ${t}: ${l}`);
+    assert.ok(new Set(p.linia.filter(e => e.fes === 'salta' && e.t < -.5).map(e => e.plat + Math.round(e.cop))).size >= 4, 'dos cops diferents de cadascuna');
+    // Bombo i espetec s'han de distingir: l'un porta els greus i l'altre no; i l'espetec es busca on de debò n'hi ha, també a contratemps
+    const greus = p.linia.filter(e => e.fes === 'baix' && e.t < -.1 && e.t >= -8); assert.ok(greus.some(e => e.val === 0) && greus.some(e => e.val === .5));
+    const ones = (x, on) => { const w = new Uint8Array(Math.ceil(x.durada * 100) * 3); for (let c = 0; c < x.durada / (60 / x.bpm) - 1; c++) { const i = Math.round(c * 6000 / x.bpm), j = Math.round((c + on) * 6000 / x.bpm); for (let q = 0; q < 8; q++) { w[(i + q) * 3] = 250; w[(j + q) * 3 + 2] = 220; } } return { ...x, ondes: w }; };
+    const xarles = fes1('malabars', ones(B(143), .5)).linia.filter(e => e.plat === 'B' && e.fes === 'salta' && e.t < -.1).map(e => e.cop);
+    assert.ok(xarles.some(c => c % 1 === .5) && xarles.some(c => c % 1 === 0), `${xarles}`);
+    // Ningú cantant dins dels trossos, si n'hi ha de nets
+    const canta = plat([[64, 1, .4], [32, 0, .6], [480, 1, 1], [64, 1, .5]], 143, [[96, 14, 95, 60]]), q = fes1('malabars', canta);
+    assert.equal(q.rutina, 'malabars'); for (const e of q.linia.filter(e => e.plat === 'B' && e.fes === 'salta' && e.t < -.1)) assert.ok(e.cop >= 109.5 || e.cop < 95, `tros cantat: ${e.cop}`);
+    assert.notEqual(fes1('malabars', B(143), {}, plat([[48, 1, .8], [288, 0, .5], [48, 1, .5]], 140)).rutina, 'malabars', 'sense bombo no hi ha res a fer ballar');
+});
+
+for (const quina of ['escalada', 'engany', 'quequeig', 'scratch', 'falsa', 'rentat', 'tons', 'suspens', 'clava', 'malabars']) test(`${quina}: a cada intensitat, tot a temps, sense dos greus alhora, i la taula queda com estava`, () => {
+    for (const dosi of [0, 1, 2]) for (const q of [.05, .5, .95]) for (const bpm of ['escalada', 'falsa', 'rentat', 'clava'].includes(quina) ? [143, 172] : [143]) {
         const on = `${quina} ${dosi} ${q} ${bpm}`, p = prepara(quina === 'falsa' ? PUJA() : A(), quina === 'suspens' ? ambBuit() : B(bpm), { des: 60, xoc: 0, nomes: quina, firma: true, dosi, viu: { des: 150, fins: 260 }, atzar: () => q, repos: { A: { ...REPOS }, B: { ...REPOS, to: 1 } } });
         assert.equal(p.rutina, quina, on);
         assert.ok(p.seu >= 150 && p.seu <= 268 && p.inici >= -33 && p.fi <= 33, `${on}: ${p.seu} ${p.inici} ${p.fi}`);
