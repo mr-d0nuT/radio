@@ -8,7 +8,7 @@ const base = { bpm: 120, mapa, frase: [[0, 0]], forca, durada: 300, veu: { pas: 
 const LLETRES = { a: diu([['give', 100], ['me', 101], ['moonlight', 102], ['give', 200], ['me', 201], ['moonlight', 202]]), b: diu([['moonlight', 62], ['again', 64], ['moonlight', 126]]), c: diu([['nothing', 40], ['here', 44]]) };
 
 /** Un fil de mentida, amb la mateixa feina que dj-lletra-obrer.js però sense model. */
-function banc({ segona = () => .9, noObre = false, ids = ['a', 'b', 'c'] } = {}) {
+function banc({ segona = () => .9, noObre = false, ids = ['a', 'b', 'c'], escrita } = {}) {
     const rebut = [], sabudes = new Map(), viu = new Map(ids.map(id => [id, { ...base }]));
     const mapes = { te: id => viu.has(id), llegeix: id => viu.get(id) || null, porta: async () => {}, desa: async (id, d) => { viu.set(id, d); } };
     let quina = '';
@@ -25,7 +25,7 @@ function banc({ segona = () => .9, noObre = false, ids = ['a', 'b', 'c'] } = {})
         } };
         return w;
     };
-    const l = creaLletra({ llegeix: async c => { quina = c.id; return new ArrayBuffer(8); }, mono: async () => new Float32Array(10), mapes, obrer, on: {}, espera: 1 });
+    const l = creaLletra({ llegeix: async c => { quina = c.id; return new ArrayBuffer(8); }, mono: async () => new Float32Array(10), mapes, obrer, on: {}, espera: 1, ...(escrita && { escrita }) });
     return { l, rebut, viu, fi: async () => { for (let i = 0; i < 400 && (i < 5 || l.falten()); i++) await new Promise(r => setTimeout(r, 2)); } };
 }
 const CANCONS = ['a', 'b', 'c'].map(id => ({ id, titol: 'Prova ' + id }));
@@ -41,6 +41,18 @@ test('cada cançó se sent un sol cop, i només es repassa la paraula que compar
     const abans = rebut.length;
     l.demana(CANCONS); await fi();
     assert.equal(rebut.length, abans, 'ja se sap tot');
+});
+test('una paraula que no és a la lletra escrita no fa parella, ni es torna a sentir', async () => {
+    const { l, rebut, viu, fi } = banc({ escrita: async c => () => c.id !== 'b' });
+    l.demana(CANCONS); await fi();
+    assert.ok(rebut.includes('repassa:a') && !rebut.includes('repassa:b'));
+    assert.ok(Object.values(viu.get('b').segures).length && Object.values(viu.get('b').segures).every(v => v === 0));
+    assert.deepEqual(P.bessones(viu.get('a'), viu.get('b'), { segures: true }), []);
+});
+test('si la lletra escrita no s\'ha pogut mirar, no es dona res per bo ni per dolent', async () => {
+    const { l, viu, fi } = banc({ escrita: async () => null });
+    l.demana(CANCONS); await fi();
+    assert.deepEqual(viu.get('b').segures, {});
 });
 test('si la segona orella no hi sent el mateix, no hi ha parella', async () => {
     const { l, viu, fi } = banc({ segona: quina => (quina === 'b' ? 0 : .9) });
@@ -63,7 +75,10 @@ test('una paraula que només se sent un cop i no és al títol, no val la pena n
 test('d\'on surt qui escolta: d\'enlloc, si el navegador no pot', () => {
     assert.equal(onEs({}), null);
     const r = { location: { href: 'https://exemple.cat/radio/', protocol: 'https:' }, Worker: function () {}, WebAssembly };
-    assert.equal(onEs(r).lib, 'https://exemple.cat/radio/lletra/transformers.min.js');
+    // Versions fixades: que no canviïn soles
+    const x = onEs(r);
+    for (const u of [x.lib, x.wasm.wasm, x.wasm.mjs]) assert.match(u, /^https:\/\/cdn\.jsdelivr\.net\/npm\/[^ ]+@\d+\.\d+\.\d+\/dist\//);
+    assert.match(x.versio, /^[0-9a-f]{40}$/);
     assert.equal(onEs({ ...r, RADIO_LLETRA: null }), null);
 });
 test('dues que es van sentir en dies diferents també es comproven, el dia que es troben', async () => {

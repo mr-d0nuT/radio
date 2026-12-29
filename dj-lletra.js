@@ -10,14 +10,14 @@
     const Paraules = root.DJParaules || (typeof require !== 'undefined' ? require('./dj-paraules.js') : null);
 
     /**
-     * D'on surt qui escolta: la biblioteca, d'aquí mateix; el model, uns 75 MB, d'on el publiquen, un sol cop, i es queda a l'aparell.
+     * D'on surt qui escolta: la biblioteca i el model, uns 95 MB, d'on els publiquen, un sol cop, i es queden a l'aparell.
      * null si aquest navegador no pot. `root.RADIO_LLETRA`: un altre lloc, per provar-ho.
      */
     function onEs(r) {
         if (!r || !r.location || typeof r.Worker !== 'function' || typeof r.WebAssembly !== 'object' || !/^http/.test(r.location.protocol)) return null;
         if (r.RADIO_LLETRA !== undefined) return r.RADIO_LLETRA;
-        const aqui = f => new URL('lletra/' + f, r.location.href).href;
-        return { lib: aqui('transformers.min.js'), wasm: { wasm: aqui('ort-wasm-simd-threaded.wasm'), mjs: aqui('ort-wasm-simd-threaded.mjs') }, model: 'onnx-community/whisper-base_timestamped', versio: 'main' };
+        const de = f => 'https://cdn.jsdelivr.net/npm/' + f;
+        return { lib: de('@huggingface/transformers@4.4.0/dist/transformers.min.js'), wasm: { wasm: de('onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm'), mjs: de('onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.mjs') }, model: 'onnx-community/whisper-base_timestamped', versio: '608c49e61301901684bc36cac8f74b95ff6b5a8e' };
     }
 
     /** Tota la cançó en mono, a 16.000 mostres per segon: la lletra no en necessita més, i ocupa sis vegades menys. */
@@ -39,9 +39,10 @@
 
     /**
      * `llegeix(canco)`: els bytes. `mapes`: creaMapes() de dj-assaig.js. `obrer()`: el fil. `on`: d'on es treu qui escolta, o null si no n'hi ha.
+     * `escrita(canco, fitxa)`: promesa de (paraules, segon) → si és a la lletra escrita, o null si no s'ha pogut mirar.
      * `ocupat()`: ara no és moment (es mescla, o encara s'escolten ritmes). `onCanvi(id)`: d'aquesta se'n sap més.
      */
-    function creaLletra({ llegeix, mapes, obrer, on, ocupat = () => false, onCanvi = () => {}, mono = aMono, espera = 1500 }) {
+    function creaLletra({ llegeix, mapes, obrer, on, ocupat = () => false, onCanvi = () => {}, escrita = async () => () => true, mono = aMono, espera = 1500 }) {
         let cua = [], fil = null, sentides = 0, va = false, rellotge = null, mort = false;
         const titols = new Map(), dites = new Set(), mirades = new Set(), vistes = new Set(), fallen = new Set(), sorda = d => !(d && d.mapa && d.mapa.length && d.veu);
         // El fil és lleuger; qui escolta, no: només s'obre quan hi ha alguna cosa per sentir
@@ -58,9 +59,17 @@
         }
         async function repassa(f, id, per) {
             const { feina } = await f.diu({ k: 'busca', id, entre: [...per.keys()] });
-            for (const [qui, punts] of feina) {
+            for (const [qui, tots] of feina) {
                 await calma();
                 if (mort) return;
+                // El que no és a la lletra escrita pot ser mal entès (en passava un de cada tres): ni es torna a sentir. Si no s'ha pogut mirar, un altre dia
+                const hiEs = await escrita(per.get(qui), mapes.llegeix(qui)).catch(() => null), punts = hiEs ? tots.filter(p => hiEs(p.paraules, p.t)) : [], no = !hiEs ? [] : tots.filter(p => !punts.includes(p));
+                if (no.length) {
+                    const vell = mapes.llegeix(qui), nou = { ...vell, segures: { ...vell.segures, ...Object.fromEntries(no.map(p => [p.clau, 0])) } };
+                    await mapes.desa(qui, nou);
+                    await f.diu({ k: 'coneix', cancons: [fitxa(qui, nou)] });
+                }
+                if (!punts.length) continue;
                 await obert(f);
                 const m = await mono(await llegeix(per.get(qui))), d = mapes.llegeix(qui), { segures } = await f.diu({ k: 'repassa', mono: m, llengua: d.llengua, punts }, [m.buffer]);
                 const nou = { ...d, segures: { ...d.segures, ...Object.fromEntries(punts.map((p, i) => [p.clau, segures[i] >= Paraules.FERMA ? segures[i] : 0])) } };

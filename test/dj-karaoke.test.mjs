@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../dj-karaoke.js';
 
-const { frases, araDiu, quinPlat, onVa } = globalThis.DJKaraoke;
+const { frases, araDiu, quinPlat, onVa, TRIA } = globalThis.DJKaraoke;
 const canta = (text, de = 10, pas = .4) => text.split(' ').map((w, i) => [w, de + i * pas, de + i * pas + pas * .9, .9]);
 
 test('les paraules es fan frases: on calla, on acaba, i mai massa llargues', () => {
@@ -46,4 +46,9 @@ test('la frase va al mig i, si hi ha AUTO, es posa al costat sense tapar-lo', ()
     assert.ok(Math.abs(onVa(.06, [.5, .6]) - .44) < 1e-9);
     assert.ok(Math.abs(onVa(.06, [.4, .52]) - .58) < 1e-9);
     assert.equal(onVa(.3, [.35, .65]), .5, 'si no cap enlloc, al mig');
+});
+
+test('la tria és a totes les llengües de l\'app, i diu què pesa', () => {
+    assert.deepEqual(Object.keys(TRIA).sort(), ['ar', 'ca', 'de', 'en', 'es', 'fr', 'it', 'ja', 'zh']);
+    for (const x of Object.values(TRIA)) { assert.deepEqual(Object.keys(x), Object.keys(TRIA.ca)); assert.match(x.ambSota, /95/); }
 });
