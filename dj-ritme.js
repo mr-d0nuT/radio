@@ -73,7 +73,7 @@
         let suma = 0, quants = 0;
         for (const x of fortes) if (x > dalt) { suma += x; quants++; }
         const guany = fort > 1e-4 ? Math.max(.25, Math.min(2.5, .15 / Math.sqrt(suma / quants))) : 1;
-        const res = { bpm: 0, primer: 0, confianca: 0, guany, cimAguts: sostreAlt * guany, ondes, mapa: [], frase: [], inici: 0, forca: new Uint8Array(0) };
+        const res = { bpm: 0, primer: 0, confianca: 0, guany, cimAguts: sostreAlt * guany, nivells: Float32Array.from(sona).subarray(0, Math.floor(n / FPS)), ondes, mapa: [], frase: [], inici: 0, forca: new Uint8Array(0) };
         if (n < FPS * 6 || fort < 1e-4) return res;
 
         const percentil = (v, p) => { const salt = Math.max(1, Math.floor(v.length / 40000)), w = new Float32Array(Math.floor(v.length / salt)); for (let i = 0; i < w.length; i++) w[i] = v[i * salt]; w.sort(); return w[Math.min(w.length - 1, Math.floor(w.length * p))]; };

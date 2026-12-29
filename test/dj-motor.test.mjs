@@ -83,6 +83,14 @@ test('dues cançons sonen igual de fortes a l\'orella, i no segons quant baix po
     assert.ok(Math.abs(forta * .36 / (agut * .25) - 1) < .1, `${forta} ${agut}`);
 });
 
+test('de cada segon se\'n sap quant se sent: el tros fluix i el fort, amb la mateixa mesura que el guany', () => {
+    const x = bateria(120, 20).map((v, i) => (i < 10 * SR ? v * .5 : v)), a = analitza(x, SR);
+    assert.equal(a.nivells.length, 20);
+    const mig = (i, j) => a.nivells.slice(i, j).reduce((p, q) => p + q, 0) / (j - i);
+    assert.ok(Math.abs(mig(12, 18) / mig(2, 8) - 4) < .1, `${mig(12, 18) / mig(2, 8)}`);
+    assert.ok(Math.abs(Math.sqrt(mig(12, 18)) * a.guany / .15 - 1) < .05, `${Math.sqrt(mig(12, 18)) * a.guany}`);
+});
+
 const surt = n => [[new Float32Array(n), new Float32Array(n)], [new Float32Array(n), new Float32Array(n)]];
 const corre = (x, mostres) => { const o = surt(128); for (let i = 0; i < mostres; i += 128) x.omple(o, 128); return o; };
 const plats = (bpms = [120, 125], sr = 48000) => {
@@ -616,6 +624,33 @@ test('el pla: si queda poc, el que hi càpiga; ara, al compàs que ve; amb CUE, 
     const ara = planifica(t, t, { des: 101.3, ara: true });
     assert.deepEqual([ara.seu, ara.llarg, ara.baix], [104, 16, 8]);
     assert.equal(planifica(t, t, { des: 101.3, ara: true, fix: 77 }).meu, 77);
+});
+
+test('la que entra cau tan forta com el que sonava: si el seu tros és més fluix, se li puja la ganància, i mai més de 2,5 dB', async () => {
+    let tornades = 0;
+    // x sona sempre igual; y va `dB` per sota d'ella, tota l'estona
+    const prova = async (dB, seg = 1) => {
+        const nivells = v => new Float32Array(200).fill(v), T = { x: { ...peca2(TEMA, 140), nivells: nivells(.02) }, y: { ...peca2(TEMA, 136), nivells: seg ? nivells(.02 * Math.pow(10, dB / 10)) : undefined } };
+        const { dj, passa } = await taula({ bpms: { x: 140, y: 136 }, seguents: [{ id: 'y' }], durada: 448 * 60 / 140, analisi: id => T[id] });
+        await dj.carrega(0, { id: 'x' });
+        dj.fes('creuat', 0); dj.fes('auto', true); await passa(1);
+        dj.fes('a.play'); if (!dj.estat(0).toca) dj.fes('a.play');
+        dj.fes('a.ves', 370 * 60 / 140); await passa(2);
+        for (let i = 0; i < 200 && !dj.mesclant(); i++) await passa(.2);
+        assert.ok(dj.mesclant()); assert.equal(dj.plats[0].guany, 1, 'la que sona no es toca');
+        const puja = 20 * Math.log10(dj.plats[1].guany);
+        // Aturada i tornada a fer, la ganància no se suma dues vegades
+        await passa(.8); dj.fes('automix'); await passa(.2); assert.ok(!dj.mesclant());
+        for (let i = 0; i < 400 && !dj.mesclant(); i++) await passa(.2);
+        if (dj.mesclant()) { tornades++; assert.ok(Math.abs(20 * Math.log10(dj.plats[1].guany) - puja) < .3, `${puja} ${20 * Math.log10(dj.plats[1].guany)}`); }
+        return puja;
+    };
+    const [dos, molt, forta, res] = [await prova(-2), await prova(-9), await prova(3), await prova(-2, 0)];
+    assert.ok(Math.abs(dos - 2) < .05, `${dos}`);
+    assert.ok(Math.abs(molt - 2.5) < .01, `${molt}`);
+    assert.equal(forta, 0, 'més forta, ja va bé');
+    assert.equal(res, 0, 'si no se sap, no es toca');
+    assert.ok(tornades >= 1, 'cap no s\'ha tornat a fer: la prova no mira res');
 });
 
 test('AUTO de cap a cap: entra sola a la frase, els greus canvien allà mateix i no es perd ni un cop', async () => {

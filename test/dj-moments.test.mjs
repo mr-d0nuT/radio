@@ -123,12 +123,28 @@ test('la pujada s\'aguanta per sota, i la caiguda surt sencera; si s\'atura la m
     x.ordre({ k: 'linia', id: 2, ref: 0, seu: 24, fi: 4, linia }); toca(x, 1); x.ordre({ k: 'linia', id: 0 }); toca(x, .5);
     assert.ok(Math.abs(forca(toca(x, 1)) / ple - 1) < .02);
 });
+test('la mà al volum també pot empènyer: per sobre d\'1, sona més fort', () => {
+    const x = taula([[sinus(100, 40, .2), 120]]);
+    engega(x); toca(x, 1); const ple = forca(toca(x, 1));
+    x.ordre({ k: 'linia', id: 1, ref: 0, seu: 6, fi: 4, linia: [{ t: 0, d: -1, fes: 'mestre', val: 1.12 }] });
+    const so = toca(x, 6);
+    assert.ok(Math.abs(forca(so.subarray(3 * PER, 5 * PER)) / ple - 1.12) < .01, `${forca(so.subarray(3 * PER, 5 * PER)) / ple}`);
+});
 test('a festival i a club, tota pujada baixa la mà mentre s\'enfila i l\'obre a l\'1; a precís, no es toca', () => {
     for (const nomes of ['escalada', 'engany', 'quequeig', 'falsa', 'rentat', 'tons', 'redoble']) for (const dosi of [0, 1, 2]) for (const q of [.05, .5, .95]) {
         const p = prepara(nomes === 'falsa' ? PUJA() : A(), B(143), { des: 60, xoc: 0, nomes, firma: true, dosi, viu: { des: 150, fins: 260 }, atzar: () => q, repos: { A: { ...REPOS }, B: { ...REPOS } } }), m = p.linia.filter(e => e.fes === 'mestre'), on = `${nomes} ${dosi} ${q}`;
         assert.equal(p.rutina, nomes, on);
         if (!dosi) { assert.equal(m.length, 0, on); continue; }
-        assert.ok(m.length === 2 && m[0].fins === [0, .8, .66][dosi] && m[0].t <= (nomes === 'tons' ? -4 : -7) && m[1].val === 1 && m[1].t <= 0 && m[1].t >= m[0].t + m[0].dura - .01, on + JSON.stringify(m));
+        // Quant val la mà a cada moment, com ho fa el nucli
+        const val = t => { let v = 1; for (const e of m) if (e.t <= t + 1e-9) v = e.dura ? (e.de ?? v) + (e.fins - (e.de ?? v)) * Math.min(1, (t - e.t) / e.dura) : e.val; return v; };
+        const puja = m.find(e => e.fins < 1), fons = [0, .7, .46][dosi], acaba = puja.t + puja.dura;
+        assert.ok(puja.fins === fons && puja.t <= (nomes === 'tons' ? -4 : -7) && acaba <= 0, on + JSON.stringify(m));
+        // El buit just abans, només a festival i només si la rutina no en porta ja un de seu
+        const buit = Math.min(...m.map(e => e.val ?? e.fins));
+        assert.equal(buit < fons, dosi === 2 && ['redoble', 'escalada'].includes(nomes) && acaba > -.6, on + JSON.stringify(m));
+        if (buit < fons) assert.ok(m.filter(e => e.fins === buit).every(e => e.t >= -.6 && e.t < 0), on);
+        // A l'1, una mica més que tot; i en dos compassos ja és a lloc: la que es queda sola ha de poder tornar al seu tempo
+        assert.ok(Math.abs(val(0) - 1.12) < 1e-9 && val(1.9) > 1.1 && val(8) === 1 && p.fi >= 8, `${on} ${val(0)} ${val(8)} ${p.fi}`);
     }
 });
 

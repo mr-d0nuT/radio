@@ -633,7 +633,7 @@
                     if (sala) this.festa.fes(sala[0], sala[1], i0, m);
                     // La mà al volum general: aguanta la pujada per sota perquè la caiguda sigui el més fort de tot. A l'1, de cop
                     const v0 = this.mestreAra, v1 = this.mestreAra = this.linia ? this.mestre : v0 + (1 - v0) * k;
-                    if (sala && (v0 < .9999 || v1 < .9999)) for (let i = 0; i < m; i++) { const v = v0 + (v1 - v0) * (i + 1) / m; sala[0][i0 + i] *= v; sala[1][i0 + i] *= v; }
+                    if (sala && (Math.abs(v0 - 1) > 1e-4 || Math.abs(v1 - 1) > 1e-4)) for (let i = 0; i < m; i++) { const v = v0 + (v1 - v0) * (i + 1) / m; sala[0][i0 + i] *= v; sala[1][i0 + i] *= v; }
                 }
             }
 
@@ -976,7 +976,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
                 const escala = desat.bpm ? 1 : desat.escala || 1, bpm = desat.bpm || a.bpm * escala, primer = desat.primer ?? a.primer;
                 const ritme = desat.bpm || !(a.mapa && a.mapa.length) ? { mapa: bpm ? [[primer, 0, 60 / bpm]] : null, frase: [], inici: 0, forca: null } : { mapa: a.mapa, frase: a.frase, inici: a.inici, forca: a.forca };
                 const cue = desat.cue ?? null, inici = des ?? cue ?? 0;
-                Object.assign(x, { carregant: false, sr: ctx.sampleRate, durada: so.duration, gastat: false, ondes: a.ondes, cimAguts: a.cimAguts, confianca: desat.bpm ? 1 : a.confianca, guany: a.guany, bpm, primer, ...ritme, escala: 1, entrat: null, to: 0, bomba: 0, gel: 0, tocs: null, tocat: false, veu: null, etiqueta, so: { bpm: a.bpm, mapa: a.mapa, forca: a.forca }, aMa: Boolean(desat.bpm), cue, punts: Array.from({ length: 8 }, (_, i) => (desat.punts || [])[i] ?? null), toc: [], previ: false, reves: false, entrada: null, rodant: false });
+                Object.assign(x, { carregant: false, sr: ctx.sampleRate, durada: so.duration, gastat: false, ondes: a.ondes, cimAguts: a.cimAguts, nivells: a.nivells || null, confianca: desat.bpm ? 1 : a.confianca, guany: a.guany, serie: a.guany, bpm, primer, ...ritme, escala: 1, entrat: null, to: 0, bomba: 0, gel: 0, tocs: null, tocat: false, veu: null, etiqueta, so: { bpm: a.bpm, mapa: a.mapa, forca: a.forca }, aMa: Boolean(desat.bpm), cue, punts: Array.from({ length: 8 }, (_, i) => (desat.punts || [])[i] ?? null), toc: [], previ: false, reves: false, entrada: null, rodant: false });
                 if (escala !== 1) compta(x, escala);
                 posaGenere(x);
                 envia({ k: 'slip', d, on: false }); x.slip = false;
@@ -1270,6 +1270,22 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             if (!ja) B.to = 0;
             return (mes.ara ? Rutines.preparaAra : prepara)(plats[de], plats[a], { vel: ultim.p[de].vel || 1, des, fix: ja ? null : triat(a), xoc: xocDe(de, a), puja: pujaDe(de), x0: ja ? x0 : 0, repos: { A, B }, girat: ja && plats[a].baix > plats[de].baix, ja, passat, trucs, firma, dosi, ...(atzar && { atzar }), viu, ...opcions, ...mes });
         }
+        /**
+         * Quant s'ha de pujar `a` perquè caigui tan forta com el que sonava, 1…1,33. El guany de sèrie iguala les cançons senceres,
+         * però el tros on cau pot ser més fluix que el que deixa l'altra, i llavors la caiguda decep. Si és més fort, ja va bé.
+         */
+        const PUJA_MAX = 2.5;                                 // dB
+        function empat(de, a, p) {
+            const sent = (x, guany, des, fins) => {
+                const [i, j] = [des, fins].map(c => Math.round(Ritme.segonsDe(x.mapa, c))), q = x.nivells.subarray(Math.max(0, i), Math.max(0, j));
+                return q.length ? q.reduce((s, v) => s + v, 0) / q.length * guany * guany : 0;
+            };
+            const A = plats[de], B = plats[a];
+            if (![A, B].every(x => x.nivells && teRitme(x)) || p.meu === null || p.meu === undefined) return 1;
+            const abans = p.seu + Math.min(-16, ...p.linia.map(e => e.t)), cau = p.cau ?? p.meu + (p.rutina === 'flota' ? p.llarg : p.rutina === 'blend' ? p.baix : 0);
+            const x = sent(A, A.guany, abans - 32, abans), y = sent(B, B.serie, cau, cau + 32);
+            return x > 0 && y > 0 ? Math.pow(10, lim(10 * Math.log10(x / y), 0, PUJA_MAX) / 20) : 1;
+        }
         /** I cap al nucli: A i B passen a ser els plats de debò, i el crossfader mira cap on toca. */
         function enviaLinia(p, de, a, finals, sola = false) {
             linia = { id: ++ids, cedits: new Set(), finals };
@@ -1372,7 +1388,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             passat = [p.rutina, ...passat].slice(0, 8); trucs = [p.trucs || [], ...trucs].slice(0, 4); deute = null;
             registre = [{ quan: Date.now(), de: plats[de].canco.titol, a: x.canco.titol, bpm: plats[de].bpm * (ultim.p[de].vel || 1), rutina: p.rutina, trucs: p.trucs || [], motius: p.motius, tempo: p.tempo ?? null, lliguen: p.lliguen !== false, pont: p.pont, firma: p.firma }, ...registre].slice(0, 60);
             x.vol = Math.max(x.vol, .9);
-            if (!ja) taula.creuat = de;                      // la que entra, callada fins que li toqui
+            if (!ja) { x.guany = x.serie * empat(de, a, p); taula.creuat = de; }      // la que entra, callada fins que li toqui
             [0, 1].forEach(aplica);
             enviaLinia(p, de, a, finals);
             canvi();

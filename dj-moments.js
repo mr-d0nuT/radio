@@ -23,7 +23,7 @@
         pou: { mut: .2, fil: .1, min: 5, max: 72 },                         // una aturada que se salta: per sota de què no hi sona res, o només un fil; des de quants cops, i el salt més llarg
         mans: [[0, 1], [2, 3], [4, 7]], cites: [[0, 1], [1, 1], [1, 2]],      // a cada cançó, quantes vegades hi va la mà i quantes hi sona un tros d'una altra, segons la intensitat
         lluny: 24, entrecites: 64,                        // i els cops de cançó neta que queden entre l'una i l'altra
-        caixa: .8, esclat: [[0, 0], [0, .45], [.4, .9]], epileg: [0, .3, .55], aguanta: [1, .8, .66],      // el redoble de caixa, l'esclat (a les netes i a les grans) i cada quant torna a caure
+        caixa: .8, esclat: [[0, 0], [0, .45], [.4, .9]], epileg: [0, .3, .55], aguanta: [1, .7, .46], empenta: 1.12, forat: [0, 0, .14],      // el redoble de caixa, l'esclat (a les netes i a les grans), cada quant torna a caure; i la mà al volum: fins on aguanta la pujada, quant empeny a l'1 i què queda al mig cop d'abans
         penjat: { mig: .58, cop: .4, primer: .45 },       // el compàs de la falsa caiguda: com de plena hi ha d'anar B, de mitjana, al cop més buit i al primer, contra el seu ple
         apartat: [.5, .36],                               // quan es desmunta el bombo: què en queda, primer i després
     };
@@ -262,12 +262,21 @@
             posa(z, { caixa: 0, caixaTo: 0 });
         }
         // Una pujada omple més que un tema: si no s'aguanta per sota, la caiguda queda petita
-        if (x.rull) { const [a, z] = x.rull, t = z > -.5 ? 0 : z; linia.push({ t: a, plat: null, fes: 'mestre', de: 1, fins: AJUST.aguanta[dosi], dura: z - a, corba: 'lineal' }, { t, plat: null, fes: 'mestre', val: 1 }); }
+        // Després, per sobre: a l'1 empeny una mica, i en dos compassos torna a lloc sense que ningú se n'adoni
+        const ma = (t, de, fins, dura, corba = 'lineal') => linia.push({ t, plat: null, fes: 'mestre', de, fins, dura, corba }), P = AJUST.empenta;
+        if (x.rull) {
+            const [a, z] = x.rull, propi = z <= -.5, forat = !propi && AJUST.forat[dosi], baixa = AJUST.aguanta[dosi];
+            ma(a, 1, baixa, (forat ? -.55 : z) - a);
+            if (forat) ma(-.55, baixa, forat, .06);          // mig cop de no res, si la rutina no en porta ja un de seu
+            if (propi) posa(z, { mestre: 1 });
+        }
+        const empeny = x.rull || x.rutina === 'respir';
+        if (empeny) { posa(t0, { mestre: P }); ma(t0 + 2, P, 1, 6, 's'); }
         const esclat = AJUST.esclat[dosi][gran ? 1 : 0];
         // Al blend B entra sense greus. L'accent va al relleu, no a l'entrada inaudible.
         const accent = x.rutina === 'blend' ? x.p.baix : t0;
         if (esclat && (x.rutina !== 'blend' || E.bombo(Math.round(cop + accent * (q || 1))))) linia.push({ t: accent, plat: null, fes: 'esclat', val: esclat });
-        let fi = x.fi;
+        let fi = empeny ? Math.max(x.fi, t0 + 8.25) : x.fi;
         if (gran && fi < 27 && fix === null && !trucs.includes('tall') && atzar() < AJUST.epileg[dosi] && q && mitjana(E.bombo, Math.round(cop + 16 * q), Math.round(cop + 40 * q)) >= .9 && aguanta(E, cop + 28 * q, cop + 32 * q)) {
             linia.push({ t: 28, plat: 'B', fes: 'baix', val: 0 }, { t: 31.98, plat: 'B', fes: 'baix', val: baix });
             if (dosi === 2) linia.push({ t: 32, plat: null, fes: 'esclat', val: AJUST.esclat[2][0] });
