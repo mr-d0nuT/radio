@@ -377,11 +377,11 @@
             /**
              * `ref`: el plat que marca el pols; el cop 0 és el seu cop `seu`. `linia`: [{ t, d, fes, … }], amb t en
              * cops. fes: entra, salta, bucle, para, rampa, enrere, scratch, o un mando amb `val`, o `de`, `fins`, `dura` i `corba`.
-             * `fi`: quan s'acaba. Un cop dita, tot cau al seu lloc sense esperar ningú.
+             * `fi`: quan s'acaba. `sola`: no és una mescla. Un cop dita, tot cau al seu lloc sense esperar ningú.
              */
             nova(m) {
                 const d = this.p[m.ref], l = { id: m.id, ref: m.ref, k: 1, off: -m.seu - d.salts, t: 0, ritme: 0, fi: m.fi, i: 0, cedits: new Set(), q: new Map() };
-                d.rampa = null;
+                if (!m.sola) d.rampa = null;              // en una mescla el pols no es mou; un gest a sobre de la que sona, en canvi, no li talla el camí cap al seu tempo
                 l.fets = m.linia.filter(e => ['entra', 'salta', 'bucle', 'para', 'rampa', 'enrere', 'scratch', 'esclat'].includes(e.fes)).sort((x, y) => x.t - y.t);
                 for (const e of m.linia) if (!l.fets.includes(e)) { const n = e.d ?? -1, k = n + '.' + e.fes; if (!l.q.has(k)) l.q.set(k, { d: n, q: e.fes, i: -1, des: 0, e: [] }); l.q.get(k).e.push({ ...e }); }
                 for (const x of l.q.values()) x.e.sort((a, b) => a.t - b.t);
@@ -958,7 +958,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
         async function obre(d, canco, { des = null } = {}) {
             const x = plats[d], meva = (x.meva = (x.meva || 0) + 1);
             if (mescla) aturaMescla(); else pla = null;       // canvia el disc: el que hi havia previst ja no val
-            Object.assign(x, { carregant: true, error: '', canco });
+            Object.assign(x, { carregant: true, error: '', canco, velMa: false, cap: null });
             canvi();
             try {
                 await engega();
@@ -1104,7 +1104,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
                 aplica(d);
             },
             /** -1…1 → ±16 % */
-            pitch(d, v) { posaVel(d, 1 + lim(v, -1, 1) * MAX_PITCH); },
+            pitch(d, v) { plats[d].velMa = true; posaVel(d, 1 + lim(v, -1, 1) * MAX_PITCH); },
             ves(d, s) { ves(d, s); },
             ma(d, on) { envia({ k: 'ma', d, on: Boolean(on) }); ultim.p[d].ma = Boolean(on); },
             gir(d, s) { envia({ k: 'gir', d, mostres: s * ctx.sampleRate }); },
@@ -1268,10 +1268,10 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             return (mes.ara ? Rutines.preparaAra : prepara)(plats[de], plats[a], { vel: ultim.p[de].vel || 1, des, fix: ja ? null : triat(a), xoc: xocDe(de, a), puja: pujaDe(de), x0: ja ? x0 : 0, repos: { A, B }, girat: ja && plats[a].baix > plats[de].baix, ja, passat, trucs, firma, dosi, ...(atzar && { atzar }), viu, ...opcions, ...mes });
         }
         /** I cap al nucli: A i B passen a ser els plats de debò, i el crossfader mira cap on toca. */
-        function enviaLinia(p, de, a, finals) {
+        function enviaLinia(p, de, a, finals, sola = false) {
             linia = { id: ++ids, cedits: new Set(), finals };
             const gira = v => (v === undefined || a === 1 ? v : 1 - v), plat = { A: de, B: a, C: 2 };
-            envia({ k: 'linia', id: linia.id, ref: de, seu: p.seu, fi: p.fi, linia: p.linia.map(e => (e.fes === 'creuat' ? { ...e, d: -1, de: gira(e.de), fins: gira(e.fins), val: gira(e.val) } : !e.plat ? { ...e, d: -1 } : { ...e, d: plat[e.plat] })) });
+            envia({ k: 'linia', id: linia.id, ref: de, seu: p.seu, fi: p.fi, sola, linia: p.linia.map(e => (e.fes === 'creuat' ? { ...e, d: -1, de: gira(e.de), fins: gira(e.fins), val: gira(e.val) } : !e.plat ? { ...e, d: -1 } : { ...e, d: plat[e.plat] })) });
         }
 
         /** Les mostres que lliguen amb la que sona: les que hi van de tempo, amb els semitons que els calen perquè no hi grinyolin. */
@@ -1310,7 +1310,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             const A = reposDe(d);
             darrersTocs = [q.nom, ...darrersTocs].slice(0, 8);
             if (q.mostra) { const { font, bpm, mapa } = q.mostra, canals = sac.so(font); font.usos++; envia({ k: 'carrega', d: 2, canals, bpm, mapa }, canals.map(c => c.buffer)); envia({ k: 'mandos', d: 2, v: {}, fix: { guany: q.mostra.guany } }); }
-            enviaLinia(q, d, 1 - d, Object.fromEntries(REPOS.map(k => [d + '.' + k, A[k]])));
+            enviaLinia(q, d, 1 - d, Object.fromEntries(REPOS.map(k => [d + '.' + k, A[k]])), true);
             linia.toc = q.nom; linia.plat = d; x.tocat = true;
             // El que se salta no ha sonat: la cançó encara té dret a la seva estona, i d'on se'n surt es torna a mirar
             if (q.salta) { x.entrat = (x.entrat ?? 0) + Ritme.segonsDe(x.mapa, q.salta) - Ritme.segonsDe(x.mapa, q.seu); pla = null; }
@@ -1417,14 +1417,27 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             const finals = { ...deute, ...('-1.creuat' in deute ? { '-1.creuat': d } : {}) };
             deute = null;
             linia = { id: ++ids, cedits: new Set(), finals };
-            envia({ k: 'linia', id: linia.id, ref: d, seu: compteDe(d), fi: 4.5, linia: e });
+            envia({ k: 'linia', id: linia.id, ref: d, seu: compteDe(d), fi: 4.5, sola: true, linia: e });
             aplica(1 - d);
+            if (!plats[d].velMa) alSeuTempo(d);
         }
 
-        /** El tempo, a poc a poc, cap al que li toca: el seu, o el de la sessió. */
+        /** A quina velocitat va una cançó sola: la seva, o la de la sessió si és més viva. Més lenta del que és, mai: avorreix. */
+        function velSola(d) {
+            const { tempo } = estil(plats[d].canco) || {};
+            return tempo && teRitme(plats[d]) ? lim(Rutines.estira(tempo, plats[d].bpm), 1, 1 + MAX_PITCH) : 1;
+        }
+        /** El tempo, a poc a poc, cap al que li toca. */
         function alSeuTempo(d) {
-            const vel = ultim.p[d].vel || 1, { tempo } = estil(plats[d].canco) || {}, v = tempo && teRitme(plats[d]) ? lim(Rutines.estira(tempo, plats[d].bpm), 1 - MAX_PITCH, 1 + MAX_PITCH) : 1;
-            envia({ k: 'rampa', d, v, s: lim(Math.abs(vel - v) * 600, 8, 30) });
+            const v = velSola(d), s = lim(Math.abs((ultim.p[d].vel || 1) - v) * 350, 5, 20);
+            plats[d].cap = { v, fins: ctx.currentTime + s + 1 };
+            envia({ k: 'rampa', d, v, s });
+        }
+        /** Quan AUTO en té una de sola, vigila que hi arribi: si res li ha aturat la rampa, s'hi torna. El que s'ha posat a mà no es toca. */
+        function vigilaTempo(d) {
+            const { cap, velMa } = plats[d];
+            if (velMa || Math.abs((ultim.p[d].vel || 1) - velSola(d)) < 1e-4) return;
+            if (!cap || ctx.currentTime > cap.fins || Math.abs(cap.v - velSola(d)) > 1e-4) alSeuTempo(d);
         }
 
         /** El nucli ha arribat al final de la línia: la que ha sortit queda gastada, i els seus mandos on eren. */
@@ -1440,7 +1453,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             if (ultim.p[de].toca) deu(m.repos, cedits);
             else { for (const q of REPOS) if (!cedits.has(de + '.' + q)) plats[de][q] = m.repos[de][q]; plats[de].gastat = true; }
             // El tempo torna a lloc sense que es noti
-            alSeuTempo(a);
+            if (!cedits.has(a + '.rampa')) { plats[a].velMa = false; alSeuTempo(a); }
             [0, 1].forEach(aplica);
         }
 
@@ -1475,6 +1488,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             if (!taula.auto || mescla) return;
             const d = mana();
             if (d >= 0) callat = false;
+            if (d >= 0 && !ultim.p[1 - d].toca) vigilaTempo(d);
             if (linia && linia.toc) return;
             if (d >= 0 && !plats[1 - d].carregant && !ultim.p[1 - d].toca) {
                 const x = plats[d], y = plats[1 - d], vel = ultim.p[d].vel || 1, queda = (x.durada - pos(d)) / vel, lliure = 1 - d;

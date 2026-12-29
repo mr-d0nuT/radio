@@ -443,7 +443,8 @@
     const SEUS = /\b(pastis|buenri|sisu|ruboy|xavi (bcn|metralla)|d ?vstor|dakoma|skudero|ruiz sound|new limit|pont aeri|xque|scorpia|chasis|dj (ray|sul|nervio|konik|gerard|marta)|hixxy|scott brown|dune|netherworld|makina)\b/;
 
     const BAIXA = 3, PONT = .965;                         // el que pot baixar el pols sense que es noti, en BPM, i el que baixa cada cançó de pont
-    const LLARG = 38, SEP = [.96, 1.05];                  // quants temes, i entre quins límits es pot moure el tempo de cadascun: a les sessions de debò, vuit de cada deu no passen del cinc per cent
+    const PAS = 1.055;                                    // el que puja el pols, com a molt, d'una cançó sola a la següent
+    const LLARG = 38, SEP = [.96, 1.05];                  // quants temes, i entre quins límits es pot moure el tempo de cadascun (per sota, només per entrar-hi): a les sessions de debò, vuit de cada deu no passen del cinc per cent
     /** Un número 0…1 per a cada cançó i cada llista: sempre el mateix, i així afegir-ne una no ho remena tot. */
     function sort(llavor, id) { let h = 2166136261; for (const c of llavor + '·' + id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return ((h ^ h >>> 15) >>> 0) / 4294967296; }
 
@@ -471,7 +472,7 @@
                 // De pont, la més justa que encara hi arribi: les altres faran falta per pujar
                 const x = van.filter(y => fins(y) >= ara && !ponts.some(p => p.id === y.id)).pop();
                 if (!x) break;
-                ara = Math.max(base, ara * PONT, (x.b < 100 ? x.b * 2 : x.b) * SEP[0]);
+                ara = Math.max(base, ara * PONT, x.b < 100 ? x.b * 2 : x.b);
                 ponts.push({ ...x, b: x.b < 100 ? x.b * 2 : x.b, tempo: Math.round(ara * 100) / 100, pont: true });
             }
             if (base && ara <= base + BAIXA) { des = ara; llarg -= ponts.length; const hi = new Set(ponts.map(p => p.id)); xs = van.filter(x => !hi.has(x.id) && fins(x) >= ara - BAIXA); }
@@ -512,15 +513,16 @@
         const fi = n ? Math.min(dalt[n - 1], acte ? tria[n - 1].b * 1.015 : Infinity) : 0;
         // Es comença a prop d'on són els primers: estirar-los tots del tot, sense que calgui, només els gasta
         const peu = des || (n ? Math.min(150, tria[0].b * (acte ? 1 : 1.04)) : 0);
-        let ara = des ? des - BAIXA : 0;
+        let ara = des ? des - BAIXA : 0, seva = des;     // seva: a quant va, sola, l'última que s'hi queda
         return tria.flatMap((x, i) => {
             const vol = peu + (fi - peu) * Math.min(1, 1.25 * i / Math.max(1, n - 1)), baix = x.b * SEP[0];
             const t = ara ? lim(Math.max(vol, baix), ara, Math.min(dalt[i], ara * (i ? 1.025 : 1.045))) : lim(vol, baix, dalt[0]);
             // Encara massa lluny: frenar-la fins aquí la deixaria sense força. Ja sortirà quan s'hi hagi pujat
-            if (acte && ara && t < baix * .99) return [];
-            ara = t;
+            if (acte && ara && (t < baix * .99 || x.b > seva * PAS)) return [];
+            // Quan es queda sola, mai més lenta del que és: només es frena mentre dura la mescla
+            seva = ara = lim(t, x.b, x.b * SEP[1]);
             const { nota, dau, ...net } = x;
-            return [{ ...net, tempo: Math.round(t * 100) / 100 }];
+            return [{ ...net, tempo: Math.round(ara * 100) / 100 }];
         });
     }
 

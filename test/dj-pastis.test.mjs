@@ -92,8 +92,21 @@ test('del house al rave sense cap salt: cap tema no es frena ni s\'accelera més
         const l = llista(xs, { llavor, llarg: 10 });
         assert.ok(l.length >= 5, `${l.length}`);
         l.forEach((x, i) => {
-            assert.ok(x.tempo >= x.b * .95 && x.tempo <= x.b * 1.0501, `${x.b} a ${x.tempo}`);
-            if (i) assert.ok(x.tempo >= l[i - 1].tempo && x.tempo <= l[i - 1].tempo * 1.0251, `${l[i - 1].tempo} → ${x.tempo}`);
+            assert.ok(x.tempo >= x.b - .01 && x.tempo <= x.b * 1.0501, `${x.b} a ${x.tempo}`);
+            if (i) assert.ok(x.tempo >= l[i - 1].tempo && x.tempo <= l[i - 1].tempo * 1.0551, `${l[i - 1].tempo} → ${x.tempo}`);
         });
     }
+});
+
+test('cap cançó no es planifica més lenta del que és: sola, frenada, avorreix', () => {
+    const xs = Array.from({ length: 40 }, (_, i) => tema(2000 + i, 128 + (i * 7) % 26));
+    for (const des of [0, 134, 150]) { let llarga = 0; for (let llavor = 1; llavor < 40; llavor++) {
+        const l = llista(xs, { llavor, llarg: 10, des });
+        llarga = Math.max(llarga, l.length);
+        l.forEach((x, i) => {
+            assert.ok(x.tempo >= x.b - .01 && x.tempo <= x.b * 1.05 + .01, `${llavor}/${des}: ${x.b} a ${x.tempo}`);
+            const abans = i ? l[i - 1].tempo : des;
+            if (abans) assert.ok(Math.abs(abans / x.b - 1) < .07, `${llavor}/${des}: de ${abans} a una de ${x.b}`);
+        });
+    } assert.ok(llarga >= 8, `des de ${des}, com a molt ${llarga}`); }
 });

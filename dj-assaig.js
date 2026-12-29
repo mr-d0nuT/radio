@@ -135,7 +135,7 @@
         for (let i = 0; i < quantes; i++) {
             const nou = bo && i >= REPARA && i % 2 ? retoca(bo, xs, { de, provades, r, dau: daus(llavor, i, 'repara') }) : null, seva = nou ? bo.llavor : llavor * 1000 + i;
             const l = nou || Pastis.llista(xs, { llavor: seva, llarg, des: de ? de.tempo : 0 });
-            if (!l.length) return null;
+            if (!l.length) continue;                       // d'aquí no se'n pot seguir; potser d'una altra tria, sí
             const s = assaja(l, { plats, r, de: de && plats(de.id) ? de : null, dosi, llavor: seva, passat, trucs }), hi = new Set(l.map(x => x.id)), cim = l[l.length - 1].tempo;
             // Pujar on ningú més no arriba deixa la sessió sense sortida: han de quedar cançons per seguir des d'allà
             const queden = fins.filter(x => !hi.has(x.id)), tall = queden.length >= 3 && queden.filter(x => x.f >= cim).length < 2 ? .6 : 0, v = valor(s, l, Math.min(llarg, fins.length)) - tall - .12 * s.canvis.reduce((n, c) => n + feta(c.de, c.a), 0) - SENTIDA * l.reduce((n, x) => n + sentida(x.id), 0);

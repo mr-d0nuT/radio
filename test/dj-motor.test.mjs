@@ -1010,3 +1010,55 @@ test('pads: toc curt, pulsació llarga, dos dits, canvi de volum i silenci', asy
     dj.fes('calla');
     assert.equal(sons[2].fi, ctx.currentTime + .04);
 });
+
+// ---------- El tempo, quan es queda sola ----------
+/** x sona a 140 i y, que és de 148, hi entra frenada. Torna quan y es queda sola. */
+async function frenada(mes = {}) {
+    const T = { x: peca2(TEMA, 140), y: peca2(TEMA, 148) };
+    const t = await taula({ bpms: { x: 140, y: 148 }, seguents: [{ id: 'y' }], durada: 448 * 60 / 140, analisi: id => T[id], mes });
+    await t.dj.carrega(0, { id: 'x' });
+    t.dj.fes('creuat', 0); t.dj.fes('auto', true); await t.passa(1);
+    if (!t.dj.estat(0).toca) t.dj.fes('a.play');
+    t.dj.fes('a.ves', 372 * 60 / 140); await t.passa(1);
+    for (let i = 0; i < 900 && !(t.dj.estat(1).toca && !t.dj.estat(0).toca && !t.dj.mesclant()); i++) await t.passa(.1);
+    assert.ok(t.dj.estat(1).toca && !t.dj.mesclant() && t.dj.estat(1).vel < .97, `sola i encara frenada: ${t.dj.estat(1).vel}`);
+    return t;
+}
+
+test('un gest a sobre de la que sona no li talla el camí cap al seu tempo: es quedava lenta fins al final', async () => {
+    const { dj, nucli, passa } = await frenada();
+    await passa(1);
+    const p = nucli.estat().p[1];
+    nucli.ordre({ k: 'linia', id: 999, ref: 1, seu: 0, fi: 2, sola: true, linia: [{ t: 0, d: 1, fes: 'filtre', de: .5, fins: .5, dura: 1 }] });
+    await passa(25);
+    assert.equal(dj.estat(1).vel, 1, `anava a ${p.vel}`);
+});
+
+test('AUTO no deixa mai una cançó sola més lenta del que és, ni que alguna cosa li aturi la rampa o el pla ho digui', async () => {
+    const { dj, nucli, passa } = await frenada({ estil: () => ({ dosi: 1, tempo: 141 }) });
+    await passa(1);
+    nucli.p[1].rampa = null;
+    await passa(50);
+    assert.equal(dj.estat(1).vel, 1);
+});
+
+test('si la mescla es deixa a mitges, la que es queda sola també torna al seu tempo', async () => {
+    const T = { x: peca2(TEMA, 140), y: peca2(TEMA, 148) };
+    const { dj, passa } = await taula({ bpms: { x: 140, y: 148 }, seguents: [{ id: 'y' }], durada: 448 * 60 / 140, analisi: id => T[id] });
+    await dj.carrega(0, { id: 'x' }); dj.fes('creuat', 0); dj.fes('auto', true); await passa(1);
+    if (!dj.estat(0).toca) dj.fes('a.play');
+    dj.fes('a.ves', 372 * 60 / 140); await passa(1);
+    for (let i = 0; i < 300 && !(dj.mescla() && dj.mescla().t > 24); i++) await passa(.1);
+    dj.fes('auto', false); dj.fes('automix'); await passa(.3); assert.equal(dj.mesclant(), false);
+    dj.fes('a.play'); dj.fes('creuat', 1);                    // la mà atura l'antiga
+    assert.deepEqual([dj.estat(0).toca, dj.estat(1).toca, dj.estat(1).vel < .97], [false, true, true]);
+    await passa(30);
+    assert.equal(dj.estat(1).vel, 1);
+});
+
+test('el TEMPO posat a mà mana: AUTO no el corregeix', async () => {
+    const { dj, passa } = await frenada();
+    await passa(25);
+    dj.fes('b.pitch', -.25); await passa(8);
+    assert.ok(Math.abs(dj.estat(1).vel - .96) < 1e-6, `${dj.estat(1).vel}`);
+});
