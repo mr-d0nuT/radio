@@ -1,5 +1,5 @@
 /*
- * LES TAULES — nou taules de Hercules i la S2 de Traktor, dibuixades peça a peça
+ * LES TAULES — nou taules de Hercules, la S2 de Traktor i la Party Mix III de Numark, dibuixades peça a peça
  *
  * Cada taula són tres trossos (plat A, mescla, plat B) amb els mandos on són de debò:
  * les coordenades surten de mesurar l'aparell. Aquí no hi ha cap foto: textures, llums
@@ -305,13 +305,79 @@
             + joia('llista', 32, 303, 27, DISCOS, { e: 'negra discos', led: C.ambre, llum: 'sempre', nom: 'BROWSE', m: 20 }) + auto(168, 303, 27, C.blau, 'negra') + energia(100, 303, 74, 26),
     };
 
-    const TAULES = [s2mk3, t7, t10, i500, i300, i200, visio, p32, ultra, star];
+    /** Un led petit que diu en quin mode són els pads. */
+    const ledMode = (d, x, y, m) => `<i class="hw-r hw-led pla" style="${lloc(x, y, 15)};--led:${C.vermell}" data-llum="ledMode" data-d="${d}" data-i="${m}"></i>`;
+    /**
+     * Les mateixes peces, col·locades de tres maneres: la de la foto, una d'ampla per al mòbil ajagut i una d'estreta per al mòbil dret.
+     * mida: [ample, alt] · titol, plat [x, y, radi], modes: [x led, y led, x nom, y nom] dels cinc, ratlles entre ells, …: x, y, w, h.
+     */
+    const FORMES_PARTY = {
+        foto: {
+            plat: [410, 640], mescla: [282, 640], titol: [[10, 14], [400, 14]], disc: [205, 206, 200], am: 6.5,
+            modes: [[112, 419, 112, 432], [175, 419, 175, 432], [207, 419, 207, 432], [239, 419, 239, 432], [302, 419, 302, 432]], ratlles: [[122, 418.4, 42, 1.2], [186, 418.4, 42, 1.2], [250, 418.4, 42, 1.2]],
+            alinea: [[352, 394], [374, 394], [396, 394], [350, 383], [398, 383], [374, 407]],
+            sync: [10, 445, 66, 32], mode: [82, 445, 66, 32], shift: [115, 484], veu: [154, 445, 90, 32], instr: [250, 445, 92, 32],
+            cue: [10, 494, 66, 64], play: [10, 566, 66, 64], ratlla: [81, 496, 1.2, 132], pads: [[87, 152, 217, 282], 494, 72, 60, 64], tempo: [375, 432, 622, 56, 48], pc: [[350, 432], [350, 622]],
+            alt: [41, 40], mig: [41, 122], baix: [41, 204], filtre: [41, 288], r: [21, 20], dy: 1.55, load: [98, 104, 38, 131], pfl: [98, 344, 40], vol: [42, 346, 540, 58, 28],
+            main: [141, 40, 20], bt: [141, 82], browse: [141, 184, 34], auto: [141, 278, 36], level: [141, 400, 20], energia: [141, 468, 116, 32], mixa: [98, 492, 86, 32], numark: [141, 542, 17], creuat: [70, 212, 591, 56, 26], mix: [5, 60, 591, 38], vores: [[1, 4, 1.6, 632], [279.4, 4, 1.6, 632]],
+        },
+        ampla: {
+            plat: [372, 360], mescla: [270, 360], titol: [[6, 9], [240, 9]], disc: [122, 122, 117], am: 8,
+            modes: [[256, 142, 266, 142], [256, 158, 266, 158], [256, 174, 266, 174], [256, 190, 266, 190], [256, 206, 266, 206]], ratlles: [[255.4, 149, 1.2, 2], [255.4, 165, 1.2, 2], [255.4, 181, 1.2, 2]],
+            alinea: [[254, 228], [278, 228], [302, 228], [254, 219], [302, 219], [278, 241]],
+            sync: [247, 6, 62, 28], mode: [247, 39, 62, 28], shift: [278, 72], veu: [247, 78, 62, 26], instr: [247, 108, 62, 26],
+            cue: [6, 249, 66, 50], play: [6, 304, 66, 50], ratlla: [76, 251, 1.2, 101], pads: [[81, 154, 227, 300], 249, 55, 68, 50], tempo: [342, 14, 236, 50, 40], pc: [[322, 8], [322, 242]],
+            alt: [27, 24], mig: [27, 78], baix: [27, 132], filtre: [27, 186], r: [17, 14], dy: 1.6, load: [111, 72, 32, 95], pfl: [27, 240, 36], vol: [73, 10, 254, 42, 26],
+            main: [113, 24, 13], bt: [135, 10], browse: [135, 125, 22], auto: [135, 190, 29], level: [157, 24, 13], energia: [135, 239, 80, 28], mixa: [99, 258, 72, 28], numark: [135, 294, 11], creuat: [66, 204, 326, 54, 26], mix: [4, 58, 326, 46], vores: [[1, 4, 1.6, 352], [267.4, 4, 1.6, 352]],
+        },
+        estreta: {
+            plat: [200, 478], mescla: [374, 274], titol: [[4, 8], [196, 8]], disc: [100, 101, 97], am: 7,
+            modes: [[17, 209, 17, 221], [48, 209, 48, 221], [77, 209, 77, 221], [106, 209, 106, 221], [137, 209, 137, 221]], ratlles: [[24, 208.4, 17, 1.2], [55, 208.4, 15, 1.2], [84, 208.4, 15, 1.2]],
+            alinea: [[166, 209], [178, 209], [190, 209], [165, 199], [191, 199], [178, 221]],
+            sync: [5, 233, 70, 34], mode: [79, 233, 70, 34], shift: [114, 273], veu: [5, 280, 70, 34], instr: [79, 280, 70, 34],
+            cue: [5, 321, 70, 42], play: [79, 321, 70, 42], ratlla: [5, 368, 144, 1.2], pads: [[5, 42, 79, 116], 374, 51, 34, 48], tempo: [175, 246, 460, 46, 44], pc: [[175, 236], [175, 470]],
+            alt: [30, 30], mig: [80, 30], baix: [30, 93], filtre: [80, 93], r: [19, 15], dy: 1.6, load: [80, 150, 38, 176], pfl: [30, 150, 38], vol: [127, 8, 212, 44, 28],
+            main: [55, 192, 14], bt: [187, 9], browse: [187, 113, 23], auto: [187, 47, 32], level: [319, 192, 14], energia: [187, 166, 75, 30], mixa: [151, 185, 72, 27], numark: [187, 217, 9], creuat: [76, 298, 246, 50, 26], mix: [5, 66, 246, 46], vores: [[1, 4, 1.6, 266], [371.4, 4, 1.6, 266]],
+        },
+    };
+    const NOMS_MODE = ['HOT CUE', 'LOOPS', 'FX', 'SAMPLE', 'STEMS'], QUIN_MODE = ['cue', 'bucle', '', 'mostra', 'mata'];
+    const platParty = (d, F) => {
+        const t = F.titol[d], [x, y, r] = F.disc, a = F.alinea, llista = F.modes[0][2] !== F.modes[0][0], [px, py, dy, w, h] = F.pads, [tx, t0, t1, tw, cap] = F.tempo;
+        return txt(t[0], t[1], d ? 'III' : 'PARTY MIX', 11, d ? 'fort dreta' : 'fort esq') + jog(d, x, y, r, 'party', 11)
+            + F.modes.map((m, i) => (QUIN_MODE[i] ? ledMode(d, m[0], m[1], QUIN_MODE[i]) : led(m[0], m[1], 2, C.blanc)) + txt(m[2], m[3], NOMS_MODE[i], F.am, llista ? 'esq' : '')).join('') + F.ratlles.map(l => linia(...l)).join('')
+            + led(...a[0], 4.5, C.blanc, 'alE', d) + led(...a[1], 5, C.verd, 'be', d) + led(...a[2], 4.5, C.blanc, 'alD', d) + txt(...a[3], 'FWD', 6) + txt(...a[4], 'REV', 6) + txt(...a[5], 'BEAT ALIGN', 7)
+            + bot(d, 'sync', ...F.sync, 'SYNC', { e: 'vora', m: 11 }) + bot(d, 'modeShift', ...F.mode, 'MODE', { led: C.blanc, m: 11 }) + txt(...F.shift, '— SHIFT', 7) + bot(d, 'veu', ...F.veu, 'ACAPELLA', { e: 'vora', m: 10.5 }) + bot(d, 'instrumental', ...F.instr, 'INSTRUMENTAL', { e: 'vora', m: 10.5 })
+            + bot(d, 'cue', ...F.cue, 'CUE', { e: 'vora', led: C.vermell, m: 15 }) + bot(d, 'play', ...F.play, PLAY, { e: 'vora', led: C.blanc, m: 22 }) + linia(...F.ratlla)
+            + pads(d, 4, 2, px, py, 0, dy, w, h, ['255,52,44'], { e: 'contorn', nums: false })
+            + fad(tx, t0, t1, p(d, 'pitch'), { w: tw, cap }) + txt(...F.pc[0], '−%', 8) + txt(...F.pc[1], '+%', 8);
+    };
+    const mesclaParty = F => {
+        const W = F.mescla[0], [r, rf] = F.r, m = { m: 9, dy: F.dy }, [x0, x1, cy, ch, cc] = F.creuat, [mx, mw, my, mh] = F.mix;
+        return F.vores.map(l => linia(...l)).join('') + [0, 1].map(d => {
+            const X = x => (d ? W - x : x), rod = ([x, y, w]) => [X(x), y, w, w];
+            return roda(X(F.alt[0]), F.alt[1], r, p(d, 'alt'), 'HIGH', m) + roda(X(F.mig[0]), F.mig[1], r, p(d, 'mig'), 'MID', m) + roda(X(F.baix[0]), F.baix[1], r, p(d, 'baix'), 'LOW', m) + roda(X(F.filtre[0]), F.filtre[1], rf, p(d, 'filtre'), 'FILTER', { e: 'anellblanc', ...m })
+                + bot(d, 'carrega', ...rod(F.load), String(d + 1), { e: 'rodo', led: C.blanc, m: 15, nom: 'LOAD ' + (d + 1) }) + txt(X(F.load[0]), F.load[3], 'LOAD', 8)
+                + bot(d, 'pfl', ...rod(F.pfl), CASC, { e: 'rodo vora', m: 18, nom: 'CUE ' + (d + 1) })
+                + fad(X(F.vol[0]), F.vol[1], F.vol[2], p(d, 'vol'), { w: F.vol[3], cap: F.vol[4] });
+        }).join('')
+            + roda(...F.main, 'volum', 'MAIN', m) + led(...F.bt, 3.4, C.blau) + enc('', ...F.browse, 'llista', 'tria', 'BROWSE', { e: 'negra anell', led: '225,20,24', m: 9, dy: 1.42 })
+            + auto(...F.auto, C.vermell) + roda(...F.level, 'cascosVol', 'LEVEL', m) + energia(...F.energia)
+            + bot('', 'mixa', ...F.mixa, 'FADE FX', { e: 'vora', led: C.vermell, m: 12 }) + txt(F.numark[0], F.numark[1], 'Numark', F.numark[2], 'fort')
+            + creuat(x0, x1, cy, { h: ch, cap: cc }) + mixos(mx, mw, W, my, { h: mh });
+    };
+    const forma = F => ({ plat: F.plat, mescla: F.mescla, fPlat: d => platParty(d, F), fMescla: () => mesclaParty(F) });
+    const party3 = {
+        id: 'party3', midi: true, nom: 'Party Mix III', marca: 'Numark', reg: /party\s*mix/i, cos: 'mat', led: C.vermell,
+        ...forma(FORMES_PARTY.foto), ampla: forma(FORMES_PARTY.ampla), estreta: forma(FORMES_PARTY.estreta),
+    };
+
+    const TAULES = [s2mk3, party3, t7, t10, i500, i300, i200, visio, p32, ultra, star];
     const ORIGINAL = 'original';
     const taulaDe = id => TAULES.find(t => t.id === id) || null;
     /** Quina taula és un aparell, pel nom que diu tenir. '' si no la tenim dibuixada. */
     const idDe = nom => (TAULES.find(t => t.reg.test(String(nom || ''))) || {}).id || '';
     /** És una taula de DJ, encara que no la tinguem. */
-    const esTaula = ({ nom = '', fabricant = 0 }) => fabricant === 0x06F8 || Boolean(idDe(nom)) || /dj\s?control|dj\s?console|traktor|hercules/i.test(nom);
+    const esTaula = ({ nom = '', fabricant = 0 }) => fabricant === 0x06F8 || Boolean(idDe(nom)) || /dj\s?control|dj\s?console|traktor|hercules|numark/i.test(nom);
 
     const costat = (t, d) => `<div class="hw-tros plat" data-plat="${d}" data-w="${t.plat[0]}" data-h="${t.plat[1]}">${t.fPlat(d)}</div>`;
     const htmlTaula = t => `<div class="hw-cos ${t.cos} hw-${t.id}" data-taula="${t.id}" style="--casa:${t.led}">${costat(t, 0)}<div class="hw-tros mescla" data-w="${t.mescla[0]}" data-h="${t.mescla[1]}">${t.fMescla()}</div>${costat(t, 1)}</div>`;
@@ -356,6 +422,28 @@
         return millor;
     }
 
+    /** La manera de col·locar les peces que omple millor un lloc de w × h: la d'una taula que en tingui més d'una, o la de sempre. */
+    const formaDe = (t, w, h) => (t.ampla && w / h > 2.3 ? 'ampla' : t.estreta && w / h < .66 && w < 560 ? 'estreta' : '');
+    /** Recol·loca les peces d'una taula ja dibuixada, sense tornar-la a fer: són les mateixes i en el mateix ordre. Torna si ha canviat. */
+    function recolloca(cos, t, w, h) {
+        const nom = formaDe(t, w, h);
+        if ((cos.dataset.forma || '') === nom) return false;
+        cos.dataset.forma = nom;
+        const F = nom ? t[nom] : t, motlle = document.createElement('div');
+        [[F.plat, F.fPlat(0)], [F.mescla, F.fMescla()], [F.plat, F.fPlat(1)]].forEach(([mida, html], i) => {
+            const tros = cos.children[i];
+            tros.dataset.w = mida[0]; tros.dataset.h = mida[1];
+            motlle.innerHTML = html;
+            [...motlle.children].forEach((nou, k) => {
+                const e = tros.children[k];
+                for (const v of ['--x', '--y', '--w', '--h', '--m', '--cap']) { const x = nou.style.getPropertyValue(v); if (x) e.style.setProperty(v, x); }
+                if (e.matches('.hw-t')) e.className = nou.className;
+            });
+        });
+        cos._mesurat = false;
+        return true;
+    }
+
     /** El que mesura una taula de costat, amb la mescla al mig, a mida d'alçada 1. */
     const proporcio = t => 2 * t.plat[0] / t.plat[1] + t.mescla[0] / t.mescla[1];
 
@@ -387,7 +475,7 @@
     // ------------------------------------------------------------------ mans
     const BUCLES = [.25, .5, 1, 2, 4, 8, 16, 32], RODES = [.125, .25, .5, .75, 1, 1.5, 2, 4], SALTS = [-1, -2, -4, -8, 1, 2, 4, 8];
     const MATES = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0], [0, 1, 1], [1, 0, 1], [1, 1, 0], [0, 0, 0]];
-    const CICLE = ['cue', 'mostra', 'bucle', 'fx'];
+    const CICLE = ['cue', 'mostra', 'bucle', 'fx'], CICLE_MODE = ['cue', 'bucle', 'fx', 'mostra', 'mata'];
 
     /**
      * El que fa cada botó de les taules. `fes(ordre, valor)`: el motor. `motor()`: el seu
@@ -395,7 +483,7 @@
      * `sense()`: s'ha tocat una peça que aquí no té feina.
      */
     function creaMans({ fes, motor = () => null, llista = () => {}, sense = () => {}, canvi = () => {}, energia = () => {}, senseFx = () => false }) {
-        const sampler = new Set(), mode = ['cue', 'cue'], shift = [false, false], premuts = new Set(), m = { guia: true, vinil: true, basFiltre: false, aire: [false, false] };
+        const sampler = new Set(), mode = ['cue', 'cue'], shift = [false, false], premuts = new Set(), aguanta = [false, false], m = { guia: true, vinil: true, basFiltre: false, aire: [false, false] };
         let usat = false, ja = false;                     // el SHIFT que hi ha premut: si s'ha fet servir, i si ja era encès
         const plat = d => { const x = motor(); return x ? x.plats[d] : null; };
         /** El que AUTO té apretat en aquest plat, i el mode que els pads ensenyen: el seu mentre hi toca, si no, el de la mà. */
@@ -417,6 +505,7 @@
             // En deixar el dit, mana el mode que hi havia en prémer.
             if (!on && sampler.delete(id)) { fes('mostra', [i, false, id]); return; }
             let que = on ? modeAra(d) : comenca.get(id) || mode[d];
+            if (on && que === 'bucle' && (aguanta[0] || aguanta[1])) que = 'salt';
             if (on) comenca.set(id, que); else comenca.delete(id);
             if (i > 7) { i -= 8; que = que === 'cue' ? 'bucle' : que === 'bucle' ? 'salt' : que === 'tall' ? 'roda' : 'fx'; }     // les dues files de sota de la P32
             if (que === 'tall') { if (on) fes(q + 'tall', i); else if (![...premuts].some(k => k.startsWith(`pad,${d},`))) fes(q + 'tall', -1); return; }
@@ -447,12 +536,18 @@
                 if (on) { ja = shift[quins[0]]; usat = false; for (const x of quins) shift[x] = true; } else if (ja || usat) for (const x of quins) shift[x] = false;
                 return true;
             }
+            // El MODE de la Party Mix: un toc canvia què fan els pads; aguantat, és el SHIFT
+            if (que === 'modeShift') {
+                if (on) { shift[d] = aguanta[d] = true; usat = false; } else { shift[d] = aguanta[d] = false; if (!usat) mode[d] = CICLE_MODE[(CICLE_MODE.indexOf(mode[d]) + 1) % CICLE_MODE.length]; }
+                return true;
+            }
             if (on) usat = true;
             if (que === 'pad') { pad(d, Number(i), on); return true; }
             if (que === 'cue') { return on && s ? fes(q + 'ves', 0) : fes(q + 'cueMesa', on); }
             if (que === 'rev') return fes(q + 'reves', on);
             if (que === 'fxPala') { if (on) fes(q + 'fxOn'); return true; }
             if (!on) return true;
+            const amb = aguanta[0] || aguanta[1];        // el que el MODE aguantat afegeix a la Party Mix
             switch (que) {
             case 'play': return fes(q + (s ? 'frena' : 'play'));
             case 'sync': return fes(q + (s ? 'pitch' : 'magic'), s ? 0 : undefined);
@@ -463,7 +558,8 @@
             case 'tap': return fes(q + 'tap');
             case 'tapTots': fes('a.tap'); fes('b.tap'); return true;
             case 'reset': return fes(q + 'pitch', 0);
-            case 'pfl': return fes(q + 'cascos');
+            case 'pfl': if (amb) return d ? fes('quantitza') : prem('pflSala', null, undefined, true);
+                return fes(q + 'cascos');
             case 'pflSala': return fes('cascosMescla', motor() && motor().taula.cascosMescla > .4 ? 0 : 1);
             case 'in': return s ? fes(q + 'midaBucle', -1) : fes(q + 'entrada');
             case 'out': return s ? fes(q + 'midaBucle', 1) : fes(q + 'sortida');
@@ -472,8 +568,10 @@
             case 'doble': case 'midaMes': return s && que === 'doble' ? fes(q + 'sortida') : fes(q + 'midaBucle', 1);
             case 'salta': return fes(q + 'salt', Number(i));
             case 'stop': return fes(q + 'stop');
-            case 'veu': return fes(q + 'mata', MATES[5]);
-            case 'instrumental': return fes(q + 'mata', MATES[1]);
+            case 'veu': return amb ? fes(q + 'slip') : fes(q + 'mata', MATES[5]);
+            case 'instrumental': return amb ? fes(q + 'reves', !(plat(d) || {}).reves) : fes(q + 'mata', MATES[1]);
+            // FADE FX: la mescla amb efectes la fa AUTO. Amb SHIFT, l'encén i l'apaga
+            case 'mixa': return fes(s ? 'auto' : 'automix');
             case 'fxOn': return fes(q + 'fxOn');
             case 'fxPosa': return fes(q + 'fxPosa', Number(i));
             case 'fxTria': return fes(q + 'fxTria', Number(i));
@@ -490,16 +588,17 @@
             case 'guia': m.guia = !m.guia; return true;
             case 'vinil': m.vinil = !m.vinil; return true;
             case 'basFiltre': m.basFiltre = !m.basFiltre; return true;
-            case 'carrega': llista('carrega', d); return true;
+            case 'carrega': llista(amb ? 'obre' : 'carrega', d); return true;
             case 'llista': llista('obre', d); return true;
-            case 'tria': llista('tria', d); return true;
+            case 'tria': if (amb) return energia();
+                llista('tria', d); return true;
             default: sense(); return true;
             }
         }
 
         /** Un giratori sense límits: `passos` amunt o avall. */
         function gira(que, d, passos) {
-            canvi();
+            canvi(); usat = true;
             if (que === 'llista') llista('mou', passos);
             else if (que === 'salt') fes(L(d) + '.salt', passos * (shift[d] ? 4 : 1));
             else fes(L(d) + '.' + que, passos);
@@ -535,6 +634,9 @@
             case 'shift2': return shift[0] && shift[1] ? 1 : 0;
             case 'mode': { const ara = modeAra(d); return ara === i ? 1 : alt && ara === alt ? 2 : 0; }
             case 'modeSeg': return CICLE.indexOf(modeAra(d)) ? 1 : 0;
+            case 'modeShift': return shift[d] ? 1 : 0;
+            case 'ledMode': return ({ fx: ['bucle', 'mostra'], tall: ['bucle'], salt: ['bucle'], roda: ['bucle'] }[modeAra(d)] || [modeAra(d)]).includes(i) ? 1 : 0;
+            case 'mixa': return x && x.mesclant && x.mesclant() ? 1 : 0;
             case 'slip': case 'flx': return y && y.slip ? 1 : 0;
             case 'slipTots': return x && x.plats.some(q => q.slip) ? 1 : 0;
             case 'rev': return y && y.reves ? 1 : 0;
@@ -589,7 +691,7 @@
             return 3;
         }
 
-        return { prem, gira, llum, toca, gest, modeAra, mode, estat: m, /** S'ha canviat de taula: res no es queda premut. */ deixa() { for (const k of [...premuts]) { const [q, d, i] = k.split(','); prem(q, d === '' ? null : Number(d), i === '' ? undefined : i, false); } shift[0] = shift[1] = false; if (m.aire.some(Boolean)) { ['a', 'b'].forEach(p => fes(p + '.fxPad', [3, false])); m.aire = [false, false]; } } };
+        return { prem, gira, llum, toca, gest, modeAra, mode, estat: m, shiftAra: d => (d === undefined ? shift[0] || shift[1] : shift[d]), usa: () => { usat = true; }, /** S'ha canviat de taula: res no es queda premut. */ deixa() { usat = true; for (const k of [...premuts]) { const [q, d, i] = k.split(','); prem(q, d === '' ? null : Number(d), i === '' ? undefined : i, false); } shift[0] = shift[1] = false; if (m.aire.some(Boolean)) { ['a', 'b'].forEach(p => fes(p + '.fxPad', [3, false])); m.aire = [false, false]; } } };
     }
 
     // --------------------------------------------------------------- rètols
@@ -769,7 +871,7 @@
         }
     }
 
-    const api = { TAULES, ORIGINAL, taulaDe, idDe, esTaula, htmlTaula, aprop, creix, encaixa, colloca, agrupa, rotula, proporcio, creaMans };
+    const api = { TAULES, ORIGINAL, taulaDe, idDe, esTaula, htmlTaula, formaDe, recolloca, aprop, creix, encaixa, colloca, agrupa, rotula, proporcio, creaMans };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJSkins = api;
 })(typeof window !== 'undefined' ? window : globalThis);

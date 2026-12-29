@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
-const { TAULES, ORIGINAL, taulaDe, idDe, esTaula, htmlTaula, encaixa, creaMans, colloca, agrupa, aprop, creix } = createRequire(import.meta.url)('../dj-skins.js');
+const { TAULES, ORIGINAL, taulaDe, idDe, esTaula, htmlTaula, formaDe, encaixa, creaMans, colloca, agrupa, aprop, creix } = createRequire(import.meta.url)('../dj-skins.js');
 const atributs = (h, re) => [...h.matchAll(re)].map(m => m[0]);
 const dada = (tros, nom) => (new RegExp(`data-${nom}="([^"]*)"`).exec(tros) || [])[1];
 
@@ -18,9 +18,9 @@ function banc() {
     return { fets, motor, mans };
 }
 
-test('hi ha deu taules, cadascuna amb el seu nom, i la de sempre a part', () => {
-    assert.equal(TAULES.length, 10);
-    assert.equal(new Set(TAULES.map(t => t.id)).size, 10);
+test('hi ha onze taules, cadascuna amb el seu nom, i la de sempre a part', () => {
+    assert.equal(TAULES.length, 11);
+    assert.equal(new Set(TAULES.map(t => t.id)).size, 11);
     assert.equal(taulaDe(ORIGINAL), null);
 });
 
@@ -231,4 +231,30 @@ test('sampler: el pad es deixa encara que canviï de mode o de taula', () => {
     mans.prem('pad', 1, '7', false);
     mans.deixa();
     assert.deepEqual(fets, [ [7, true, 'ui-1-7'], [3, true, 'ui-1-3'], [7, false, 'ui-1-7'], [3, false, 'ui-1-3'] ].map(v => ['mostra', v]));
+});
+
+test('la Party Mix III té tres maneres de posar-se, amb les mateixes peces i en el mateix ordre', () => {
+    const t = taulaDe('party3'), net = h => h.replace(/style="[^"]*"/g, '').replace(/(class="hw-t[^"]*?) (?:esq|dreta)\b/g, '$1').replace(/ +/g, ' ').replace(/ "/g, '"');
+    assert.deepEqual([[1164, 670], [828, 298], [374, 712], [752, 840], [1900, 900]].map(([w, h]) => formaDe(t, w, h)), ['', 'ampla', 'estreta', '', '']);
+    assert.equal(formaDe(taulaDe('i300'), 374, 712), '');
+    for (const f of [t.ampla, t.estreta]) {
+        for (const d of [0, 1]) assert.equal(net(f.fPlat(d)), net(t.fPlat(d)));
+        assert.equal(net(f.fMescla()), net(t.fMescla()));
+    }
+});
+
+test('i en cap no hi ha una peça a sobre d\'una altra, ni fora de la taula', () => {
+    const t = taulaDe('party3');
+    for (const [nom, f] of [['foto', t], ['ampla', t.ampla], ['estreta', t.estreta]]) for (const [html, [W, H]] of [[t && f.fPlat(0), f.plat], [f.fPlat(1), f.plat], [f.fMescla(), f.mescla]]) {
+        const P = [...html.matchAll(/class="(hw-[ervh]) ([^"]*)"[^>]*?--x:([\d.-]+);--y:([\d.-]+);--w:([\d.-]+);--h:([\d.-]+)/g)].filter(m => !/hw-(led|linia)/.test(m[2])).map(([, mena, e, ...n]) => {
+            const [x, y, w, h] = n.map(Number), r = mena === 'hw-r', k = /anellblanc/.test(e) ? 1.5 : 1;
+            return { e, r: r ? w / 2 * k : 0, x: r ? x : mena === 'hw-v' ? x : x + w / 2, y: r || mena === 'hw-h' ? y : y + h / 2, w: r ? w * k : w, h: r ? w * k : h };
+        });
+        for (const p of P) assert.ok(p.x - p.w / 2 >= -1 && p.x + p.w / 2 <= W + 1 && p.y - p.h / 2 >= -1 && p.y + p.h / 2 <= H + 1, `${nom}: ${p.e} surt`);
+        P.forEach((a, i) => P.slice(i + 1).forEach(b => {
+            const lx = Math.abs(a.x - b.x) - (a.w + b.w) / 2, ly = Math.abs(a.y - b.y) - (a.h + b.h) / 2, cx = Math.max(0, Math.abs(a.x - b.x) - (a.r ? b.w : a.w) / 2), cy = Math.max(0, Math.abs(a.y - b.y) - (a.r ? b.h : a.h) / 2);
+            const lluny = a.r && b.r ? Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r : a.r || b.r ? Math.hypot(cx, cy) - (a.r || b.r) : Math.max(lx, ly);
+            assert.ok(lluny >= -.5, `${nom}: ${a.e} (${a.x},${a.y}) i ${b.e} (${b.x},${b.y}): ${lluny.toFixed(1)}`);
+        }));
+    }
 });

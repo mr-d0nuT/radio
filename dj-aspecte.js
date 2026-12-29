@@ -81,6 +81,10 @@
             disc(.83, '#8d9095'); for (let r = .5 * R; r < .83 * R; r += 1) { const v = 128 + Math.random() * 38; g.strokeStyle = `rgba(${v},${v},${v + 4},.8)`; g.lineWidth = 1.1; g.beginPath(); g.arc(R, R, r, 0, T); g.stroke(); }
             anell(.828, 3, '#d5d8dd'); marca(.73, .82, 8, '#1d1e21');
             disc(.5, radial([0, '#050607'], [.48, '#0b0c0e'], [.5, '#33353a']));
+        } else if (nom === 'party') {                     // Party Mix III: goma dentada, un cèrcol de plata i la corona de punts
+            disc(1, radial([0, '#0e0f11'], [.84, '#0e0f11'], [.87, '#2a2b2f'], [.95, '#131417'], [1, '#050506'])); dents(64, .88, .985, 'rgba(255,255,255,.07)', 'rgba(0,0,0,.45)', .02);
+            anell(.862, 11, '#9a9da5'); anell(.862, 4, '#f4f6fa'); disc(.845, radial([0, '#0b0c0e'], [.8, '#08090b'], [1, '#121316']));
+            for (const [r, n, b] of [[.315, 40, 6], [.262, 40, 3.6]]) for (let i = 0; i < n; i++) { const a = i / n * T, clar = 150 + 105 * Math.abs(Math.cos(a * 1.5 + .5)); g.fillStyle = `rgb(${clar},${clar},${clar})`; g.beginPath(); g.arc(R + Math.cos(a) * r * R, R + Math.sin(a) * r * R, b, 0, T); g.fill(); }
         } else if (nom === 'ultra') {                     // Mix Ultra: vinil amb la vora trenada
             disc(1, '#101012'); dents(24, .84, .995, '#232327', '#060607', .3); disc(.845, '#0a0a0b'); solcs(.32, .835, 14, 22); anell(.843, 2, '#3a3b40'); disc(.31, '#fbbf24'); anell(.31, 2, '#7a5a0a'); marca(.7, .82, 7, '#fbbf24');
         } else {                                          // Starlight: goma lluent i un cercle blanc
@@ -497,18 +501,23 @@
 .hw-jog .dj-posa{inset:26%;padding:4%;font-size:max(9px,${U(11)});line-height:1.1;background:rgba(5,6,9,.74);z-index:4;color:#fff}
 .hw-jog.fora .hw-llum,.hw-jog.fora::before,.hw-jog.fora .hw-anell{display:none}.hw-jog.fora .hw-vora{background:radial-gradient(circle closest-side,#e4e6ea 0 2%,#0b0b10 2.4% 5%,#26272c 5.4% 60%,#17181c 60.5% 97%,#0b0b10)}
 .hw-llum{position:absolute;inset:0;border-radius:50%;pointer-events:none;z-index:2}
-${['vinil', 'inpulse', 'negre', 'negre2', 'alu', 'visio', 'ultra', 'star'].map(n => `.t-${n} .dj-vinil{background-image:var(--c-${n})}`).join('')}
-.t-vinil .hw-llum,.t-negre .hw-llum,.t-negre2 .hw-llum,.t-ultra .hw-llum,.t-star .hw-llum{background:conic-gradient(from 18deg,transparent 0 4%,rgba(255,255,255,.2) 9%,rgba(255,255,255,.05) 13%,transparent 18% 46%,rgba(255,255,255,.05) 50%,rgba(255,255,255,.16) 57%,rgba(255,255,255,.04) 62%,transparent 67% 88%,rgba(255,255,255,.07) 93%,transparent 97%);-webkit-mask:radial-gradient(circle closest-side,transparent calc(var(--et)*2),#000 calc(var(--et)*2 + 2%));mask:radial-gradient(circle closest-side,transparent calc(var(--et)*2),#000 calc(var(--et)*2 + 2%))}
+${['vinil', 'inpulse', 'negre', 'negre2', 'alu', 'visio', 'ultra', 'star', 'party'].map(n => `.t-${n} .dj-vinil{background-image:var(--c-${n})}`).join('')}
+.t-vinil .hw-llum,.t-negre .hw-llum,.t-negre2 .hw-llum,.t-ultra .hw-llum,.t-star .hw-llum,.t-party .hw-llum{background:conic-gradient(from 18deg,transparent 0 4%,rgba(255,255,255,.2) 9%,rgba(255,255,255,.05) 13%,transparent 18% 46%,rgba(255,255,255,.05) 50%,rgba(255,255,255,.16) 57%,rgba(255,255,255,.04) 62%,transparent 67% 88%,rgba(255,255,255,.07) 93%,transparent 97%);-webkit-mask:radial-gradient(circle closest-side,transparent calc(var(--et)*2),#000 calc(var(--et)*2 + 2%));mask:radial-gradient(circle closest-side,transparent calc(var(--et)*2),#000 calc(var(--et)*2 + 2%))}
 .t-vinil .hw-llum{box-shadow:inset 0 ${U(2)} ${U(3)} rgba(255,255,255,.5),inset 0 ${U(-3)} ${U(6)} #000}
 .t-inpulse .hw-vora{background:conic-gradient(from 200deg,#17181b,#5d6067 8%,#e8eaee 18%,#6d7078 28%,#2a2c30 42%,#8f929a 54%,#f0f2f5 62%,#565960 72%,#1c1d20 86%,#17181b)}
 .t-inpulse .dj-vinil{inset:4.5%}
+/* Party Mix III: el cèrcol vermell que volta la goma, i les ratlles que parteixen la taula */
+.t-party .hw-vora{background:radial-gradient(circle closest-side,#0a0a0c 93%,#5c0507 93.6%,#e0151b 95.5%,#c10d12 98%,#4a0305)}.t-party .dj-vinil,.t-party .hw-llum{inset:3.4%}
+.hw-party3 .mescla>.hw-linia{background:linear-gradient(#7d080c,#e0151b 30%,#c10d12 70%,#7d080c);box-shadow:0 0 ${U(5)} rgba(224,21,27,.55)}
+.hw-roda.anellblanc::before{content:'';position:absolute;inset:-36%;border-radius:50%;border:${U(1.6)} solid rgba(240,243,250,.85);pointer-events:none}
+.hw-apren{outline:3px solid #ffd23c!important;outline-offset:3px;animation:hwapren .7s ease-in-out infinite alternate;z-index:9!important}@keyframes hwapren{to{outline-color:#fff;filter:brightness(1.7)}}
 .t-inpulse .hw-llum{inset:4.5%;background:conic-gradient(from 8deg,transparent 0 5%,rgba(255,255,255,.2) 10%,transparent 17% 52%,rgba(255,255,255,.13) 59%,transparent 66%),radial-gradient(circle closest-side,transparent 76%,rgba(0,0,0,.5) 82%,transparent 90%);box-shadow:inset 0 0 ${U(9)} #000}
 .t-alu .hw-llum{background:conic-gradient(from 205deg,transparent,rgba(255,255,255,.95) 8%,transparent 17%);-webkit-mask:radial-gradient(circle closest-side,transparent 86.6%,#000 87.4%);mask:radial-gradient(circle closest-side,transparent 86.6%,#000 87.4%)}
 .t-alu::before,.t-visio::before{content:'';position:absolute;z-index:2;inset:7.6%;border-radius:50%;pointer-events:none;mix-blend-mode:hard-light;background:conic-gradient(from 12deg,rgba(20,21,24,.72),rgba(255,255,255,.78) 7%,rgba(60,62,68,.5) 16%,rgba(235,237,240,.6) 26%,rgba(24,25,28,.74) 37%,rgba(255,255,255,.62) 47%,rgba(40,41,46,.6) 56%,rgba(255,255,255,.8) 66%,rgba(52,54,60,.5) 77%,rgba(225,228,232,.55) 87%,rgba(20,21,24,.72));-webkit-mask:radial-gradient(circle closest-side,transparent calc(var(--et)*2.36),#000 calc(var(--et)*2.36 + 1%));mask:radial-gradient(circle closest-side,transparent calc(var(--et)*2.36),#000 calc(var(--et)*2.36 + 1%))}
 .t-visio::before{inset:8.6%;-webkit-mask:radial-gradient(circle closest-side,transparent 55%,#000 56%);mask:radial-gradient(circle closest-side,transparent 55%,#000 56%)}
 .t-alu.carrega::before,.t-visio.carrega::before{animation:none;border:0}
 /* Amb cançó, la portada omple tot el vinil; a la vista només en queda la vora de debò de cada plat */
-${Object.entries({ vinil: 43.2, inpulse: 38.7, negre: 41.5, negre2: 41.6, alu: 42.3, visio: 41.4, ultra: 42, star: 38.4 }).map(([n, r]) => `.t-${n}:not(.buit){--et:${r}%!important}`).join('')}
+${Object.entries({ vinil: 43.2, inpulse: 38.7, negre: 41.5, negre2: 41.6, alu: 42.3, visio: 41.4, ultra: 42, star: 38.4, party: 41.6 }).map(([n, r]) => `.t-${n}:not(.buit){--et:${r}%!important}`).join('')}
 .hw-jog:not(.buit) .dj-vinil::after{content:'';display:block;position:absolute;z-index:3;inset:auto;left:49.4%;top:calc(50% - var(--et) + 1%);width:1.2%;height:8%;border-radius:9px;background:#fff;box-shadow:0 0 0 ${U(.5)} rgba(0,0,0,.55)}
 .hw-jog:not(.buit) .dj-vinil>b{text-shadow:0 2px 8px rgba(0,0,0,.5)}
 .hw-jog:not(.buit):not(.carrega)::before{display:none}

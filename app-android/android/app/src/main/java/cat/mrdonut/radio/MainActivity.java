@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BaixadesPlugin.class);
         registerPlugin(TracksPlugin.class);
         registerPlugin(TaulaPlugin.class);
+        registerPlugin(MidiPlugin.class);
         registerPlugin(CarpetaPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);

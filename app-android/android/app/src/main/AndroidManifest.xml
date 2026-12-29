@@ -79,6 +79,7 @@
 
     <!-- Permissions -->
 
+    <uses-feature android:name="android.software.midi" android:required="false" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Buscar altaveus a la WiFi (SSDP multicast) -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />

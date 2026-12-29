@@ -9,6 +9,7 @@ let base = URL(string: "http://127.0.0.1:\(port)/")!
 final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKScriptMessageHandlerWithReply {
     var finestra: NSWindow!
     var web: WKWebView!
+    let midi = Midi()
     var motor = Process()
     var vida = Pipe() // quan es tanca, el motor plega
     var sortint = false, caigudes = 0
@@ -87,7 +88,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         c.applicationNameForUserAgent = "Version/18.0 Safari/605.1.15"
         // La web sap així que és a l'app, i si n'hi ha una de més nova
         c.userContentController.addUserScript(WKUserScript(source: "window.__RADIO_MAC__ = { versio: '\(Actualitzacio.instalada)' }", injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        for nom in ["carpeta", "actualitza"] { c.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: nom) }
+        for nom in ["carpeta", "actualitza", "midi"] { c.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: nom) }
         web = WKWebView(frame: .zero, configuration: c)
         web.navigationDelegate = self
         web.uiDelegate = self
@@ -177,6 +178,11 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
     func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage, replyHandler fet: @escaping (Any?, String?) -> Void) {
         let o = m.frameInfo.securityOrigin, carpetes = Carpetes(dades: dades)
         guard m.frameInfo.isMainFrame, o.host == base.host, o.port == base.port, let x = m.body as? [String: Any] else { return fet(nil, "no") }
+        if m.name == "midi" {
+            if x["fes"] as? String == "envia" { midi.envia(x["dades"] as? String ?? "", a: x["nom"] as? String ?? ""); return fet(true, nil) }
+            midi.avisa = { [weak self] e in self?.web.callAsyncJavaScript("window.radioMidi && radioMidi(e)", arguments: ["e": e], in: nil, in: .page) }
+            return fet(midi.obre(), nil)
+        }
         if m.name == "actualitza" { return actualitza(x["versio"] as? String ?? "", fet) }
         let dir = x["dir"] as? String ?? ""
         do {

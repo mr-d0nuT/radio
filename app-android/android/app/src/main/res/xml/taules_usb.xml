@@ -4,4 +4,6 @@
     <usb-device vendor-id="6092" product-id="5904" />
     <!-- Hercules DJ (Guillemot): qualsevol model -->
     <usb-device vendor-id="1784" />
+    <!-- Numark (inMusic): la Party Mix III -->
+    <usb-device vendor-id="5604" />
 </resources>
