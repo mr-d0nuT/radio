@@ -1177,6 +1177,37 @@ test('sense xarxa la portada queda pendent, i les cançons d\'un àlbum duen la 
     assert.deepEqual(JSON.parse(desat.get('radioTracksPortades')), { a: pl.cover });
 });
 
+test('la imatge que porta el fitxer passa davant de la de la xarxa; als altaveus, que volen una adreça, hi va l\'altra', async t => {
+    const foto = Buffer.alloc(300, 7); foto.set([255, 216, 255]);
+    const cos = Buffer.concat([Buffer.from([0]), Buffer.from('image/jpeg'), Buffer.from([0, 3, 0]), foto]), mida = n => [0, 0, n >> 7, n & 127];
+    const mp3 = Buffer.concat([Buffer.from('ID3'), Buffer.from([3, 0, 0, ...mida(cos.length + 10)]), Buffer.from('APIC'), Buffer.from([0, 0, cos.length >> 8, cos.length & 255, 0, 0]), cos, Buffer.alloc(900)]);
+    const calaix = new Map(), abans = [globalThis.fetch, globalThis.caches, globalThis.location], demanats = [];
+    t.after(() => { [globalThis.fetch, globalThis.caches, globalThis.location] = abans; });
+    globalThis.location = { href: 'http://localhost/' };
+    globalThis.caches = { open: async () => ({ match: async u => (calaix.has(u) ? new Response(calaix.get(u)) : undefined), put: async (u, r) => { calaix.set(u, await r.arrayBuffer()); }, delete: async u => calaix.delete(u) }) };
+    globalThis.fetch = async u => { const id = String(u).split('/').pop(); demanats.push(id); return String(u).includes('i.example') ? new Response('de la xarxa') : new Response(id === 'a' ? mp3 : 'res'); };
+    deezer = async () => ({ data: [pista('Mar Endins', 'Banda Blava', 'https://i.example/mar.jpg')] });
+    const propies = [], { p, ui } = await obre({ cancons: [can('a', 'Banda Blava - Mar Endins'), can('b', 'Ningú - Rara')], llistes: [], onPropia: id => propies.push(id) });
+    await pausa(500);
+    assert.deepEqual(propies, ['a']);
+    const url = await ui.perDJ.portada('a');
+    assert.ok(url.startsWith('blob:'));
+    assert.deepEqual(Buffer.from(await (await (await import('node:buffer')).resolveObjectURL(url)).arrayBuffer()), foto);
+    ui.render();
+    assert.equal((p._html.match(/src="blob:/g) || []).length, 1, 'i a la llista, també');
+    await p.prem('data-trk-lib-play', 'a');
+    assert.deepEqual(logos, ['https://i.example/mar.jpg']);
+    // Un sol cop: en tornar a obrir no es rellegeix cap fitxer
+    const n = demanats.filter(x => x === 'b').length;
+    await obre({ cancons: [can('a', 'Banda Blava - Mar Endins'), can('b', 'Ningú - Rara')], llistes: [] });
+    await pausa(200);
+    assert.equal(demanats.filter(x => x === 'b').length, n);
+    // I se'n va amb la cançó
+    const q = await obre({ cancons: [can('a', 'Banda Blava - Mar Endins')], llistes: [] });
+    await pausa(100); await q.p.esborra('data-trk-lib-del', 'a'); await pausa(60);
+    assert.ok(![...calaix.keys()].some(u => u.includes('propia')));
+});
+
 test('una solta sense portada es torna a mirar quan entra en una llista, que ja diu de qui és', async () => {
     deezer = async () => ({ data: [pista('Mar Endins', 'Banda Blava', 'https://i.example/mar.jpg')] });
     const pl = llista('pl1', 'Mix', [{ title: 'Mar Endins', artist: 'Banda Blava', dlId: 'a' }]);

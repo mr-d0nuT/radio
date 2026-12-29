@@ -3002,13 +3002,14 @@
         function updateAmbient(station) {
             if (!station) { setAmbient(null); return; }
             const fallback = () => setAmbient(nameGradient(station.name || ''));
-            if (!station.favicon) { fallback(); return; }
+            const foto = imatgeDe(station);
+            if (!foto) { fallback(); return; }
 
             const img = new Image();
             const encaraToca = () => currentStation && currentStation.stationuuid === station.stationuuid;
-            img.onload = () => { if (encaraToca()) setAmbient('url("' + station.favicon + '")'); };
+            img.onload = () => { if (encaraToca()) setAmbient('url("' + foto + '")'); };
             img.onerror = () => { if (encaraToca()) fallback(); };
-            img.src = station.favicon;
+            img.src = foto;
         }
 
         // ============================================================
@@ -3750,6 +3751,11 @@
                         if ('mediaSession' in navigator && navigator.mediaSession.metadata) navigator.mediaSession.metadata.title = nom;
                     },
                     carpeta: carpetaMeva(),
+                    // La que porta el fitxer: passa davant
+                    onPropia: id => {
+                        if (djUI) djUI.portada(id);
+                        if (currentStation && currentStation.stationuuid === 'trk-' + id) portadaLocal(currentStation);
+                    },
                     // Ha arribat la portada de la que sona: cap al disc
                     onPortada: (id, url) => {
                         if (djUI) djUI.portada(id);
@@ -7385,9 +7391,9 @@
                 if (!initial || !img) return;
                 img.className = 'w-full h-full object-cover hidden';
                 img.onerror = () => portadaFallada(station);
-                if (station.favicon) {
+                if (imatgeDe(station)) {
                     initial.classList.add('hidden');
-                    img.src = station.favicon;
+                    img.src = imatgeDe(station);
                     img.classList.remove('hidden');
                     if (isPlaying) img.classList.add('vinyl-spin');
                 } else {
@@ -7792,24 +7798,29 @@
         // La portada d'una cançó de Spoty: primer la copia desada, que també hi és sense connexió.
         const esDeSpoty = st => String((st && st.stationuuid) || '').startsWith('trk-');
         let portadaCopia = { de: '', src: '' }, portadaMorta = '';
-        const imatgeDe = st => (portadaCopia.src && portadaCopia.de === st.favicon ? portadaCopia.src : portadaMorta && portadaMorta === st.favicon ? '' : st.favicon) || '';
+        const clauPortada = st => st.stationuuid + '|' + (st.favicon || '');
+        const imatgeDe = st => (portadaCopia.src && portadaCopia.de === clauPortada(st) ? portadaCopia.src : portadaMorta && portadaMorta === st.favicon ? '' : st.favicon) || '';
 
         function portadaLocal(st) {
             portadaMorta = '';
-            if (!esDeSpoty(st) || !st.favicon || !window.Tracks || portadaCopia.de === st.favicon) return;
-            const de = st.favicon;
-            window.Tracks.portadaDesada(de).then(src => {
+            if (!esDeSpoty(st) || !window.Tracks || (portadaCopia.de === clauPortada(st) && portadaCopia.propia)) return;
+            const de = clauPortada(st);
+            (async () => {
+                const propia = tracksUI ? await tracksUI.perDJ.propia(st.stationuuid.slice(4)) : '';
+                return { propia: Boolean(propia), src: propia || (st.favicon && portadaCopia.de !== de ? await window.Tracks.portadaDesada(st.favicon) : '') };
+            })().then(({ propia, src }) => {
                 if (!src) return;
-                if (currentStation !== st || st.favicon !== de) { URL.revokeObjectURL(src); return; }
+                if (currentStation !== st || clauPortada(st) !== de) { URL.revokeObjectURL(src); return; }
                 if (portadaCopia.src) URL.revokeObjectURL(portadaCopia.src);
-                portadaCopia = { de, src };
+                portadaCopia = { de, src, propia };
                 pintaCanco();
+                if (propia) updateAmbient(st);
             });
         }
 
         /** Sense connexió i sense còpia: la lletra, i no una imatge trencada. */
         function portadaFallada(st) {
-            if (currentStation !== st || !esDeSpoty(st) || !st.favicon || portadaCopia.de === st.favicon || portadaMorta === st.favicon) return;
+            if (currentStation !== st || !esDeSpoty(st) || !st.favicon || portadaCopia.de === clauPortada(st) || portadaMorta === st.favicon) return;
             portadaMorta = st.favicon;
             [['player-initial', isPlaying], ['gadget-initial', isPlaying]].forEach(([id, gira]) => {
                 const ini = byId(id);
@@ -7847,7 +7858,7 @@
                     title: c ? c.titol : st.name,
                     artist: c ? (c.artista || st.name) : (st.country || t().live),
                     album: c ? st.name : t().title,
-                    artwork: [{ src: portada || st.favicon || 'https://placehold.co/512x512/2c1a4d/ffd600?text=Radio', sizes: '512x512' }]
+                    artwork: [{ src: portada || imatgeDe(st) || 'https://placehold.co/512x512/2c1a4d/ffd600?text=Radio', sizes: '512x512' }]
                 });
             }
         }

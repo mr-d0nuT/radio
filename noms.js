@@ -132,6 +132,51 @@
         return surt();
     }
 
+    /**
+     * La imatge que porta a dins un MP3 o un FLAC, a partir dels primers bytes: { mena, dades }; { cal: quants bytes } si encara no hi és
+     * tota; null si no n'hi ha cap. Si n'hi ha més d'una, la de la portada (la 3).
+     */
+    function imatge(cap) {
+        const b = new Uint8Array(cap), v = new DataView(cap), n = b.length, lletres = (a, z) => String.fromCharCode(...b.subarray(a, Math.min(z, a + 64)));
+        const fi0 = (i, z, dos) => { for (; i + (dos ? 1 : 0) < z; i += dos ? 2 : 1) if (!b[i] && (!dos || !b[i + 1])) return i + (dos ? 2 : 1); return z; };
+        const menaDe = (s, d) => (d[0] === 0x89 ? 'image/png' : d[0] === 0xff && d[1] === 0xd8 ? 'image/jpeg' : /^image\/[a-z+.-]+$/i.test(s) ? s.toLowerCase() : 'image/jpeg');
+        let segona = null;
+        const troba = (tipus, mena, dades) => { if (dades.length < 100) return null; const x = { mena: menaDe(mena, dades), dades: dades.slice() }; if (tipus === 3) return x; segona = segona || x; return null; };
+        if (n < 10) return null;
+        if (lletres(0, 3) === 'ID3') {
+            const ver = b[3], sync = i => b[i] << 21 | b[i + 1] << 14 | b[i + 2] << 7 | b[i + 3], fi = 10 + sync(6), L = ver === 2 ? 3 : 4, H = ver === 2 ? 6 : 10;
+            if (n < fi) return { cal: fi };
+            let p = 10 + (ver > 2 && b[5] & 64 ? (ver === 4 ? sync(10) : v.getUint32(10) + 4) : 0);
+            while (p + H < fi) {
+                const id = lletres(p, p + L), llarg = ver === 2 ? b[p + 3] << 16 | b[p + 4] << 8 | b[p + 5] : ver === 4 ? sync(p + 4) : v.getUint32(p + 4), z = p + H + llarg;
+                if (!/^[A-Z0-9]+$/.test(id) || llarg <= 0 || z > fi) break;
+                if (id === 'APIC' || id === 'PIC') {
+                    let i = p + H + (ver === 4 && b[p + 9] & 1 ? 4 : 0);
+                    const dos = b[i] === 1 || b[i] === 2, m = ver === 2 ? i + 4 : fi0(i + 1, z), mena = ver === 2 ? '' : lletres(i + 1, m - 1), on = fi0(m + 1, z, dos);
+                    let dades = b.subarray(on, z);
+                    // Alguns hi posen un zero darrere de cada 255 perquè cap aparell no s'hi confongui
+                    if (b[5] & 128 || (ver === 4 && b[p + 9] & 2)) dades = dades.filter((x, k) => x || dades[k - 1] !== 255);
+                    const x = troba(b[m], mena, dades); if (x) return x;
+                }
+                p = z;
+            }
+            return segona;
+        }
+        if (lletres(0, 4) !== 'fLaC') return null;
+        for (let p = 4; ;) {
+            if (p + 4 > n) return segona || { cal: p + 4096 };
+            const llarg = b[p + 1] << 16 | b[p + 2] << 8 | b[p + 3], z = p + 4 + llarg;
+            if ((b[p] & 127) === 6) {
+                if (z > n) return { cal: z + 4 };
+                const l1 = v.getUint32(p + 8), q = p + 12 + l1; if (q + 4 > z) return segona;
+                const r = q + 4 + v.getUint32(q) + 16; if (r + 4 > z) return segona;
+                const x = troba(v.getUint32(p + 4), lletres(p + 12, q), b.subarray(r + 4, Math.min(z, r + 4 + v.getUint32(r)))); if (x) return x;
+            }
+            if (b[p] & 128) return segona;
+            p = z;
+        }
+    }
+
     /** Els primers `n` bytes d'un cos de resposta, i es deixa córrer la resta. */
     async function primers(cos, n) {
         const l = cos.getReader(), xs = [];
@@ -143,7 +188,7 @@
         return b.buffer;
     }
 
-    const api = { estandard, etiquetes, primers };
+    const api = { estandard, etiquetes, imatge, primers };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.Noms = api;
 })(typeof window !== 'undefined' ? window : globalThis);

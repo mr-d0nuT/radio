@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-const { estandard, etiquetes } = createRequire(import.meta.url)('../noms.js');
+const { estandard, etiquetes, imatge } = createRequire(import.meta.url)('../noms.js');
 const net = (nom, mes) => estandard({ nom, ...mes });
 
 test('del nom del fitxer: fora números, guions baixos, qualitats i qui el va penjar', () => {
@@ -81,4 +81,24 @@ test('l\'etiqueta de dins: MP3 (de les tres menes) i FLAC, i si està trencada n
     assert.deepEqual(etiquetes(buf(flac)), { artista: 'Banda, Trio', titol: 'Nit' });
     for (let i = 0; i < flac.length; i += 3) assert.doesNotThrow(() => etiquetes(buf(flac.slice(0, i))));
     assert.equal(etiquetes(new ArrayBuffer(0)), null); assert.equal(etiquetes(buf(bytes('RIFFxxxx'))), null);
+});
+
+test('la imatge de dins: la de la portada si n\'hi ha més d\'una, i quants bytes calen si encara no hi és tota', () => {
+    const jpg = n => Uint8Array.from({ length: 400 }, (_, i) => (i < 3 ? [255, 216, 255][i] : (i * n) & 127)), tall = (b, n) => buf(b.slice(0, n));
+    const quadre = (id, cos, sync) => bytes(id, sync ? [0, 0, cos.length >> 7, cos.length & 127] : n32(cos.length), [0, 0], cos), id3 = (v, ...q) => { const c = bytes(...q); return bytes('ID3', [v, 0, 0], [0, 0, c.length >> 7, c.length & 127], c, [255, 251]); };
+    const apic = (mena, foto) => bytes([0], 'image/jpeg', [0, mena], 'nom', [0], foto), u16 = foto => bytes([1], 'image/png', [0, 3], [255, 254, 65, 0, 0, 0], foto);
+    const mp3 = id3(3, quadre('TIT2', bytes([0], 'Nit')), quadre('APIC', apic(4, jpg(1))), quadre('APIC', apic(3, jpg(3))));
+    assert.deepEqual(imatge(buf(mp3)), { mena: 'image/jpeg', dades: jpg(3) });
+    assert.deepEqual(imatge(buf(id3(4, quadre('APIC', u16(jpg(5)), true)))), { mena: 'image/jpeg', dades: jpg(5) }, 'mana el que és, no el que diu que és');
+    assert.deepEqual(imatge(buf(bytes('ID3', [2, 0, 0], [0, 0, 3, 28], 'PIC', [0, 1, 150], [0], 'JPG', [3], [0], jpg(7), [0]))), { mena: 'image/jpeg', dades: jpg(7) });
+    assert.deepEqual(imatge(tall(mp3, 100)), { cal: mp3.length - 2 });
+    const foto = (mena, f) => bytes(n32(mena), n32(10), 'image/jpeg', n32(0), n32(5), n32(5), n32(24), n32(0), n32(f.length), f), bloc = (k, c) => bytes([k, c.length >> 16, (c.length >> 8) & 255, c.length & 255], c);
+    const flac = bytes('fLaC', bloc(0, [1, 2]), bloc(6, foto(4, jpg(1))), bloc(6, foto(3, jpg(9))), bloc(129, [0, 0]), [1, 2, 3]);
+    assert.deepEqual(imatge(buf(flac)), { mena: 'image/jpeg', dades: jpg(9) });
+    assert.ok(imatge(tall(flac, 300)).cal > 300);
+    // Una sola que no és la portada, val més que cap
+    assert.deepEqual(imatge(buf(bytes('fLaC', bloc(0x86, foto(0, jpg(2))))))?.dades, jpg(2));
+    assert.equal(imatge(buf(bytes('fLaC', bloc(0x80, [1, 2])))), null); assert.equal(imatge(buf(bytes('RIFFxxxx'))), null);
+    // Demana sempre més del que té, i mai no peta
+    for (const x of [mp3, flac]) for (let i = 0; i < x.length; i += 7) { const r = imatge(tall(x, i)); if (r && r.cal) assert.ok(r.cal > i); }
 });

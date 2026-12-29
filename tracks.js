@@ -256,6 +256,17 @@
         await c.put(url, r);
     }
 
+    /** Una imatge de disc fa de vegades uns quants megues, i aquí es veu petita. */
+    async function redueix(blob, costat = 600) {
+        if (typeof createImageBitmap === 'undefined' || typeof OffscreenCanvas === 'undefined' || blob.size < 60000) return blob;
+        try {
+            const m = await createImageBitmap(blob), k = Math.min(1, costat / Math.max(m.width, m.height)), c = new OffscreenCanvas(Math.max(1, Math.round(m.width * k)), Math.max(1, Math.round(m.height * k)));
+            c.getContext('2d').drawImage(m, 0, 0, c.width, c.height); m.close();
+            const p = await c.convertToBlob({ type: 'image/jpeg', quality: .86 });
+            return p.size < blob.size ? p : blob;
+        } catch { return blob; }
+    }
+
     /** La còpia desada, com a adreça per a un <img>; '' si no hi és. */
     async function portadaDesada(url) {
         try {
@@ -997,7 +1008,7 @@
 
     // ---------- Browser UI Controller ----------
 
-    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, onPreferides = () => {}, onPortada = () => {}, onNom = () => {}, demanaDeezer = deezerAillat, tornaEnMs = 5000, portadesCadaMs = 400, cercaCadaMs = 2400, pollCercaMs = 1100, cuaCanviMs = 35000, reintentLlistaMs = 22000, carpeta = null, desaFitxer = null, getLang, toast }) {
+    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, onPreferides = () => {}, onPortada = () => {}, onPropia = () => {}, onNom = () => {}, demanaDeezer = deezerAillat, tornaEnMs = 5000, portadesCadaMs = 400, cercaCadaMs = 2400, pollCercaMs = 1100, cuaCanviMs = 35000, reintentLlistaMs = 22000, carpeta = null, desaFitxer = null, getLang, toast }) {
         const native = getNativePlugin();
         const LS_KEY = 'radioTracksConn';
         const LS_PL_KEY = 'radioTracksPlaylist';
@@ -1187,11 +1198,11 @@
             return delFitxer.get(clau);
         }
         /** Els primers bytes d'una cançó, i prou. */
-        async function capDe(x) {
-            if (carpeta && carpeta.te(x.id)) return carpeta.cap(x.id, CAP);
+        async function capDe(x, n = CAP) {
+            if (carpeta && carpeta.te(x.id)) return carpeta.cap(x.id, n);
             const r = await fetch(adrecaDe(x));
             if (!r.ok || !r.body) throw new Error('cap ' + r.status);
-            return Noms.primers(r.body, CAP);
+            return Noms.primers(r.body, n);
         }
         /** Llegeix les que encara no se sap com es diuen, d'una en una, sense fer esperar res. */
         async function aprenNoms() {
@@ -1249,6 +1260,59 @@
         /** La que va venir amb la llista. La imatge que hi posa l'usuari és un `data:` i no es pot enviar a un altaveu. */
         const portadaLlista = pl => (pl && [pl.cover0, pl.cover].find(x => /^https?:/.test(x || ''))) || '';
 
+        // La que porta el mateix fitxer és la seva de debò: a la pantalla passa davant de la que es troba pel nom, que pot ser la d'un altre
+        // disc. Es llegeix un sol cop i se'n desa una de petita. L'altra encara cal: una tele o un altaveu volen una adreça de la xarxa.
+        const LS_PROPIES = 'radioTracksPropies', MAX_PROPIA = 12e6, clauPropia = id => 'https://propia.invalid/' + encodeURIComponent(id);
+        let propies = {}, mirantPropies = false;         // id → 1 si en porta, 0 si no
+        try { propies = JSON.parse(localStorage.getItem(LS_PROPIES) || '{}') || {}; } catch {}
+        const desaPropies = () => { try { localStorage.setItem(LS_PROPIES, JSON.stringify(propies)); } catch {} };
+        const vistes = new Map(), llegint = new Map();   // id → adreça de la copia oberta; id → el que s'està llegint
+        const portadaVista = id => vistes.get(id) || portadaDe(id);
+
+        async function llegeixPropia(x) {
+            let n = CAP, r = null;
+            for (let v = 0; v < 6 && n <= MAX_PROPIA; v++) {
+                const cap = await capDe(x, n);
+                r = Noms.imatge(cap);
+                if (!r || !r.cal) break;
+                if (cap.byteLength < n) { r = null; break; }                  // el fitxer s'acaba abans del que diu
+                n = Math.max(r.cal, n + 1); r = null;
+            }
+            if (r) await (await caches.open(MEM_PORTADES)).put(clauPropia(x.id), new Response(await redueix(new Blob([r.dades], { type: r.mena }))));
+            propies[x.id] = r ? 1 : 0;
+            return Boolean(r);
+        }
+        /** Si en porta, que sigui a punt per ensenyar-la. */
+        async function ambPropia(x) {
+            if (typeof caches === 'undefined' || !x || propies[x.id] === 0) return false;
+            if (vistes.has(x.id)) return true;
+            if (!llegint.has(x.id)) llegint.set(x.id, (async () => {
+                let u = propies[x.id] ? await portadaDesada(clauPropia(x.id)) : '';
+                if (!u && await llegeixPropia(x)) u = await portadaDesada(clauPropia(x.id));
+                if (u) { vistes.set(x.id, u); onPropia(x.id); }
+                return Boolean(u);
+            })().finally(() => llegint.delete(x.id)));
+            return llegint.get(x.id);
+        }
+        /** Totes, d'una en una i sense pressa; la que sona, primer. */
+        async function aprenPropies() {
+            if (mirantPropies || typeof caches === 'undefined') return;
+            mirantPropies = true;
+            const fallen = new Set();
+            let noves = 0;
+            try {
+                for (;;) {
+                    const xs = [...state.library, ...grupsCarpeta().flatMap(g => g.items)], falta = y => propies[y.id] !== 0 && !vistes.has(y.id) && !fallen.has(y.id);
+                    const x = xs.find(y => y.id === state.playingId && falta(y)) || xs.find(falta);
+                    if (!x || fallen.size > 5) break;
+                    const era = propies[x.id];
+                    try { if (await ambPropia(x)) noves++; else if (propies[x.id] !== 0) fallen.add(x.id); } catch { fallen.add(x.id); }
+                    if (noves && noves % 25 === 0) { noves = 0; desaPropies(); scheduleRender(); }
+                    if (era === undefined) await new Promise(ok => setTimeout(ok, 40));
+                }
+            } finally { mirantPropies = false; desaPropies(); if (noves) scheduleRender(); }
+        }
+
         async function buscaPortada(id) {
             const { pl, trk } = aLaLlista(id);
             if (trk) mirades.add(id);
@@ -1286,7 +1350,13 @@
         /** Les de les cançons esborrades, fora; la imatge també, si no la fa servir ningú més. */
         function oblidaPortades(ids) {
             const eren = new Set([...ids].map(id => portades[id]).filter(Boolean));
-            for (const id of ids) { delete portades[id]; delete noms[id]; delete nets[id]; }
+            for (const id of ids) {
+                delete portades[id]; delete noms[id]; delete nets[id]; delete propies[id];
+                if (vistes.has(id)) URL.revokeObjectURL(vistes.get(id));
+                vistes.delete(id);
+                if (typeof caches !== 'undefined') caches.open(MEM_PORTADES).then(c => c.delete(clauPropia(id))).catch(() => {});
+            }
+            desaPropies();
             desaPortades();
             try { localStorage.setItem(LS_NOMS, JSON.stringify(noms)); } catch {}
             const queden = new Set([...Object.values(portades), ...state.playlists.map(portadaLlista)]);
@@ -1906,7 +1976,7 @@
             } else if (event === 'library') {
                 state.library = Array.isArray(data) ? data : [];
                 syncPlaylistWithLibrary();
-                aprenNoms();
+                aprenNoms(); aprenPropies();
                 if (state.subTab !== 'settings') render();
             } else if (event === 'room_message') {
                 const room = state.rooms.joined.find(r => r.name === data.room);
@@ -1946,7 +2016,7 @@
                 state.library = (await api('/api/library')).items || [];
                 senseMotor = false;
                 syncPlaylistWithLibrary();
-                aprenNoms();
+                aprenNoms(); aprenPropies();
             } catch (e) { senseMotor = isEngineUnreachableError(e.message); }
         }
 
@@ -2256,7 +2326,7 @@
                 } catch (e) { return ''; }
             },
             grups() {
-                const fitxa = x => ({ id: x.id, titol: nomDe(x), sub: [x.album, formatBadge(x)].filter(Boolean).join(' · '), portada: portadaDe(x.id) });
+                const fitxa = x => ({ id: x.id, titol: nomDe(x), sub: [x.album, formatBadge(x)].filter(Boolean).join(' · '), portada: portadaVista(x.id) });
                 const { groups, loose } = groupLibrary(state.library, state.playlists);
                 const vistes = new Set(), totes = groups.flatMap(g => g.items).concat(ordenaSoltes(loose)).filter(x => !vistes.has(x.id) && vistes.add(x.id));
                 const pref = state.library.filter(x => esPreferida(x.id));
@@ -2290,8 +2360,12 @@
             },
             /** La Biblioteca és buida perquè no hi ha qui la doni, i no perquè no hi hagi cançons. */
             tancat: () => !native && senseMotor && !state.library.length && platformOf(navigator) === 'mac',
-            /** La imatge que hi ha desada; si no, la de la xarxa. */
+            /** La que porta el fitxer, per ensenyar-la, i qui la demana la tanca; '' si no en porta. */
+            propia: async id => (await ambPropia(troba(id)).catch(() => false) ? portadaDesada(clauPropia(id)) : ''),
+            /** La del fitxer; si no, la que hi ha desada, i si no, la de la xarxa. */
             async portada(id) {
+                const seva = await perDJ.propia(id);
+                if (seva) return seva;
                 if (!portades[id]) await buscaPortada(id).catch(() => {});
                 const u = portadaDe(id);
                 return u ? (await portadaDesada(u)) || u : '';
@@ -4110,7 +4184,7 @@
             const clau = 'canco|' + (preferida ? PREFERIDES : on) + '|' + item.id, obert = state.menu === clau;
             const altres = obert ? state.playlists.filter(pl => pl.id !== on && pl.tracks.some(x => x.dlId === item.id)).length : 0;
             return '<div data-fila="' + esc(item.id) + '"' + (preferida ? '' : ' data-trk-mou="' + esc(item.id) + '"') + ' class="bib-fila' + sonaFila(item.id) + (obert ? ' amb-menu' : '') + '">' +
-                botoPlay(item.id, { 'trk-lib-play': item.id }, t, { classe: 'led-m' }) + imatge(portadaDe(item.id)) + textFila(item, sub, clau, t) +
+                botoPlay(item.id, { 'trk-lib-play': item.id }, t, { classe: 'led-m' }) + imatge(portadaVista(item.id)) + textFila(item, sub, clau, t) +
                 cor({ 'trk-fav': item.id }, esPreferida(item.id), t) + botoMenu(clau, t) +
                 (obert ? menu(boto({ text: t.canviaTitol, dades: { 'trk-titol': clau }, classe: 'led-m' }) +
                     (preferida ? '' : (on ? boto({ text: t.treuDeLlista, dades: { 'trk-lib-treu': on + '|' + item.id }, classe: 'led-m' }) : '') +
@@ -5214,7 +5288,7 @@
         function mount(el) {
             container = el;
             escoltaMenu(el);
-            if (carpeta) { carpeta.escolta(() => { scheduleRender(); aprenNoms(); }); carpeta.recorda().catch(() => {}); }
+            if (carpeta) { carpeta.escolta(() => { scheduleRender(); aprenNoms(); aprenPropies(); }); carpeta.recorda().catch(() => {}); }
             escoltaArrossega(el);
             escoltaRemenar(el);
             render();
