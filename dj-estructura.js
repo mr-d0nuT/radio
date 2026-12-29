@@ -27,15 +27,16 @@
         const v = c => (c < i0 || c >= i1 ? 0 : q ? q[Math.floor(c / n) - x.inici] || 0 : 208);
         // Un pla ho pregunta milers de vegades: cada cop es calcula un sol cop. Els cops amb decimals, al més proper
         const fet = f => { const m = new Float32Array(Math.max(1, i1 - i0 + 1)).fill(-1); return c => { c = Math.round(c); const i = c - i0; if (!(i >= 0 && i < m.length)) return f(c); if (m[i] < 0) m[i] = f(c); return m[i]; }; };
+        const fetDb = f => { const m = new Map(); return c => { c = Math.round(c); if (c < i0 || c >= i1) return -80; if (!m.has(c)) m.set(c, f(c)); return m.get(c); }; };
         const o = { i0, i1, bombo: fet(c => (v(c) & 128 ? 1 : 0)), ple: fet(c => Math.min(1, (v(c) & 127) / 100)), pos: fet(c => Ritme.posicio(x.frase || [], c)) };
         const w = x.veu && x.veu.veu.length ? x.veu : null, a = (quin, c) => (w && c >= i0 && c < i1 ? (w[quin][Math.floor(Ritme.segonsDe(x.mapa, c + .5) / w.pas)] || 0) / 100 : 0);
         o.sap = Boolean(w); o.veu = fet(c => a('veu', c)); o.mel = fet(c => a('mel', c));
         // Els aguts, plats i xarles, comptats amb els que la cançó acostuma a dur: 1, com sempre; 0, sorda. Es miren entre
         // bombo i bombo, que el clic del bombo també en té. Sense ones no se sap, i es dona per bo
-        const z = x.ondes && x.ondes.length > 300 && x.mapa.length ? x.ondes : null, cru = c => {
+        const z = x.ondes && x.ondes.length > 300 && x.mapa.length ? x.ondes : null, cru = (c, k = 2) => {
             if (c < i0 || c >= i1) return 0;
             const p = Math.max(0, Math.round(Ritme.segonsDe(x.mapa, c + .3) * 100)), f = Math.min(z.length / 3, Math.max(p + 1, Math.round(Ritme.segonsDe(x.mapa, c + .92) * 100)));
-            let t = 0; for (let i = p; i < f; i++) t += z[i * 3 + 2];
+            let t = 0; for (let i = p; i < f; i++) t += z[i * 3 + k];
             return f > p ? t / (f - p) : 0;
         };
         let ref = 0;
@@ -43,6 +44,8 @@
         o.aguts = ref ? fet(c => Math.min(1, cru(c) / ref)) : x.aguts ? c => (c = Math.round(c), c < i0 || c >= i1 ? 0 : (x.aguts[c - i0] ?? 100) / 100) : () => 1;
         // I el brillo de debò, en dB: els aguts de sempre d'aquesta cançó, comparables amb els de qualsevol altra. null: no se sap
         o.brilla = ref && x.cimAguts ? 20 * Math.log10(ref / 255 * x.cimAguts) : x.brilla ?? null;
+        // Els mitjos de debò, també en dB: quanta melodia se sent en aquest cop. `mel` diu si n'hi ha; això, si algú la sentirà
+        o.mitjos = z && x.cimMitjos ? fetDb(c => 20 * Math.log10(Math.max(1e-4, cru(c, 1) / 255 * x.cimMitjos))) : x.mitjos ? c => (c = Math.round(c), c < i0 || c >= i1 ? -80 : -(x.mitjos[c - i0] ?? 160) / 2) : null;
         const plens = []; for (let c = i0; c < i1; c++) if (o.bombo(c)) plens.push(o.ple(c));
         o.dalt = plens.sort((p, q) => p - q)[plens.length >> 1] || 1;
         o.fi = i1;
@@ -99,6 +102,8 @@
      */
     const aguanta = (m, a, z) => m.brilla === null || m.brilla + 20 * Math.log10(Math.max(.05, mitjana(m.aguts, Math.round(a), Math.round(z)))) > AGUANTA;
     const AGUANTA = -34;
+    /** Quants dB de melodia es guanyen (o es perden) de la mitjana d'un tros d'A a la d'un tros de B. 0 si no se sap. */
+    const melodia = (S, a, z, E, x, y) => (S.mitjos && E.mitjos ? mitjana(E.mitjos, Math.round(x), Math.round(y)) - mitjana(S.mitjos, Math.round(a), Math.round(z)) : 0);
     /** Per sota d'això, aquí no s'hi cau: es notaria un forat. */
     const PLENA = .75;
 
@@ -239,7 +244,7 @@
         return { cop: bo.cop, gota: g.cop, mut: mut(bo.cop, g.cop) };
     }
 
-    const api = { recorda, muda, aguanta, obertura, mira, mitjana, trossos, plena, PLENA, salta, forats, hiHaPou, pesaPou, sortida, desDOn, esclata, falta, hiCap, ESTADA, repetible, cues };
+    const api = { melodia, recorda, muda, aguanta, obertura, mira, mitjana, trossos, plena, PLENA, salta, forats, hiHaPou, pesaPou, sortida, desDOn, esclata, falta, hiCap, ESTADA, repetible, cues };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJEstructura = api;
 })(typeof window !== 'undefined' ? window : globalThis);

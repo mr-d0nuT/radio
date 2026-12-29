@@ -776,12 +776,12 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
     /**
      * `ctx`: AudioContext. `llegeix(canco)` torna l'ArrayBuffer. `seguent(bpm, queda)` dona la
      * propera cançó per a l'automix, sabent a quin tempo va la que sona i quants segons li queden.
-     * `xoc(de, a, vel)`: quant grinyolen els tons de dues cançons, 0…1. `memoria`: { llegeix(id), desa(id, dades) }.
+     * `xoc(de, a, vel)`: quant grinyolen els tons de dues cançons, 0…1; `grinyolen`, igual: si és segur que no lliguen. `memoria`: { llegeix(id), desa(id, dades) }.
      * `estil(canco, seguent)`: { firma, dosi, estada, tempo }: a la manera de dj-pastis.js, amb quina intensitat, quants segons sona un tema
      * ([mínim, màxim]; sense, fins al final), i a quin tempo ha d'anar quan sona sol (null: al seu).
      * `mana`: opcions per a prepara() que passen davant de tot, com { nomes: 'blend' }.
      */
-    function creaMotor({ ctx, llegeix, seguent = () => null, xoc = () => 0, auto = false, memoria = { llegeix: () => null, desa() {} }, onCanvi = () => {}, analitzaCanco = analitzaApart, estil = () => ({}), mana: opcions = {} }) {
+    function creaMotor({ ctx, llegeix, seguent = () => null, xoc = () => 0, grinyolen = () => false, auto = false, memoria = { llegeix: () => null, desa() {} }, onCanvi = () => {}, analitzaCanco = analitzaApart, estil = () => ({}), mana: opcions = {} }) {
         const plats = [nouPlat(), nouPlat()];
         const taula = { creuat: .5, corba: 0, auto, volum: 1, quantitza: true, cascosMescla: 0, cascosVol: .7, quatre: false, fx: 0, volMostres: .7 };
         let node = null, peces = [], mestre = null, sostre = null, cascos = null, ultim = { t: 0, l: null, fet: 0, p: [0, 1].map(() => ({ pos: 0, v: 0, vel: 1, toca: false, ma: false, fi: false, bucle: null })) };
@@ -976,7 +976,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
                 const escala = desat.bpm ? 1 : desat.escala || 1, bpm = desat.bpm || a.bpm * escala, primer = desat.primer ?? a.primer;
                 const ritme = desat.bpm || !(a.mapa && a.mapa.length) ? { mapa: bpm ? [[primer, 0, 60 / bpm]] : null, frase: [], inici: 0, forca: null } : { mapa: a.mapa, frase: a.frase, inici: a.inici, forca: a.forca };
                 const cue = desat.cue ?? null, inici = des ?? cue ?? 0;
-                Object.assign(x, { carregant: false, sr: ctx.sampleRate, durada: so.duration, gastat: false, ondes: a.ondes, cimAguts: a.cimAguts, nivells: a.nivells || null, confianca: desat.bpm ? 1 : a.confianca, guany: a.guany, serie: a.guany, bpm, primer, ...ritme, escala: 1, entrat: null, to: 0, bomba: 0, gel: 0, tocs: null, tocat: false, veu: null, etiqueta, so: { bpm: a.bpm, mapa: a.mapa, forca: a.forca }, aMa: Boolean(desat.bpm), cue, punts: Array.from({ length: 8 }, (_, i) => (desat.punts || [])[i] ?? null), toc: [], previ: false, reves: false, entrada: null, rodant: false });
+                Object.assign(x, { carregant: false, sr: ctx.sampleRate, durada: so.duration, gastat: false, ondes: a.ondes, cimAguts: a.cimAguts, cimMitjos: a.cimMitjos, nivells: a.nivells || null, confianca: desat.bpm ? 1 : a.confianca, guany: a.guany, serie: a.guany, bpm, primer, ...ritme, escala: 1, entrat: null, to: 0, bomba: 0, gel: 0, tocs: null, tocat: false, veu: null, etiqueta, so: { bpm: a.bpm, mapa: a.mapa, forca: a.forca }, aMa: Boolean(desat.bpm), cue, punts: Array.from({ length: 8 }, (_, i) => (desat.punts || [])[i] ?? null), toc: [], previ: false, reves: false, entrada: null, rodant: false });
                 if (escala !== 1) compta(x, escala);
                 posaGenere(x);
                 envia({ k: 'slip', d, on: false }); x.slip = false;
@@ -1268,7 +1268,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             const { firma = false, dosi = 1, estada = null, millor = false, atzar } = estil(plats[de].canco, plats[a].canco) || {}, x = plats[de];
             const des = compteDe(de), viu = estada && teRitme(x) ? sortida(x, desDOn(x, Ritme.copDe(x.mapa, x.entrat ?? pos(de))), estada, ultim.p[de].vel || 1) : null;
             if (!ja) B.to = 0;
-            return (mes.ara ? Rutines.preparaAra : prepara)(plats[de], plats[a], { vel: ultim.p[de].vel || 1, des, fix: ja ? null : triat(a), xoc: xocDe(de, a), puja: pujaDe(de), x0: ja ? x0 : 0, repos: { A, B }, girat: ja && plats[a].baix > plats[de].baix, ja, passat, trucs, firma, dosi, millor, ...(atzar && { atzar }), viu, ...opcions, ...mes });
+            return (mes.ara ? Rutines.preparaAra : prepara)(plats[de], plats[a], { vel: ultim.p[de].vel || 1, des, fix: ja ? null : triat(a), xoc: xocDe(de, a), grinyolen: grinyolen(plats[de].canco, plats[a].canco, Math.pow(2, pujaDe(de) / 12)), puja: pujaDe(de), x0: ja ? x0 : 0, repos: { A, B }, girat: ja && plats[a].baix > plats[de].baix, ja, passat, trucs, firma, dosi, millor, ...(atzar && { atzar }), viu, ...opcions, ...mes });
         }
         /**
          * Quant s'ha de pujar `a` perquè caigui tan forta com el que sonava, 1…1,33. El guany de sèrie iguala les cançons senceres,

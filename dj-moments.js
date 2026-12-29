@@ -342,7 +342,28 @@
             return { rutina: 'malabars', p: { seu, meu, llarg: 0, baix: 0, bucle: 0 }, linia: o.linia, fi: 8.25, junts: true, trucs: ['malabars'], rull: [-T, -.05],
                 va: (C.gota ? C.gota.v : .6) * base * (1 - .4 * xoc) * (1 - .6 * canta), motiu: 'un ritme nou, fet amb els bombos i les caixes de totes dues' };
         }
-        return { escalada, engany, quequeig, scratch, falsa, rentat, tons, suspens, clava, malabars };
+        /**
+         * Traspàs: la frase que tothom canta d'A, dues vegades sencera i tres la meitat, cada cop més ansiosa; i quan tocaria acabar-la,
+         * l'acaba la nova. Els dos últims cops són el que B diu just abans de caure, sense bombo, i a l'1 hi pica tot. No sonen mai alhora.
+         */
+        function traspas(c) {
+            const { S, E, viu, des, ara, fix, C, repos: { A, B }, k, junts, xoc } = c, T = 16, meu = fix ?? (C.gota && C.gota.cop), diu = (m, a, z) => Math.max(canten(m.veu, a, z), .8 * canten(m.mel, a, z));
+            if (ara || !junts || meu === null || meu === undefined || meu - 4 * k < E.i0) return null;
+            const crida = diu(E, meu - 2, meu);
+            if (canten(E.bombo, meu - 2, meu) > .5 || crida < .5) return null;
+            const seu = tallDe(S, { viu, des, ara, abans: T, bombo: 3 });
+            if (seu === null) return null;
+            const frase = diu(S, seu - T, seu - T + 4);
+            if (frase < .5 || canten(S.bombo, seu - T, seu - T + 4) < .75) return null;
+            const o = escriu(), { posa, fa } = o;
+            fa(-T, 'A', 'bucle', { cop: seu - T, temps: 4 }); fa(-T / 2, 'A', 'bucle', { cop: seu - T, temps: 2 });
+            posa(-4.1, 'B', { vol: 0 }); entra(o, c, meu, -4); posa(-4, null, { corba: 0, creuat: .5 });
+            posa(-2, 'A', { vol: 0 }); posa(-2, 'B', { vol: B.vol });
+            cau(o, A, B, 0); fa(8, 'A', 'bucle', { temps: 0 });
+            return { rutina: 'traspas', p: { seu, meu, llarg: 0, baix: 0, bucle: 0 }, linia: o.linia, fi: 8.25, junts: true, trucs: ['traspas'],
+                va: (C.gota ? C.gota.v : .6) * frase * crida * (1 - .5 * xoc), motiu: 'la frase d\'A l\'acaba la nova' };
+        }
+        return { escalada, engany, quequeig, scratch, falsa, rentat, tons, suspens, clava, malabars, traspas };
     }
 
     /** Les que s'han de sentir venir de lluny. */

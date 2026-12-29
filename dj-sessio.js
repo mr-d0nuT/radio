@@ -126,6 +126,11 @@
         return x * Math.min(1, .4 + segur) + .3 * (1 - Math.min(1, .4 + segur));
     }
 
+    /**
+     * Segur que no lliguen: els dos tons són clars i xoquen. D'una cançó que té el to dubtós no se'n pot dir res, i sovint hi va bé.
+     */
+    const grinyolen = (a, b, vel = 1) => Math.min(a.k, b.k) >= .5 && xocDeTons(a, b, vel) > .545;
+
     /** El que costa passar de `a` a `b`. Com més petit, més bé hi va. */
     // De la que s'ha posat a mà potser encara no se'n sap res: es compta com una de normal
     const SENSE = { t: 0, m: 1, a: 0, k: 0, e: .6, b: 0, c: 0 };
@@ -318,7 +323,7 @@ onmessage=e=>{const{E,D,sr,seg}=e.data;try{if(D)for(let i=0;i<E.length;i++)E[i]=
         };
     }
 
-    const api = { oida, energiaDe, resum, tirades, camelot, nomTo, xocDeTons, cost, ordena, sessio, arbre, creaOida, mateixTema, paraules };
+    const api = { oida, energiaDe, resum, tirades, camelot, nomTo, xocDeTons, grinyolen, cost, ordena, sessio, arbre, creaOida, mateixTema, paraules };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJSessio = api;
 })(typeof window !== 'undefined' ? window : globalThis);

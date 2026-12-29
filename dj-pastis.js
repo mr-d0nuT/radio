@@ -11,7 +11,7 @@
 (function (root) {
     'use strict';
     const { fader, relleu, pica, llanca } = root.DJPatrons || (typeof require !== 'undefined' ? require('./dj-patrons.js') : null);
-    const { cues, mitjana, aguanta, trossos, plena, PLENA, forats, hiHaPou, pesaPou, falta, hiCap, esclata } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const { cues, mitjana, melodia, aguanta, trossos, plena, PLENA, forats, hiHaPou, pesaPou, falta, hiCap, esclata } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const { frases } = root.DJFrases || (typeof require !== 'undefined' ? require('./dj-frases.js') : null);
     const Sessio = root.DJSessio || (typeof require !== 'undefined' ? require('./dj-sessio.js') : null);
 
@@ -31,7 +31,7 @@
     // ---- Per ajustar d'oïda
     const AJUST = {
         // Com a les seves sessions: sobretot capes llargues i netes; la resta és sal
-        pesos: { respir: 11, capes: 13, flota: 13, alhora: 6, bandes: 7, resposta: 3, anada: 4, blend: 5, veu: 3, redoble: 4, tasta: 2, doble: 2, talls: 1.5, rescat: 2, escalada: 3, engany: 2.6, quequeig: 2.2, scratch: 3, falsa: 6, rentat: 2.4, tons: 2.4, suspens: 6, clava: 0, malabars: 0 },      // clava i malabars, aturades: l'una queia en bombo pelat, i els altres es quedaven sense melodia
+        pesos: { respir: 11, capes: 13, flota: 13, alhora: 6, bandes: 7, resposta: 3, anada: 4, blend: 5, veu: 3, redoble: 4, tasta: 2, doble: 2, talls: 1.5, rescat: 2, escalada: 3, engany: 2.6, quequeig: 2.2, scratch: 3, falsa: 6, rentat: 2.4, tons: 2.4, suspens: 6, clava: 0, malabars: 0, traspas: 0 },      // clava i malabars, aturades: l'una queia en bombo pelat, i els altres es quedaven sense melodia
         estira: .08, estiraFirma: .08,                    // quant es pot estirar un tema
         // Après d'una sessió seva, mesurada cop a cop: sis de cada deu temes nous entren al respir, sense greus, i d'aquí a la caiguda
         // hi van de quatre a setze compassos; i els greus se'n van els tres o quatre cops d'abans d'una frase
@@ -39,6 +39,7 @@
         respir: [[64, 9, .6], [32, 8, .5], [16, 6, .4]], tall: [.2, .45, .7],
         tensio: .012,                                     // el que s'accelera cap a la caiguda, només a festival i sense veu
         eco: [.6, .75, .85],
+        fluixa: -4.5,                                     // dB: per sota d'això, la melodia de la nova no omple el lloc de la que se'n va
         bomba: .4,                                        // el que va a sobre d'un bombo, com s'hi aparta: que respirin junts
         retorn: [0, .25, .4],                             // cada quant, quan A ja és fora, en torna un crit
     };
@@ -204,17 +205,19 @@
             if (calma && !net) return null;
             comenca(o, T, capa);
             const bomba = base > .8 ? AJUST.bomba : 0;
-            // Un tros de B que només gira hi entra amb els aguts sols, i a mig camí, quan torna a començar, se li obre el cos
-            const aguts = net && capa.volta > 0;
+            // Un tros de B que només gira hi entra amb els aguts sols, i a mig camí, quan torna a començar, se li obre el cos.
+            // I si la melodia hi és però arriba fluixa, també: sense la d'A, setze cops sense ningú que canti són un forat
+            const fluixa = totes && net && melodia(S, seu - 64, seu - 36, E, meu - 32 * k, meu - 16 * k) < AJUST.fluixa, aguts = net && (capa.volta > 0 || fluixa);
             posa(-T - .05, 'B', { baix: 0, hp: aguts ? .68 : .3, mig: B.mig, alt: B.alt * (aguts ? 1.35 : .75), bomba: aguts ? 0 : bomba });
             mou(-T, null, 'creuat', 0, .5, 4); mou(-T, 'B', 'vol', 0, B.vol * .9, T / 8, 's');
             mou(-T, 'A', 'vol', undefined, A.vol * .95, T / 8);
-            if (aguts) { mou(-T, 'A', 'alt', undefined, A.alt * .5, 8); mou(mig - 4, 'A', 'mig', undefined, fons, 4); mou(mig, 'B', 'alt', undefined, B.alt, 1); if (capa.bombo <= .7) mou(mig, 'B', 'hp', .68, .3, 1); }
+            if (aguts && !fluixa) { mou(-T, 'A', 'alt', undefined, A.alt * .5, 8); mou(mig - 4, 'A', 'mig', undefined, fons, 4); mou(mig, 'B', 'alt', undefined, B.alt, 1); if (capa.bombo <= .7) mou(mig, 'B', 'hp', .68, .3, 1); }
             else if (totes) {
                 // El filtre se n'enduu la melodia de dalt a baix, i B troba el lloc net: d'A en queden el bombo i el baix
                 // Si hi canta, pel forat entre dues frases: ni en talla una a mitges ni en deixa començar una altra
-                const q = seu - T - 8 > des ? 8 : 0, forat = entreFrases(de, Math.max(des, seu - T - 12), seu - T + 4), t0 = forat ? forat[0] - seu : -T - q, dura = forat ? Math.min(8, forat[1] - forat[0]) : q || 4;
-                mou(t0, 'A', 'lp', 0, .74, dura, 's'); mou(t0 + dura / 2, 'A', 'mig', undefined, A.mig * .5, dura / 2); mou(mig - 4, 'B', 'alt', undefined, B.alt, 4);
+                const H = fluixa ? 16 : T, q = seu - H - 8 > des ? 8 : 0, forat = entreFrases(de, Math.max(des, seu - H - (fluixa ? 4 : 12)), seu - H + 4), t0 = forat ? forat[0] - seu : -H - q, dura = forat ? Math.min(8, forat[1] - forat[0]) : q || 4;
+                mou(t0, 'A', 'lp', 0, .74, dura, 's'); mou(t0 + dura / 2, 'A', 'mig', undefined, A.mig * .5, dura / 2);
+                if (fluixa) { mou(-T, 'A', 'alt', undefined, A.alt * .5, 8); mou(t0 + dura / 2, 'B', 'alt', undefined, B.alt, 1); if (capa.bombo <= .7) mou(t0 + dura / 2, 'B', 'hp', .68, .3, dura / 2); } else mou(mig - 4, 'B', 'alt', undefined, B.alt, 4);
             } else { mou(-T, 'A', 'mig', undefined, fons, T / 8); mou(mig - 4, 'B', 'alt', undefined, B.alt, 4); }
             // Els bombos, per torns; si B no en té, el d'A respira
             if (capa.bombo > .7) { posa(mig, 'B', { hp: 0, bomba: 0 }); linia.push(...relleu({ t: mig, dura: T / 4, cada: T === 64 ? 4 : 2, A: A.baix, B: B.baix })); posa(raf, 'B', { baix: 0, hp: .3, bomba }); posa(raf, 'A', { baix: A.baix }); trucsFets.push('relleu'); }
@@ -437,7 +440,8 @@
             // Un se'n va i després arriba l'altre: ni un instant de fang
             const q = xoc > .35 ? .5 : 2;
             mou(-M - q, 'A', 'mig', undefined, A.mig * .3, q); mou(-M, 'B', 'mig', undefined, B.mig, q);
-            mou(-.6, 'A', 'baix', undefined, 0, .55);
+            // Dos cops sense greus, i B hi canta sola: sense aquest buit la caiguda no arriba, només canvia
+            mou(-2.1, 'A', 'baix', undefined, 0, .1);
             if (capa.volta) { fa(0, 'B', 'bucle', { temps: 0 }); fa(0, 'B', 'salta', { cop: meu }); }
             posa(0, 'B', { baix: B.baix }); posa(0, 'A', { bomba: AJUST.bomba });
             mou(0, 'A', 'hp', 0, .4, 8, 's'); mou(0, 'A', 'vol', undefined, 0, 15, 's'); mou(8, null, 'creuat', .5, 1, 7.5);

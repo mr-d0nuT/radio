@@ -8,7 +8,7 @@
 (function (root) {
     'use strict';
     const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
-    const { recorda, mira, mitjana, repetible, cues, plena, PLENA, salta, forats, pesaPou, falta, esclata } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const { recorda, mira, mitjana, melodia, repetible, cues, plena, PLENA, salta, forats, pesaPou, falta, esclata } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const Pastis = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
     const Frases = root.DJFrases || (typeof require !== 'undefined' ? require('./dj-frases.js') : null);
     const Moments = root.DJMoments || (typeof require !== 'undefined' ? require('./dj-moments.js') : null);
@@ -17,6 +17,10 @@
     const COPS_MESCLA = 16;
     /** Sense prémer res no s'estira una cançó més d'això: passat aquí, no es barregen. */
     const MAX_AUTO = .1;
+    /** Les que tenen totes dues sonant juntes una bona estona: si els tons no lliguen, se sent, per ben feta que estigui. */
+    const SOLAPEN = new Set(['capes', 'bandes', 'flota', 'blend', 'respir', 'alhora', 'doble', 'veu']);
+    /** dB de melodia que es poden perdre en una caiguda suau. */
+    const PELADA = -4;
     /** Fins on pot córrer la que se'n va perquè la nova caigui al seu tempo. */
     const SOSTRE = 1.07;
     /** B ja corre, callada, uns cops abans: així a la pantalla es veu venir. */
@@ -348,20 +352,20 @@
     }
 
     const RUTINES = { blend: barreja, doble, tasta, veu, redoble, talls, ...Pastis.rutines({ escriu, tallDe, canten, finestra }), ...Moments.rutines({ escriu, tallDe, canten, finestra }), rescat };
-    const JUNTES = new Set(['blend', 'doble', 'tasta', 'veu', 'talls', 'respir', 'capes', 'resposta', 'anada', 'flota', 'alhora', 'bandes', 'quequeig', 'scratch', 'tons', 'malabars']);
+    const JUNTES = new Set(['blend', 'doble', 'tasta', 'veu', 'talls', 'respir', 'capes', 'resposta', 'anada', 'flota', 'alhora', 'bandes', 'quequeig', 'scratch', 'tons', 'malabars', 'traspas']);
     /** Els trucs de cada rutina de sempre, perquè no se'n repeteixi cap de seguida. */
     const TRUCS = { redoble: ['redoble'], talls: ['pingpong'], enrere: ['enrere'] };
     /** De quina mena és una rutina: les maneres de rescatar compten com una. */
     const mena = r => (RESCATS[r] ? 'rescat' : r);
 
     // Una mala mescla pesa més que deu de bones. Com més s'hi juga una rutina, més segur ha de ser el ritme de totes dues
-    const RISC = { blend: 0, rescat: 0, doble: .75, veu: .65, respir: .7, capes: .7, flota: .7, bandes: .7, alhora: .8, tasta: .75, redoble: .8, talls: .85, resposta: .85, anada: .85, escalada: .8, engany: .8, quequeig: .75, scratch: .75, falsa: .5, rentat: .6, tons: .75, suspens: .75, clava: .75, malabars: .85 };
+    const RISC = { blend: 0, rescat: 0, doble: .75, veu: .65, respir: .7, capes: .7, flota: .7, bandes: .7, alhora: .8, tasta: .75, redoble: .8, talls: .85, resposta: .85, anada: .85, escalada: .8, engany: .8, quequeig: .75, scratch: .75, falsa: .5, rentat: .6, tons: .75, suspens: .75, clava: .75, malabars: .85, traspas: .8 };
     /** Les que fan caure B a l'1: allà hi ha d'haver un bombo que no falli. */
-    const CAUEN = new Set(['capes', 'redoble', 'talls', 'resposta', 'anada', 'flota', 'alhora', 'bandes', 'escalada', 'engany', 'quequeig', 'scratch', 'falsa', 'rentat', 'tons', 'suspens', 'clava', 'malabars']);
+    const CAUEN = new Set(['capes', 'redoble', 'talls', 'resposta', 'anada', 'flota', 'alhora', 'bandes', 'escalada', 'engany', 'quequeig', 'scratch', 'falsa', 'rentat', 'tons', 'suspens', 'clava', 'malabars', 'traspas']);
     /** Dues pujades seguides ja no pugen. */
     const PUJADES = new Set(['redoble', 'escalada', 'engany', 'quequeig', 'falsa', 'rentat']);
     /** Els que es noten: quantes mescles de descans demanen, segons la intensitat. Si a cada mescla hi ha un truc, deixa de ser un truc: a festival, una sí i una no. */
-    const DISCRETS = new Set(['net', 'relleu', 'tall', 'retorn', 'falsa', 'sec']), VISTOSES = new Set(['redoble', 'talls', 'resposta', 'anada', 'escalada', 'engany', 'quequeig', 'scratch', 'rentat', 'tons', 'malabars']), DESCANS = [4, 2, 1];
+    const DISCRETS = new Set(['net', 'relleu', 'tall', 'retorn', 'falsa', 'sec']), VISTOSES = new Set(['redoble', 'talls', 'resposta', 'anada', 'escalada', 'engany', 'quequeig', 'scratch', 'rentat', 'tons', 'malabars', 'traspas']), DESCANS = [4, 2, 1];
     const vistosa = t => (t || []).some(x => !DISCRETS.has(x));
     const descansa = (trucs, dosi) => trucs.slice(0, DESCANS[dosi]).some(vistosa);
     /** Fins on ens podem refiar del ritme de totes dues, 0…1: que s'hagi sentit clar, i que la graella no balli. */
@@ -398,7 +402,7 @@
     const brilloDe = ({ p, inici }, { S, E, k }) => (p.meu === null ? 0 : salta(S, Math.max(S.i0, p.seu + Math.min(-8, inici) - 16), E, Math.round(p.cau ?? p.meu + (p.llarg || 0) * k)));
     const FOSC = [5, 13];
     /** Les que sorprenen només ho fan si no es veuen venir: en tota una estona, una de cada i prou. */
-    const SORPRESES = new Set(['escalada', 'engany', 'quequeig', 'scratch', 'respir', 'talls', 'falsa', 'rentat', 'tons', 'suspens', 'clava', 'malabars']);
+    const SORPRESES = new Set(['escalada', 'engany', 'quequeig', 'scratch', 'respir', 'talls', 'falsa', 'rentat', 'tons', 'suspens', 'clava', 'malabars', 'traspas']);
     /**
      * I si tot i així toca passar a una de més fosca, entra amb els aguts una mica amunt, la meitat del que hi falta i mai més
      * de quatre dB i mig; quan l'orella ja s'hi ha fet, tornen a lloc a poc a poc i ningú no ho nota.
@@ -457,7 +461,10 @@
             // Després d'un efecte gros, torna a posar la música al davant.
             const musical = ['capes', 'respir', 'flota', 'bandes', 'alhora', 'blend'].includes(r);
             const pes = !festival ? 1 : musical ? (c.calma ? 1.65 : 1.2) : VISTOSES.has(r) && !c.millor && c.passat.slice(0, 3).some(q => VISTOSES.has(q)) ? .65 : 1;
-            return pes * Math.max(.05, pesos[r] || 0) * Math.max(0, x.va) * repetida * sorpresa * fosc * (mut ? Math.max(.05, .4 - .1 * mut) : 1);
+            // Una mescla suau no té res que tapi una nova que hi cau sense melodia; les grans, el cop de caure; i capes, la base que ja duia
+            const pelada = musical && r !== 'capes' && c.fix === null && melodia(c.S, x.p.seu - 60, x.p.seu - 20, c.E, cau + x.p.llarg * c.k, cau + x.p.llarg * c.k + 32) < PELADA ? .15 : 1;
+            const grinyola = SOLAPEN.has(r) && c.grinyolen ? .3 : 1;
+            return pes * pelada * grinyola * Math.max(.05, pesos[r] || 0) * Math.max(0, x.va) * repetida * sorpresa * fosc * (mut ? Math.max(.05, .4 - .1 * mut) : 1);
         };
         for (const r in RUTINES) {
             if (nomes ? r !== mena(nomes) && r !== 'rescat' : !pesos[r] && r !== 'rescat') continue;
@@ -522,7 +529,7 @@
      * `puja`: quants semitons sonarà B per sobre de com es va gravar, contra els d'A; amb això es mira si lliguen allà on es troben.
      * Torna { rutina, seu, meu, llarg, baix, bucle, linia, inici, fi, junts, motius, pont, candidats }. inici: el primer cop on passa res.
      */
-    function prepara(de, a, { vel = 1, des = 0, ara = false, fix = null, xoc = 0, x0 = 0, repos, ja = false, girat = false, passat = [], atzar = Math.random, nomes = '', firma = false, dosi = 1, trucs = [], viu = null, curt = false, puja = null, millor = false } = {}) {
+    function prepara(de, a, { vel = 1, des = 0, ara = false, fix = null, xoc = 0, x0 = 0, repos, ja = false, girat = false, passat = [], atzar = Math.random, nomes = '', firma = false, dosi = 1, trucs = [], viu = null, curt = false, puja = null, millor = false, grinyolen = false } = {}) {
         if (millor) trucs = [];
         de = recorda(de); a = recorda(a);
         if (repos) repos = { A: { to: 0, bomba: 0, gel: 0, ...repos.A }, B: { to: 0, bomba: 0, gel: 0, ...repos.B } };
@@ -550,7 +557,7 @@
         if (viu && !ara) { const y = ambBombo(mira(de), viu, des); if (y !== viu) { viu = y; motius.push('surt on A encara té bombo'); } }
         const diferents = sonDiferents(de.genere, a.genere), llargs = diferents && perfil.llargs.some(L => L <= 32) ? perfil.llargs.filter(L => L <= 32) : perfil.llargs;
         if (diferents) motius.push('són mons diferents: curta i neta');
-        const x = tria({ millor, diferents, S: mira(de), E: mira(a), C: cues(a, Boolean(viu)), de, a, des, ara, viu, dosi, trucs, pastis, curt, segur: seguretat(de, a), calma: descansa(trucs, dosi), atzar, fix, xoc, puja, k, propi: a.bpm / (de.bpm * vel), junts, llargs, repos, passat, familia }, Pastis.dosifica(perfil.pesos, dosi), atzar, nomes);
+        const x = tria({ millor, diferents, S: mira(de), E: mira(a), C: cues(a, Boolean(viu)), de, a, des, ara, viu, dosi, trucs, pastis, curt, segur: seguretat(de, a), calma: descansa(trucs, dosi), atzar, fix, xoc, grinyolen, puja, k, propi: a.bpm / (de.bpm * vel), junts, llargs, repos, passat, familia }, Pastis.dosifica(perfil.pesos, dosi), atzar, nomes);
         if (pastis) { const y = Moments.vesteix({ ...x, propi: a.bpm / (de.bpm * vel) }, { E: mira(a), k, junts, dosi, atzar: atzar.per ? atzar.per('vesteix') : atzar, baix: repos.B.baix, fix }); x.linia = y.linia; x.fi = y.fi; x.trucs = x.trucs || TRUCS[x.rutina] ? [...new Set([...(TRUCS[x.rutina] || []), ...y.trucs])] : y.trucs; }
         if (fix === null && x.junts) { const y = realca(x, repos.B.alt); if (y !== x) { x.linia = y.linia; x.fi = y.fi; motius.push(`B és més fosca (${x.p.brillo.toFixed(0)} dB): hi entra amb els aguts amunt`); } }
         if (perfil.pont) motius.push('pont entre dos gèneres');
@@ -589,7 +596,7 @@
         return prepara(de, a, { ...o, ara: true, viu: null });
     }
 
-    const api = { preparaAra, planifica, talla, prepara, estira, teRitme, mena, seguretat, VISTOSES, RUTINES: Object.keys(RUTINES), RESCATS: Object.keys(RESCATS), ABANS, MAX_AUTO, COPS_MESCLA };
+    const api = { preparaAra, planifica, talla, prepara, estira, teRitme, mena, seguretat, VISTOSES, SOLAPEN, RUTINES: Object.keys(RUTINES), RESCATS: Object.keys(RESCATS), ABANS, MAX_AUTO, COPS_MESCLA };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJRutines = api;
 })(typeof window !== 'undefined' ? window : globalThis);

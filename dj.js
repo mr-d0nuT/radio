@@ -683,6 +683,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                 ctx: ctx(), memoria: mem,
                 llegeix: c => bytes(c, true), auto: true, seguent, estil,
                 xoc: (de, a, vel) => { const x = de && oides.llegeix(de.id), y = a && oides.llegeix(a.id); return x && y ? Sessio.xocDeTons(x, y, vel) : 0; },
+                grinyolen: (de, a, vel) => { const x = de && oides.llegeix(de.id), y = a && oides.llegeix(a.id); return Boolean(x && y && Sessio.grinyolen(x, y, vel)); },
                 onCanvi: () => { brut = true; sona(); engegaBucle(); },
             });
             return motor;

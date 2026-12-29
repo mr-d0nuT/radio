@@ -275,6 +275,36 @@ test('capes: si totes dues porten melodia, la que surt calla de seguida i no dei
     assert.equal(v.seu, s0); assert.ok(f.t >= -37 && f.t + f.dura <= -33.5, `el filtre va de ${f.t} a ${f.t + f.dura}`);
 });
 
+/** El que se'n sent de melodia de debò, en dB: [[cop, llarg, dB]]. */
+const sona = (x, trams) => { const m = new Uint8Array(Math.round(x.durada * x.bpm / 60)).fill(160); for (const [c, l, dB] of trams) m.fill(-2 * dB, c, c + l); return { ...x, mitjos: m }; };
+
+test('capes: si la melodia de la nova arriba fluixa, la que surt no deixa la seva fins a mig camí: ningú no es queda sense', () => {
+    const A = sona({ ...canta(plat(TEMA), [[0, 448, 0, 90]]), genere: 'trance' }, [[0, 448, -20]]), B = abans => sona({ ...canta(plat([[64, 1, .6], [64, 1, .7], [320, 1, 1]], 143), [[0, 448, 0, 90]]), genere: 'trance' }, [[0, 128, abans], [128, 320, -20]]);
+    const fes = b => prepara(A, b, { des: 60, xoc: 0, nomes: 'capes', fix: 128, firma: true, dosi: 1, viu: { des: 150, fins: 250 }, atzar: () => .5, repos: { A: REPOS, B: REPOS } }), lp = p => p.linia.find(e => e.plat === 'A' && e.fes === 'lp'), hp = p => p.linia.filter(e => e.plat === 'B' && e.fes === 'hp').sort((x, y) => x.t - y.t);
+    const forta = fes(B(-21)), fluixa = fes(B(-28));
+    assert.deepEqual([lp(forta).t + lp(forta).dura, hp(forta)[0].val], [-32, .3], 'si se sent prou, com sempre');
+    assert.deepEqual([fluixa.rutina, fluixa.linia.find(e => e.fes === 'entra').t], ['capes', -32]);
+    assert.ok(Math.abs(lp(fluixa).t + lp(fluixa).dura + 16) <= 4, `el filtre acaba al ${lp(fluixa).t + lp(fluixa).dura}`);
+    assert.ok(hp(fluixa)[0].val > .6 && hp(fluixa)[1].t >= -20 && (hp(fluixa)[1].fins ?? hp(fluixa)[1].val) <= .3, 'mentrestant, de la nova només els aguts');
+    assert.ok(!fluixa.linia.some(e => e.plat === 'A' && e.fes === 'mig' && (e.fins ?? e.val) < .4 && e.t < -24));
+});
+
+test('si els tons no lliguen, no sonen juntes: guanya una que no les solapi', () => {
+    const { SOLAPEN } = req('../dj-rutines.js'), punts = grinyolen => prepara(vella('makina'), nova(143, 'makina'), { des: 60, xoc: .4, grinyolen, firma: true, millor: true, dosi: 1, viu: { des: 150, fins: 250 }, atzar: () => .5, repos: { A: REPOS, B: REPOS } }).candidats;
+    const dalt = (l, quin) => Math.max(0, ...l.filter(x => SOLAPEN.has(x.rutina) === quin && x.rutina !== 'rescat').map(x => x.punts)), be = punts(false), mal = punts(true);
+    assert.ok(SOLAPEN.has('capes') && SOLAPEN.has('bandes') && !SOLAPEN.has('talls') && !SOLAPEN.has('redoble'));
+    const { grinyolen } = req('../dj-sessio.js'), to = (t, m, k) => ({ t, m, k, a: 0 });
+    assert.ok(grinyolen(to(9, 1, .76), to(7, 1, .8), 1.018) && !grinyolen(to(9, 1, .76), to(7, 1, .25)) && !grinyolen(to(9, 1, .8), to(4, 1, .8)), 'només si els dos tons són segurs');
+    assert.ok(dalt(be, true) > 2 * dalt(mal, true), JSON.stringify([be, mal])); assert.ok(dalt(mal, false) > .75 * dalt(be, false));
+});
+
+test('una mescla suau no cau mai on la nova es queda sense melodia', () => {
+    const A = sona(ambRespir(), [[0, 448, -20]]), B = dB => sona({ ...canta(plat([[64, 1, .6], [32, 0, .6], [352, 1, 1]], 143), [[64, 32, 0, 10], [96, 352, 0, 40]]), genere: 'makina' }, [[0, 448, dB]]);
+    const de = dB => Object.fromEntries(prepara(A, B(dB), { des: 60, xoc: 0, firma: true, millor: true, dosi: 1, viu: { des: 150, fins: 250 }, atzar: () => .5, repos: { A: REPOS, B: REPOS } }).candidats.map(x => [x.rutina, x.punts]));
+    const be = de(-20), pelada = de(-27);
+    assert.ok(be.bandes > 0, JSON.stringify(be)); assert.ok((pelada.bandes || 0) < .3 * be.bandes, JSON.stringify([be, pelada]));
+});
+
 test('de la pista al rock, o al revés: solapament curt, cua curta, i mai el disc enrere', () => {
     let q = 11;
     const atzar = () => (q = (q * 7919 + 13) % 1009) / 1009;
@@ -315,6 +345,8 @@ test('bandes: la melodia de B es destapa sempre al començament d\'una frase sev
     // La melodia comença al 64, amb la frase: surt allà, i els plats, quatre compassos abans
     const frase = fes(B(RESPIR, [[64, 32, 0, 90]])); assert.deepEqual([frase.rutina, surt(frase), entra(frase)], ['bandes', -32, -48]);
     assert.ok(marxa(frase).t + marxa(frase).dura <= -32 + 1e-9, 'els mitjos d\'A ja són fora');
+    // I just abans de caure, dos cops sense greus: si no, la caiguda no arriba, només canvia
+    for (const p of [ritme, frase]) { const g = p.linia.filter(e => e.plat === 'A' && e.fes === 'baix').at(-1); assert.ok(g.fins === 0 && g.t + g.dura <= -1.9 && g.t >= -2.2, JSON.stringify(g)); }
     // Si els tons no lliguen, vuit compassos de melodia sobre el baix de l'altra, no
     assert.notEqual(fes(B(RESPIR, [[64, 32, 0, 90]]), 96, { xoc: .4 }).rutina, 'bandes');
     // I si no hi ha lloc per entrar abans, tampoc
@@ -341,7 +373,7 @@ test('flota, alhora i bandes: a temps, un sol baix, i cada cosa al seu lloc', ()
         assert.ok(dos < .05, `${on}: dos greus ${dos}`);
         if (quina === 'bandes') assert.ok(mitjos < .1, `${on}: dos mitjos ${mitjos}`);
         assert.ok(fora < 2, `${on}: ${fora} ms`);
-        assert.ok(buit < .2, `${on}: ${buit} cops sense ningú que porti el baix`);
+        assert.ok(buit < (quina === 'bandes' ? 1.6 : .2), `${on}: ${buit} cops sense ningú que porti el baix`);
         assert.ok(Math.abs(a - p.meu) < .03, `${on}: B cau al ${a}, i no al ${p.meu}`);
         assert.deepEqual([x.fet, x.p[0].toca, x.p[1].toca, x.creuat, x.p[1].bucle], [1, false, true, 1, null], on);
         assert.deepEqual(['baix', 'mig', 'alt', 'vol', 'hp', 'lp', 'eco', 'rev', 'aire'].map(k => +x.c[1].m[k].toFixed(6)), [.5, .5, .5, 1, 0, 0, 0, 0, 0], on);

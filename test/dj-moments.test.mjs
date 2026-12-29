@@ -290,6 +290,21 @@ test('malabars: vuit cops fets a trossos de totes dues, ara una i ara l\'altra, 
     assert.notEqual(fes1('malabars', B(143), {}, plat([[48, 1, .8], [288, 0, .5], [48, 1, .5]], 140)).rutina, 'malabars', 'sense bombo no hi ha res a fer ballar');
 });
 
+test('traspàs: la frase d\'A sencera, després la meitat, i els dos últims cops ja els diu la nova; el bombo, a l\'1', () => {
+    const a = plat([[64, 1, .5], [384, 1, .9], [48, 1, .5]], 140, [[0, 480, 95, 90]]), b = (veu = 95, bombo = 0) => plat([[64, 1, .4], [32, bombo, .6], [480, 1, 1], [64, 1, .5]], 143, [[88, 20, veu, veu]]);
+    const p = fes1('traspas', b(), {}, a), PA = 60 / 140 * SR; assert.deepEqual([p.rutina, p.meu], ['traspas', 96]);
+    const cops = [];
+    segueix(p, 143, (t, A, B, x) => {
+        if (t < -2.05) assert.ok(A > .95 && B < 1e-3, `encara és d'A: ${t}`);
+        else if (t > -1.95 && t < 6) assert.ok(A < 1e-3 && B > .4, `ja és de la nova: ${t}`);
+        if (t > -16 && t < -2.05) cops.push([t, x.p[0].pos / PA - (p.seu - 16)]);
+    });
+    for (const [t, c] of cops) { const volta = t < -8 ? 4 : 2; assert.ok(Math.abs(c - (t + 16) % volta) < .06 || Math.abs(Math.abs(c - (t + 16) % volta) - volta) < .06, `al ${t.toFixed(2)} s'hi sent el cop ${c.toFixed(2)}`); }
+    // Si la nova no hi diu res, o ja hi pica el bombo, no hi ha res a passar-li
+    assert.notEqual(fes1('traspas', b(0), {}, a).rutina, 'traspas'); assert.notEqual(fes1('traspas', b(95, 1), {}, a).rutina, 'traspas');
+    assert.notEqual(fes1('traspas', b(), {}, plat([[64, 1, .5], [384, 1, .9], [48, 1, .5]], 140, [])).rutina, 'traspas', 'A tampoc');
+});
+
 for (const quina of ['escalada', 'engany', 'quequeig', 'scratch', 'falsa', 'rentat', 'tons', 'suspens', 'clava', 'malabars']) test(`${quina}: a cada intensitat, tot a temps, sense dos greus alhora, i la taula queda com estava`, () => {
     for (const dosi of [0, 1, 2]) for (const q of [.05, .5, .95]) for (const bpm of ['escalada', 'falsa', 'rentat', 'clava'].includes(quina) ? [143, 172] : [143]) {
         const on = `${quina} ${dosi} ${q} ${bpm}`, p = prepara(quina === 'falsa' ? PUJA() : A(), quina === 'suspens' ? ambBuit() : B(bpm), { des: 60, xoc: 0, nomes: quina, firma: true, dosi, viu: { des: 150, fins: 260 }, atzar: () => q, repos: { A: { ...REPOS }, B: { ...REPOS, to: 1 } } });
