@@ -785,7 +785,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
         const plats = [nouPlat(), nouPlat()];
         const taula = { creuat: .5, corba: 0, auto, volum: 1, quantitza: true, cascosMescla: 0, cascosVol: .7, quatre: false, fx: 0, volMostres: .7 };
         let node = null, peces = [], mestre = null, sostre = null, cascos = null, ultim = { t: 0, l: null, fet: 0, p: [0, 1].map(() => ({ pos: 0, v: 0, vel: 1, toca: false, ma: false, fi: false, bucle: null })) };
-        let mescla = null, pla = null, linia = null, deute = null, noAbans = null, passat = [], trucs = [], registre = [], ids = 0, provat = -9, batut = -9, encesa = null, callat = false;
+        let mescla = null, pla = null, linia = null, deute = null, noAbans = null, passat = [], trucs = [], registre = [], ids = 0, provat = -9, batut = -9, encesa = null, callat = false, parada = -1;
         let darrersTocs = [], fets = [];                    // el que s'ha fet a mitja cançó
         const mobil = /Android|iPhone|iPad/i.test((root.navigator && root.navigator.userAgent) || '');
         const sac = Mostres.creaSac({ max: mobil ? Mostres.AJUST.pocs : Mostres.AJUST.sac });
@@ -1178,7 +1178,10 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
                 if (!taula.auto) { aturaToc(); for (const x of plats) x.tocs = null; }
                 if (taula.auto && quiet) mesclaAra();
             }
-            else if (qui === 'calla') { silenciPads(); aturaMescla(); callat = true; [0, 1].forEach(d => { if (ultim.p[d].toca) { envia({ k: 'toca', d, on: false }); ultim.p[d].toca = false; } }); }
+            // Des de la notificació o els auriculars: la que ve, sense desfer la mescla si ja n'hi ha una; i tornar-hi després d'una pausa
+            else if (qui === 'seguent') { if (!mescla) mesclaAra(); }
+            else if (qui === 'segueix') { if (mana() < 0) { const d = parada; if (d >= 0 && plats[d].ondes && !plats[d].carregant) fes((d ? 'b' : 'a') + '.play'); else fes('auto', true); } }
+            else if (qui === 'calla') { if (mana() >= 0) parada = mana(); silenciPads(); aturaMescla(); callat = true; [0, 1].forEach(d => { if (ultim.p[d].toca) { envia({ k: 'toca', d, on: false }); ultim.p[d].toca = false; } }); }
             else return false;
             canvi();
             return true;
@@ -1543,7 +1546,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
         }
 
         return {
-            espectre,
+            espectre, mana,
             fes, carrega, pos, cop, nivell, plats, taula, engega, quatreCanals, antena, aLaSala, hz: ctx.sampleRate,
             /** Tots dos sonen, a la mateixa velocitat. */
             quadrat: d => ultim.p.every(p => p.toca) && Math.abs(plats[0].bpm * ultim.p[0].vel - plats[1].bpm * ultim.p[1].vel) < .05 && Boolean(plats[d].bpm),

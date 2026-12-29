@@ -1062,3 +1062,24 @@ test('el TEMPO posat a mà mana: AUTO no el corregeix', async () => {
     dj.fes('b.pitch', -.25); await passa(8);
     assert.ok(Math.abs(dj.estat(1).vel - .96) < 1e-6, `${dj.estat(1).vel}`);
 });
+
+test('des de la notificació: pausa ho atura tot, i play segueix per la que manava, allà mateix', async () => {
+    const { dj, passa } = await mesclant();
+    assert.ok(dj.estat(0).toca && dj.estat(1).toca);
+    const d = dj.mana();
+    dj.fes('calla'); await passa(1);
+    const on = dj.pos(d);
+    assert.deepEqual([dj.sona(), dj.mana()], [false, -1]);
+    await passa(5);
+    assert.equal(dj.sona(), false, 'AUTO no s\'hi torna pel seu compte');
+    dj.fes('segueix'); await passa(1);
+    assert.deepEqual([dj.estat(d).toca, dj.estat(1 - d).toca], [true, false]);
+    assert.ok(Math.abs(dj.pos(d) - on - 1) < .3, `${on} → ${dj.pos(d)}`);
+});
+
+test('el botó de següent mescla ara; i si ja mescla, no ho desfà', async () => {
+    const { dj, passa } = await mesclant();
+    dj.fes('seguent'); await passa(.3);
+    assert.equal(dj.mesclant(), true);
+    await passa(40); assert.equal(dj.mesclant(), false);
+});

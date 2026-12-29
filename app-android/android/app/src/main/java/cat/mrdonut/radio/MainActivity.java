@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        Tancament.vigila(this);
         registerPlugin(AltaveusPlugin.class);
         registerPlugin(BaixadesPlugin.class);
         registerPlugin(TracksPlugin.class);

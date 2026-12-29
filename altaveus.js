@@ -449,6 +449,12 @@
         };
     }
 
+    /** El mateix, quan el que sona és el DJ: sense notificació, Android el pot aturar amb la pantalla apagada. */
+    function dadesNotificacioDJ({ canco, sona }) {
+        const { titol = '', sub = '' } = canco || {};
+        return { titol: titol || 'DJ', subtitol: sub ? 'DJ · ' + sub : 'DJ', logo: '', canco: '', emissora: null, sona: !!sona, remot: false };
+    }
+
     /** Cada toc de tecla mou el volum de l'altaveu 5 punts, com a Spotify. */
     function volumPerTecla(volum, delta) {
         if (volum === null || volum === undefined) return null;
@@ -464,6 +470,13 @@
         if (accio === 'pausa') return sona ? 'commuta' : null;
         if (accio === 'seguent' || accio === 'anterior') return accio;
         return null;
+    }
+
+    /** Amb el DJ, els mateixos botons són ordres per als plats. No hi ha cançó anterior: ja s'ha barrejat. */
+    function accioBotoDJ(accio, sona) {
+        if (accio === 'play') return sona ? null : 'segueix';
+        if (!sona) return null;
+        return { pausa: 'calla', seguent: 'seguent' }[accio] || null;
     }
 
     // ---------- Android Auto ----------
@@ -550,7 +563,7 @@
 
     const Altaveus = {
         crea, AltaveuError, decideixEstat, potReenganxar, selectorPerNavegador,
-        dadesNotificacio, volumPerTecla, accioBotoMedia,
+        dadesNotificacio, dadesNotificacioDJ, volumPerTecla, accioBotoMedia, accioBotoDJ,
         emissoraCotxe, podcastCotxe, podcastsCotxe, baixadaCotxe, estacioDeCotxe, aplicaPendentsCotxe,
         parseDescripcio, parseTopologia, variantsUri, didl, escapaXml, desescapa, hmsASegons, segonsAHms
     };

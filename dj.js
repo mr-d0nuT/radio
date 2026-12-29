@@ -413,13 +413,13 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
 
     /**
      * `ctx()`: l'AudioContext. `grups()`: [{ id, nom, items: [{ id, titol, sub }] }].
-     * `url(id)`, `portada(id)`: d'on surten la cançó i la imatge. `onSona(bool)`: comença o para.
+     * `url(id)`, `portada(id)`: d'on surten la cançó i la imatge. `onSona(bool)`: comença o para. `onTema(canco)`: la que mana ara, quan canvia.
      */
-    function createUI({ ctx, grups: biblioteca, llistes = null, nom = c => c.titol, posaTitol = null, desperta = null, tancat = () => false, carpeta = null, recarrega = async () => {}, url, portada = async () => '', surt = () => {}, onSona = () => {}, lang = () => 'ca', toast = () => {}, memoria, taula = null, dorm = () => {}, mostra = () => {} }) {
+    function createUI({ ctx, grups: biblioteca, llistes = null, nom = c => c.titol, posaTitol = null, desperta = null, tancat = () => false, carpeta = null, recarrega = async () => {}, url, portada = async () => '', surt = () => {}, onTema = () => {}, onSona = () => {}, lang = () => 'ca', toast = () => {}, memoria, taula = null, dorm = () => {}, mostra = () => {} }) {
         const t = () => TEXTOS[lang()] || TEXTOS.en;
         const mem = memoria || creaMemoria(root.localStorage);
         const posades = new Set();
-        let el = null, motor = null, darrera = '', cerca = '', vista = [], brut = true, sonava = false, llistaBruta = true, bloqueig = null, desti = -1;
+        let el = null, motor = null, darrera = '', cerca = '', vista = [], brut = true, sonava = false, llistaBruta = true, bloqueig = null, desti = -1, temaDit = null;
         const estatPlats = [{}, {}];                      // el que ja hi ha pintat
         let skin = Skins.ORIGINAL, llums = [], agulles = [0, 0, 0], passada = 0, aparellVist = '', midi = null;
         try { if (Skins.taulaDe(root.localStorage.getItem('radioDJtaula'))) skin = root.localStorage.getItem('radioDJtaula'); } catch {}
@@ -687,9 +687,17 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             return motor;
         }
 
+        /** Quina cançó mana ara, per dir-ho fora d'aquí (la notificació del mòbil). En pausa, la que manava. */
+        function tema() {
+            const c = motor && motor.sona() ? motor.plats[motor.mana()].canco : null;
+            if (c && c !== temaDit) { temaDit = c; onTema(c); }
+        }
+
         function sona() {
+            tema();
             if (!motor || motor.sona() === sonava) return;
             sonava = motor.sona();
+            if (!sonava) temaDit = null;
             onSona(sonava);
             revisaSo();
             // Mentre es punxa la pantalla no s'apaga, si el navegador en sap

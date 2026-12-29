@@ -483,6 +483,32 @@ public class AltaveusPlugin extends Plugin {
     }
     // ---------- La versió nova de l'app ----------
 
+    /** Si l'app es va tancar sola i encara no s'ha dit: { motiu: 'memoria' | 'error' | 'penjada', informe }. Si no, res. */
+    @PluginMethod
+    public void tancament(PluginCall call) {
+        JSObject r = new JSObject();
+        String[] x = Tancament.pendent(getContext());
+        if (x != null) r.put("motiu", x[0]).put("informe", x[1]);
+        call.resolve(r);
+    }
+
+    /** Ja s'ha dit: no hi tornem. Amb `comparteix`, obre el menú d'Android per enviar l'informe a qui es vulgui. */
+    @PluginMethod
+    public void tancamentVist(PluginCall call) {
+        String informe = call.getString("comparteix", "");
+        if (informe != null && !informe.isEmpty() && getActivity() != null) {
+            Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "Ràdio").putExtra(Intent.EXTRA_TEXT, informe);
+            try {
+                getActivity().startActivity(Intent.createChooser(i, null));
+            } catch (RuntimeException e) {
+                call.reject("No s'ha pogut compartir");
+                return;
+            }
+        }
+        Tancament.vist(getContext());
+        call.resolve();
+    }
+
     /** La versió d'aquesta app (versionName): la web la compara amb la publicada. */
     @PluginMethod
     public void versio(PluginCall call) {

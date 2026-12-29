@@ -39,7 +39,9 @@ Fa sonar la ràdio o el podcast en un altaveu de casa, com Spotify.
   obrir l'app, en recupera el control si l'altaveu encara sona el que li va
   enviar.
 - **Amb el mòbil bloquejat** continua sonant, amb notificació i controls a la
-  pantalla de bloqueig.
+  pantalla de bloqueig. El mode DJ, també.
+- **Si l'app es tanca sola**, en tornar-la a obrir diu per què (Android 11 o
+  més) i deixa compartir l'informe. Si no es comparteix, no surt del mòbil.
 - **A la web** (iPhone, Mac), el mateix botó obre el selector del sistema:
   **AirPlay** a Safari (Sonos amb AirPlay 2 com el Beam, HomePod, Apple TV) i
   **Chromecast** a Chrome.

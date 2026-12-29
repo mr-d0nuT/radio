@@ -1364,6 +1364,18 @@
         </div>
     </div>
 
+    <!-- APP D'ANDROID: l'última vegada es va tancar sola (miraAvaria) -->
+    <div id="av-dialeg" class="hidden-app fixed inset-0 z-[70] flex items-center justify-center p-6 bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="av-titol">
+        <div class="w-[320px] max-w-full rounded-2xl border border-white/10 bg-[#12121a] p-6 shadow-2xl flex flex-col items-center gap-3 text-center">
+            <div id="av-titol" class="text-sm font-bold text-white"></div>
+            <div id="av-text" class="text-xs leading-relaxed text-white/55"></div>
+            <div class="flex flex-col w-full gap-2 mt-1">
+                <button id="av-comparteix" class="w-full h-10 btn-led led-text led-or encen"></button>
+                <button id="av-ara-no" class="w-full btn-led led-text"></button>
+            </div>
+        </div>
+    </div>
+
     <div id="about" class="hidden-app fixed inset-0 z-[60] flex items-center justify-center p-6 bg-black/70 backdrop-blur-sm">
         <div id="about-card" class="w-[300px] max-w-full rounded-2xl border border-white/10 bg-[#12121a] p-6 shadow-2xl flex flex-col items-center gap-3 text-center relative">
             <button onclick="toggleAbout(false)" class="absolute top-2 right-2 btn-led led-m">
@@ -1597,6 +1609,21 @@
             ar: { actTitol: 'يتوفر إصدار جديد من التطبيق ({v})', actText: 'يتضمن تحسينات وإصلاحات. تبقى مفضلاتك وتنزيلاتك كما هي.', actInstal: 'تنزيل وتثبيت', actAraNo: 'ليس الآن', actBaixant: 'جارٍ تنزيل التحديث…', actPermis: 'اسمح لتطبيق Ràdio بتثبيت التطبيقات ثم عُد إلى هنا.', actError: 'تعذّر تنزيل التحديث.', actMac: 'يقوم المتصفح بتنزيل Radio-Mac.zip. افتحه، واسحب Ràdio إلى «التطبيقات»، ثم أعد فتحه.' }
         };
         Object.keys(ACT_TEXT).forEach(k => Object.assign(i18nExtra[k], ACT_TEXT[k]));
+
+        // Dins l'app d'Android: l'última vegada es va tancar sola
+        const AVARIA_TEXT = {
+            es: { avTitol: 'La app se cerró sola', avMemoria: 'Fue por falta de memoria.', avError: 'Hubo un error.', avPenjada: 'Se quedó bloqueada.', avText: 'Si compartes el informe, se podrá arreglar. Solo sale del móvil si lo envías tú.', avComparteix: 'Compartir informe' },
+            ca: { avTitol: 'L\'app es va tancar sola', avMemoria: 'Va ser per falta de memòria.', avError: 'Hi va haver un error.', avPenjada: 'Es va quedar bloquejada.', avText: 'Si comparteixes l\'informe, es podrà arreglar. Només surt del mòbil si l\'envies tu.', avComparteix: 'Compartir informe' },
+            en: { avTitol: 'The app closed by itself', avMemoria: 'It ran out of memory.', avError: 'There was an error.', avPenjada: 'It froze.', avText: 'Sharing the report helps to fix it. It only leaves your phone if you send it.', avComparteix: 'Share report' },
+            pt: { avTitol: 'A app fechou sozinha', avMemoria: 'Foi por falta de memória.', avError: 'Houve um erro.', avPenjada: 'Ficou bloqueada.', avText: 'Se partilhares o relatório, será possível corrigir. Só sai do telemóvel se o enviares.', avComparteix: 'Partilhar relatório' },
+            fr: { avTitol: 'L\'app s\'est fermée toute seule', avMemoria: 'Elle a manqué de mémoire.', avError: 'Une erreur est survenue.', avPenjada: 'Elle s\'est bloquée.', avText: 'Partager le rapport aide à corriger le problème. Il ne quitte le téléphone que si vous l\'envoyez.', avComparteix: 'Partager le rapport' },
+            it: { avTitol: 'L\'app si è chiusa da sola', avMemoria: 'È mancata la memoria.', avError: 'C\'è stato un errore.', avPenjada: 'Si è bloccata.', avText: 'Condividere il rapporto aiuta a risolvere. Esce dal telefono solo se lo invii tu.', avComparteix: 'Condividi rapporto' },
+            de: { avTitol: 'Die App hat sich von selbst geschlossen', avMemoria: 'Der Speicher reichte nicht.', avError: 'Es gab einen Fehler.', avPenjada: 'Sie ist hängen geblieben.', avText: 'Mit dem Bericht lässt es sich beheben. Er verlässt das Handy nur, wenn du ihn sendest.', avComparteix: 'Bericht teilen' },
+            zh: { avTitol: '应用自行关闭了', avMemoria: '原因是内存不足。', avError: '发生了错误。', avPenjada: '应用卡住了。', avText: '分享报告有助于修复。只有你发送时，它才会离开手机。', avComparteix: '分享报告' },
+            ja: { avTitol: 'アプリが勝手に終了しました', avMemoria: 'メモリ不足が原因です。', avError: 'エラーが発生しました。', avPenjada: '応答しなくなりました。', avText: 'レポートを共有すると修正に役立ちます。送信しない限り端末の外には出ません。', avComparteix: 'レポートを共有' },
+            ar: { avTitol: 'أُغلق التطبيق من تلقاء نفسه', avMemoria: 'كان السبب نقص الذاكرة.', avError: 'حدث خطأ.', avPenjada: 'توقف عن الاستجابة.', avText: 'مشاركة التقرير تساعد في الإصلاح. لا يغادر هاتفك إلا إذا أرسلته.', avComparteix: 'مشاركة التقرير' },
+        };
+        Object.keys(AVARIA_TEXT).forEach(k => Object.assign(i18nExtra[k], AVARIA_TEXT[k]));
 
         // Temporitzador per dormir
         const DORMIR_TEXT = {
@@ -3749,7 +3776,8 @@
                     mostra: () => setMode('dj'),
                     grups: tr.perDJ.grups, llistes: tr.perDJ.llistes, recarrega: tr.perDJ.carrega, url: tr.perDJ.url, portada: tr.perDJ.portada, desperta: tr.perDJ.desperta, tancat: tr.perDJ.tancat, carpeta: carpetaMeva(), nom: tr.perDJ.nom, posaTitol: tr.perDJ.posaTitol,
                     surt: () => setMode(abansDelDJ),
-                    onSona: sona => { byId('mode-dj').classList.toggle('sona', sona); if (mode === 'dj') pintaModeActual(); if (sona) aturaTot(); },
+                    onTema: canco => avisaDJ(true, canco),
+                    onSona: sona => { avisaDJ(sona); byId('mode-dj').classList.toggle('sona', sona); if (mode === 'dj') pintaModeActual(); if (sona) aturaTot(); },
                     lang: () => currentLang,
                     toast: msg => toast(msg),
                 });
@@ -6714,7 +6742,7 @@
         // l'APK de la darrera versió publicada a GitHub.
 
         // La darrera APK publicada (versionName d'app-android/android/app/build.gradle).
-        const APK_VERSIO = '1.9';
+        const APK_VERSIO = '2.0';
 
         /** A Android, fora de l'app, oferim l'APK; si ens han dit que ara no,
             no hi tornem fins d'aquí a un mes, o fins que n'hi hagi una de nova. */
@@ -6895,9 +6923,39 @@
             if (document.visibilityState === 'visible' && actPendent) instalaActualitzacio();
         });
 
+        // ---------- App d'Android: es va tancar sola ----------
+        // Es diu un sol cop, en tornar a obrir, i l'informe només surt del mòbil si qui l'usa el comparteix.
+
+        let avaria = null;
+
+        async function miraAvaria() {
+            const P = pluginNatiu();
+            // Una APK d'abans de la 2.0 no en sap res; i si ja hi ha l'avís d'una versió nova, primer aquell.
+            if (!P || typeof P.tancament !== 'function' || !byId('act-dialeg').classList.contains('hidden-app')) return;
+            try { avaria = await P.tancament(); } catch (e) { return; }
+            if (!avaria || !avaria.motiu) return;
+            const x = t(), motius = { memoria: x.avMemoria, error: x.avError, penjada: x.avPenjada };
+            byId('av-titol').textContent = x.avTitol;
+            byId('av-text').textContent = [motius[avaria.motiu], x.avText].filter(Boolean).join(' ');
+            byId('av-comparteix').textContent = x.avComparteix;
+            byId('av-ara-no').textContent = x.actAraNo;
+            byId('av-dialeg').classList.remove('hidden-app');
+        }
+
+        function tancaAvaria(comparteix) {
+            byId('av-dialeg').classList.add('hidden-app');
+            const P = pluginNatiu();
+            if (P && avaria) P.tancamentVist(comparteix ? { comparteix: avaria.informe } : {}).catch(() => {});
+            avaria = null;
+        }
+
+        byId('av-comparteix').addEventListener('click', () => tancaAvaria(true));
+        byId('av-ara-no').addEventListener('click', () => tancaAvaria(false));
+
         // ---------- App d'Android: notificació, botons i tecles de volum ----------
 
         let notificacioViva = false, notifTimer = 0, sonaNotif = false;
+        let notifDJ = null;                               // { sona, canco }: la notificació és del DJ
 
         /**
          * La notificació del mòbil (i la pantalla de bloqueig) segueix el que es
@@ -6908,8 +6966,15 @@
             const P = pluginNatiu();
             if (!P || !P.notificacio || !window.Altaveus) return;
             if (typeof sona === 'boolean') sonaNotif = sona;
+            if (sona === true) notifDJ = null;            // torna a sonar la ràdio
             clearTimeout(notifTimer);
             notifTimer = setTimeout(() => {
+                if (notifDJ) {
+                    if (!notifDJ.sona && !notificacioViva) return;
+                    notificacioViva = true;
+                    P.notificacio(Altaveus.dadesNotificacioDJ(notifDJ)).catch(() => {});
+                    return;
+                }
                 const dades = Altaveus.dadesNotificacio({
                     estacio: currentStation, sona: sonaNotif, sala: desti ? desti.nom : '', textos: t()
                 });
@@ -6924,10 +6989,22 @@
             }, 150);
         }
 
+        /** Els plats sonen o s'aturen, o hi ha una altra cançó: també amb el mòbil bloquejat, que Android no els talli. */
+        function avisaDJ(sona, canco) {
+            if (!sona && !notifDJ) return;                // ja sona la ràdio
+            notifDJ = { sona, canco: canco || (notifDJ && notifDJ.canco) || null };
+            avisaNatiu();
+        }
+
         function escoltaNatiu() {
             const P = pluginNatiu();
             if (!P || !P.addListener || !window.Altaveus) return;
             P.addListener('mediaBoto', ({ accio }) => {
+                if (notifDJ) {
+                    const ordre = Altaveus.accioBotoDJ(accio, notifDJ.sona);
+                    if (ordre && djUI) djUI.fes(ordre);
+                    return;
+                }
                 const quina = Altaveus.accioBotoMedia(accio, sonaNotif);
                 if (quina === 'commuta') togglePlay();
                 else if (quina === 'seguent') playNext();
@@ -8079,7 +8156,7 @@
 
             renderFavorites();
             preparaBotoAltaveus().then(escoltaNatiu);
-            miraActualitzacio();
+            miraActualitzacio().catch(() => {}).then(miraAvaria);
             reenganxaAltaveu();
             startViz();
             paintMode();

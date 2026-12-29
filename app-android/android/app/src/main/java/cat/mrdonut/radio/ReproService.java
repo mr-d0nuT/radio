@@ -172,6 +172,7 @@ public class ReproService extends MediaBrowserServiceCompat {
             c.setShowBadge(false);
             getSystemService(NotificationManager.class).createNotificationChannel(c);
         }
+        Tancament.vigila(this);                    // el cotxe el pot obrir sense la pantalla
         sessio = new MediaSessionCompat(this, "Radio");
         sessio.setCallback(new Ordres());
         sessio.setSessionActivity(obreApp());

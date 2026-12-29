@@ -66,6 +66,7 @@ final class ClientRadio extends BridgeWebViewClient {
     /** La pàgina s'ha quedat sense memòria: Android tancaria l'app sencera. Es torna a obrir sola. */
     @Override
     public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+        Tancament.apunta(view.getContext(), detail.didCrash() ? Tancament.ERROR : Tancament.MEMORIA, "Ha caigut la pàgina (WebView)" + (detail.didCrash() ? ", per un error seu" : ": Android n'ha volgut la memòria"));
         if (super.onRenderProcessGone(view, detail)) return true;
         if (bridge.getActivity() == null) return false;
         bridge.getActivity().recreate();
