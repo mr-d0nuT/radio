@@ -14,7 +14,7 @@ function motorFals() {
 }
 function banc() {
     const fets = [], motor = motorFals();
-    const mans = creaMans({ fes: (q, v) => { fets.push([q, v]); return true; }, motor: () => motor, llista: (q, v) => fets.push(['llista.' + q, v]), sense: () => fets.push(['sense']), energia: () => fets.push(['energia']) });
+    const mans = creaMans({ fes: (q, v) => { fets.push([q, v]); return true; }, motor: () => motor, llista: (q, v) => fets.push(['llista.' + q, v]), sense: () => fets.push(['sense']), energia: () => fets.push(['energia']), lletra: () => fets.push(['lletra']) });
     return { fets, motor, mans };
 }
 

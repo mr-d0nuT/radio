@@ -10,7 +10,7 @@
 const MEMORIA = 'radio-app-1';
 const CLOSCA = [
     './', './index.html', './estils.js', './salut.js', './escolta.js', './directe.js', './baixades.js', './visuals.js', './sincro.js',
-    './altaveus.js', './antena.js', './mpg123.js', './botons.js', './noms.js', './dj-ritme.js', './dj-sessio.js', './dj-veu.js', './dj-generes.js', './dj-frases.js', './dj-estructura.js', './dj-patrons.js', './dj-pastis.js', './dj-mostres.js', './dj-gestos.js', './dj-midi.js', './dj-caratula.js', './dj-paraules.js', './dj-lletra.js', './dj-lletra-obrer.js', './dj-moments.js', './dj-cabina.js', './dj-rutines.js', './dj-assaig.js', './dj-obrer.js', './dj-motor.js', './dj-skins.js', './dj-aspecte.js', './mesa.js', './carpeta.js', './dj.js', './llista-fitxer.js', './tracks.js', './manifest.json', './donut.png',
+    './altaveus.js', './antena.js', './mpg123.js', './botons.js', './noms.js', './dj-ritme.js', './dj-sessio.js', './dj-veu.js', './dj-generes.js', './dj-frases.js', './dj-estructura.js', './dj-patrons.js', './dj-pastis.js', './dj-mostres.js', './dj-gestos.js', './dj-midi.js', './dj-caratula.js', './dj-paraules.js', './dj-lletra.js', './dj-lletra-obrer.js', './dj-karaoke.js', './dj-moments.js', './dj-cabina.js', './dj-rutines.js', './dj-assaig.js', './dj-obrer.js', './dj-motor.js', './dj-skins.js', './dj-aspecte.js', './mesa.js', './carpeta.js', './dj.js', './llista-fitxer.js', './tracks.js', './manifest.json', './donut.png',
     './icon-32.png', './icon-180.png', './icon-512.png'
 ];
 // Com les demana el navegador: https://cdn.tailwindcss.com hi arriba com a …com/.

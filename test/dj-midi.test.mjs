@@ -64,8 +64,8 @@ test('cada peça que s\'aprèn és dibuixada a la taula, i cada peça dibuixada 
     const dades = tros => Object.fromEntries([...tros.matchAll(/data-([a-z-]+)="([^"]*)"/g)].map(([, k, v]) => [k.replace(/-(.)/g, (_, c) => c.toUpperCase()), v]));
     const hi = new Set(trossos.map(x => peca(dades(x))).filter(Boolean));
     for (const n of PASSOS) if (!/modes$|tria$/.test(n)) assert.ok(hi.has(n), n + ' no és a la taula');
-    // El que hi ha de més és de l'app: AUTO, l'energia i MIX
-    for (const x of trossos) if (!peca(dades(x))) assert.match(x, /data-hw="(auto|energia|ara)"/);
+    // El que hi ha de més és de l'app: AUTO, l'energia, la lletra i MIX
+    for (const x of trossos) if (!peca(dades(x))) assert.match(x, /data-hw="(auto|energia|lletra|ara)"/);
     // I la peça que s'encén és la que toca
     for (const n of PASSOS) { const q = [...lloc(n).matchAll(/\[data-([a-z-]+)="([^"]*)"\]/g)]; assert.ok(trossos.some(x => q.every(([, k, v]) => x.includes(`data-${k}="${v}"`))), 'no s\'encén ' + n); }
 });
