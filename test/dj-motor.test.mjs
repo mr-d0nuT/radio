@@ -652,6 +652,23 @@ test('la que entra cau tan forta com el que sonava: si el seu tros és més flui
     assert.equal(res, 0, 'si no se sap, no es toca');
     assert.ok(tornades >= 1, 'cap no s\'ha tornat a fer: la prova no mira res');
 });
+test('la ganància de més torna a lloc a poc a poc mentre la cançó sona sola, i la pròxima no parteix ja del topall', async () => {
+    const nivells = v => new Float32Array(400).fill(v), LLARG = [[32, 1, .5], [800, 1, 1], [64, 1, .5]], T = { x: { ...peca2(TEMA, 140), nivells: nivells(.02) }, y: { ...peca2(LLARG, 140), nivells: nivells(.02 * Math.pow(10, -.25)) } };
+    const { dj, passa } = await taula({ bpms: { x: 140, y: 140 }, seguents: [{ id: 'y' }], durada: id => (id === 'x' ? 448 : 896) * 60 / 140, analisi: id => T[id] });
+    await dj.carrega(0, { id: 'x' });
+    dj.fes('creuat', 0); dj.fes('auto', true); await passa(1);
+    dj.fes('a.play'); if (!dj.estat(0).toca) dj.fes('a.play');
+    dj.fes('a.ves', 370 * 60 / 140); await passa(2);
+    for (let i = 0; i < 200 && !dj.mesclant(); i++) await passa(.2);
+    const dB = () => 20 * Math.log10(dj.plats[1].guany);
+    assert.ok(Math.abs(dB() - 2.5) < .05, `${dB()}`);
+    for (let i = 0; i < 400 && dj.mesclant(); i++) await passa(.2);
+    assert.ok(dB() > 2.3, 'durant la mescla no es toca');
+    let abans = dB(), salt = 0;
+    for (let i = 0; i < 100; i++) { await passa(1); salt = Math.max(salt, abans - dB()); abans = dB(); }
+    assert.ok(salt < .1, `mai de cop: ${salt} dB en un segon`);
+    assert.equal(dB(), 0, 'als cent segons ja hi és');
+});
 
 test('AUTO de cap a cap: entra sola a la frase, els greus canvien allà mateix i no es perd ni un cop', async () => {
     const T = { x: peca2(TEMA, 140), y: peca2(TEMA, 136) };

@@ -140,7 +140,10 @@
         return { pont, pesos, llargs, estira: Math.min(A.estira, B.estira) };
     }
 
-    const api = { PERFILS, deEtiqueta, etiqueta, deSo, genereDe, ajunta };
+    /** De la pista al rock, o al revés: sonen tan diferents que totes dues alhora, com menys estona millor. El pop no, que sovint és de ballar. */
+    const diferents = (de, a) => [[de, a], [a, de]].some(([x, y]) => x === 'rock' && (PERFILS[y] || PERFILS.mig).familia === 'pista');
+
+    const api = { diferents, PERFILS, deEtiqueta, etiqueta, deSo, genereDe, ajunta };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJGeneres = api;
 })(typeof window !== 'undefined' ? window : globalThis);

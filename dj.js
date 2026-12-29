@@ -530,7 +530,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             const r = rapides();
             const seu = { dosi: cab.dosi, estada: ESTADA };
             if (!r || !de || !r.van.has(de.id) || (a && !r.van.has(a.id))) return seu;
-            return { ...seu, firma: true, tempo: guio.tempo(de.id), atzar: a && guio.daus(de.id, a.id) };
+            return { ...seu, firma: true, tempo: guio.tempo(de.id), millor: true, atzar: a && guio.daus(de.id, a.id) };
         }
 
         /** D'on tria AUTO: el que s'ha marcat; si no s'ha marcat res, tota la Biblioteca (o les carpetes). */

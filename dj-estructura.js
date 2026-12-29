@@ -144,6 +144,13 @@
         return f === undefined ? { des, fins } : { des: Math.max(des, f - 32), fins: Math.min(Math.max(f, des + 32), f + 32) };
     }
 
+    /**
+     * Des d'on se li compta l'estada: pel lloc on sol caure, si hi ha entrat a prop. Entrar-hi uns compassos abans o després, segons
+     * la que la portava, no li ha de canviar la sortida: d'aquesta a aquella altra, sempre la mateixa mescla.
+     */
+    const PROP = 15;                                      // segons
+    const desDOn = (x, entrat) => { const m = x.memo || {}, g = (m.cues || (m.cues = cues(x, true))).gota, c = g ? g.cop : mira(x).i0; return Math.abs(c - entrat) * 60 / x.bpm <= PROP ? c : entrat; };
+
     /** Si hi pot entrar per aquí: que després li quedi temps de sonar. Una de curta, gairebé del principi. */
     const hiCap = (x, cop) => falta(x, cop) <= falta(x, mira(x).i0) + 10;
     /** Entrant-hi per un cop, quants segons s'enfonsarà mentre soni. */
@@ -229,7 +236,7 @@
         return { cop: bo.cop, gota: g.cop, mut: mut(bo.cop, g.cop) };
     }
 
-    const api = { recorda, muda, aguanta, obertura, mira, mitjana, trossos, plena, PLENA, salta, forats, hiHaPou, pesaPou, sortida, falta, hiCap, ESTADA, repetible, cues };
+    const api = { recorda, muda, aguanta, obertura, mira, mitjana, trossos, plena, PLENA, salta, forats, hiHaPou, pesaPou, sortida, desDOn, falta, hiCap, ESTADA, repetible, cues };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJEstructura = api;
 })(typeof window !== 'undefined' ? window : globalThis);

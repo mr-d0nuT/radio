@@ -470,3 +470,10 @@ test('cap nota congelada: ni per passar de l\'una a l\'altra ni a mitja cançó'
     assert.ok(!RUTINES.includes('suspes') && !NOMS.includes('suspes') && !TOCS.includes('suspensio') && Object.values(PERFILS).every(p => !('suspes' in p.pesos)));
     assert.deepEqual([TEXTOS.es, TEXTOS.ca].map(t => [t.rutines.engany, t.rutines.quequeig, t.rutines.tons]), [['falsa caída', 'la voz atascada', 'una nota tocada con los pads'], ['falsa caiguda', 'la veu encallada', 'una nota tocada amb els pads']]);
 });
+
+test('a la mateixa cançó, sempre els mateixos tocs i als mateixos llocs; i a una altra, uns altres', () => {
+    const x = plat([[64, 1, .6], [448, 1, 1]], 140, [[0, 512, 0, 30]]), fes = (llavor, des = 10, mes = {}) => tocs(x, { des, fins: 480, A: REPOS, dosi: 2, llavor, ...mes }).map(q => q.nom + '@' + q.seu);
+    const a = fes('una'); assert.ok(a.length >= 2, a.join());
+    for (const y of [fes('una'), fes('una', 13), fes('una', 21)]) assert.deepEqual(y, a);
+    assert.ok(new Set(['una', 'dues', 'tres', 'quatre', 'cinc'].map(q => fes(q).join())).size >= 3);
+});

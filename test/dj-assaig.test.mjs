@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const req = createRequire(import.meta.url);
-const { aten, creaGuio, creaMapes, resumeix, plat, daus, velDe, ACTE, VERSIO } = req('../dj-assaig.js');
+const { aten, creaGuio, creaMapes, resumeix, plat, daus, dausDe, assaja, resum, velDe, ACTE, VERSIO } = req('../dj-assaig.js');
 const { mira, obertura } = req('../dj-estructura.js'), { preparaAra, mena, RESCATS } = req('../dj-rutines.js');
 
 /** Una cançó de pista: entrada pelada, tema, pou i gota. `d`: per fer-les diferents. */
@@ -98,6 +98,27 @@ test('sense mapes encara, ja hi ha un acte curt i bo; i quan arriben, s\'assaja'
     hiSon = true;
     g.assaja(s.xs.filter(x => x.id !== l[0]), s.r(l[0]), O);
     assert.notDeepEqual(g.ordre(s.xs.filter(x => x.id !== l[0]), s.r(l[0]), O).slice(0, 9), l.slice(1, 10));
+});
+
+test('de la mateixa cançó a la mateixa cançó, sempre la mateixa mescla: la de més nota, vingui d\'on vingui la sessió', () => {
+    const { prepara } = req('../dj-rutines.js'), viva = x => plat(x.mapa), s = sala(16), P = new Map([...s.tot].filter(([k]) => k !== 'lenta').map(([k, x]) => [k, plat(x.mapa)])), fetes = new Map(); let vistes = 0;
+    for (let llavor = 1; llavor < 25; llavor++) {
+        const l = s.xs.filter(x => x.id !== 'lenta').sort((a, b) => daus(llavor, a.id, '')() - daus(llavor, b.id, '')()).slice(0, 10).map(x => ({ id: x.id, tempo: 142 }));
+        for (const c of assaja(l, { plats: id => P.get(id), r: s.r, dosi: 2 }).canvis.slice(1)) {      // la primera de totes sona al seu to, i les altres no
+            const q = c.de + '→' + c.a; if (fetes.has(q)) { vistes++; assert.equal(c.rutina, fetes.get(q), q); } else fetes.set(q, c.rutina);
+        }
+    }
+    assert.ok(vistes > 3, `cap parella repetida: ${vistes}`);
+    // I és la de dalt de tot
+    const A = viva(canco('a', 140, 1)), B = viva(canco('b', 141, 2)), fes = mes => prepara(A, B, { des: 60, viu: { des: 150, fins: 260 }, firma: true, dosi: 2, millor: true, atzar: dausDe('a', 'b'), repos: { A: MANDOS(), B: MANDOS() }, ...mes });
+    const p = fes(); assert.equal(p.rutina, p.candidats[0].rutina);
+    for (const mes of [{ passat: [p.rutina, 'capes', p.rutina], trucs: [['redoble', 'pica'], ['relleu']] }, { passat: ['blend', 'blend', 'respir', 'falsa'] }]) { const y = fes(mes); assert.deepEqual([y.rutina, y.seu, y.meu, y.linia], [p.rutina, p.seu, p.meu, p.linia]); }
+});
+
+test('la varietat la posa l\'ordre: un acte que repeteix el mateix recurs val menys', () => {
+    const c = rutina => ({ rutina, nota: 1 }), v = rs => resum(rs.map(c));
+    assert.ok(v(['redoble', 'capes', 'respir', 'capes']) > v(['redoble', 'redoble', 'capes', 'respir']) + .05, 'dos cops seguits');
+    assert.ok(v(['redoble', 'capes', 'escalada', 'blend']) > v(['redoble', 'escalada', 'capes', 'blend']) + .02, 'dos de vistosos seguits');
 });
 
 test('els daus surten iguals assajant que tocant', () => {

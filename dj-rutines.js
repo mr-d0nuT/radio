@@ -12,7 +12,7 @@
     const Pastis = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
     const Frases = root.DJFrases || (typeof require !== 'undefined' ? require('./dj-frases.js') : null);
     const Moments = root.DJMoments || (typeof require !== 'undefined' ? require('./dj-moments.js') : null);
-    const { ajunta } = root.DJGeneres || (typeof require !== 'undefined' ? require('./dj-generes.js') : null);
+    const { ajunta, diferents: sonDiferents } = root.DJGeneres || (typeof require !== 'undefined' ? require('./dj-generes.js') : null);
 
     const COPS_MESCLA = 16;
     /** Sense prémer res no s'estira una cançó més d'això: passat aquí, no es barregen. */
@@ -303,13 +303,13 @@
         /** El disc es queda sense corrent. */
         frena: { T: 4, entra: -3, fes({ fa, posa }) { fa(-2, 'A', 'enrere', { dura: 1.9, frena: true }); posa(-.05, 'A', { vol: 0 }); } },
     };
-    function rescat({ S, E, de, a, viu, des, ara, fix, C, repos: { A }, propi, junts, familia, passat, xoc, nomes }) {
+    function rescat({ S, E, de, a, viu, des, ara, fix, C, repos: { A }, propi, junts, familia, diferents, passat, xoc, nomes }) {
         const T = ara ? 0 : 8, p = talla(de, a, { viu, des, ara, fix });
         const seu = ara ? null : tallDe(S, { viu, des, abans: T });
         if (seu !== null) p.seu = seu;
         if (fix === null && C.gota && (familia !== 'canco' || C.gota.v > .7)) p.meu = C.gota.cop;
         const lliure = p.seu - des, baixa = mitjana(S.bombo, p.seu - 8, p.seu) < .5;
-        const ordre = baixa ? ['fons', 'sala', 'eco', 'frena'] : familia === 'canco' ? ['sala', 'eco', 'frena', 'filtre'] : ['filtre', 'enrere', 'sala', 'eco'];
+        const ordre = baixa ? ['fons', 'sala', 'eco', ...(diferents ? [] : ['frena'])] : familia === 'canco' ? ['sala', 'eco', 'frena', 'filtre'].filter(q => !diferents || q !== 'frena') : ['filtre', 'enrere', 'sala', 'eco'];
         // Els de fer-se notar, de tant en tant; i mai el mateix dos cops seguits
         const quin = RESCATS[nomes] ? nomes : ordre.find(q => RESCATS[q].T <= lliure && !passat.slice(0, q === 'enrere' || q === 'frena' ? 5 : 2).includes(q)) || (passat[0] !== 'eco' ? 'eco' : ordre.find(q => q !== 'eco' && RESCATS[q].T <= lliure) || 'eco');
         const e = escriu(), abans = -(RESCATS[quin].entra || -1);
@@ -447,27 +447,29 @@
             const cau = x.p.cau ?? x.p.meu;
             if (!nomes && r !== 'blend' && r !== 'rescat' && c.fix === null && plena(c.E, Math.round(cau + x.p.llarg * c.k)) < PLENA) return -1;
             if (!nomes && CAUEN.has(r) && mitjana(c.E.bombo, cau, cau + 16) < .85) return -1;
-            const v = c.passat.map(mena), repetida = v[0] === r ? (r === 'rescat' ? .5 : 0) : v[1] === r ? .6 : PUJADES.has(r) && PUJADES.has(v[0]) ? .25 : 1;
+            const v = c.millor ? [] : c.passat.map(mena), repetida = v[0] === r ? (r === 'rescat' ? .5 : 0) : v[1] === r ? .6 : PUJADES.has(r) && PUJADES.has(v[0]) ? .25 : 1;
             const sorpresa = SORPRESES.has(r) ? .35 ** v.slice(2, 8).filter(x => x === r).length : 1;
             const inici = Math.min(0, ...x.linia.map(e => e.t)), mut = c.fix === null && x.p.meu !== null ? muts({ p: x.p, inici }, c) : 0;
             x.p.brillo = brilloDe({ p: x.p, inici }, c);
             const fosc = c.fix === null ? 1 - .85 * lim((-x.p.brillo - FOSC[0]) / (FOSC[1] - FOSC[0]), 0, 1) : 1;
             // Després d'un efecte gros, torna a posar la música al davant.
             const musical = ['capes', 'respir', 'flota', 'bandes', 'alhora', 'blend'].includes(r);
-            const pes = !festival ? 1 : musical ? (c.calma ? 1.65 : 1.2) : VISTOSES.has(r) && c.passat.slice(0, 3).some(q => VISTOSES.has(q)) ? .65 : 1;
+            const pes = !festival ? 1 : musical ? (c.calma ? 1.65 : 1.2) : VISTOSES.has(r) && !c.millor && c.passat.slice(0, 3).some(q => VISTOSES.has(q)) ? .65 : 1;
             return pes * Math.max(.05, pesos[r] || 0) * Math.max(0, x.va) * repetida * sorpresa * fosc * (mut ? Math.max(.05, .4 - .1 * mut) : 1);
         };
         for (const r in RUTINES) {
             if (nomes ? r !== mena(nomes) && r !== 'rescat' : !pesos[r] && r !== 'rescat') continue;
             if (!c.junts && JUNTES.has(r)) continue;
+            if (c.diferents && r === 'scratch' && !nomes) continue;
             if (!nomes && (c.segur < RISC[r] || (c.calma && VISTOSES.has(r)))) continue;
-            const S = { ...c.S, frases: F, vetats: new Set() }, y = RUTINES[r]({ ...c, S, nomes }), v = y ? val(r, y) : -1;
-            if (v >= 0) pot.push({ r, y, S, v, i: pot.length });
+            // Els daus de cadascuna són seus: el que hagin fet les altres no li canvia res
+            const seva = { ...c, nomes, atzar: atzar.per ? atzar.per(r) : atzar }, S = { ...c.S, frases: F, vetats: new Set() }, y = RUTINES[r]({ ...seva, S }), v = y ? val(r, y) : -1;
+            if (v >= 0) pot.push({ r, y, S, v, seva, i: pot.length });
         }
         // De la que més promet a la que menys: les que ja no poden guanyar no cal escoltar-les
         let dalt = 0;
-        for (const { r, y, S, v } of pot.sort((p, q) => q.v - p.v || p.i - q.i)) {
-            const x = v < prou * dalt && !nomes ? { ...y, lleig: 0 } : neta(r, y, S, { ...c, nomes }), n = x.p === y.p ? v : val(r, x);
+        for (const { r, y, S, v, seva } of pot.sort((p, q) => q.v - p.v || p.i - q.i)) {
+            const x = v < prou * dalt && !nomes ? { ...y, lleig: 0 } : neta(r, y, S, seva), n = x.p === y.p ? v : val(r, x);
             if (n < 0) continue;
             const punts = n * Math.exp(-x.lleig);
             dalt = Math.max(dalt, punts);
@@ -476,8 +478,9 @@
         if (nomes) xs.sort((p, q) => (mena(p.rutina) === mena(nomes) ? 0 : 1) - (mena(q.rutina) === mena(nomes) ? 0 : 1));
         if (nomes && xs[0].rutina === nomes) return { ...xs[0], candidats: [] };
         const bones = xs.filter(x => x.punts >= dalt * prou), tot = bones.reduce((n, x) => n + x.punts ** 1.5, 0);
-        let q = atzar() * tot, bo = bones[bones.length - 1];
-        for (const x of bones) { q -= x.punts ** 1.5; if (q <= 0) { bo = x; break; } }
+        // La de més nota. A sorts, només si s'ha demanat així
+        let q = c.millor ? 0 : atzar() * tot, bo = c.millor ? xs.reduce((p, x) => (x.punts > p.punts ? x : p)) : bones[bones.length - 1];
+        if (!c.millor) for (const x of bones) { q -= x.punts ** 1.5; if (q <= 0) { bo = x; break; } }
         return { ...bo, candidats: xs.map(x => ({ rutina: x.rutina, punts: Math.round(x.punts * 100) / 100 })).sort((x, y) => y.punts - x.punts) };
     }
 
@@ -513,10 +516,12 @@
      * `viu`: { des, fins }, si A no ha d'esperar a acabar-se. `firma`: a la manera de dj-pastis.js. `dosi`: 0 precís, 1 club, 2 festival. `trucs`: els de les últimes mescles.
      * `x0`: on és el crossfader, 0 a A i 1 a B. `girat`: B ja té els greus. `repos`: { A, B }, on són els mandos i on han de tornar.
      * `curt`: s'ha demanat ara: res d'entrades de setze compassos. `ja`: totes dues ja sonen. `passat`: les últimes rutines, la més nova davant. `atzar`: 0…1. `nomes`: aquesta, si s'hi pot.
+     * `millor`: res a sorts ni segons el que s'hagi fet abans: d'aquesta a aquesta, sempre la mateixa mescla, la de més nota.
      * `puja`: quants semitons sonarà B per sobre de com es va gravar, contra els d'A; amb això es mira si lliguen allà on es troben.
      * Torna { rutina, seu, meu, llarg, baix, bucle, linia, inici, fi, junts, motius, pont, candidats }. inici: el primer cop on passa res.
      */
-    function prepara(de, a, { vel = 1, des = 0, ara = false, fix = null, xoc = 0, x0 = 0, repos, ja = false, girat = false, passat = [], atzar = Math.random, nomes = '', firma = false, dosi = 1, trucs = [], viu = null, curt = false, puja = null } = {}) {
+    function prepara(de, a, { vel = 1, des = 0, ara = false, fix = null, xoc = 0, x0 = 0, repos, ja = false, girat = false, passat = [], atzar = Math.random, nomes = '', firma = false, dosi = 1, trucs = [], viu = null, curt = false, puja = null, millor = false } = {}) {
+        if (millor) trucs = [];
         de = recorda(de); a = recorda(a);
         if (repos) repos = { A: { to: 0, bomba: 0, gel: 0, ...repos.A }, B: { to: 0, bomba: 0, gel: 0, ...repos.B } };
         const ritme = teRitme(de) && teRitme(a), motius = [], surt = (rutina, p, r, mes = {}) => ({ rutina, ...p, linia: r.linia, fi: r.fi, inici: Math.min(0, ...r.linia.map(e => e.t)), motius, pont: false, candidats: [], trucs: [], firma: false, ...mes });
@@ -541,8 +546,10 @@
         const pou = viu && !ara && forats(de).find(f => f.cop > des + 40 && f.cop >= viu.des - 16 && f.cop < viu.fins + 48);
         if (pou) { viu = { des: Math.min(viu.des, Math.max(viu.des - 32, pou.cop - 48)), fins: Math.min(viu.fins, pou.cop) }; motius.push('surt abans que A s\'enfonsi'); }
         if (viu && !ara) { const y = ambBombo(mira(de), viu, des); if (y !== viu) { viu = y; motius.push('surt on A encara té bombo'); } }
-        const x = tria({ S: mira(de), E: mira(a), C: cues(a, Boolean(viu)), de, a, des, ara, viu, dosi, trucs, pastis, curt, segur: seguretat(de, a), calma: descansa(trucs, dosi), atzar, fix, xoc, puja, k, propi: a.bpm / (de.bpm * vel), junts, llargs: perfil.llargs, repos, passat, familia }, Pastis.dosifica(perfil.pesos, dosi), atzar, nomes);
-        if (pastis) { const y = Moments.vesteix({ ...x, propi: a.bpm / (de.bpm * vel) }, { E: mira(a), k, junts, dosi, atzar, baix: repos.B.baix, fix }); x.linia = y.linia; x.fi = y.fi; x.trucs = x.trucs || TRUCS[x.rutina] ? [...new Set([...(TRUCS[x.rutina] || []), ...y.trucs])] : y.trucs; }
+        const diferents = sonDiferents(de.genere, a.genere), llargs = diferents && perfil.llargs.some(L => L <= 32) ? perfil.llargs.filter(L => L <= 32) : perfil.llargs;
+        if (diferents) motius.push('són mons diferents: curta i neta');
+        const x = tria({ millor, diferents, S: mira(de), E: mira(a), C: cues(a, Boolean(viu)), de, a, des, ara, viu, dosi, trucs, pastis, curt, segur: seguretat(de, a), calma: descansa(trucs, dosi), atzar, fix, xoc, puja, k, propi: a.bpm / (de.bpm * vel), junts, llargs, repos, passat, familia }, Pastis.dosifica(perfil.pesos, dosi), atzar, nomes);
+        if (pastis) { const y = Moments.vesteix({ ...x, propi: a.bpm / (de.bpm * vel) }, { E: mira(a), k, junts, dosi, atzar: atzar.per ? atzar.per('vesteix') : atzar, baix: repos.B.baix, fix }); x.linia = y.linia; x.fi = y.fi; x.trucs = x.trucs || TRUCS[x.rutina] ? [...new Set([...(TRUCS[x.rutina] || []), ...y.trucs])] : y.trucs; }
         if (fix === null && x.junts) { const y = realca(x, repos.B.alt); if (y !== x) { x.linia = y.linia; x.fi = y.fi; motius.push(`B és més fosca (${x.p.brillo.toFixed(0)} dB): hi entra amb els aguts amunt`); } }
         if (perfil.pont) motius.push('pont entre dos gèneres');
         if (x.junts) motius.push(`tempo ${((e - 1) * 100).toFixed(1)} %`, xoc > .3 ? 'els tons no lliguen' : 'els tons lliguen');
@@ -572,7 +579,7 @@
         return prepara(de, a, { ...o, ara: true, viu: null });
     }
 
-    const api = { preparaAra, planifica, talla, prepara, estira, teRitme, mena, seguretat, RUTINES: Object.keys(RUTINES), RESCATS: Object.keys(RESCATS), ABANS, MAX_AUTO, COPS_MESCLA };
+    const api = { preparaAra, planifica, talla, prepara, estira, teRitme, mena, seguretat, VISTOSES, RUTINES: Object.keys(RUTINES), RESCATS: Object.keys(RESCATS), ABANS, MAX_AUTO, COPS_MESCLA };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJRutines = api;
 })(typeof window !== 'undefined' ? window : globalThis);

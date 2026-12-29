@@ -12,6 +12,7 @@
     'use strict';
     const { recorda, cues, mitjana, aguanta, mira, trossos, forats, hiHaPou } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const { frases, tall } = root.DJFrases || (typeof require !== 'undefined' ? require('./dj-frases.js') : null);
+    const { sort } = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
     const { rasca, FRASES } = root.DJPatrons || (typeof require !== 'undefined' ? require('./dj-patrons.js') : null);
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
 
@@ -177,7 +178,7 @@
             });
             if (!bo) return null;
             const seu = bo.s, crit = junts && C.crit && C.crit.v > .55 && canten(S.veu, seu - 3, seu - 2) < .5 ? C.crit : null, nua = canten(S.bombo, seu - 8, seu) < .3, o = escriu(), { mou, posa, fa } = o;
-            const ops = ['sec', ...(dosi ? ['enrere', ...(crit ? ['crit', 'crit'] : [])] : ['cru'])], quin = ops[Math.min(ops.length - 1, Math.floor(atzar() * ops.length))], fi = { sec: -1, crit: -2, enrere: 0, cru: 0 }[quin];
+            const ops = ['sec', ...(dosi ? [...(c.diferents ? [] : ['enrere']), ...(crit ? ['crit', 'crit'] : [])] : ['cru'])], quin = ops[Math.min(ops.length - 1, Math.floor(atzar() * ops.length))], fi = { sec: -1, crit: -2, enrere: 0, cru: 0 }[quin];
             mou(-16, 'A', 'aire', 0, .7, 16 + fi - .05, 's'); mou(-8, 'A', 'hp', 0, .36, 8 + fi - .1, 'exp');
             if (quin !== 'sec') mou(-6, 'A', 'rev', 0, .5, 6 + fi - .05);
             entra(o, c, meu, -4);
@@ -379,7 +380,7 @@
      * On hi va cada mostra: [{ c, q, t, sobre, cau, v }]. Abans d'una frase nova, o a sobre d'un tros que només és ritme;
      * mai a sobre d'algú que canta, ni una melodia a sobre d'una altra, ni amb un to que hi grinyoli.
      */
-    function llocs(x, m, { des, fins, dosi, atzar, mostres, cauen, vist }) {
+    function llocs(x, m, { des, fins, dosi, dau, mostres, cauen, vist }) {
         const pot = [], mit = (f, a, b) => mitjana(f, a, b);
         for (let c = Math.ceil(des); c <= fins; c++) {
             const p = m.pos(c);
@@ -393,7 +394,7 @@
                     const mel = mit(m.mel, a, z), bombo = mit(m.bombo, a, z);
                     if (q.mena === 'melodia' && (mel > .4 || grinyola > .3 || bombo < .9)) return;
                     if (sobre && bombo < .9) return;
-                    const v = base * (.4 + .6 * q.v) * (1 - (veu ? .6 : 1) * grinyola) * (1 - .35 * mel * (veu ? 1 : .5)) * (q.ve ? 1 + .35 * (c - des) / Math.max(1, fins - des) : 1) * (q.propia ? .55 : 1) - .6 * (q.usos || 0) - .4 * vist(q.mena) + .5 * atzar();
+                    const v = base * (.4 + .6 * q.v) * (1 - (veu ? .6 : 1) * grinyola) * (1 - .35 * mel * (veu ? 1 : .5)) * (q.ve ? 1 + .35 * (c - des) / Math.max(1, fins - des) : 1) * (q.propia ? .55 : 1) - .6 * (q.usos || 0) - .4 * vist(q.mena) + .5 * dau(c + q.mena);
                     // En un respir la que sona va més fluixa: la cita, també, que si no crida
                     if (v > .45) pot.push({ c, q, t, sobre, cau, v, forca: Math.sqrt(lim(mit(m.ple, a, z) / m.dalt, .5, 1)) });
                 };
@@ -444,9 +445,10 @@
         return surt;
     }
 
-    function tocs(x, { des, fins, A, dosi = 1, atzar = Math.random, darrers = [], mostres = [] }) {
+    function tocs(x, { des, fins, A, dosi = 1, atzar = Math.random, llavor = null, darrers = [], mostres = [] }) {
         x = recorda(x);
-        const a_sorts = ([a, b]) => a + Math.floor(atzar() * (b - a + 1)), mans = a_sorts(AJUST.mans[dosi]), cites = mostres.length ? a_sorts(AJUST.cites[dosi]) : 0, vist = nom => (darrers[0] === nom ? 1.2 : darrers.slice(0, 4).includes(nom) ? .5 : 0);
+        // Amb `llavor`, la mateixa cançó fa sempre el mateix i al mateix lloc: el dau és del lloc i del toc, i no de l'ordre en què es mira
+        const dau = k => (llavor === null ? atzar() : sort(llavor, k)), a_sorts = ([a, b], k) => a + Math.floor(dau(k) * (b - a + 1)), mans = a_sorts(AJUST.mans[dosi], 'mans'), cites = mostres.length ? a_sorts(AJUST.cites[dosi], 'cites') : 0, vist = nom => (darrers[0] === nom ? 1.2 : darrers.slice(0, 4).includes(nom) ? .5 : 0);
         const m = mira(x), fs = frases(x), pot = [], c4 = (f, a, b) => mitjana(f, a, b);
         if (!m.sap) return [];
         const surt = pous(m, fs, des, fins);
@@ -455,10 +457,10 @@
         const fa = (linia = []) => ({ linia, mou: (t, plat, fes, de, fins_, dura, corba = 'lineal') => linia.push({ t, plat, fes, de, fins: fins_, dura, corba }), posa: (t, plat, vs) => { for (const q in vs) linia.push({ t, plat, fes: q, val: vs[q] }); }, fa: (t, plat, fes, mes = {}) => linia.push({ t, plat, fes, ...mes }) });
         const inici = l => Math.min(...l.map(e => e.t)), lliure = (a, z, lluny) => surt.every(y => a - Math.max(y.seu + y.fi, y.salta ?? 0) >= (y.salta ? 0 : lluny) || y.seu + y.inici - z >= (y.salta ? 0 : lluny));
         // Primer les cites, que són les que es recorden; al voltant, la mà
-        for (const y of cites ? llocs(x, m, { des, fins, dosi, atzar, mostres, cauen, vist }).sort((a, b) => b.v - a.v) : []) {
+        for (const y of cites ? llocs(x, m, { des, fins, dosi, dau, mostres, cauen, vist }).sort((a, b) => b.v - a.v) : []) {
             if (propies() >= cites) break;
             if (surt.some(z => z.mostra && (z.mostra === y.q || z.mostra.propia && y.q.propia || z.mostra.canco && y.q.canco && z.mostra.canco.id === y.q.canco.id && z.mostra.mena === y.q.mena))) continue;
-            const o = fa(), { fi, fets } = cita(o, y.q, { ...y, A, dosi, atzar }), i = inici(o.linia);
+            const o = fa(), { fi, fets } = cita(o, y.q, { ...y, A, dosi, atzar: () => dau(y.c + 'cita') }), i = inici(o.linia);
             if (y.c + i < des || y.c + fi > fins || !lliure(y.c + i, y.c + fi, AJUST.entrecites)) continue;
             surt.push({ nom: y.q.mena, seu: y.c, linia: o.linia, inici: i, fi, mostra: y.q, fets });
         }
@@ -468,9 +470,9 @@
             const canta = c4(m.veu, c - 2, c), bombo = Math.min(c4(m.bombo, c - 16, c), c4(m.bombo, c, c + 16)), segueix = c4(m.veu, c, c + 4);
             const net = dosi && x.confianca >= .65 && c4(m.veu, c - 8, c) < .08 && segueix < .15;
             if (net && cauen.has(c) && c4(m.bombo, c - 8, c) < .35 && c4(m.ple, c - 8, c) > .25 * m.dalt)
-                pot.push({ c, nom: 'carrega', v: 1.85 + .25 * dosi + atzar() });
-            if (cauen.has(c)) { if (canta < .5 && tall(fs, c - 1) < .1 && c4(m.bombo, c - 12, c - 2) < .5 && c4(m.ple, c - 8, c - 1) / m.dalt > .25) pot.push({ c, nom: 'buit', v: 2 + atzar() }); continue; }
-            const posa = (nom, v) => pot.push({ c, nom, v: v + atzar() }), mel = c4(m.mel, c - 16, c), veu16 = c4(m.veu, c - 16, c);
+                pot.push({ c, nom: 'carrega', v: 1.85 + .25 * dosi + dau(c + 'carrega') });
+            if (cauen.has(c)) { if (canta < .5 && tall(fs, c - 1) < .1 && c4(m.bombo, c - 12, c - 2) < .5 && c4(m.ple, c - 8, c - 1) / m.dalt > .25) pot.push({ c, nom: 'buit', v: 2 + dau(c + 'buit') }); continue; }
+            const posa = (nom, v) => pot.push({ c, nom, v: v + dau(c + nom) }), mel = c4(m.mel, c - 16, c), veu16 = c4(m.veu, c - 16, c);
             if (bombo > .92) {
                 if (net && m.bombo(c)) {
                     if (mel > .22 && c4(m.aguts, c - 8, c) > .6) posa('dialeg', .8);
@@ -483,7 +485,7 @@
                 if (c4(m.aguts, c, c + 16) > .8 && c4(m.aguts, c - 8, c) > .7) posa('xarles', p ? .4 : .7);
             }
             if (p % 32) continue;
-            if (bombo > .92 && canta < .3 && segueix < .5) { if (aguanta(m, c - 4, c)) posa('tall', .7); if (dosi) { posa('repica', .5); posa('batega', .5); } }
+            if (bombo > .92 && canta < .3 && segueix < .5) { if (aguanta(m, c - 4, c)) posa('tall', .7); if (dosi) { posa('repica', .85); posa('batega', .5); } }
             if (canta > .55 && segueix < .3) posa('llanca', .9);
         }
         for (const y of pot) y.v -= vist(y.nom);

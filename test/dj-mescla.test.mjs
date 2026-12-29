@@ -184,6 +184,10 @@ test('la firma: cada rutina, a cada intensitat i amb cada remat, tot a temps i a
         assert.equal(p.rutina, quina);
         assert.ok(p.seu >= 150 && p.seu <= 250 && p.seu % 8 === 0 && p.inici >= -81, `${on}: ${p.seu}`);
         for (const t of p.trucs) vistos.add(t);
+        // Abans de caure, un sol gest: ni redoble i crit i repic l'un darrere l'altre, ni ràfegues de fader entre dues cançons senceres
+        const gestos = p.trucs.filter(t => ['redoble', 'pica', 'llanca', 'creixent', 'tresets', 'enrere'].includes(t));
+        assert.ok(gestos.length <= 1, `${on}: ${p.trucs}`);
+        if (quina === 'capes') assert.ok((p.trucs.includes('net') && !gestos.length || p.motius.some(m => m.includes('base i melodia'))) && !p.linia.some(e => e.t < 0 && e.plat === 'A' && e.fes === 'bucle'), `${on}: ${p.trucs}`);
         const x = taula([[GREU, 140], [GREU, 143]]);
         x.ordre({ k: 'ves', d: 0, pos: Math.max(0, p.seu - 88) * 60 / 140 * SR });
         engega(x); x.ordre(linia(p));
@@ -203,7 +207,15 @@ test('la firma: cada rutina, a cada intensitat i amb cada remat, tot a temps i a
         assert.deepEqual([x.fet, x.p[0].toca, x.p[1].toca, x.creuat, x.corba, x.p[1].bucle], [1, false, true, 1, 0, null], on);
         assert.deepEqual(['baix', 'mig', 'alt', 'vol', 'hp', 'lp', 'eco', 'rev', 'aire'].map(k => +x.c[1].m[k].toFixed(6)), [.5, .5, .5, 1, 0, 0, 0, 0, 0], on);
     }
-    for (const t of ['pingpong', 'trossejat', 'contratemps', 'creixent', 'tresets', 'redoble', 'pica', 'llanca', 'enrere', 'relleu', 'net', 'tall']) assert.ok(vistos.has(t), `no surt mai: ${t}`);
+    for (const t of ['trossejat', 'contratemps', 'creixent', 'tresets', 'redoble', 'pica', 'llanca', 'enrere', 'relleu', 'net', 'tall']) assert.ok(vistos.has(t), `no surt mai: ${t}`);
+});
+
+test('capes ara mateix: també un sol gest abans de caure', () => {
+    for (const dosi of [0, 1, 2]) for (const q of [.05, .3, .5, .7, .95]) {
+        const p = prepara(vella('makina'), nova(143, 'makina'), { des: 100, xoc: 0, nomes: 'capes', firma: true, dosi, ara: true, atzar: () => q, repos: { A: REPOS, B: REPOS } });
+        assert.equal(p.rutina, 'capes');
+        assert.equal(p.trucs.filter(t => t !== 'relleu').length, 1, `${dosi} ${q}: ${p.trucs}`);
+    }
 });
 
 /** A: al respir hi canta sola una melodia (192-256), i al 256 cau. */
@@ -229,6 +241,65 @@ test('un respir llarg vol prou cos, i no es queda buit: sempre hi ha algú a bai
     });
     assert.ok(dos < .1, `dos baixos alhora: ${dos}`);
     assert.ok(buit > .4, `sense ningú a baix al ${on}: ${buit}`);
+});
+
+test('capes: si de B només en gira un tros, hi entra amb els aguts sols, i el cos se li obre a mig camí', () => {
+    const fes = (b, fix = null) => prepara(vella('trance'), { ...b, genere: 'trance' }, { des: 100, xoc: 0, fix, nomes: 'capes', firma: true, dosi: 1, atzar: () => .5, repos: { A: REPOS, B: REPOS } });
+    const p = fes(nova(143, 'trance')), B = p.linia.filter(e => e.plat === 'B'), T = B.find(e => e.fes === 'entra').t;
+    assert.equal(p.rutina, 'capes'); assert.ok(B.some(e => e.fes === 'bucle' && e.temps), 'gira');
+    const abans = nom => B.find(e => e.t < T && e.fes === nom).val, hp = B.filter(e => e.fes === 'hp' && e.t >= T).sort((x, y) => x.t - y.t);
+    // Amb el filtre, i no amb l'equalitzador: tancant-li els mitjos, dels aguts tampoc no se'n sentia gairebé res
+    assert.ok(req('../dj-motor.js').nucliPlats().hzGreus(abans('hp')) > 1000 && abans('mig') === REPOS.mig && abans('alt') > REPOS.alt && abans('baix') === 0);
+    assert.ok(hp[0].t === T / 2 && (hp[0].fins ?? hp[0].val) <= .3, 'el cos, a mig camí, quan el bucle torna a començar');
+    // Si B hi ve per la seva drecera natural, cantant, com sempre: sencera des del principi
+    const c = fes({ ...canta(plat([[64, 1, .6], [64, 1, .7], [320, 1, 1]], 143), [[0, 128, 0, 90]]) }, 128);
+    assert.ok(!c.linia.some(e => e.plat === 'B' && e.fes === 'bucle' && e.temps) && c.linia.find(e => e.plat === 'B' && e.fes === 'hp').val === .3);
+});
+
+test('capes: si totes dues porten melodia, la que surt calla de seguida i no deixa cua', () => {
+    const A = mel => ({ ...canta(plat(TEMA), [[0, 448, 0, mel]]), genere: 'trance' }), B = { ...canta(plat([[64, 1, .6], [64, 1, .7], [320, 1, 1]], 143), [[0, 448, 0, 90]]), genere: 'trance' };
+    const fes = mel => prepara(A(mel), B, { des: 60, xoc: 0, nomes: 'capes', fix: 128, firma: true, dosi: 1, viu: { des: 150, fins: 250 }, atzar: () => .5, repos: { A: REPOS, B: REPOS } });
+    const entra = p => p.linia.find(e => e.fes === 'entra').t, para = p => p.linia.find(e => e.fes === 'para' && e.plat === 'A').t;
+    assert.deepEqual([entra(fes(10)), para(fes(10))], [-64, 32], 'si només canta la nova, com sempre');
+    const p = fes(90), T = entra(p), lp = p.linia.filter(e => e.plat === 'A' && e.fes === 'lp');
+    assert.equal(p.rutina, 'capes'); assert.equal(T, -32); assert.ok(para(p) <= 4 && p.fi <= 4.5, `${para(p)} ${p.fi}`);
+    // Amb el filtre, de dalt a baix, i quan entra B ja només en queden el bombo i el baix
+    assert.equal(lp.length, 1); assert.deepEqual([lp[0].t, lp[0].t + lp[0].dura], [T - 8, T]);
+    const hz = req('../dj-motor.js').nucliPlats().hzAguts(lp[0].fins); assert.ok(hz > 200 && hz < 450, `${hz} Hz`);
+    assert.ok(!p.linia.some(e => e.plat === 'A' && e.fes === 'mig' && (e.fins ?? e.val) > .3), 'i no li tornen els mitjos');
+});
+
+test('de la pista al rock, o al revés: solapament curt, cua curta, i mai el disc enrere', () => {
+    let q = 11;
+    const atzar = () => (q = (q * 7919 + 13) % 1009) / 1009;
+    const fes = (de, a, nomes, mes = {}) => prepara(vella(de), nova(143, a), { des: 60, xoc: 0, nomes, firma: true, dosi: 2, viu: { des: 150, fins: 250 }, atzar, repos: { A: REPOS, B: REPOS }, ...mes });
+    const dura = p => [p.linia.find(e => e.fes === 'entra' && e.plat === 'B').t, p.linia.find(e => e.fes === 'para' && e.plat === 'A').t];
+    assert.deepEqual(dura(fes('trance', 'trance', 'capes', { dosi: 1 })), [-64, 32], 'entre iguals, com sempre');
+    for (const [de, a] of [['trance', 'rock'], ['rock', 'makina'], ['house', 'rock']]) {
+        const p = fes(de, a, 'capes');
+        assert.equal(p.rutina, 'capes'); assert.deepEqual(dura(p), [-32, 16], `${de} ${a}`); assert.ok(p.fi <= 17 && p.trucs.includes('net'), `${p.fi} ${p.trucs}`);
+        let passat = [], trucs = [];
+        for (let i = 0; i < 60; i++) {
+            const y = fes(de, a, i % 3 ? '' : ['resposta', 'anada', 'engany', 'escalada'][i / 3 % 4], { passat, trucs, ...(i % 5 ? {} : { ara: true }) });
+            assert.ok(!y.linia.some(e => e.fes === 'enrere' || e.fes === 'scratch'), `${de} ${a}: ${y.rutina} ${y.trucs}`);
+            passat = [y.rutina, ...passat]; trucs = [y.trucs, ...trucs];
+        }
+    }
+});
+
+test('bandes: la melodia de B es destapa sempre al començament d\'una frase seva, i mai a mitges', () => {
+    // B: ritme, un respir de 32 cops i cau. La melodia, on digui cada cas
+    const B = (trams, mel) => ({ ...canta(plat(trams, 143), mel), genere: 'makina' }), RESPIR = [[64, 1, .6], [32, 0, .6], [352, 1, 1]];
+    const fes = (b, fix = 96, mes = {}) => prepara(ambRespir(), b, { des: 60, xoc: 0, nomes: 'bandes', fix, firma: true, dosi: 2, viu: { des: 150, fins: 250 }, atzar: () => .5, repos: { A: REPOS, B: REPOS }, ...mes });
+    const surt = p => p.linia.find(e => e.plat === 'B' && e.fes === 'mig' && e.dura).t, marxa = p => p.linia.find(e => e.plat === 'A' && e.fes === 'mig' && e.dura), entra = p => p.linia.find(e => e.fes === 'entra').t;
+    const ritme = fes(B(RESPIR, [[64, 32, 0, 10]])); assert.deepEqual([ritme.rutina, surt(ritme), entra(ritme)], ['bandes', -16, -32], 'si només és ritme, com sempre');
+    // La melodia comença al 64, amb la frase: surt allà, i els plats, quatre compassos abans
+    const frase = fes(B(RESPIR, [[64, 32, 0, 90]])); assert.deepEqual([frase.rutina, surt(frase), entra(frase)], ['bandes', -32, -48]);
+    assert.ok(marxa(frase).t + marxa(frase).dura <= -32 + 1e-9, 'els mitjos d\'A ja són fora');
+    // Si els tons no lliguen, vuit compassos de melodia sobre el baix de l'altra, no
+    assert.notEqual(fes(B(RESPIR, [[64, 32, 0, 90]]), 96, { xoc: .4 }).rutina, 'bandes');
+    // I si no hi ha lloc per entrar abans, tampoc
+    assert.notEqual(fes(B([[32, 0, .6], [416, 1, 1]], [[0, 32, 0, 90]]), 32).rutina, 'bandes');
 });
 
 test('flota, alhora i bandes: a temps, un sol baix, i cada cosa al seu lloc', () => {
@@ -283,7 +354,6 @@ test('la firma es tria sola entre dues de màkina, no repeteix trucs, i la inten
     for (const n of [suau, fort]) n.forEach((p, i) => { if (!i) return; assert.notEqual(p.rutina, n[i - 1].rutina); for (const t of ['enrere', 'tresets']) assert.ok(!(p.trucs.includes(t) && n[i - 1].trucs.includes(t)), t); });
     const quants = n => n.reduce((k, p) => k + p.trucs.filter(t => t !== 'net' && t !== 'relleu' && t !== 'tall').length, 0);
     assert.ok(quants(fort) > quants(suau) * 1.3, `${quants(suau)} ${quants(fort)}`);
-    const { AJUST } = req('../dj-pastis.js'); assert.equal(AJUST.net[0], 1);
     assert.ok(suau.filter(p => p.rutina === 'capes').every(p => p.trucs.includes('net')), 'precís: capes netes');
     assert.ok(!suau.some(p => p.trucs.includes('enrere')));
 });

@@ -17,7 +17,7 @@
     const Veu = root.DJVeu || (typeof require !== 'undefined' ? require('./dj-veu.js') : null);
     const Generes = root.DJGeneres || (typeof require !== 'undefined' ? require('./dj-generes.js') : null);
     const Moments = root.DJMoments || (typeof require !== 'undefined' ? require('./dj-moments.js') : null);
-    const { sortida, obertura } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const { sortida, desDOn, obertura } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const Rutines = root.DJRutines || (typeof require !== 'undefined' ? require('./dj-rutines.js') : null);
     const Mostres = root.DJMostres || (typeof require !== 'undefined' ? require('./dj-mostres.js') : null);
 
@@ -1265,10 +1265,10 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
         function escriuMescla(de, a, mes) {
             const x0 = de === 0 ? taula.creuat : 1 - taula.creuat, ja = ultim.p[a].toca, A = reposDe(de), B = reposDe(a);
             B.vol = Math.max(B.vol, .9);
-            const { firma = false, dosi = 1, estada = null, atzar } = estil(plats[de].canco, plats[a].canco) || {}, x = plats[de];
-            const des = compteDe(de), viu = estada && teRitme(x) ? sortida(x, Ritme.copDe(x.mapa, x.entrat ?? pos(de)), estada, ultim.p[de].vel || 1) : null;
+            const { firma = false, dosi = 1, estada = null, millor = false, atzar } = estil(plats[de].canco, plats[a].canco) || {}, x = plats[de];
+            const des = compteDe(de), viu = estada && teRitme(x) ? sortida(x, desDOn(x, Ritme.copDe(x.mapa, x.entrat ?? pos(de))), estada, ultim.p[de].vel || 1) : null;
             if (!ja) B.to = 0;
-            return (mes.ara ? Rutines.preparaAra : prepara)(plats[de], plats[a], { vel: ultim.p[de].vel || 1, des, fix: ja ? null : triat(a), xoc: xocDe(de, a), puja: pujaDe(de), x0: ja ? x0 : 0, repos: { A, B }, girat: ja && plats[a].baix > plats[de].baix, ja, passat, trucs, firma, dosi, ...(atzar && { atzar }), viu, ...opcions, ...mes });
+            return (mes.ara ? Rutines.preparaAra : prepara)(plats[de], plats[a], { vel: ultim.p[de].vel || 1, des, fix: ja ? null : triat(a), xoc: xocDe(de, a), puja: pujaDe(de), x0: ja ? x0 : 0, repos: { A, B }, girat: ja && plats[a].baix > plats[de].baix, ja, passat, trucs, firma, dosi, millor, ...(atzar && { atzar }), viu, ...opcions, ...mes });
         }
         /**
          * Quant s'ha de pujar `a` perquè caigui tan forta com el que sonava, 1…1,33. El guany de sèrie iguala les cançons senceres,
@@ -1318,7 +1318,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             const clau = [dosi, Math.round(fi), x.bpm, ...REPOS.map(k => x[k])].join();
             if (!x.tocs || x.clauTocs !== clau || c < x.ultimCop - 1) {
                 x.clauTocs = clau;
-                x.tocs = Moments.tocs(x, { des: c + (x.tocat ? 48 : 24), fins: fi, A: reposDe(d), dosi, darrers: darrersTocs, mostres: mostresPer(d, dosi) });
+                x.tocs = Moments.tocs(x, { des: c + (x.tocat ? 48 : 24), fins: fi, A: reposDe(d), dosi, llavor: x.canco.id, darrers: darrersTocs, mostres: mostresPer(d, dosi) });
             }
             x.ultimCop = c;
             while (x.tocs.length && x.tocs[0].seu + x.tocs[0].inici < c + .3) x.tocs.shift();
@@ -1452,6 +1452,14 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             plats[d].cap = { v, fins: ctx.currentTime + s + 1 };
             envia({ k: 'rampa', d, v, s });
         }
+        /** El que la cançó duia de més per caure forta se'n va mentre sona sola, sense que es noti: si no, la que ve no la podria atrapar. */
+        const RELAXA = .04;                                   // dB per segon
+        function relaxa(d) {
+            const x = plats[d], ara = ctx.currentTime, fa = Math.min(1, ara - (x.relaxat ?? ara));
+            x.relaxat = ara;
+            if (!(x.guany > x.serie) || !fa) return;
+            x.guany = Math.max(x.serie, x.guany * Math.pow(10, -RELAXA * fa / 20)); aplica(d);
+        }
         /** Quan AUTO en té una de sola, vigila que hi arribi: si res li ha aturat la rampa, s'hi torna. El que s'ha posat a mà no es toca. */
         function vigilaTempo(d) {
             const { cap, velMa } = plats[d];
@@ -1507,6 +1515,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             if (!taula.auto || mescla) return;
             const d = mana();
             if (d >= 0) callat = false;
+            if (d >= 0 && !linia && !ultim.p[1 - d].toca) relaxa(d);
             if (d >= 0 && !ultim.p[1 - d].toca) vigilaTempo(d);
             if (linia && linia.toc) return;
             if (d >= 0 && !plats[1 - d].carregant && !ultim.p[1 - d].toca) {
