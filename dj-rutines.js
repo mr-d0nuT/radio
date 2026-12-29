@@ -17,6 +17,8 @@
     const COPS_MESCLA = 16;
     /** Sense prémer res no s'estira una cançó més d'això: passat aquí, no es barregen. */
     const MAX_AUTO = .1;
+    /** Fins on pot córrer la que se'n va perquè la nova caigui al seu tempo. */
+    const SOSTRE = 1.07;
     /** B ja corre, callada, uns cops abans: així a la pantalla es veu venir. */
     const ABANS = 4;
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -559,7 +561,15 @@
             const t0 = Math.min(...x.linia.map(q => q.t)), R = Math.min(32, Math.floor(x.p.seu + t0 - des - 1)), v = vel * (1 + Math.sign(e - 1) * max) / e;
             if (R >= 8) { va = v; x.linia.push({ t: t0 - R, plat: 'A', fes: 'rampa', v, dura: R }); motius.push(`A s'hi acosta abans: ${((v / vel - 1) * 100).toFixed(1)} % en ${R} cops`); }
         }
-        if (pastis && dosi === 2 && x.tensio) { x.linia.push({ t: -8, plat: 'A', fes: 'rampa', v: va * (1 + Pastis.AJUST.tensio), dura: 8 }); motius.push('puja una mica cap a la caiguda'); }
+        const puja1 = pastis && dosi === 2 && x.tensio ? va * (1 + Pastis.AJUST.tensio) : 0;
+        if (puja1) motius.push('puja una mica cap a la caiguda');
+        // B cau al seu tempo, no al d'A: si és més viva, puja la que se'n va, i no l'ha de recuperar la nova quan ja sona sola
+        const seva = x.junts && !ara ? Math.max(va, Math.min(SOSTRE, vel / e)) : va;
+        if (Math.max(puja1, seva) > va * 1.0005) {
+            const v = Math.max(puja1, seva), cau = x.rutina === 'blend' ? x.p.baix : 0, abans = va === vel ? des + 1 - x.p.seu : Math.min(...x.linia.map(q => q.t + (q.fes === 'rampa' ? q.dura : 0)));
+            const t = Math.max(abans, cau - lim(Math.ceil((v / va - 1) * 200) * 4, 8, 32)), dura = cau - t;
+            if (dura >= 8) { x.linia.push({ t, plat: 'A', fes: 'rampa', v, dura }); if (seva > va * 1.0005) motius.push(`A puja un ${((v / va - 1) * 100).toFixed(1)} % perquè B caigui al seu tempo`); }
+        }
         return surt(x.rutina, x.p, x, { tempo: x.junts ? e - 1 : null, lliguen: xoc <= .3, junts: x.junts, pont: perfil.pont, candidats: x.candidats, trucs: x.trucs || TRUCS[x.rutina] || [], firma: pastis, va: x.va, lleig: x.lleig || 0 });
     }
 

@@ -425,6 +425,24 @@ test('una mica lluny de tempo: A s\'hi acosta abans, i B s\'estira menys', () =>
     assert.equal(prepara(vella('rock'), nova(128, 'rock'), { des: 100, repos: { A: REPOS, B: REPOS } }).junts, false, 'el rock no s\'estira tant');
 });
 
+test('la que entra cau ja al seu tempo, no més lenta: puja la que se\'n va, abans', () => {
+    const op = { des: 100, firma: true, repos: { A: REPOS, B: REPOS } }, acaba = (p, vel = 1) => { const r = p.linia.filter(e => e.fes === 'rampa').sort((x, y) => x.t - y.t).at(-1); return { r, v: r ? r.v : vel }; };
+    let mirades = 0;
+    for (const nomes of ['flota', 'blend', 'capes', 'respir', 'redoble', 'bandes']) for (const bpm of [142.2, 145]) for (const dosi of [0, 1, 2]) {
+        const p = prepara(vella(), nova(bpm), { ...op, nomes, dosi });
+        if (p.rutina !== nomes || !p.junts) continue;
+        const { r, v } = acaba(p), cau = nomes === 'blend' ? p.baix : 0;
+        assert.ok(r && 140 * v / bpm > .999, `${nomes} a ${bpm}, dosi ${dosi}: B hi va al ${(100 * 140 * v / bpm).toFixed(1)} %`);
+        assert.ok(r.t + r.dura <= cau + 1e-9 && r.dura >= 8 && p.seu + r.t > 100, JSON.stringify(r));
+        mirades++;
+    }
+    assert.ok(mirades >= 20, `${mirades}`);
+    // Si la nova és més lenta, res a pujar; i la que se'n va no passa mai d'un 7 % de com es va gravar
+    assert.ok(!prepara(vella(), nova(137), { ...op, nomes: 'capes', dosi: 1 }).linia.some(e => e.fes === 'rampa'));
+    const { v } = acaba(prepara(vella(), nova(152), { ...op, vel: 1.05, nomes: 'capes', dosi: 1 }), 1.05);
+    assert.ok(v <= 1.07 + 1e-9, `${v}`);
+});
+
 test('un canvi net: al final d\'una frase, i la nova ja amb bombo', () => {
     const p = talla(plat(TEMA), plat([[64, 0, .2], ...TEMA], 100), { des: 100 });
     assert.deepEqual([p.seu % 32, p.meu], [0, 96], JSON.stringify(p));     // al 64 ja hi ha bombo, però encara va a mig gas

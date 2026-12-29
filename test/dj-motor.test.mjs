@@ -1073,7 +1073,9 @@ async function frenada(mes = {}) {
     if (!t.dj.estat(0).toca) t.dj.fes('a.play');
     t.dj.fes('a.ves', 372 * 60 / 140); await t.passa(1);
     for (let i = 0; i < 900 && !(t.dj.estat(1).toca && !t.dj.estat(0).toca && !t.dj.mesclant()); i++) await t.passa(.1);
-    assert.ok(t.dj.estat(1).toca && !t.dj.mesclant() && t.dj.estat(1).vel < .97, `sola i encara frenada: ${t.dj.estat(1).vel}`);
+    assert.ok(t.dj.estat(1).toca && !t.dj.mesclant() && t.dj.estat(1).vel > .999, `ja cau al seu tempo: ${t.dj.estat(1).vel}`);
+    Object.assign(t.nucli.p[1], { vel: .95, rampa: null }); await t.passa(.2);        // i ara alguna cosa la frena
+    assert.ok(t.dj.estat(1).vel < .97, `sola i frenada: ${t.dj.estat(1).vel}`);
     return t;
 }
 
@@ -1096,12 +1098,12 @@ test('AUTO no deixa mai una cançó sola més lenta del que és, ni que alguna c
 
 test('si la mescla es deixa a mitges, la que es queda sola també torna al seu tempo', async () => {
     const T = { x: peca2(TEMA, 140), y: peca2(TEMA, 148) };
-    const { dj, passa } = await taula({ bpms: { x: 140, y: 148 }, seguents: [{ id: 'y' }], durada: 448 * 60 / 140, analisi: id => T[id] });
+    const { dj, nucli, passa } = await taula({ bpms: { x: 140, y: 148 }, seguents: [{ id: 'y' }], durada: 448 * 60 / 140, analisi: id => T[id] });
     await dj.carrega(0, { id: 'x' }); dj.fes('creuat', 0); dj.fes('auto', true); await passa(1);
     if (!dj.estat(0).toca) dj.fes('a.play');
     dj.fes('a.ves', 372 * 60 / 140); await passa(1);
     for (let i = 0; i < 300 && !(dj.mescla() && dj.mescla().t > 24); i++) await passa(.1);
-    dj.fes('auto', false); dj.fes('automix'); await passa(.3); assert.equal(dj.mesclant(), false);
+    dj.fes('auto', false); dj.fes('automix'); Object.assign(nucli.p[1], { vel: .95, rampa: null }); await passa(.3); assert.equal(dj.mesclant(), false);
     dj.fes('a.play'); dj.fes('creuat', 1);                    // la mà atura l'antiga
     assert.deepEqual([dj.estat(0).toca, dj.estat(1).toca, dj.estat(1).vel < .97], [false, true, true]);
     await passa(30);
