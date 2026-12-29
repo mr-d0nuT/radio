@@ -125,7 +125,7 @@ test('cada mode té el seu pols: precís, tranquil i pla; club, al mig i puja; f
     }
     const pes = d => dosifica(AJUST.pesos, d);
     for (const r of VISTOSES) assert.equal(pes(0)[r], 0, `${r} a precís`);
-    for (const r of ['redoble', 'malabars', 'escalada']) assert.ok(pes(1)[r] < .6 * pes(2)[r] && pes(1)[r] > 0, r);
+    for (const r of ['redoble', 'talls', 'escalada']) assert.ok(pes(1)[r] < .6 * pes(2)[r] && pes(1)[r] > 0, r);
     assert.ok(pes(0).blend > pes(1).blend && pes(1).blend > pes(2).blend);
 });
 
@@ -146,4 +146,8 @@ test('de precís a festival es puja per esglaons, i sempre hi ha llista', () => 
         for (let i = 1; i < t.length; i++) assert.ok(t[i] >= t[i - 1] * .96 && t[i] <= t[i - 1] * 1.0551, `${des}/${llavor}: ${t}`);
         assert.ok(t[t.length - 1] > des * 1.06, `${des}/${llavor}: ${t}`);
     }
+});
+
+test('clava i malabars no surten soles a cap mode: escoltades, no van agradar', () => {
+    for (const d of [0, 1, 2]) for (const r of ['clava', 'malabars']) assert.equal(dosifica(AJUST.pesos, d)[r], 0, `${r} a ${d}`);
 });
