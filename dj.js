@@ -14,6 +14,8 @@
     const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
     const Sessio = root.DJSessio || (typeof require !== 'undefined' ? require('./dj-sessio.js') : null);
     const { ESTADA } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const Generes = root.DJGeneres || (typeof require !== 'undefined' ? require('./dj-generes.js') : null);
+    const Caratula = root.DJCaratula || (typeof require !== 'undefined' ? require('./dj-caratula.js') : null);
     const Pastis = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
     const Assaig = root.DJAssaig || (typeof require !== 'undefined' ? require('./dj-assaig.js') : null);
     const Cabina = root.DJCabina || (typeof require !== 'undefined' ? require('./dj-cabina.js') : null);
@@ -427,7 +429,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         const mans = Skins.creaMans({
             fes: (ordre, v) => { const m = faMotor(); if (ordre.endsWith('.cascos') && !m.taula.quatre && !m.plats[LLETRA.indexOf(ordre[0])].cascos) toast(t().cascosNo); return m.fes(ordre, v); },
             motor: () => motor, canvi: () => { brut = true; },
-            sense: () => toast(t().senseFeina), energia: () => canviaDosi(),
+            sense: () => toast(t().senseFeina), energia: () => canviaDosi(), senseFx: () => senseBotoFx,
             llista(que, v) {
                 const oberta = el.querySelector('.dj-llista').offsetWidth > 0;
                 if (que === 'carrega') { if (oberta && vista[marcada]) entra(marcada, v); else obreLlista(true, v); }
@@ -791,7 +793,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                     plats: [0, 1].map(d => {
                         if (!motor) return { punts: [], nivell: 0 };
                         const p = motor.plats[d], e = motor.estat(d);
-                        return { toca: e.toca, alCue: p.previ || (!e.toca && p.cue !== null && Math.abs(motor.pos(d) - p.cue) < .03), quadrat: motor.quadrat(d), slip: p.slip, reves: p.reves, punts: p.punts, bucle: e.bucle ? e.bucle.temps : 0, cascos: p.cascos, nivell: motor.nivell(d), carregada: Boolean(p.ondes) };
+                        return { toca: e.toca, alCue: p.previ || (!e.toca && p.cue !== null && Math.abs(motor.pos(d) - p.cue) < .03), quadrat: motor.quadrat(d), slip: p.slip, reves: p.reves, punts: motor.punts(d), bucle: e.bucle ? e.bucle.temps : 0, cascos: p.cascos, nivell: motor.nivell(d), carregada: Boolean(p.ondes) };
                     }),
                     auto: !motor || motor.taula.auto, mescla: Boolean(motor && motor.mesclant()), quantitza: !motor || motor.taula.quantitza,
                 }),
@@ -866,7 +868,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
 
         function htmlFila(c, num, mou = false) {
             const i = vista.push(c) - 1, si = triades.has(c.id), x = posaTitol && llistes && llistes.textos(), edita = titolObert && titolObert.i === i && titolObert.id === c.id;
-            return `<div class="dj-fila${posades.has(c.id) ? ' posada' : ''}${si && !num ? ' triada' : ''}${i === marcada ? ' ara' : ''}" data-i="${i}"${mou ? ` data-trk-mou="${esc(c.id)}"` : ''}>${num ? `<em>${num}</em>` : htmlMarca({ 'dj-marca': i }, si ? 1 : 0, 1)}${c.portada ? `<img src="${esc(c.portada)}" alt="" loading="lazy">` : '<s></s>'}${edita
+            return `<div class="dj-fila${posades.has(c.id) ? ' posada' : ''}${si && !num ? ' triada' : ''}${i === marcada ? ' ara' : ''}" data-i="${i}"${mou ? ` data-trk-mou="${esc(c.id)}"` : ''}>${num ? `<em>${num}</em>` : htmlMarca({ 'dj-marca': i }, si ? 1 : 0, 1)}${c.portada ? `<img src="${esc(c.portada)}" alt="" loading="lazy">` : `<s style="background:${Caratula.mini(c.titol, c.sub)}"></s>`}${edita
                 ? `<div><input class="dj-titol" type="text" maxlength="200" autocomplete="off" enterkeyhint="done" value="${esc(titolObert.nom)}" aria-label="${esc(x.titolNou)}"></div>`
                 : `<div data-dj-tria="${i}"><b>${esc(c.titol)}</b><small>${dades(c)}</small></div>${x ? boto({ ico: 'llapis', titol: x.titol, dades: { 'dj-nom': i }, classe: 'led-m dj-llapis' }) : ''}`}`
                 + [0, 1].map(d => boto({ text: 'AB'[d], titol: t().plat + 'AB'[d], led: d ? 'taronja' : 'blau', dades: { 'dj-posa': d, i }, classe: 'led-m', inactiu: Boolean(motor && motor.estat(d).toca) })).join('') + '</div>';
@@ -942,10 +944,11 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             img.dataset.blob = ''; img.hidden = true;
             lletra.textContent = canco ? (canco.titol.trim()[0] || '♪').toUpperCase() : '';
             if (!canco) return;
+            // Mentre no arriba la de debò, o si no n'hi ha, una de dibuixada amb el seu nom
+            const nostra = Caratula.url(canco.titol, canco.sub); img.onload = () => { img.hidden = false; }; img.onerror = () => { img.hidden = true; }; img.src = nostra;
             const u = await portada(canco.id).catch(() => '');
             if (!u || !motor.plats[d].canco || motor.plats[d].canco.id !== canco.id) return;
-            img.onload = () => { img.hidden = false; };
-            img.onerror = () => { img.hidden = true; };
+            img.onerror = () => { img.onerror = null; img.src = nostra; };
             if (u.startsWith('blob:')) img.dataset.blob = u;
             img.src = u;
         }
@@ -953,13 +956,14 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         const posaClasse = (e, c, si) => { if (e.classList.contains(c) !== si) e.classList.toggle(c, si); };
         const valorDe = ordre => {
             const [q, k] = ordre.split('.');
-            if (q === 'fxFons') return motor ? motor.plats[0].fx[0] : REPOS.fxFons;
-            if (!k) return motor ? motor.taula[q] : REPOS[q];
+            if (q === 'fxFons') return motor ? Math.max(motor.vist(0, 'fxFons'), motor.vist(1, 'fxFons')) : REPOS.fxFons;
+            if (!k) return !motor ? REPOS[q] : q === 'volum' ? motor.volumVist() : motor.taula[q];
             const d = LLETRA.indexOf(q);
+            // Una taula sense roda de filtre en té una que fa de greus i de filtre: s'hi veu el que estigui més girat
+            if (k === 'baix' && motor && senseFiltre) { const b = motor.vist(d, 'baix'), f = motor.vist(d, 'filtre'); return Math.abs(f - .5) > Math.abs(b - .5) ? f : b; }
             if (k === 'pitch') return motor ? lim(.5 + sentit() * (motor.estat(d).vel - 1) / Motor.MAX_PITCH / 2, 0, 1) : .5;
             if (!motor) return REPOS[k];
-            const fx = /^fx(\d|Fons)$/.exec(k);
-            return fx ? motor.plats[d].fx[Number(fx[1]) || 0] : motor.plats[d][k];
+            return motor.vist(d, k);              // el que se sent: també el que mou AUTO amb un altre nom
         };
 
         // ---------------------------------------------------------- la cabina
@@ -1006,9 +1010,9 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             pintaAra(Boolean(motor && motor.mesclant()));
             if (!motor) return;
             for (const d of [0, 1]) {
-                const p = motor.plats[d], e = motor.estat(d), abans = estatPlats[d];
+                const p = motor.plats[d], e = motor.estat(d), abans = estatPlats[d], punts = motor.punts(d);
                 const disc = peca(d, '.dj-disc');
-                posaClasse(disc, 'buit', !p.canco); posaClasse(disc, 'carrega', p.carregant); posaClasse(disc, 'sona', e.toca); posaClasse(disc, 'ma', e.ma);
+                posaClasse(disc, 'buit', !p.canco); posaClasse(disc, 'carrega', p.carregant); posaClasse(disc, 'sona', e.toca); posaClasse(disc, 'ma', e.ma || Boolean(e.grata));
                 if (abans.canco !== p.canco) {
                     abans.canco = p.canco; abans.ondes = undefined; llistaBruta = true;
                     peca(d, '.dj-nom b').textContent = p.canco ? p.canco.titol : '';
@@ -1026,12 +1030,12 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                     const altre = motor.estat(1 - d);
                     posaClasse(peca(d, '.dj-magic'), 'viu', e.toca && altre.toca && Math.abs(motor.bpmAra(d) - motor.bpmAra(1 - d)) < .05);
                     for (const b of totes(d, '.dj-bucle')) posaClasse(b, 'viu', Boolean(e.bucle && e.bucle.temps === Number(b.dataset.val)));
-                    totes(d, '.dj-punt').forEach((b, i) => posaClasse(b, 'encen', p.punts[i] !== null));
+                    totes(d, '.dj-punt').forEach((b, i) => posaClasse(b, 'encen', punts[i] !== null));
                 }
                 peca(d, '.dj-bpm b').textContent = p.bpm ? motor.bpmAra(d).toFixed(1) : '–';
                 const pct = (e.vel - 1) * 100;
-                peca(d, '.dj-bpm small').textContent = p.bpm ? (pct >= 0 ? '+' : '−') + Math.abs(pct).toFixed(1) + '%' : 'BPM';
-                const clau = [p.cue, ...p.punts].join();
+                peca(d, '.dj-bpm small').textContent = p.bpm ? (pct >= 0 ? '+' : '−') + Math.abs(pct).toFixed(1) + '%' + (Math.round(p.to) ? ' ♪' + (p.to > 0 ? '+' : '−') + Math.abs(Math.round(p.to)) : '') : 'BPM';
+                const clau = [p.cue, ...punts].join();
                 if (abans.ondes !== p.ondes || abans.punts !== clau) { abans.ondes = p.ondes; abans.punts = clau; pintaSencera(d); }
             }
         }
@@ -1058,7 +1062,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             }
             const marca = (s, color) => { if (s !== null) { g.fillStyle = color; g.fillRect(s / p.durada * w - dpr, 0, 2 * dpr, h); } };
             marca(p.cue, '#fbbf24');
-            p.punts.forEach((s, i) => marca(s, PUNTS[i]));
+            motor.punts(d).forEach((s, i) => marca(s, PUNTS[i]));
         }
 
         let midaOnes = null;                              // mesurar-la a cada fotograma obligava a recol·locar-ho tot
@@ -1070,7 +1074,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             if (hw()) {
                 pintaOnesHW(g, w, h, dpr, [0, 1].map(d => {
                     const p = motor.plats[d], e = motor.estat(d);
-                    return p.ondes && { ondes: p.ondes, ara: motor.pos(d), vel: e.vel || 1, bpm: p.bpm, mapa: p.mapa, frase: p.frase, cue: p.cue, punts: p.punts, bucle: e.bucle && { a: e.bucle.a / p.sr, b: e.bucle.b / p.sr } };
+                    return p.ondes && { ondes: p.ondes, ara: motor.pos(d), vel: e.vel || 1, bpm: p.bpm, mapa: p.mapa, frase: p.frase, cue: p.cue, punts: motor.punts(d), bucle: e.bucle && { a: e.bucle.a / p.sr, b: e.bucle.b / p.sr } };
                 }), SEGONS, PUNTS);
                 return;
             }
@@ -1102,7 +1106,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                 }
                 const marca = (s, color) => { if (s === null) return; const x = x0 + s * pps; g.fillStyle = color; g.fillRect(x - dpr, dalt ? 0 : mig, 2 * dpr, mig); g.fillRect(x - dpr, dalt ? 0 : h - 7 * dpr, 9 * dpr, 7 * dpr); };
                 marca(p.cue, '#fbbf24');
-                p.punts.forEach((s, i) => marca(s, PUNTS[i]));
+                motor.punts(d).forEach((s, i) => marca(s, PUNTS[i]));
             }
             g.fillStyle = '#ffd600'; g.fillRect(w / 2 - dpr, 0, 2 * dpr, h);
             g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, mig, w, 1);
@@ -1118,7 +1122,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                 let s = root.innerWidth + 'x' + root.innerHeight;
                 for (const d of [0, 1]) {
                     const p = motor.plats[d], ara = p.ondes ? motor.pos(d) : 0, e = motor.estat(d);
-                    s += '|' + ara.toFixed(4) + (e.bucle ? e.bucle.temps : '') + e.vel + (p.canco || {}).id + p.cue + p.punts + p.bpm;
+                    s += '|' + ara.toFixed(4) + (e.bucle ? e.bucle.temps : '') + e.vel + (p.canco || {}).id + p.cue + motor.punts(d) + p.bpm;
                     const n = e.toca ? motor.nivell(d) : 0, canal = el.querySelector(`[data-ctl="${LLETRA[d]}.vol"]`);
                     if (hw()) agulles[d] = Math.max(n, agulles[d] - .03); else canal.style.setProperty('--n', n.toFixed(2));
                     if (!p.ondes) continue;
@@ -1184,7 +1188,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             const ences = performance.now() % 1000 < 500;      // els que fan pampallugues, tots alhora
             for (const l of llums) {
                 if (l.que === 'pad' && l.i < 8) {
-                    const so = mans.mode[l.d] === 'mostra' ? Motor.MOSTRES[l.i] : '';
+                    const g = mans.gest(l.d), so = mans.modeAra(l.d) === 'mostra' ? (g && g.noms[l.i]) || Motor.MOSTRES[l.i] : '';
                     if (l.so !== so) {
                         l.so = so;
                         if (so) l.e.dataset.so = so; else delete l.e.dataset.so;
@@ -1192,6 +1196,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                     }
                 }
                 const q = mans.llum(l.que, l.d, l.i, l.alt), v = q === 2 ? (ences ? 1 : 4) : q;
+                const toca = l.d !== null && mans.toca(l.que, l.d, l.i);
+                if (toca !== Boolean(l.toca)) { l.toca = toca; l.e.classList.toggle('toc', toca); }
                 if (v !== l.v) { l.v = v; l.e.classList.toggle('on', v === 1); l.e.classList.toggle('mig', v === 3); }
             }
             pintaAuto();
@@ -1204,14 +1210,14 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             }
             if (motor) for (const d of [0, 1]) pintaEspectre(peca(d, '.hw-esp'), d, b => motor.estat(d).toca ? motor.espectre(d, b) : b.fill(0));
             for (const p of el.querySelectorAll('[data-mida]')) {
-                const v = motor ? motor.plats[Number(p.dataset.mida)].midaBucle : 4, text = v < 1 ? '1' + ({ .5: '2', .25: '4', .125: '8' })[v] : String(v).padStart(2, ' ');
+                const g = motor && motor.gest(Number(p.dataset.mida)), v = g && g.mida ? g.mida : motor ? motor.plats[Number(p.dataset.mida)].midaBucle : 4, text = v < 1 ? '1' + ({ .5: '2', .25: '4', .125: '8' })[v] : String(v).padStart(2, ' ');
                 if (p.dataset.text === text) continue;
                 p.dataset.text = text;
                 [...text].forEach((c, x) => { for (const r of p.querySelectorAll(`g[data-x="${x}"] rect`)) r.classList.toggle('on', (SEGMENTS[c] || '').includes(r.dataset.s)); });
             }
         }
         const SEGMENTS = { 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 6: 'afgedc', 8: 'abcdefg' };
-        let vus = [], grossos = [];
+        let vus = [], grossos = [], senseBotoFx = false, senseFiltre = false;
 
         /** La taula, a tota l'amplada. Si a sota hi cap la llista, hi és sempre; si no, s'obre a sobre. */
         function encaixaTaula() {
@@ -1259,6 +1265,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             for (const d of [0, 1]) { peca(d, '.dj-disc').classList.add('buit'); estatPlats[d] = {}; }
             const n = x => (x === undefined ? null : Number(x));
             grossos = [...el.querySelectorAll('.hw-cos :is(.hw-joia,.hw-energia)')];
+            senseFiltre = hw() && !el.querySelector('.hw-cos :is([data-ctl="a.filtre"],[data-llum^="aire"])');
+            senseBotoFx = hw() && !el.querySelector('.hw-cos :is([data-hw="fxOn"],[data-hw="fxPosa"],[data-hw="fxTaula"],[data-llum="fxOn"])');
             llums = hw() ? [...el.querySelectorAll('.hw-cos [data-hw],.hw-cos [data-llum]')].map(e => ({ e, que: e.dataset.llum || e.dataset.hw, d: n(e.dataset.d), i: e.dataset.i, alt: e.dataset.alt || '', v: 0 })) : [];
             vus = hw() ? [...el.querySelectorAll('.hw-vu')].map(e => ({ q: e.dataset.vu === 'm' ? 'm' : Number(e.dataset.vu), leds: [...e.children], k: 0 })) : [];
             signe = '';

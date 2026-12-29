@@ -101,6 +101,12 @@ const plats = (bpms = [120, 125], sr = 48000) => {
 const fase = (x, d) => { const p = x.p[d], q = (p.pos - p.primer) / x.per(d); return q - Math.floor(q); };
 const lluny = (a, b) => { const d = Math.abs(a - b) % 1; return Math.min(d, 1 - d); };
 
+test('una línia acabada de dir ja sap en quin cop és: si digués 0, tots els gestos s\'apretarien de cop', () => {
+    const x = new Plats(48000), n = 48000 * 60;
+    x.ordre({ k: 'carrega', d: 0, canals: [new Float32Array(n)], bpm: 120, primer: 0 }); x.ordre({ k: 'ves', d: 0, pos: 48000 * 5 }); x.ordre({ k: 'toca', d: 0, on: true });
+    x.ordre({ k: 'linia', id: 7, ref: 0, seu: 40, fi: 8, linia: [] });
+    assert.ok(Math.abs(x.estat().l.t + 30) < .01, String(x.estat().l.t));
+});
 test('MAGIC: la mateixa velocitat, el cop a sobre, i un minut després encara', () => {
     const x = plats([120, 125]);
     x.ordre({ k: 'toca', d: 0, on: true });
@@ -981,8 +987,19 @@ test('la que ve hi treu el cap: una frase seva, a compàs, mentre encara sona l\
     const T = { x: ambVeu(peca2(LLARG, 140)), y: { ...ambVeu(peca2(LLARG, 142)), veu: { pas: .25, veu, mel: new Uint8Array(veu.length) } } };
     const { dj, nucli, passa } = await taula({ bpms: { x: 140, y: 142 }, seguents: [{ id: 'y', titol: 'Igrec' }], durada: d, analisi: id => T[id], so: id => (id === 'y' ? crit : null), mes: { estil: () => ({ firma: true, dosi: 1, estada: [150, 200], tempo: 140 }) } });
     await dj.carrega(0, { id: 'x', titol: 'Ics' }); dj.fes('creuat', 0); dj.fes('auto', true); await passa(1); if (!dj.estat(0).toca) dj.fes('a.play');
-    let sona = 0, on = [];
-    for (let i = 0; i < 4000 && !dj.mesclant(); i++) { await passa(.04); if (nucli.p[2].toca && nucli.c[2].m.vol > .5) { sona += .04; on.push(nucli.linia.t); assert.ok(!nucli.p[1].toca && nucli.p[1].pos === 0, 'el plat de la que ve no es mou'); } }
+    let sona = 0, on = [], play = 0, pad = 0, creuat = 0, vermell = 1;
+    for (let i = 0; i < 4000 && !dj.mesclant(); i++) {
+        await passa(.04);
+        assert.ok(!nucli.p[2].toca, 'res no sona d\'amagat: el tercer plat no hi té res a fer');
+        if (dj.cita() !== 1) { if (dj.tocs().some(q => q.de)) assert.ok(!dj.estat(1).toca && dj.pos(1) === 0 && dj.plats[1].entrat === null && dj.plats[1].vol >= .9, 'i després torna on era, quiet'); continue; }
+        assert.equal(dj.mana(), 0, 'la que mana encara és l\'altra');
+        const g = dj.gest(1); if (g && g.botons.has('play')) play++; if (g && g.mode === 'cue' && [...g.pads].some(k => k >= 0 && dj.punts(1)[k] !== null)) pad++;
+        if (nucli.p[1].toca && nucli.c[1].m.vol > .5) {
+            sona += .04; on.push(dj.pos(1) / per); creuat = Math.max(creuat, dj.taula.creuat); vermell = Math.min(vermell, dj.vist(0, 'mig'));
+            assert.ok(dj.estat(1).toca && dj.vist(1, 'vol') > .5 && dj.vist(1, 'filtre') > .6, 'play, el fader amunt i el filtre obert, a la vista');
+        }
+    }
+    assert.ok(on[0] > 302 && on.at(-1) < 310, `el disc és allà on ho canta: ${on[0]} ${on.at(-1)}`); assert.ok(play > 1 && pad > 1 && Math.abs(creuat - .5) < .02 && vermell < .4, [play, pad, creuat, vermell].join());
     const cita = dj.tocs().find(q => q.de);
     assert.ok(cita && cita.nom === 'veu' && cita.de === 'Igrec', JSON.stringify(dj.tocs())); assert.ok(sona > 1.2 && sona < 2.6, `${sona}`);
     assert.ok(dj.mesclant() && !nucli.p[2].toca);

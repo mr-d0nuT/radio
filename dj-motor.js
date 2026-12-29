@@ -19,6 +19,7 @@
     const Moments = root.DJMoments || (typeof require !== 'undefined' ? require('./dj-moments.js') : null);
     const { sortida, desDOn, obertura } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const Rutines = root.DJRutines || (typeof require !== 'undefined' ? require('./dj-rutines.js') : null);
+    const Gestos = root.DJGestos || (typeof require !== 'undefined' ? require('./dj-gestos.js') : null);
     const Mostres = root.DJMostres || (typeof require !== 'undefined' ? require('./dj-mostres.js') : null);
 
     // ------------------------------------------------------------------ nucli
@@ -380,7 +381,7 @@
              * `fi`: quan s'acaba. `sola`: no és una mescla. Un cop dita, tot cau al seu lloc sense esperar ningú.
              */
             nova(m) {
-                const d = this.p[m.ref], l = { id: m.id, ref: m.ref, k: 1, off: -m.seu - d.salts, t: 0, ritme: 0, fi: m.fi, i: 0, cedits: new Set(), q: new Map() };
+                const d = this.p[m.ref], l = { id: m.id, ref: m.ref, k: 1, off: -m.seu - d.salts, t: this.compte(d) - m.seu - d.salts, ritme: 0, fi: m.fi, i: 0, cedits: new Set(), q: new Map() };
                 if (!m.sola) d.rampa = null;              // en una mescla el pols no es mou; un gest a sobre de la que sona, en canvi, no li talla el camí cap al seu tempo
                 l.fets = m.linia.filter(e => ['entra', 'salta', 'bucle', 'para', 'rampa', 'enrere', 'scratch', 'esclat'].includes(e.fes)).sort((x, y) => x.t - y.t);
                 for (const e of m.linia) if (!l.fets.includes(e)) { const n = e.d ?? -1, k = n + '.' + e.fes; if (!l.q.has(k)) l.q.set(k, { d: n, q: e.fes, i: -1, des: 0, e: [] }); l.q.get(k).e.push({ ...e }); }
@@ -641,7 +642,7 @@
             estat() {
                 const l = this.linia, q = {};
                 if (l) for (const x of l.q.values()) if (this.mana(x.d, x.q)) q[x.d + '.' + x.q] = this.valor(x.d, x.q);
-                return { p: this.p.slice(0, 2).map(d => ({ pos: d.pos, v: d.v, vel: d.vel, toca: d.toca, ma: d.ma, fi: d.fi, clau: d.clau, bucle: d.bucle && { ...d.bucle } })), l: l && { id: l.id, t: l.t, q }, fet: this.fet };
+                return { p: this.p.slice(0, 2).map(d => ({ pos: d.pos, v: d.v, vel: d.vel, toca: d.toca, ma: d.ma, fi: d.fi, clau: d.clau, grata: Boolean(d.grata), bucle: d.bucle && { ...d.bucle } })), so: Boolean(this.p[2].toca && this.c[2].m.vol > .05), l: l && { id: l.id, t: l.t, q }, fet: this.fet };
             }
         }
         return Object.assign(Plats, { guanyCreuat, eqDb, filtreDe, hzGreus, hzAguts, MANDOS });
@@ -720,7 +721,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
     const { planifica, prepara, teRitme, COPS_MESCLA } = Rutines, { guanyCreuat, eqDb, filtreDe } = nucliPlats();
     const MAX_PITCH = .16;
     const nouPlat = () => ({
-        canco: null, carregant: false, error: '', bpm: 0, primer: 0, mapa: null, frase: [], inici: 0, forca: null, escala: 1, confianca: 0, durada: 0, ondes: null, cue: null, punts: Array(8).fill(null),
+        canco: null, carregant: false, error: '', bpm: 0, primer: 0, mapa: null, frase: [], inici: 0, forca: null, escala: 1, confianca: 0, durada: 0, ondes: null, cue: null, punts: Array(8).fill(null), auto: Array(8).fill(null), cita: 0,
         cascos: false, slip: false, reves: false, previ: false, midaBucle: 4, pre: .5, vol: 1, baix: .5, mig: .5, alt: .5, filtre: .5, hp: 0, lp: 0, eco: 0, pong: 0, ecoT: 0, rev: 0, aire: 0, to: 0, bomba: 0, gel: 0, guany: 1, toc: [], tocs: null,
         fx: [.5, .4, .5], fxPosats: [false, false, false], fxTria: 0, fxTemps: .5, fxPads: [], mates: [false, false, false], entrada: null, rodant: false,
         veu: null, etiqueta: '', genere: 'mig', quiGenere: 'oïda',
@@ -869,7 +870,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             const v = {};
             for (const q of [...MANDOS, ...DINS]) v[q] = x[q];
             v.filtre = x.fxPads.includes(3) ? .22 : x.fxPads.includes(4) ? .74 : taula.fx ? .5 : x.filtre;
-            envia({ k: 'mandos', d, v, creuat: taula.creuat, corba: taula.corba, fix: { guany: x.guany * Math.pow(10, (x.pre - .5) * 24 / 20), mates: x.mates.slice(), ecoFx: posat(0), ecoTemps: TEMPS_ECO[Math.round(x.fxTemps * (TEMPS_ECO.length - 1))] } });
+            envia({ k: 'mandos', d, v, creuat: taula.creuat, corba: taula.corba, fix: { guany: x.cita || x.guany * Math.pow(10, (x.pre - .5) * 24 / 20), mates: x.mates.slice(), ecoFx: posat(0), ecoTemps: TEMPS_ECO[Math.round(x.fxTemps * (TEMPS_ECO.length - 1))] } });
             suau(p.cascos.gain, x.cascos ? 1 : 0);
             efecte(p, 'reverb', posat(1) * .5); efecte(p, 'flanger', posat(2) * .8);
             efecte(p, 'soroll', taula.fx === 4 && puja > .04 ? puja * puja * .5 * creuats()[d] : 0);
@@ -927,6 +928,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
         function rep(m) {
             const abans = ultim;
             ultim = m;
+            gesticula(m);
             // Els mandos que mou la línia es veuen moure a la pantalla; els que ha agafat la mà, no
             if (m.l && linia && m.l.id === linia.id) for (const k in m.l.q) if (!linia.cedits.has(k)) {
                 const [d, q] = k.split('.');
@@ -935,6 +937,50 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             if ([0, 1].some(d => ['toca', 'fi', 'vel'].some(k => abans.p[d][k] !== m.p[d][k]) || (abans.p[d].bucle || {}).temps !== (m.p[d].bucle || {}).temps)) canvi();
             if (m.t - batut >= .035 || m.t < batut) { batut = m.t; batec(); }
         }
+
+        // ---- El que es veu a la taula
+        const gestos = Gestos.creaGestos();
+        /** Els punts dels pads: els de la mà i, als lliures, on AUTO saltarà. */
+        const punts = d => plats[d].punts.map((s, i) => s ?? plats[d].auto[i]);
+        /** On salta la mescla, o el toc, que ve: als pads, com qui s'ho ha preparat abans. */
+        function puntsDAuto(p, de, a) {
+            for (const [d, qui, mes] of [[de, 'A', []], [a, 'B', p.meu === null || p.meu === undefined ? [] : [p.meu]]]) {
+                const x = plats[d], cops = [...Gestos.salts(p.linia, qui), ...mes];
+                if (x.canco && x.mapa && cops.length) x.auto = Gestos.marca(x.punts, cops, c => Ritme.segonsDe(x.mapa, c));
+            }
+        }
+        /** El que la línia acaba de fer: el botó s'apreta just quan se sent. */
+        function gesticula(m) {
+            if (m.l && linia && m.l.id === linia.id) {
+                while (linia.fetes < linia.gestos.length && linia.gestos[linia.fetes].t <= m.l.t + 1e-6) {
+                    const e = linia.gestos[linia.fetes++];
+                    if (e.d > 1 || linia.cedits.has(e.d + '.' + e.fes)) continue;
+                    const x = plats[e.d], s = e.cop !== undefined && x.mapa ? Ritme.segonsDe(x.mapa, e.cop) : null, i = s === null ? -1 : punts(e.d).findIndex(q => q !== null && Math.abs(q - s) < .03);
+                    gestos.fet(e.d, e, m.t, i); canvi();
+                }
+            }
+        }
+        /** Què té apretat la mà d'AUTO en aquest plat ara mateix; null, res. */
+        function gest(d) {
+            const l = ultim.l, viva = Boolean(linia && l && l.id === linia.id), meu = viva && d === linia.lliure, N = taula.caixaN || 4, u = viva ? l.t * N : 0;
+            return gestos.mira(d, ultim.t, { bucle: ultim.p[d].bucle ? ultim.p[d].bucle.temps : 0, caixaViu: meu && taula.caixa > .01, caixa: meu && taula.caixa > .01 && u - Math.floor(u) < .55, sirena: meu && Boolean(ultim.so), aire: viva && plats[d].aire > .03 });
+        }
+        /** On és un mando a la vista: el que se sent, amb el nom que té a la taula. Els que no hi són, com són. */
+        function vist(d, k) {
+            const x = plats[d], auto = Gestos.efectes(x), fx = /^fx(\d|Fons)$/.exec(k);
+            if (k === 'filtre') return taula.fx ? x.filtre : Gestos.filtreVist(x);
+            if (k === 'pre') return x.cita ? lim(.5 + 20 * Math.log10(x.cita / x.guany) / 24, 0, 1) : x.pre;
+            if (k === 'vol') {
+                const o = ultim.p[1 - d], y = plats[1 - d];
+                if (!(x.bomba > 0) || !o.toca || !y.mapa) return x.vol;
+                const f = ((cop(1 - d) % 1) + 1) % 1;                    // s'aparta a cada bombo de l'altra
+                return x.vol * Math.sqrt(1 - x.bomba * (f < .55 ? Math.pow(1 - f / .55, 2) : 0));
+            }
+            if (fx) { const i = Number(fx[1]) || 0, v = fx[1] === 'Fons' ? Math.max(...auto) : auto[i]; return Math.max(v > .02 ? v : 0, v > .02 ? 0 : x.fx[i]); }
+            return x[k];
+        }
+        /** Els efectes que sonen, els hagi posat qui els hagi posat; i quin és el que es té a la mà. */
+        const fxVist = d => { const x = plats[d], a = Gestos.efectes(x).map(v => v > .02), i = a.indexOf(true); return { posats: x.fxPosats.map((q, k) => q || a[k]), tria: i >= 0 ? i : x.fxTria }; };
 
         /** On és el plat ara mateix, en segons. */
         function pos(d) {
@@ -1093,12 +1139,13 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             bucle(d, temps) { const b = ultim.p[d].bucle; envia({ k: 'bucle', d, temps: b && b.temps === temps ? 0 : temps }); },
             punt(d, i) {
                 const x = plats[d];
-                if (x.punts[i] === null) { x.punts[i] = ultim.p[d].toca ? alCop(x, pos(d)) : pos(d); desa(d); } else ves(d, x.punts[i]);
+                if (x.punts[i] === null && x.auto[i] !== null) ves(d, x.auto[i]);
+                else if (x.punts[i] === null) { x.punts[i] = ultim.p[d].toca ? alCop(x, pos(d)) : pos(d); desa(d); } else ves(d, x.punts[i]);
             },
-            treuPunt(d, i) { plats[d].punts[i] = null; desa(d); },
+            treuPunt(d, i) { plats[d].punts[i] = plats[d].auto[i] = null; desa(d); },
             /** Fora el disc: el plat queda buit, i els mandos on eren. */
             treu(d) {
-                Object.assign(plats[d], { canco: null, ondes: null, durada: 0, bpm: 0, primer: 0, mapa: null, frase: [], forca: null, escala: 1, veu: null, cue: null, punts: Array(8).fill(null), guany: 1, toc: [], gastat: false, previ: false, reves: false, slip: false, entrada: null, rodant: false, to: 0, bomba: 0, gel: 0, tocs: null });
+                Object.assign(plats[d], { canco: null, ondes: null, durada: 0, bpm: 0, primer: 0, mapa: null, frase: [], forca: null, escala: 1, veu: null, cue: null, punts: Array(8).fill(null), auto: Array(8).fill(null), cita: 0, guany: 1, toc: [], gastat: false, previ: false, reves: false, slip: false, entrada: null, rodant: false, to: 0, bomba: 0, gel: 0, tocs: null });
                 envia({ k: 'treu', d });
                 ultim.p[d] = { pos: 0, v: 0, vel: 1, toca: false, ma: false, fi: false, bucle: null };
                 aplica(d);
@@ -1150,7 +1197,11 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
                 if (ctx.state !== 'running') ctx.resume().catch(() => {});
                 if (!SENSE_CANCO.has(que)) aturaToc();
                 if (ATURA.has(que)) aturaMescla();
-                else if (MANDOS.includes(que)) cedeix(d, que);
+                else if (MANDOS.includes(que)) {
+                    cedeix(d, que);
+                    // El que es veu en un sol mando, la mà ho agafa tot: el FILTER es queda els dos filtres, i el fader, el que l'apartava
+                    for (const q of que === 'filtre' && !taula.fx ? ['hp', 'lp'] : que === 'vol' ? ['bomba'] : []) if (plats[d][q]) { cedeix(d, q); plats[d][q] = 0; }
+                }
                 else if (JUGA[que]) cedeix(d, JUGA[que]);
                 ACCIONS[que](d, valor);
             } else if (qui === 'creuat') { cedeix(-1, 'creuat'); taula.creuat = lim(valor, 0, 1); [0, 1].forEach(aplica); }
@@ -1241,6 +1292,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
         // ---- Automix
         /** El plat que porta la festa: el que sona, i si sonen tots dos, el que se sent més. */
         function mana() {
+            if (linia && linia.cita !== undefined) return linia.plat;       // l'altra només hi treu el cap
             const [a, b] = ultim.p, g = creuats();
             if (!a.toca && !b.toca) return -1;
             if (a.toca !== b.toca) return a.toca ? 0 : 1;
@@ -1289,6 +1341,10 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
         /** I cap al nucli: A i B passen a ser els plats de debò, i el crossfader mira cap on toca. */
         function enviaLinia(p, de, a, finals, sola = false) {
             linia = { id: ++ids, cedits: new Set(), finals };
+            const FETS = ['entra', 'salta', 'bucle', 'para', 'rampa', 'enrere', 'scratch', 'esclat'];
+            linia.gestos = p.linia.filter(e => FETS.includes(e.fes)).map(e => ({ ...e, d: e.plat === 'A' ? de : e.plat === 'B' || !e.plat ? a : 2 })).sort((x, y) => x.t - y.t);
+            linia.fetes = 0; linia.lliure = a;
+            puntsDAuto(p, de, a);
             const gira = v => (v === undefined || a === 1 ? v : 1 - v), plat = { A: de, B: a, C: 2 };
             envia({ k: 'linia', id: linia.id, ref: de, seu: p.seu, fi: p.fi, sola, linia: p.linia.map(e => (e.fes === 'creuat' ? { ...e, d: -1, de: gira(e.de), fins: gira(e.fins), val: gira(e.val) } : !e.plat ? { ...e, d: -1 } : { ...e, d: plat[e.plat] })) });
         }
@@ -1326,10 +1382,22 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             if (!q || c < q.seu + q.inici - 3) return;
             x.tocs.shift();
             if (q.seu + q.fi > fi) return;
-            const A = reposDe(d);
+            const A = reposDe(d), o = 1 - d, y = plats[o], finals = Object.fromEntries(REPOS.map(k => [d + '.' + k, A[k]]));
+            // Una frase de la que ve surt del seu plat: el disc hi va, sona, i torna on era. El que no és de cap cançó, del sampler
+            const seva = q.mostra && q.mostra.ve && y.canco && y.canco.id === q.mostra.canco.id && y.ondes && !y.carregant && !ultim.p[o].toca && teRitme(y);
             darrersTocs = [q.nom, ...darrersTocs].slice(0, 8);
-            if (q.mostra) { const { font, bpm, mapa } = q.mostra, canals = sac.so(font); font.usos++; envia({ k: 'carrega', d: 2, canals, bpm, mapa }, canals.map(c => c.buffer)); envia({ k: 'mandos', d: 2, v: {}, fix: { guany: q.mostra.guany } }); }
-            enviaLinia(q, d, 1 - d, Object.fromEntries(REPOS.map(k => [d + '.' + k, A[k]])), true);
+            if (q.mostra) q.mostra.font.usos++;
+            if (seva) {
+                const B = reposDe(o), x0 = d === 0 ? taula.creuat : 1 - taula.creuat, torna = { d: o, pos: pos(o) };
+                for (const k of REPOS) finals[o + '.' + k] = B[k];
+                finals['-1.creuat'] = taula.creuat;
+                y.cita = lim(q.mostra.guany, y.guany / 4, y.guany * 4); y.vol = 0; aplica(o);
+                enviaLinia({ ...q, linia: Gestos.alPlat(q.linia, q.mostra.cop - 1, x0) }, d, o, finals, true);
+                linia.cita = o; linia.torna = torna;
+            } else {
+                if (q.mostra) { const { font, bpm, mapa } = q.mostra, canals = sac.so(font); envia({ k: 'carrega', d: 2, canals, bpm, mapa }, canals.map(c => c.buffer)); envia({ k: 'mandos', d: 2, v: {}, fix: { guany: q.mostra.guany } }); }
+                enviaLinia(q, d, o, finals, true);
+            }
             linia.toc = q.nom; linia.plat = d; x.tocat = true;
             // El que se salta no ha sonat: la cançó encara té dret a la seva estona, i d'on se'n surt es torna a mirar
             if (q.salta) { x.entrat = (x.entrat ?? 0) + Ritme.segonsDe(x.mapa, q.salta) - Ritme.segonsDe(x.mapa, q.seu); pla = null; }
@@ -1337,12 +1405,19 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
         }
         function aturaToc() {
             if (!linia || !linia.toc) return;
-            const { finals, cedits, toc, plat } = linia;
+            const { finals, cedits, toc, plat, torna } = linia;
             envia({ k: 'linia', id: 0 });
             if (toc === 'repica') envia({ k: 'bucle', d: plat, temps: 0 });
-            linia = null;
-            for (const k in finals) if (!cedits.has(k)) plats[plat][k.split('.')[1]] = finals[k];
-            aplica(plat);
+            linia = null; taula.mestre = 1; taula.caixa = 0;
+            for (const k in finals) if (!cedits.has(k)) { const [n, m] = k.split('.'); if (n === '-1') taula[m] = finals[k]; else plats[n][m] = finals[k]; }
+            if (torna) tornaCita(torna);
+            [0, 1].forEach(aplica);
+        }
+        /** La frase ja s'ha sentit: el disc torna on era, quiet, a punt per entrar de debò. */
+        function tornaCita({ d, pos: s }) {
+            envia({ k: 'toca', d, on: false }); envia({ k: 'vel', d, v: 1 }); envia({ k: 'clau', d, on: false });
+            Object.assign(ultim.p[d], { toca: false, vel: 1, clau: false, v: 0 });
+            plats[d].cita = 0; ves(d, s);
         }
 
         /** `quan`: una mescla ja escrita; sense, al compàs que ve. */
@@ -1404,7 +1479,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             if (mescla.pla) {
                 const { a, des, repos } = mescla, cedits = linia.cedits;
                 envia({ k: 'linia', id: 0 });
-                linia = null;
+                linia = null; taula.mestre = 1; taula.caixa = 0;
                 // Si la que entrava encara no se sentia, com si no hagués passat res
                 if (des !== null && ultim.p[a].toca && creuats()[a] * plats[a].vol ** 2 < .02) { envia({ k: 'toca', d: a, on: false }); ultim.p[a].toca = false; ves(a, des); }
                 // Un redoble que no s'acaba o un vent que no para no són «com sona ara»: això sí que es deixa anar
@@ -1435,7 +1510,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             }
             const finals = { ...deute, ...('-1.creuat' in deute ? { '-1.creuat': d } : {}) };
             deute = null;
-            linia = { id: ++ids, cedits: new Set(), finals };
+            linia = { id: ++ids, cedits: new Set(), finals, gestos: [], fetes: 0, lliure: -1 };
             envia({ k: 'linia', id: linia.id, ref: d, seu: compteDe(d), fi: 4.5, sola: true, linia: e });
             aplica(1 - d);
             if (!plats[d].velMa) alSeuTempo(d);
@@ -1469,10 +1544,10 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
 
         /** El nucli ha arribat al final de la línia: la que ha sortit queda gastada, i els seus mandos on eren. */
         function acaba() {
-            const m = mescla, { cedits, finals } = linia;
-            linia = null; mescla = null;
+            const m = mescla, { cedits, finals, torna: cita } = linia;
+            linia = null; mescla = null; taula.mestre = 1; taula.caixa = 0;
             for (const k in finals) if (!cedits.has(k)) { const [d, q] = k.split('.'); if (d === '-1') taula[q] = finals[k]; else plats[d][q] = finals[k]; }
-            if (!m) { [0, 1].forEach(aplica); return; }
+            if (!m) { if (cita) tornaCita(cita); [0, 1].forEach(aplica); return; }
             const { de, a } = m;
             // Compta des d'on ha caigut, que és quan se l'ha sentit de debò, i no des que ha quedat sola
             plats[a].entrat = m.pla && m.pla.meu !== null && plats[a].mapa ? Math.min(pos(a), Ritme.segonsDe(plats[a].mapa, m.pla.meu)) : pos(a);
@@ -1511,7 +1586,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
                 if (sonen.length === 1) reposa(sonen[0]);
                 else if (!sonen.length) { for (const k in deute) { const [d, q] = k.split('.'); if (d !== '-1') plats[d][q] = deute[k]; } deute = null; [0, 1].forEach(aplica); }
             }
-            [0, 1].forEach(d => { if (ultim.p[d].toca && plats[d].entrat === null) plats[d].entrat = pos(d); });
+            [0, 1].forEach(d => { if (ultim.p[d].toca && plats[d].entrat === null && !(linia && linia.cita === d)) plats[d].entrat = pos(d); });
             if (!taula.auto || mescla) return;
             const d = mana();
             if (d >= 0) callat = false;
@@ -1530,7 +1605,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
                 if (!y.tria && y.ondes && !gastada(lliure) && teRitme(x) && teRitme(y)) {
                     // El pla es refà si es canvia de cançó, se salta endavant, es toca un mando o es mou el CUE de la que ve
                     const c = cop(d), clau = [x.meva, y.meva, Boolean(x.veu), Boolean(y.veu), x.genere, y.genere, x.bpm, y.bpm, vel.toFixed(2), triat(lliure), taula.creuat, JSON.stringify(estil(x.canco, y.canco) || 0), ...REPOS.map(q => x[q] + ',' + y[q])].join();
-                    if (!pla || pla.clau !== clau || c > pla.seu + .5) pla = { ...escriuMescla(d, lliure, { des: Math.max(c, espera(d)) }), clau };
+                    if (!pla || pla.clau !== clau || c > pla.seu + .5) { pla = { ...escriuMescla(d, lliure, { des: Math.max(c, espera(d)) }), clau }; puntsDAuto(pla, d, lliure); }
                     if (c > pla.seu + pla.inici - 6) { noAbans = null; mesclaAra(pla); }
                     else if (!linia && !deute) tocSol(d, c, pla.seu + pla.inici - 8);
                 } else {
@@ -1571,7 +1646,13 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
         }
 
         return {
-            espectre, mana,
+            espectre, mana, vist, fxVist, punts, gest,
+            /** Els efectes de la taula que AUTO té sonant, amb el número de FX_TAULA: 1 eco, 2 sala, 4 soroll. */
+            fxTaulaVist: () => [0, 1].flatMap(d => { const x = plats[d], [e, r] = Gestos.efectes(x); return !ultim.p[d].toca ? [] : [e > .02 && 1, r > .02 && 2, x.aire > .03 && 4].filter(Boolean); }),
+            /** El volum general, amb la mà que l'aguanta abans d'una caiguda. */
+            volumVist: () => lim(taula.volum * (linia ? taula.mestre ?? 1 : 1), 0, 1),
+            /** El plat que fa sentir una frase abans d'entrar, o -1. */
+            cita: () => (linia && linia.cita !== undefined ? linia.cita : -1),
             fes, carrega, pos, cop, nivell, plats, taula, engega, quatreCanals, antena, aLaSala, hz: ctx.sampleRate,
             /** Tots dos sonen, a la mateixa velocitat. */
             quadrat: d => ultim.p.every(p => p.toca) && Math.abs(plats[0].bpm * ultim.p[0].vel - plats[1].bpm * ultim.p[1].vel) < .05 && Boolean(plats[d].bpm),

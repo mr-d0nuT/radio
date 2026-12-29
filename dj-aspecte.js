@@ -300,9 +300,9 @@
 .hw-joia.c-mix .j-corona::before{animation:jgira .75s linear infinite reverse}
 .hw-joia.c-mix.mescla .j-corona::before{background:conic-gradient(rgb(var(--a)),rgba(var(--a),.12) 46%,rgb(var(--b)) 50%,rgba(var(--b),.12) 96%,rgb(var(--a)))}
 .hw-joia.discos svg path{animation:jfila 2.4s ease-in-out infinite}.hw-joia.discos svg path:nth-of-type(2){animation-delay:.22s}.hw-joia.discos svg path:nth-of-type(3){animation-delay:.44s}.hw-joia.discos svg path.nota{animation:none}
-.hw-b.hw-joia:active,.hw-b.hw-joia.prem{transform:scale(.965);filter:none;box-shadow:0 ${U(1)} ${U(3)} rgba(0,0,0,.85)}
-.hw-joia:active .j-vidre,.hw-joia.prem .j-vidre,.hw-joia:active .j-lluis,.hw-joia.prem .j-lluis{transform:translateY(${U(1)}) scale(.94)}
-.hw-joia.prem .j-halo{animation:none!important;opacity:.95;transform:scale(1.1)}
+.hw-b.hw-joia:active,.hw-b.hw-joia.prem,.hw-b.hw-joia.toc{transform:scale(.965);filter:none;box-shadow:0 ${U(1)} ${U(3)} rgba(0,0,0,.85)}
+.hw-joia:active .j-vidre,.hw-joia.prem .j-vidre,.hw-joia:active .j-lluis,.hw-joia.prem .j-lluis,.hw-joia.toc .j-vidre,.hw-joia.toc .j-lluis{transform:translateY(${U(1)}) scale(.94)}
+.hw-joia.prem .j-halo,.hw-joia.toc .j-halo{animation:none!important;opacity:.95;transform:scale(1.1)}
 /* MIX, a les puntes del crossfader: vidre fumat amb les lletres il·luminades per darrere, del color del plat on va */
 .hw-b:is(.hw-mix,.hw-energia){border-radius:${U(6)};background:none;box-shadow:0 ${U(2)} ${U(5)} ${U(.6)} rgba(0,0,0,.7);isolation:isolate;z-index:3;--m1:#17181b;--m2:#878b93;--m3:#383a40;--m4:#0a0b0d}
 .hw-b.hw-mix.esquerra{border-radius:99px ${U(6)} ${U(6)} 99px}.hw-b.hw-mix.dreta{border-radius:${U(6)} 99px 99px ${U(6)}}
@@ -317,7 +317,7 @@
 .hw-mix.corre path{animation-duration:.5s!important}.hw-mix.corre path:nth-child(2){animation-delay:.08s}.hw-mix.corre path:nth-child(3){animation-delay:.16s}
 .hw-b.hw-mix.para{--led:255,58,58!important;--k:.8}.hw-mix.para svg{display:none}
 .hw-mix.para .m-vidre{background:radial-gradient(ellipse 80% 130% at 50% 55%,#ff5a5a,#d0121c 60%,#6d040b)}.hw-b.hw-mix.para span{color:#fff;text-shadow:0 .04em .12em rgba(60,0,0,.9)}
-.hw-b:is(.hw-mix,.hw-energia):active,.hw-b:is(.hw-mix,.hw-energia).prem{transform:translateY(${U(1)}) scale(.97);filter:brightness(1.25);box-shadow:0 ${U(.6)} ${U(2)} rgba(0,0,0,.9)}
+.hw-b:is(.hw-mix,.hw-energia):active,.hw-b:is(.hw-mix,.hw-energia).prem,.hw-b:is(.hw-mix,.hw-energia).toc{transform:translateY(${U(1)}) scale(.97);filter:brightness(1.25);box-shadow:0 ${U(.6)} ${U(2)} rgba(0,0,0,.9)}
 /* L'ENERGIA: un visor amb les tres paraules en un tambor, i tres barres que salten més com més amunt */
 .hw-b.hw-energia{border-radius:${U(7)}}
 .hw-b.hw-energia[data-n="0"]{--led:88,214,255!important;--k:.62;--n:0}.hw-b.hw-energia[data-n="1"]{--k:.85;--n:1}.hw-b.hw-energia[data-n="2"]{--led:255,64,150!important;--n:2}
@@ -381,7 +381,7 @@
 .hw-b::before{content:'';position:absolute;inset:${U(-5)}}
 .hw-b span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.25);font-size:calc(var(--fs,var(--m,8)*var(--u))*var(--kt));pointer-events:none;color:rgba(255,255,255,calc(.78 + var(--k)*.22));white-space:nowrap}
 .hw-b svg{display:block;height:1em;width:auto}
-.hw-b:active,.hw-b.prem{transform:translateY(${U(.8)});filter:brightness(.86);box-shadow:0 0 0 ${U(1)} #050506,0 ${U(.4)} ${U(1)} rgba(0,0,0,.8),inset 0 ${U(1.5)} ${U(4)} rgba(0,0,0,.8)}
+.hw-b:active,.hw-b.prem,.hw-b.toc{transform:translateY(${U(.8)});filter:brightness(.86);box-shadow:0 0 0 ${U(1)} #050506,0 ${U(.4)} ${U(1)} rgba(0,0,0,.8),inset 0 ${U(1.5)} ${U(4)} rgba(0,0,0,.8)}
 .hw-b.goma::after{content:'';position:absolute;left:26%;right:26%;bottom:${U(2)};height:${U(1.6)};border-radius:9px;background:rgba(var(--led),calc(.16 + var(--k)*.84));box-shadow:0 0 ${U(4)} rgba(var(--led),var(--k)),0 0 ${U(12)} rgba(var(--led),calc(var(--k)*.7))}
 .hw-b.goma span{margin-top:-3%}
 .hw-b.vora,.hw-b.contorn{background:linear-gradient(170deg,#1d1e22,#08080a 45%,#0e0f11);box-shadow:0 0 0 ${U(1)} #000,inset 0 0 0 ${U(1.7)} rgba(var(--led),calc(.42 + var(--k)*.58)),inset 0 0 ${U(9)} rgba(var(--led),calc(var(--k)*.55)),0 0 ${U(5)} rgba(var(--led),calc(var(--k)*.85)),0 0 ${U(19)} rgba(var(--led),calc(var(--k)*.55))}
@@ -413,7 +413,7 @@
 .hw-pad{--led:255,255,255;padding:0;border:0;touch-action:none;cursor:pointer;border-radius:${U(4)};background:radial-gradient(ellipse 62% 58% at 50% 52%,rgba(255,255,255,calc(var(--k)*.82)),rgba(var(--led),calc(var(--k)*.95)) 58%,transparent 100%),linear-gradient(180deg,rgba(var(--led),calc(.2 + var(--k)*.8)),rgba(var(--led),calc(.13 + var(--k)*.72))),var(--t-gra),#1c1d21;box-shadow:0 0 0 ${U(1.6)} #020203,0 ${U(2)} ${U(3)} ${U(1.6)} rgba(0,0,0,.65),0 0 ${U(11)} ${U(1)} rgba(var(--led),calc(var(--k)*.8)),0 0 ${U(34)} rgba(var(--led),calc(var(--k)*.5)),inset 0 ${U(1.4)} ${U(1)} rgba(255,255,255,calc(.16 + var(--k)*.4)),inset 0 ${U(-3)} ${U(5)} rgba(0,0,0,.4),inset 0 0 ${U(7)} rgba(0,0,0,.3)}
 .hw-pad>b{position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(158deg,rgba(255,255,255,.2),transparent 36%)}
 .hw-pad>span{position:absolute;right:9%;bottom:5%;transform-origin:100% 100%;transform:scale(.25);line-height:1;font-weight:700;font-size:calc(var(--fs,6.5*var(--u))*var(--kt));color:rgba(0,0,0,calc(.25 + var(--k)*.5));pointer-events:none}
-.hw-pad:active,.hw-pad.prem{transform:scale(.965);filter:brightness(1.16)}
+.hw-pad:active,.hw-pad.prem,.hw-pad.toc{transform:scale(.965);filter:brightness(1.16)}
 .hw-pad.llet{border-radius:${U(6)};background:radial-gradient(ellipse 60% 56% at 50% 50%,rgba(255,255,255,calc(.35 + var(--k)*.5)),rgba(var(--led),calc(var(--k)*.92)) 64%,rgba(var(--led),var(--k)) 100%),linear-gradient(180deg,#d9dbe2,#aeb1ba)}
 .hw-pad.fort{border:${U(1.2)} solid rgba(0,0,0,.7)}
 .hw-pad.contorn{background:linear-gradient(160deg,#1f2126,#08080a 50%,#0f1013);box-shadow:0 0 0 ${U(1.2)} #000,inset 0 0 0 ${U(2.4)} rgba(var(--led),calc(.25 + var(--k)*.75)),inset 0 0 ${U(12)} rgba(var(--led),calc(.12 + var(--k)*.6)),0 0 ${U(8)} rgba(var(--led),calc(.1 + var(--k)*.9)),0 0 ${U(26)} rgba(var(--led),calc(var(--k)*.65))}

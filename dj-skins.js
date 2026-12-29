@@ -394,10 +394,20 @@
      * estat, o null si encara no n'hi ha. `llista(que, v)`: la llista de cançons.
      * `sense()`: s'ha tocat una peça que aquí no té feina.
      */
-    function creaMans({ fes, motor = () => null, llista = () => {}, sense = () => {}, canvi = () => {}, energia = () => {} }) {
+    function creaMans({ fes, motor = () => null, llista = () => {}, sense = () => {}, canvi = () => {}, energia = () => {}, senseFx = () => false }) {
         const sampler = new Set(), mode = ['cue', 'cue'], shift = [false, false], premuts = new Set(), m = { guia: true, vinil: true, basFiltre: false, aire: [false, false] };
         let usat = false, ja = false;                     // el SHIFT que hi ha premut: si s'ha fet servir, i si ja era encès
         const plat = d => { const x = motor(); return x ? x.plats[d] : null; };
+        /** El que AUTO té apretat en aquest plat, i el mode que els pads ensenyen: el seu mentre hi toca, si no, el de la mà. */
+        const gest = d => {
+            const x = motor(), g = x && x.gest && d !== null && d !== undefined ? x.gest(d) : null;
+            // Les taules sense botons d'efecte els porten als pads: allà es veu l'eco, o la sala, que sona
+            if (!x || !x.gest || (g && g.mode) || !senseFx() || !x.fxVist || d === null || d === undefined) return g;
+            const { posats } = x.fxVist(d), pads = new Set([0, 1, 2].filter(i => posats[i] && !x.plats[d].fxPosats[i]));
+            return pads.size ? { botons: new Set(), noms: {}, mida: 0, ...g, mode: 'fx', pads } : g;
+        };
+        const modeAra = d => { const g = gest(d); return (g && g.mode) || mode[d]; };
+        const comenca = new Map();                        // pad → amb quin mode s'ha premut: el mateix ha de valer en deixar-lo
         const temps = i => TEMPS[Math.max(0, Math.min(TEMPS.length - 1, i))];
         const TEMPS = [0, .25, .5, .75, 1];
 
@@ -406,7 +416,8 @@
             const id = 'ui-' + d + '-' + i;
             // En deixar el dit, mana el mode que hi havia en prémer.
             if (!on && sampler.delete(id)) { fes('mostra', [i, false, id]); return; }
-            let que = mode[d];
+            let que = on ? modeAra(d) : comenca.get(id) || mode[d];
+            if (on) comenca.set(id, que); else comenca.delete(id);
             if (i > 7) { i -= 8; que = que === 'cue' ? 'bucle' : que === 'bucle' ? 'salt' : que === 'tall' ? 'roda' : 'fx'; }     // les dues files de sota de la P32
             if (que === 'tall') { if (on) fes(q + 'tall', i); else if (![...premuts].some(k => k.startsWith(`pad,${d},`))) fes(q + 'tall', -1); return; }
             if (que === 'roda') { fes(q + 'roda', on ? RODES[i] : 0); return; }
@@ -494,7 +505,18 @@
             else fes(L(d) + '.' + que, passos);
         }
 
+        /** Quins efectes sonen i quin es té a la mà: els de la mà i els d'AUTO. */
+        const fx = d => { const x = motor(); return x.fxVist ? x.fxVist(d) : { posats: x.plats[d].fxPosats, tria: x.plats[d].fxTria }; };
         const fase = d => (motor().cop(d) % 1 + 1) % 1;
+
+        /** El dit d'AUTO és a sobre d'aquest botó ara mateix. */
+        function toca(que, d, i) {
+            if (que === 'sample') return [0, 1].some(k => { const g = gest(k); return Boolean(g && g.mode === 'mostra' && g.pads.has(Number(i))); });
+            const g = gest(d);
+            if (!g) return false;
+            if (que === 'pad') return g.pads.has(Number(i));
+            return g.botons.has(que);
+        }
 
         /**
          * Com ha d'estar un llum: 0 apagat, 1 encès, 2 fent pampallugues, 3 a mitja llum.
@@ -502,7 +524,7 @@
          */
         function llum(que, d, i, alt = '') {
             const x = motor(), y = d === null || !x ? null : x.plats[d], e = d === null || !x ? null : x.estat(d), ple = Boolean(y && y.ondes);
-            if (premuts.has([que, d, i].join())) return 1;
+            if (premuts.has([que, d, i].join()) || toca(que, d, i)) return 1;
             switch (que) {
             case 'sempre': case 'energia': return 1;
             case 'toca': return e && e.toca ? 1 : 0;
@@ -511,8 +533,8 @@
             case 'sync': return x && x.quadrat(d) ? 1 : 0;
             case 'shift': return shift[d] ? 1 : 0;
             case 'shift2': return shift[0] && shift[1] ? 1 : 0;
-            case 'mode': return mode[d] === i ? 1 : alt && mode[d] === alt ? 2 : 0;
-            case 'modeSeg': return CICLE.indexOf(mode[d]) ? 1 : 0;
+            case 'mode': { const ara = modeAra(d); return ara === i ? 1 : alt && ara === alt ? 2 : 0; }
+            case 'modeSeg': return CICLE.indexOf(modeAra(d)) ? 1 : 0;
             case 'slip': case 'flx': return y && y.slip ? 1 : 0;
             case 'slipTots': return x && x.plats.some(q => q.slip) ? 1 : 0;
             case 'rev': return y && y.reves ? 1 : 0;
@@ -524,13 +546,13 @@
             case 'meitat': case 'doble': return e && e.bucle ? 1 : 3;
             case 'veu': return y && y.mates.join() === 'true,false,true' ? 1 : 0;
             case 'instrumental': return y && y.mates.join() === 'false,true,false' ? 1 : 0;
-            case 'fxOn': return y && y.fxPosats[y.fxTria] ? 1 : 0;
-            case 'fxPosa': return y && y.fxPosats[i] ? 1 : 0;
-            case 'fxTria': return (y ? y.fxTria : 0) === Number(i) ? 1 : 0;
-            case 'fxSeg': return y && y.fxTria ? 1 : 0;
-            case 'fxTaula': return (x ? x.taula.fx : 0) === Number(i) ? 1 : 0;
+            case 'fxOn': return y && fx(d).posats[fx(d).tria] ? 1 : 0;
+            case 'fxPosa': return y && fx(d).posats[i] ? 1 : 0;
+            case 'fxTria': return (y ? fx(d).tria : 0) === Number(i) ? 1 : 0;
+            case 'fxSeg': return y && fx(d).tria ? 1 : 0;
+            case 'fxTaula': return (x ? x.taula.fx : 0) === Number(i) || (x && x.fxTaulaVist && x.fxTaulaVist().includes(Number(i))) ? 1 : 0;
             case 'aire': return m.aire[d] ? 1 : 0;
-            case 'aire0': case 'aire1': case 'aire2': return m.aire[d] || (y && Math.abs(y.filtre - .5) * 6.5 > Number(que[4]) + .4) ? 1 : 0;
+            case 'aire0': case 'aire1': case 'aire2': return m.aire[d] || (y && Math.abs((x.vist ? x.vist(d, 'filtre') : y.filtre) - .5) * 6.5 > Number(que[4]) + .4) ? 1 : 0;
             case 'quant': return !x || x.taula.quantitza ? 1 : 0;
             case 'auto': return !x || x.taula.auto ? 1 : 0;
             case 'ara': { const cap = x && x.vaCap ? x.vaCap() : -1; return cap < 0 || cap === d ? 1 : 0; }
@@ -557,17 +579,17 @@
         }
 
         function llumPad(d, i, x, y, e, ple) {
-            let que = mode[d];
+            let que = modeAra(d);
             if (i > 7) { i -= 8; que = que === 'cue' ? 'bucle' : que === 'bucle' ? 'salt' : que === 'tall' ? 'roda' : 'fx'; }
             if (que === 'mostra') return 3;
             if (que === 'mata') return y && y.mates.some(Boolean) && MATES[i].every((v, k) => Boolean(v) === y.mates[k]) ? 1 : 3;
             if (!ple) return 0;
-            if (que === 'cue') return y.punts[i] !== null ? 1 : 0;
+            if (que === 'cue') return (x.punts ? x.punts(d) : y.punts)[i] !== null ? 1 : 0;
             if (que === 'bucle') return e.bucle && e.bucle.temps === BUCLES[i] ? 1 : 3;
             return 3;
         }
 
-        return { prem, gira, llum, mode, estat: m, /** S'ha canviat de taula: res no es queda premut. */ deixa() { for (const k of [...premuts]) { const [q, d, i] = k.split(','); prem(q, d === '' ? null : Number(d), i === '' ? undefined : i, false); } shift[0] = shift[1] = false; if (m.aire.some(Boolean)) { ['a', 'b'].forEach(p => fes(p + '.fxPad', [3, false])); m.aire = [false, false]; } } };
+        return { prem, gira, llum, toca, gest, modeAra, mode, estat: m, /** S'ha canviat de taula: res no es queda premut. */ deixa() { for (const k of [...premuts]) { const [q, d, i] = k.split(','); prem(q, d === '' ? null : Number(d), i === '' ? undefined : i, false); } shift[0] = shift[1] = false; if (m.aire.some(Boolean)) { ['a', 'b'].forEach(p => fes(p + '.fxPad', [3, false])); m.aire = [false, false]; } } };
     }
 
     // --------------------------------------------------------------- rètols
