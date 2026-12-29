@@ -532,7 +532,7 @@
     function prepara(de, a, { vel = 1, des = 0, ara = false, fix = null, xoc = 0, x0 = 0, repos, ja = false, girat = false, passat = [], atzar = Math.random, nomes = '', firma = false, dosi = 1, trucs = [], viu = null, curt = false, puja = null, millor = false, grinyolen = false } = {}) {
         if (millor) trucs = [];
         de = recorda(de); a = recorda(a);
-        if (repos) repos = { A: { to: 0, bomba: 0, gel: 0, ...repos.A }, B: { to: 0, bomba: 0, gel: 0, ...repos.B } };
+        if (repos) repos = { A: { to: 0, bomba: 0, gel: 0, costat: 0, ...repos.A }, B: { to: 0, bomba: 0, gel: 0, costat: 0, ...repos.B } };
         const ritme = teRitme(de) && teRitme(a), motius = [], surt = (rutina, p, r, mes = {}) => ({ rutina, ...p, linia: r.linia, fi: r.fi, inici: Math.min(0, ...r.linia.map(e => e.t)), motius, pont: false, candidats: [], trucs: [], firma: false, ...mes });
         if (!ritme) {
             const p = { seu: des, meu: fix ?? (a.bpm ? Math.max(0, a.primer) * a.bpm / 60 : 0), llarg: 16, baix: 8, bucle: 0 };
@@ -557,7 +557,7 @@
         if (viu && !ara) { const y = ambBombo(mira(de), viu, des); if (y !== viu) { viu = y; motius.push('surt on A encara té bombo'); } }
         const diferents = sonDiferents(de.genere, a.genere), llargs = diferents && perfil.llargs.some(L => L <= 32) ? perfil.llargs.filter(L => L <= 32) : perfil.llargs;
         if (diferents) motius.push('són mons diferents: curta i neta');
-        const x = tria({ millor, diferents, S: mira(de), E: mira(a), C: cues(a, Boolean(viu)), de, a, des, ara, viu, dosi, trucs, pastis, curt, segur: seguretat(de, a), calma: descansa(trucs, dosi), atzar, fix, xoc, grinyolen, puja, k, propi: a.bpm / (de.bpm * vel), junts, llargs, repos, passat, familia }, Pastis.dosifica(perfil.pesos, dosi), atzar, nomes);
+        const x = tria({ millor, diferents, S: mira(de), E: mira(a), C: cues(a, Boolean(viu)), de, a, des, ara, viu, dosi, trucs, pastis, curt, segur: seguretat(de, a), calma: descansa(trucs, dosi), atzar, fix, xoc, grinyolen, puja, k, propi: a.bpm / (de.bpm * vel), junts, llargs, repos, passat, familia }, Pastis.dosifica({ ...perfil.pesos, paraula: Pastis.AJUST.pesos.paraula }, dosi), atzar, nomes);
         if (pastis) { const y = Moments.vesteix({ ...x, propi: a.bpm / (de.bpm * vel) }, { E: mira(a), k, junts, dosi, atzar: atzar.per ? atzar.per('vesteix') : atzar, baix: repos.B.baix, fix }); x.linia = y.linia; x.fi = y.fi; x.trucs = x.trucs || TRUCS[x.rutina] ? [...new Set([...(TRUCS[x.rutina] || []), ...y.trucs])] : y.trucs; }
         if (fix === null && x.junts) { const y = realca(x, repos.B.alt); if (y !== x) { x.linia = y.linia; x.fi = y.fi; motius.push(`B és més fosca (${x.p.brillo.toFixed(0)} dB): hi entra amb els aguts amunt`); } }
         if (perfil.pont) motius.push('pont entre dos gèneres');

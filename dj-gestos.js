@@ -11,12 +11,12 @@
     /** On es veu cada cosa que una línia pot moure. El que no sigui aquí sonaria d'amagat: hi ha una prova que ho mira. */
     const ES_VEU = {
         vol: 'fader', baix: 'mando', mig: 'mando', alt: 'mando', filtre: 'mando', hp: 'filtre', lp: 'filtre', bomba: 'fader', to: 'pantalla',
-        eco: 'fx', pong: 'fx', ecoT: 'fx', rev: 'fx', gel: 'fx', aire: 'pad', creuat: 'fader', corba: 'fader', mestre: 'volum', caixa: 'pad', caixaN: 'pad', caixaTo: 'pad', esclat: 'pad',
+        eco: 'fx', pong: 'fx', ecoT: 'fx', rev: 'fx', gel: 'fx', costat: 'pad', aire: 'pad', creuat: 'fader', corba: 'fader', mestre: 'volum', caixa: 'pad', caixaN: 'pad', caixaTo: 'pad', esclat: 'pad',
         entra: 'pad', salta: 'pad', bucle: 'pad', para: 'boto', enrere: 'disc', scratch: 'disc', rampa: 'pitch',
     };
     const BUCLES = [.25, .5, 1, 2, 4, 8, 16, 32], PREMUT = .17, CUA = .45;
     /** Els pads del sampler: on és el so que més s'hi assembla. */
-    const PADS = { caixa: [1, 'SNARE'], esclat: [3, 'CRASH'], sirena: [6, 'SIREN'], aire: [7, 'RISE'] };
+    const PADS = { esq: [4, '◀ VOX'], dre: [5, 'VOX ▶'], caixa: [1, 'SNARE'], esclat: [3, 'CRASH'], sirena: [6, 'SIREN'], aire: [7, 'RISE'] };
 
     /** El botó FILTER: a la dreta es menja els greus, a l'esquerra els aguts. Si hi ha els dos filtres, el que més tanca. */
     function filtreVist({ filtre = .5, hp = 0, lp = 0 }) {
@@ -57,16 +57,16 @@
                 if (e.fes === 'bucle') { prem('bucle'); if (e.temps) { x.auto = true; x.mida = e.temps; } else { x.auto = false; x.bucleF = ara; } }
                 if (['entra', 'salta', 'scratch'].includes(e.fes) && i >= 0) { x.cue = i; x.cueF = ara + PREMUT; }
             },
-            mira(d, ara, { bucle = 0, caixa = false, caixaViu = false, sirena = false, aire = false } = {}) {
+            mira(d, ara, { bucle = 0, caixa = false, caixaViu = false, sirena = false, aire = false, costat = 0 } = {}) {
                 const x = g[d], pads = new Set(), noms = {}, botons = new Set();
                 for (const [q, f] of x.botons) if (f > ara) botons.add(q);
-                const so = (q, si) => { const [i, nom] = PADS[q]; noms[i] = nom; if (si) pads.add(i); }, esclat = x.esclatF > ara, bucleja = Boolean(x.auto && bucle), mostra = caixaViu || esclat || sirena || aire;
+                const so = (q, si) => { const [i, nom] = PADS[q]; noms[i] = nom; if (si) pads.add(i); }, esclat = x.esclatF > ara, bucleja = Boolean(x.auto && bucle), volta = Math.abs(costat) > .15, mostra = caixaViu || esclat || sirena || aire || volta;
                 if (mostra) x.mostraF = ara;
                 if (x.cueF > ara) pads.add(x.cue);
                 // Un pad cada cop: el salt es veu encara que hi hagi un bucle; el bucle, mentre dura; i el sampler, si la mà no fa res més
                 if (x.cueF > ara || (x.cueF > ara - CUA && !bucleja && !mostra)) return { mode: 'cue', pads, botons, noms, mida: bucleja ? bucle : 0 };
                 if (bucleja) { const i = BUCLES.indexOf(Math.max(bucle, BUCLES[0])); if (i >= 0) pads.add(i); return { mode: 'bucle', pads, botons, noms, mida: bucle }; }
-                if (mostra || x.mostraF > ara - CUA) { so('caixa', caixa); so('esclat', esclat); so('sirena', sirena); so('aire', aire); return { mode: 'mostra', pads, botons, noms, mida: 0 }; }
+                if (mostra || x.mostraF > ara - CUA) { so('caixa', caixa); so('esclat', esclat); so('sirena', sirena); so('aire', aire); if (volta || noms[4]) { so('esq', costat < -.15); so('dre', costat > .15); } return { mode: 'mostra', pads, botons, noms, mida: 0 }; }
                 if (x.bucleF > ara - CUA) return { mode: 'bucle', pads, botons, noms, mida: 0 };
                 return botons.size ? { mode: null, pads, botons, noms, mida: 0 } : null;
             },

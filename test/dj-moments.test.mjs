@@ -201,7 +201,7 @@ test('la mà rasca el disc a temps, sense clics, i en deixar-lo anar la cançó 
 // ---- Les rutines, tocades de debò
 const { prepara } = req('../dj-rutines.js');
 const { guanyCreuat } = Plats;
-const REPOS = { baix: .5, mig: .5, alt: .5, vol: 1, eco: 0, hp: 0, lp: 0, filtre: .5, pong: 0, ecoT: 0, rev: 0, aire: 0, to: 0, bomba: 0, gel: 0 };
+const REPOS = { baix: .5, mig: .5, alt: .5, vol: 1, eco: 0, hp: 0, lp: 0, filtre: .5, pong: 0, ecoT: 0, rev: 0, aire: 0, to: 0, bomba: 0, gel: 0, costat: 0 };
 /** Un plat fet de trossos [cops, bombo 0…1, ple 0…1], i qui canta: [[cop, llarg, veu, mel]…], de 0 a 100. */
 function plat(trossos, bpm, canta = []) {
     const per = 60 / bpm, n = trossos.reduce((a, t) => a + t[0], 0), forca = new Uint8Array(n), pas_ = .25, veu = new Uint8Array(Math.ceil(n * per / pas_)), mel = new Uint8Array(veu.length);
@@ -373,20 +373,40 @@ function tocat(t, mostra) {
     assert.equal(y.p[2].toca, false);
     return { so, vist };
 }
+test('la veu que es passeja: dreta, esquerra, dreta, esquerra i al mig, amb una frase sencera i en menys de cinc segons', () => {
+    // Frases de deu cops amb sis de silenci entremig: a 140, 4,3 segons
+    const cantada = (veu = 95, bpm = 140, llarg = 10) => plat([[64, 1, .8], [320, 1, 1], [64, 1, .5]], bpm, Array.from({ length: 6 }, (_, k) => [130 + 16 * k, llarg, veu, 40]));
+    const busca = x => { for (let q = 1; q <= 60; q++) { const t = tocs(x, { des: 90, fins: 400, A: REPOS, dosi: 2, atzar: llavors(q * 101) }).find(y => y.nom === 'costats'); if (t) return t; } };
+    const t = busca(cantada()), per = 60 / 140;
+    assert.ok(t);
+    const l = t.linia.filter(e => e.fes === 'costat').sort((a, b) => a.t - b.t), dura = (l[4].t + l[4].dura - l[0].t) * per;
+    assert.deepEqual(l.slice(0, 5).map(e => e.fins), [1, -1, 1, -1, 0]);
+    assert.ok(dura > 3.6 && dura <= 5, `${dura}`);
+    const inici = (t.seu + l[0].t - 130 + 160) % 16;
+    assert.ok(inici < .6 || inici > 15.4, `arrenca amb la frase: ${inici}`);
+    tocat(t);
+    assert.equal(busca(cantada(50)), undefined, 'si no canta de debò, no');
+    // Qualsevol cançó amb veu: també si no calla mai, i sigui del tempo que sigui
+    for (const bpm of [96, 128]) {
+        const u = busca(plat([[64, 1, .8], [320, 1, 1], [64, 1, .5]], bpm, [[120, 200, 95, 40]])), l = u && u.linia.filter(e => e.fes === 'costat');
+        assert.ok(u, `${bpm}`); assert.ok((Math.max(...l.map(e => e.t)) - Math.min(...l.map(e => e.t))) * 60 / bpm <= 5.05);
+    }
+});
+
 test('els tocs: la mà als mandos a mitja cançó, on toca, lluny l\'un de l\'altre, i la cançó segueix on era', () => {
     const x = LLARGA(), vistos = new Set(), quants = [0, 0, 0];
     for (let i = 0; i < 120; i++) {
         const ts = tocs(x, { des: 90, fins: 400, A: REPOS, dosi: i % 3, atzar: llavors(i * 7919 + 77) });
         assert.ok(ts.length <= [1, 3, 7][i % 3]); quants[i % 3] += ts.length / 40;
         ts.forEach((t, k) => {
-            vistos.add(t.nom); assert.ok(t.seu % 16 === 0 && t.seu + t.inici >= 90 && t.seu + t.fi <= 400);
+            vistos.add(t.nom); assert.ok((t.nom === 'costats' || t.seu % 16 === 0) && t.seu + t.inici >= 90 && t.seu + t.fi <= 400);
             if (k) assert.ok(t.seu + t.inici - ts[k - 1].seu - ts[k - 1].fi >= 24, `${ts[k - 1].nom} i ${t.nom}`);
             if (t.nom === 'buit') assert.equal(t.seu, 224); if (['llanca', 'sola'].includes(t.nom)) assert.equal(t.seu, 320);
             if (t.nom === 'onada') assert.ok(t.seu < 288 && t.seu > 224 || t.seu > 336, `${t.seu}: on canta algú, el filtre no hi va`);
         });
         assert.equal(new Set(ts.map(t => t.nom)).size, ts.length, 'cap de repetit a la mateixa cançó');
     }
-    assert.deepEqual([...vistos].sort(), ['batega', 'buit', 'carrega', 'dialeg', 'dub', 'llanca', 'mitjos', 'onada', 'repica', 'sola', 'tall', 'tisora', 'xarles']);
+    assert.deepEqual([...vistos].sort(), ['batega', 'buit', 'carrega', 'costats', 'dialeg', 'dub', 'llanca', 'mitjos', 'onada', 'repica', 'sola', 'tall', 'tisora', 'xarles']);
     assert.ok(quants[0] < .8 && quants[1] > 1 && quants[2] > 4, quants.join(' '));
     // El que s'acaba de fer no es torna a fer
     let rep = 0; for (let i = 0; i < 40; i++) if (tocs(x, { des: 90, fins: 400, A: REPOS, dosi: 1, darrers: ['tall', 'repica'], atzar: llavors(i * 6007 + 31) }).some(y => y.nom === 'tall')) rep++;
@@ -394,7 +414,7 @@ test('els tocs: la mà als mandos a mitja cançó, on toca, lluny l\'un de l\'al
     for (const nom of vistos) {
         let t; for (let q = 1; !t && q <= 500; q++) t = tocs(x, { des: 90, fins: 400, A: REPOS, dosi: 2, atzar: llavors(q * 101) }).find(y => y.nom === nom);
         assert.ok(t, nom);
-        const { so } = tocat(t); assert.ok(pas(so) < .45, `${nom}: ${pas(so)}`);
+        const { so } = tocat(t); assert.ok(pas(so) < .45 * (nom === 'costats' ? 1.41 : 1), `${nom}: ${pas(so)}`);      // quan se'n va a un costat, aquell puja
     }
 });
 

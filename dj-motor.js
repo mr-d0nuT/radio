@@ -61,7 +61,7 @@
         const filtreDe = v => { const x = (v - .5) * 2; return { hp: Math.max(0, x), lp: Math.max(0, -x) }; };
         // pong: l'eco va d'un costat a l'altre; ecoT: cada quants cops, o 0, el de la taula; aire: un vent que puja
         // to: semitons, sense tocar el tempo; bomba: quant s'aparta a cada bombo de l'altra; gel: la cua de la sala es queda quieta
-        const MANDOS = { vol: 1, baix: .5, mig: .5, alt: .5, filtre: .5, hp: 0, lp: 0, eco: 0, pong: 0, ecoT: 0, rev: 0, aire: 0, to: 0, bomba: 0, gel: 0 };
+        const MANDOS = { vol: 1, baix: .5, mig: .5, alt: .5, filtre: .5, hp: 0, lp: 0, eco: 0, pong: 0, ecoT: 0, rev: 0, aire: 0, to: 0, bomba: 0, gel: 0, costat: 0 };       // costat: -1…1, cap on va qui canta
         const CORBES = {
             lineal: x => x,
             s: x => x * x * (3 - 2 * x),
@@ -135,7 +135,7 @@
                 this.m = { ...MANDOS };                   // on ha d'anar cada mando
                 this.fix = { guany: 1, mates: [false, false, false], ecoFx: 0, ecoTemps: .75 };
                 this.s = null;                            // on és ara mateix, passant-hi suaument
-                this.t = [0, 1, 2].map(() => new Float64Array(14));
+                this.t = [0, 1, 2].map(() => new Float64Array(15)); this.g = 0; this.kG = Math.tan(Math.PI * 170 / sr); this.pas = [0, 0, 0];
                 this.b = [0, 1, 2, 3, 4, 5].map(() => new Banda(sr));
                 this.r = [0, 1].map(() => new Float32Array(Math.ceil(sr * 2))); this.w = 0; this.ret = 0; this.cua = 0; this.viu = 0;
                 this.sala = null; this.cuaS = 0; this.dau = 12345; this.f = new Float64Array(4);
@@ -145,8 +145,23 @@
                 const { m, fix } = this, f = filtreDe(m.filtre), hp = Math.max(m.hp, f.hp), lp = Math.max(m.lp, f.lp), eq = (k, i) => (fix.mates[i] ? -60 : eqDb(m[k]));
                 const v = this.t[0];
                 v[0] = fix.guany; v[1] = m.vol * m.vol; v[2] = eq('baix', 0); v[3] = eq('mig', 1); v[4] = eq('alt', 2);
-                v[5] = Math.log2(hzGreus(hp)); v[6] = hp; v[7] = Math.log2(hzAguts(lp)); v[8] = lp; v[9] = Math.max(m.eco, fix.ecoFx) * .8; v[10] = creuat; v[11] = m.rev; v[12] = m.aire; v[13] = m.gel;
+                v[5] = Math.log2(hzGreus(hp)); v[6] = hp; v[7] = Math.log2(hzAguts(lp)); v[8] = lp; v[9] = Math.max(m.eco, fix.ecoFx) * .8; v[10] = creuat; v[11] = m.rev; v[12] = m.aire; v[13] = m.gel; v[14] = m.costat;
                 return v;
+            }
+            /**
+             * Qui canta és gairebé sempre al mig del so: aquell tros, de 170 Hz en amunt, es porta cap a un costat i a l'altre no hi queda.
+             * Els greus i el que ja era als costats no es mouen. El mig es parteix amb dos filtres que, sumats, el tornen sencer.
+             */
+            passeja(E, D, n, c, z) {
+                const k = this.kG, kb = k / (1 + k), ka = (k - 1) / (k + 1), p = this.pas, dc = (z - c) / n, pg = 1 / (this.sr * .02), viu = Math.abs(z) > 1e-4 || Math.abs(c) > 1e-4 ? 1 : 0;
+                if (this.g <= 0) p.fill(0);
+                for (let i = 0; i < n; i++) {
+                    c += dc; this.g = lim(this.g + (viu ? pg : -pg), 0, 1);
+                    const m = (E[i] + D[i]) * .5, l = kb * (m + p[0]) - ka * p[1], g = kb * (l + p[1]) - ka * p[2];
+                    p[0] = m; p[1] = l; p[2] = g;
+                    const v = m - 2 * l + g, q = this.g, e = c > 0 ? 1 - c : 1 - .41 * c, d = c < 0 ? 1 + c : 1 + .41 * c;
+                    E[i] += q * (g - e * v - m); D[i] += q * (g - d * v - m);
+                }
             }
             /**
              * `sona`: en surt so del plat. `per`: mostres reals per cop, per a l'eco. `k`: com de ràpid segueixen els mandos; `kf`, els faders.
@@ -158,11 +173,12 @@
                 if (sona) this.viu = this.sr * .3;        // el que queda dins dels filtres
                 if (!this.s || (!sona && this.viu <= 0 && this.cua <= 0 && this.cuaS <= 0 && this.m.aire < 1e-3)) { (this.s = this.s || this.t[1]).set(v); this.ret = 0; return false; }
                 const a = this.s, z = this.s = a === this.t[1] ? this.t[2] : this.t[1];
-                for (let i = 0; i < 14; i++) z[i] = Math.abs(v[i] - a[i]) < 1e-5 ? v[i] : a[i] + (v[i] - a[i]) * (i === 1 || i === 10 ? kf : k);
+                for (let i = 0; i < 15; i++) z[i] = Math.abs(v[i] - a[i]) < 1e-5 ? v[i] : a[i] + (v[i] - a[i]) * (i === 1 || i === 10 ? kf : k);
                 for (let i = 0, g = a[0], dg = (z[0] - g) / n; i < n; i++) { g += dg; E[i] *= g; D[i] *= g; }
                 for (const x of [b[0], b[5]]) x.posa(2, 180, z[2] / 2); b[1].posa(3, 1000, z[3]); b[2].posa(4, 3500, z[4]);
                 b[3].posa(0, Math.pow(2, z[5]), .707 + .4 * Math.min(1, z[6] * 4)); b[4].posa(1, Math.pow(2, z[7]), .707 + .4 * Math.min(1, z[8] * 4));
                 for (const x of b) x.passa(E, D, n);
+                if (Math.abs(z[14]) > 1e-4 || Math.abs(a[14]) > 1e-4 || this.g > 0) this.passeja(E, D, n, a[14], z[14]);
                 this.viu -= n;
                 let g = a[1], e = a[9], h = a[10];
                 const dg = (z[1] - g) / n, de = (z[9] - e) / n, dh = (z[10] - h) / n;
@@ -722,9 +738,9 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
     const MAX_PITCH = .16;
     const nouPlat = () => ({
         canco: null, carregant: false, error: '', bpm: 0, primer: 0, mapa: null, frase: [], inici: 0, forca: null, escala: 1, confianca: 0, durada: 0, ondes: null, cue: null, punts: Array(8).fill(null), auto: Array(8).fill(null), cita: 0,
-        cascos: false, slip: false, reves: false, previ: false, midaBucle: 4, pre: .5, vol: 1, baix: .5, mig: .5, alt: .5, filtre: .5, hp: 0, lp: 0, eco: 0, pong: 0, ecoT: 0, rev: 0, aire: 0, to: 0, bomba: 0, gel: 0, guany: 1, toc: [], tocs: null,
+        cascos: false, slip: false, reves: false, previ: false, midaBucle: 4, pre: .5, vol: 1, baix: .5, mig: .5, alt: .5, filtre: .5, hp: 0, lp: 0, eco: 0, pong: 0, ecoT: 0, rev: 0, aire: 0, to: 0, bomba: 0, gel: 0, costat: 0, guany: 1, toc: [], tocs: null,
         fx: [.5, .4, .5], fxPosats: [false, false, false], fxTria: 0, fxTemps: .5, fxPads: [], mates: [false, false, false], entrada: null, rodant: false,
-        veu: null, paraules: null, etiqueta: '', genere: 'mig', quiGenere: 'oïda',
+        veu: null, paraules: null, segures: null, etiqueta: '', genere: 'mig', quiGenere: 'oïda',
     });
 
     /** Els temps de l'eco, en cops. */
@@ -778,11 +794,12 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
      * `ctx`: AudioContext. `llegeix(canco)` torna l'ArrayBuffer. `seguent(bpm, queda)` dona la
      * propera cançó per a l'automix, sabent a quin tempo va la que sona i quants segons li queden.
      * `xoc(de, a, vel)`: quant grinyolen els tons de dues cançons, 0…1; `grinyolen`, igual: si és segur que no lliguen. `memoria`: { llegeix(id), desa(id, dades) }.
+     * `lletra(id)`: { paraules, segures, titol }, el que canta i el que ja s'ha comprovat (dj-lletra.js), o null.
      * `estil(canco, seguent)`: { firma, dosi, estada, tempo }: a la manera de dj-pastis.js, amb quina intensitat, quants segons sona un tema
      * ([mínim, màxim]; sense, fins al final), i a quin tempo ha d'anar quan sona sol (null: al seu).
      * `mana`: opcions per a prepara() que passen davant de tot, com { nomes: 'blend' }.
      */
-    function creaMotor({ ctx, llegeix, seguent = () => null, xoc = () => 0, grinyolen = () => false, auto = false, memoria = { llegeix: () => null, desa() {} }, onCanvi = () => {}, analitzaCanco = analitzaApart, estil = () => ({}), mana: opcions = {} }) {
+    function creaMotor({ ctx, llegeix, seguent = () => null, xoc = () => 0, grinyolen = () => false, auto = false, memoria = { llegeix: () => null, desa() {} }, lletra = () => null, onCanvi = () => {}, analitzaCanco = analitzaApart, estil = () => ({}), mana: opcions = {} }) {
         const plats = [nouPlat(), nouPlat()];
         const taula = { creuat: .5, corba: 0, auto, volum: 1, quantitza: true, cascosMescla: 0, cascosVol: .7, quatre: false, fx: 0, volMostres: .7 };
         let node = null, peces = [], mestre = null, sostre = null, cascos = null, ultim = { t: 0, l: null, fet: 0, p: [0, 1].map(() => ({ pos: 0, v: 0, vel: 1, toca: false, ma: false, fi: false, bucle: null })) };
@@ -860,7 +877,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             suau(p.fx[nom], v, .03);
         }
 
-        const MANDOS = ['vol', 'baix', 'mig', 'alt', 'filtre', 'hp', 'lp', 'eco', 'pong', 'ecoT', 'rev', 'aire'], DINS = ['to', 'bomba', 'gel'];      // els de dins no els mou cap mà
+        const MANDOS = ['vol', 'baix', 'mig', 'alt', 'filtre', 'hp', 'lp', 'eco', 'pong', 'ecoT', 'rev', 'aire'], DINS = ['to', 'bomba', 'gel', 'costat'];      // els de dins no els mou cap mà
         /** Els mandos d'un canal, cap al nucli. Els que ara mou una mescla no se'n fan cas. */
         function aplica(d) {
             const p = peces[d], x = plats[d];
@@ -970,7 +987,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
         /** Què té apretat la mà d'AUTO en aquest plat ara mateix; null, res. */
         function gest(d) {
             const l = ultim.l, viva = Boolean(linia && l && l.id === linia.id), meu = viva && d === linia.lliure, N = taula.caixaN || 4, u = viva ? l.t * N : 0;
-            return gestos.mira(d, ultim.t, { bucle: ultim.p[d].bucle ? ultim.p[d].bucle.temps : 0, caixaViu: meu && taula.caixa > .01, caixa: meu && taula.caixa > .01 && u - Math.floor(u) < .55, sirena: meu && Boolean(ultim.so), aire: viva && plats[d].aire > .03 });
+            return gestos.mira(d, ultim.t, { bucle: ultim.p[d].bucle ? ultim.p[d].bucle.temps : 0, caixaViu: meu && taula.caixa > .01, caixa: meu && taula.caixa > .01 && u - Math.floor(u) < .55, sirena: meu && Boolean(ultim.so), aire: viva && plats[d].aire > .03, costat: viva ? plats[d].costat : 0 });
         }
         /** On és un mando a la vista: el que se sent, amb el nom que té a la taula. Els que no hi són, com són. */
         function vist(d, k) {
@@ -1029,7 +1046,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
                 const escala = desat.bpm ? 1 : desat.escala || 1, bpm = desat.bpm || a.bpm * escala, primer = desat.primer ?? a.primer;
                 const ritme = desat.bpm || !(a.mapa && a.mapa.length) ? { mapa: bpm ? [[primer, 0, 60 / bpm]] : null, frase: [], inici: 0, forca: null } : { mapa: a.mapa, frase: a.frase, inici: a.inici, forca: a.forca };
                 const cue = desat.cue ?? null, inici = des ?? cue ?? 0;
-                Object.assign(x, { carregant: false, sr: ctx.sampleRate, durada: so.duration, gastat: false, ondes: a.ondes, cimAguts: a.cimAguts, cimMitjos: a.cimMitjos, nivells: a.nivells || null, confianca: desat.bpm ? 1 : a.confianca, guany: a.guany, serie: a.guany, bpm, primer, ...ritme, escala: 1, entrat: null, to: 0, bomba: 0, gel: 0, tocs: null, tocat: false, veu: null, paraules: a.paraules || null, etiqueta, so: { bpm: a.bpm, mapa: a.mapa, forca: a.forca }, aMa: Boolean(desat.bpm), cue, punts: Array.from({ length: 8 }, (_, i) => (desat.punts || [])[i] ?? null), toc: [], previ: false, reves: false, entrada: null, rodant: false });
+                Object.assign(x, { carregant: false, sr: ctx.sampleRate, durada: so.duration, gastat: false, ondes: a.ondes, cimAguts: a.cimAguts, cimMitjos: a.cimMitjos, nivells: a.nivells || null, confianca: desat.bpm ? 1 : a.confianca, guany: a.guany, serie: a.guany, bpm, primer, ...ritme, escala: 1, entrat: null, to: 0, bomba: 0, gel: 0, tocs: null, tocat: false, veu: null, paraules: a.paraules || null, segures: a.segures || null, etiqueta, so: { bpm: a.bpm, mapa: a.mapa, forca: a.forca }, aMa: Boolean(desat.bpm), cue, punts: Array.from({ length: 8 }, (_, i) => (desat.punts || [])[i] ?? null), toc: [], previ: false, reves: false, entrada: null, rodant: false });
                 if (escala !== 1) compta(x, escala);
                 posaGenere(x);
                 envia({ k: 'slip', d, on: false }); x.slip = false;
@@ -1152,7 +1169,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             treuPunt(d, i) { plats[d].punts[i] = plats[d].auto[i] = null; desa(d); },
             /** Fora el disc: el plat queda buit, i els mandos on eren. */
             treu(d) {
-                Object.assign(plats[d], { canco: null, ondes: null, durada: 0, bpm: 0, primer: 0, mapa: null, frase: [], forca: null, escala: 1, veu: null, paraules: null, cue: null, punts: Array(8).fill(null), auto: Array(8).fill(null), cita: 0, guany: 1, toc: [], gastat: false, previ: false, reves: false, slip: false, entrada: null, rodant: false, to: 0, bomba: 0, gel: 0, tocs: null });
+                Object.assign(plats[d], { canco: null, ondes: null, durada: 0, bpm: 0, primer: 0, mapa: null, frase: [], forca: null, escala: 1, veu: null, paraules: null, segures: null, cue: null, punts: Array(8).fill(null), auto: Array(8).fill(null), cita: 0, guany: 1, toc: [], gastat: false, previ: false, reves: false, slip: false, entrada: null, rodant: false, to: 0, bomba: 0, gel: 0, tocs: null });
                 envia({ k: 'treu', d });
                 ultim.p[d] = { pos: 0, v: 0, vel: 1, toca: false, ma: false, fi: false, bucle: null };
                 aplica(d);
@@ -1325,6 +1342,8 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             const x0 = de === 0 ? taula.creuat : 1 - taula.creuat, ja = ultim.p[a].toca, A = reposDe(de), B = reposDe(a);
             B.vol = Math.max(B.vol, .9);
             const { firma = false, dosi = 1, estada = null, millor = false, atzar } = estil(plats[de].canco, plats[a].canco) || {}, x = plats[de];
+            // La lletra se sent a poc a poc: el que ja se'n sàpiga ara
+            for (const p of [plats[de], plats[a]]) { const l = p.canco && lletra(p.canco.id); if (l && l.paraules) Object.assign(p, { paraules: l.paraules, llengua: l.llengua || '', segures: l.segures || {}, titol: l.titol }); }
             const des = compteDe(de), viu = estada && teRitme(x) ? sortida(x, desDOn(x, Ritme.copDe(x.mapa, x.entrat ?? pos(de))), estada, ultim.p[de].vel || 1) : null;
             if (!ja) B.to = 0;
             return (mes.ara ? Rutines.preparaAra : prepara)(plats[de], plats[a], { vel: ultim.p[de].vel || 1, des, fix: ja ? null : triat(a), xoc: xocDe(de, a), grinyolen: grinyolen(plats[de].canco, plats[a].canco, Math.pow(2, pujaDe(de) / 12)), puja: pujaDe(de), x0: ja ? x0 : 0, repos: { A, B }, girat: ja && plats[a].baix > plats[de].baix, ja, passat, trucs, firma, dosi, millor, ...(atzar && { atzar }), viu, ...opcions, ...mes });
@@ -1493,7 +1512,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
                 for (const d of [0, 1]) {
                     const b = ultim.p[d].bucle;
                     if (b && b.temps <= 8 && !cedits.has(d + '.bucle')) envia({ k: 'bucle', d, temps: 0 });
-                    for (const q of ['aire', 'rev', 'pong', 'ecoT', 'to', 'bomba', 'gel']) if (!cedits.has(d + '.' + q)) plats[d][q] = repos[d][q];
+                    for (const q of ['aire', 'rev', 'pong', 'ecoT', 'to', 'bomba', 'gel', 'costat']) if (!cedits.has(d + '.' + q)) plats[d][q] = repos[d][q];
                 }
                 if (!cedits.has('-1.corba')) taula.corba = mescla.corba;
                 deu(repos, cedits);

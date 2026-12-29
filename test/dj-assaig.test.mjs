@@ -296,3 +296,24 @@ test('a precís, uns tons que no lliguen i una veu tallada pesen més que a fest
     assert.ok(perd(0, {}, .6) > 1.5 * perd(2, {}, .6)); assert.ok(perd(0, { lleig: .6 }, 0) > 1.5 * perd(2, { lleig: .6 }, 0));
     assert.equal(perd(1, {}, .6), perd(2, {}, .6));
 });
+
+test('dues cançons que es poden dir la mateixa paraula sonen de costat, si la paraula està comprovada', () => {
+    const { parelles, ajunta, acosta } = req('../dj-assaig.js'), P = req('../dj-paraules.js');
+    const s = sala(10), [a, b] = [s.xs[2].id, s.xs[7].id];
+    const seg = (id, c) => { const { segonsDe } = req('../dj-ritme.js'); return segonsDe(s.mapa(id).mapa, c); };
+    const diu = (id, xs) => xs.map(([t, c]) => [t, seg(id, c), seg(id, c + .8), .95]);
+    const lletra = { [a]: diu(a, [['give', 330], ['me', 331], ['moonlight', 332]]), [b]: diu(b, [['moonlight', 60], ['tonight', 64]]) };
+    const cl = (id, c) => P.clau('moonlight', seg(id, c)), segures = { [a]: { [cl(a, 332)]: .9 }, [b]: { [cl(b, 60)]: .9 } };
+    const fets = new Map(), amb = ok => id => { const k = id + ok; if (!fets.has(k)) fets.set(k, plat({ ...s.mapa(id), ...(lletra[id] && { paraules: lletra[id], segures: ok ? segures[id] : {} }) })); return fets.get(k); };
+    const ps = parelles(s.xs, amb(true));
+    if (!ps.length) assert.fail('no troba la parella');
+    assert.deepEqual([ps[0].de, ps[0].a], [a, b]);
+    assert.deepEqual(parelles(s.xs, amb(false)), [], 'sense comprovar, no');
+    const ids = s.xs.map(x => x.id), o = acosta(ids, amb(true));
+    assert.equal(o.indexOf(b), o.indexOf(a) + 1); assert.deepEqual([...o].sort(), [...ids].sort());
+    assert.equal(acosta(ids.filter(x => x !== a), amb(true), a)[0], b);
+    const van = s.xs.filter(x => x.id !== 'lenta'), l = van.slice(0, 6).map(x => ({ ...x, tempo: x.b })), j = ajunta(l, s.xs, ps[0], { de: null, dau: () => .5, dosi: 2 });
+    assert.ok(j); { const k = j.map(x => x.id); assert.equal(k.indexOf(b), k.indexOf(a) + 1); assert.equal(new Set(k).size, k.length); assert.equal(k.length, 6); assert.ok(j.every(x => x.tempo <= x.b * 1.07 + .01)); }
+    const lluny = van.map(x => (x.id === b ? { ...x, b: 175 } : x)), sense = l.filter(x => x.id !== b);
+    assert.equal(ajunta(sense, lluny, ps[0], { de: null, dau: () => .5, dosi: 2 }), null, 'si el pols no hi arriba, no es força');
+});

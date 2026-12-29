@@ -34,6 +34,7 @@ test('cada truc apreta el seu pad: el punt en saltar, la mida del bucle mentre d
     g.fet(0, { fes: 'bucle', temps: 0 }, 6); assert.equal(g.mira(0, 6.1, {}).pads.size, 0); assert.equal(g.mira(0, 7, {}), null);
     assert.equal(g.mira(0, 8, { bucle: 8 }), null, 'un bucle de la mà no és cosa d\'AUTO');
     m = g.mira(1, 9, { caixaViu: true, caixa: true }); assert.ok(m.mode === 'mostra' && m.pads.has(1) && m.noms[1] === 'SNARE');
+    m = g.mira(0, 9, { costat: -1 }); assert.ok(m.mode === 'mostra' && m.pads.has(4) && !m.pads.has(5) && m.noms[4] === '◀ VOX'); assert.ok(g.mira(0, 9.1, { costat: 1 }).pads.has(5));
     g.fet(1, { fes: 'esclat', val: 1 }, 10); m = g.mira(1, 10.1); assert.ok(m.pads.has(3) && m.noms[3] === 'CRASH');
     g.fet(1, { fes: 'entra', junts: true, cop: 4 }, 12, 0); m = g.mira(1, 12.05); assert.ok(m.botons.has('play') && m.botons.has('sync') && m.pads.has(0));
 });

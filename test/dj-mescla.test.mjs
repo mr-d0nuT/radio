@@ -497,6 +497,22 @@ test('l\'eco va d\'un costat a l\'altre, cada mig cop', () => {
     assert.ok(d2 > .01 && e2 < d2 / 20, `segon, a la dreta: ${e2} ${d2}`);
 });
 
+test('la veu al costat: el que hi ha al mig hi va, el baix es queda, i en tornar no en queda res', () => {
+    const so = [sinus(700, 6), sinus(60, 6)].reduce((a, b) => a.map((v, i) => (v + b[i]) / 2));
+    const passa = costat => {
+        const x = taula([[so, 120]]), o = Array.from({ length: 5 }, () => [new Float32Array(128), new Float32Array(128)]), E = [], D = [];
+        uns(x, 0, { costat }); engega(x);
+        for (let i = 0; i < SR * 3 / 128; i++) { if (i === Math.round(SR * 2 / 128)) uns(x, 0, { costat: 0 }); x.omple(o, 128); E.push(...o[4][0]); D.push(...o[4][1]); }
+        const q = (s, hz, a) => { let c = 0, n = 0; for (let i = 0; i < SR / 2; i++) { c += s[a + i] * Math.cos(2 * Math.PI * hz * i / SR); n += s[a + i] * Math.sin(2 * Math.PI * hz * i / SR); } return Math.hypot(c, n) / (SR / 4); };
+        return { veu: [q(E, 700, SR), q(D, 700, SR)], baix: [q(E, 60, SR), q(D, 60, SR)], E, D };
+    };
+    const mig = passa(0), esq = passa(-1), dre = passa(1);
+    assert.ok(esq.veu[1] < esq.veu[0] / 15 && esq.veu[0] > mig.veu[0] * 1.2, `a l'esquerra: ${esq.veu} contra ${mig.veu}`);
+    assert.ok(dre.veu[0] < dre.veu[1] / 15, `a la dreta: ${dre.veu}`);
+    for (const x of [esq, dre]) for (const k of [0, 1]) assert.ok(Math.abs(x.baix[k] / mig.baix[k] - 1) < .12, `el baix no es mou: ${x.baix} ${mig.baix}`);
+    for (let i = Math.round(SR * 2.5); i < SR * 3; i += 7) assert.ok(Math.abs(esq.E[i] - mig.E[i]) < 1e-4 && Math.abs(esq.D[i] - mig.D[i]) < 1e-4);
+});
+
 test('la sala: la cançó es talla i en queda la cua, que s\'apaga sola i no porta greus', () => {
     const cua = hz => {
         const x = taula([[sinus(hz, 12), 120]]);

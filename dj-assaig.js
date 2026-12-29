@@ -14,6 +14,7 @@
     const Sessio = root.DJSessio || (typeof require !== 'undefined' ? require('./dj-sessio.js') : null);
     const Pastis = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
     const Rutines = root.DJRutines || (typeof require !== 'undefined' ? require('./dj-rutines.js') : null);
+    const Paraules = root.DJParaules || (typeof require !== 'undefined' ? require('./dj-paraules.js') : null);
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
 
     const VERSIO = 6;                                     // si canvia el que es desa, es torna a escoltar
@@ -25,7 +26,7 @@
     const LLEIG = .9;                                     // el que resta una mescla que ni arreglant-la queda bé: val més una altra cançó
     const FEINA = 15000;                                  // i prou: el que hi pot pensar, com a molt, en ms de processador
     // ---- Per ajustar d'oïda: el que val cada rutina quan surt rodona. Rescatar és el que es fa quan no hi ha res millor
-    const VAL = { redoble: 1, capes: 1, alhora: .95, flota: .9, respir: .9, anada: .85, bandes: .8, veu: .75, resposta: .7, tasta: .7, doble: .65, talls: .55, blend: .5, falsa: 1, tons: .92, rentat: .85, escalada: 1, engany: .95, quequeig: .82, scratch: .88, suspens: 1, clava: .85, malabars: .95, traspas: 1 };
+    const VAL = { redoble: 1, capes: 1, alhora: .95, flota: .9, respir: .9, anada: .85, bandes: .8, veu: .75, resposta: .7, tasta: .7, doble: .65, talls: .55, blend: .5, falsa: 1, tons: .92, rentat: .85, escalada: 1, engany: .95, quequeig: .82, scratch: .88, suspens: 1, clava: .85, malabars: .95, traspas: 1, paraula: 1.15 };
     /** Els moments: els que fan aixecar els braços, i els que se n'enduen un tros amunt. */
     const MOMENTS = new Set(['redoble', 'capes', 'escalada', 'engany', 'quequeig', 'scratch', 'falsa', 'tons', 'rentat', 'suspens', 'malabars', 'traspas', 'paraula']), CIMS = new Set(['redoble', 'suspens', 'escalada', 'engany', 'falsa']);
 
@@ -58,7 +59,7 @@
     /** Els d'una parella: sempre els mateixos, i uns per a cada rutina. D'aquesta a aquesta, sempre la mateixa mescla. */
     const dausDe = (de, a) => Object.assign(daus('mescla', de, a), { per: r => daus(r, de, a) });
 
-    const REPOS = () => ({ baix: .5, mig: .5, alt: .5, vol: 1, eco: 0, hp: 0, lp: 0, filtre: .5, pong: 0, ecoT: 0, rev: 0, aire: 0, to: 0, bomba: 0, gel: 0 });
+    const REPOS = () => ({ baix: .5, mig: .5, alt: .5, vol: 1, eco: 0, hp: 0, lp: 0, filtre: .5, pong: 0, ecoT: 0, rev: 0, aire: 0, to: 0, bomba: 0, gel: 0, costat: 0 });
     const onEntra = x => { const g = x.memo.cues || (x.memo.cues = cues(x, true)); return g.gota ? g.gota.cop : mira(x).i0; };
     /** A quina velocitat va una cançó per sonar a `tempo`. Una de comptada a la meitat, també. */
     const velDe = (x, tempo) => { const v = tempo / x.bpm; return v > 1.5 ? v / 2 : v < .75 ? v * 2 : v; };
@@ -105,12 +106,13 @@
     const empenta = (l, dosi = 2) => l.reduce((n, x) => n + (x.e || .5) + .3 * (x.p || 0) + [0, .1, .4][dosi] * lim((x.b - 134) / 16, 0, 1), 0) / Math.max(1, l.length);
 
     /** El que val un acte sencer: les mescles, l'empenta, que pugi, i que hi hagi moments dels que fan aixecar els braços. */
+    const DITES = .15;                                     // que dues cançons es diguin la mateixa paraula passa poc: si hi és, que hi sigui
     const CURT = 6;                                        // un acte de dues o tres cançons surt rodó perquè no hi ha gairebé res a fallar
     const valor = (s, l, n = 0, dosi = 2) => {
         const puja = l[l.length - 1].tempo - l[0].tempo, festa = [0, .5, 1][dosi];
         // Precís, com més pla millor; club, uns deu BPM i prou; festival, amunt
         const pols = [-.02 * Math.max(0, Math.abs(puja) - 4), .012 * lim(puja, 0, 10) - .02 * Math.max(0, puja - 12), .012 * lim(puja, 0, 10)][dosi];
-        return s.nota - .15 * Math.max(0, Math.min(CURT, n) - l.length) + .8 * empenta(l, dosi) + festa * (.05 * Math.min(4, s.canvis.filter(c => MOMENTS.has(c.rutina)).length) + .04 * Math.min(3, new Set(s.canvis.map(c => c.rutina).filter(q => MOMENTS.has(q))).size) + (s.canvis.slice(-3).some(c => CIMS.has(c.rutina)) ? .04 : 0)) + pols;
+        return s.nota - .15 * Math.max(0, Math.min(CURT, n) - l.length) + .8 * empenta(l, dosi) + festa * (.05 * Math.min(4, s.canvis.filter(c => MOMENTS.has(c.rutina)).length) + .04 * Math.min(3, new Set(s.canvis.map(c => c.rutina).filter(q => MOMENTS.has(q))).size) + (s.canvis.slice(-3).some(c => CIMS.has(c.rutina)) ? .04 : 0)) + pols + DITES * Math.min(3, s.canvis.filter(c => c.rutina === 'paraula').length);
     };
 
     /**
@@ -145,15 +147,58 @@
     }
 
     /**
+     * Les parelles que es poden acabar la frase l'una a l'altra, amb les paraules ja comprovades: [{ de, a, val }], de millor a pitjor.
+     * Una sessió a sorts gairebé mai no les posaria juntes.
+     */
+    function parelles(xs, plats) {
+        const amb = xs.map(x => [x.id, plats(x.id)]).filter(([, p]) => p && p.paraules && Object.values(p.segures || {}).some(v => v > 0)), surt = [];
+        for (const [de, A] of amb) for (const [a, B] of amb) if (de !== a) { const [q] = Paraules.bessones(A, B, { segures: true, max: 1 }); if (q) surt.push({ de, a, val: q.val }); }
+        return surt.sort((p, q) => q.val - p.val);
+    }
+    /** Una llista d'ids ja endreçada sense assaig, amb cada parella de costat: la que respon ve darrere de la que pregunta. `de`: la que ja sona. */
+    function acosta(ids, plats, de = null) {
+        const fetes = new Set(), surt = [...ids];
+        for (const p of parelles([...(de ? [{ id: de }] : []), ...ids.map(id => ({ id }))], plats)) {
+            if (fetes.has(p.de) || fetes.has(p.a) || p.a === de) continue;
+            surt.splice(surt.indexOf(p.a), 1); surt.splice(p.de === de ? 0 : surt.indexOf(p.de) + 1, 0, p.a);
+            fetes.add(p.de); fetes.add(p.a);
+        }
+        return surt;
+    }
+    /**
+     * `l`, amb les dues d'una parella de costat: si hi són, s'ajunten; si no, prenen el lloc d'unes altres. Comença per on ja era la
+     * primera, i si allà el pols no puja com cal, prova els altres llocs. null si no pot ser enlloc.
+     */
+    function ajunta(l, xs, p, { de, dau, dosi }) {
+        const neta = x => ({ ...x, b: x.b < 100 ? x.b * 2 : x.b }), troba = id => { const x = l.find(y => y.id === id) || xs.find(y => y.id === id); return x && neta(x); };
+        const primera = Boolean(de && de.id === p.de), A = primera ? null : troba(p.de), B = troba(p.a), ponts = l.filter(x => x.pont).length;
+        if (!B || (!primera && !A) || l.some(x => x.pont && (x.id === p.de || x.id === p.a)) || (primera && ponts)) return null;
+        const treu = [...l], teves = [p.de, p.a], calen = l.filter(x => teves.includes(x.id)).length - (primera ? 1 : 2);
+        for (let n = calen; n < 0; n++) { const j = treu.map((x, q) => q).filter(q => q >= ponts && !teves.includes(treu[q].id)); if (!j.length) break; treu.splice(j[Math.floor(dau() * j.length)], 1); }
+        const resta = treu.filter(x => !teves.includes(x.id)), noms = [...resta, ...(A ? [A] : []), B].map(x => Sessio.paraules(x.titol));
+        if (noms.some((w, q) => noms.some((v, z) => z > q && Sessio.mateixTema(w, v)))) return null;
+        const des = ponts ? l[ponts - 1].tempo : de ? de.tempo || 0 : 0, corre = (t, x) => t > x.b * Pastis.SEP[1] + .01;
+        const era = l.filter(x => x.id !== p.a).findIndex(x => x.id === p.de), on = era >= 0 ? era : ponts + Math.floor(dau() * (resta.length - ponts + 1));
+        const llocs = primera ? [0] : Array.from({ length: resta.length - ponts + 1 }, (_, q) => q + ponts).sort((a, b) => Math.abs(a - on) - Math.abs(b - on));
+        for (const k of llocs) {
+            const nou = [...resta.slice(0, k), ...(A ? [A] : []), B, ...resta.slice(k)], amb = [...nou.slice(0, ponts), ...Pastis.polsa(nou.slice(ponts), { des, dosi })];
+            if (amb.length < nou.length || amb.some((x, q) => corre(x.tempo, x) || (q >= ponts && q && corre(amb[q - 1].tempo, x)))) continue;     // en posar-hi el pols, alguna ha caigut o s'ha d'estirar massa
+            return amb;
+        }
+        return null;
+    }
+
+    /**
      * Busca el millor acte. `xs`: les que queden, [{ id, titol, sub, genere, ...el que se n'ha sentit }]. `de`: { id, tempo } o null.
      * `feta(de, a)`: 1 si aquest canvi ja s'ha sentit algun dia, 0 si no; `sentida(id)`: 1 si la cançó ha sonat fa poc. `totes`: les que quedaran per als actes que vénen, si no són les mateixes. És un generador, perquè es pugui fer a estones: cada volta és una sessió assajada. Torna { l, nota, canvis, llavor } o null.
      */
     function* busca(xs, { totes = xs, feta = () => 0, sentida = () => 0, plats, r, de = null, dosi = 2, llavor = 1, quantes = SESSIONS, llarg = ACTE, passat }) {
         let bo = null;
         const fins = totes.filter(Pastis.hiVa).map(x => ({ id: x.id, f: (x.b < 100 ? x.b * 2 : x.b) * Pastis.SEP[1] }));
-        const provades = new Set();
+        const provades = new Set(), dites = dosi ? parelles([...(de ? [de] : []), ...totes], plats).filter(p => !de || p.a !== de.id).slice(0, 12) : [];
         for (let i = 0; i < quantes; i++) {
-            const nou = bo && i >= REPARA && i % 2 ? retoca(bo, xs, { de, provades, r, dau: daus(llavor, i, 'repara'), dosi }) : null, seva = nou ? bo.llavor : llavor * 1000 + i;
+            const dau = daus(llavor, i, 'dita'), dita = bo && dites.length && i % 3 === 1 ? ajunta(bo.l, totes, dites[Math.floor(dau() ** 1.5 * dites.length)], { de, dau, dosi }) : null;
+            const nou = dita || (bo && i >= REPARA && i % 2 ? retoca(bo, xs, { de, provades, r, dau: daus(llavor, i, 'repara'), dosi }) : null), seva = nou ? bo.llavor : llavor * 1000 + i;
             const l = nou || Pastis.llista(xs, { llavor: seva, llarg, des: de ? de.tempo : 0, dosi });
             if (!l.length) continue;                       // d'aquí no se'n pot seguir; potser d'una altra tria, sí
             const s = assaja(l, { plats, r, de: de && plats(de.id) ? de : null, dosi, passat }), hi = new Set(l.map(x => x.id)), cim = l[l.length - 1].tempo;
@@ -269,7 +314,7 @@
         }
         function acaba(f) {
             feina = null;
-            if (f.bo) { adopta(f.bo, f.on, f.amb); acte.clau = f.acte; onCanvi(); }
+            if (f.bo) { adopta(f.bo, f.on, f.amb); acte.clau = f.acte; acte.dites = f.dites; onCanvi(); }
         }
         function aEstones(f) {
             const passa = () => {
@@ -302,15 +347,16 @@
         return {
             /** Quan toca, assaja el que ve sense fer esperar ningú. `clau`: el que, si canvia, fa tornar-hi. */
             assaja(xs, de, o) {
-                const clau = [o.clau, o.dosi, o.llavor, de && de.id].join(), q = queda(xs, de), mapes = van(xs, o.sonades).filter(x => platDe(x.id)).length;
-                if (feina && feina.clau === clau) return;
+                const q = queda(xs, de), amb = van(xs, o.sonades).map(x => platDe(x.id)).filter(Boolean), mapes = amb.length;
+                const dites = amb.reduce((n, p) => n + Object.values(p.segures || {}).filter(v => v > 0).length, 0), clau = [o.clau, o.dosi, o.llavor, de && de.id].join();
+                if (feina && feina.clau === clau && feina.dites === dites) return;
                 deixa();
-                // L'acte que hi ha encara serveix, si no és que ara se'n sap molt més que quan es va fer
-                if (q.length && acte.clau === o.clau + o.dosi && mapes < acte.amb * 1.3 + 2) return;
+                // L'acte que hi ha encara serveix, si no és que ara se'n sap molt més que quan es va fer, o que dues ja es poden dir la mateixa paraula
+                if (q.length && acte.clau === o.clau + o.dosi && mapes < acte.amb * 1.3 + 2 && (!dites || dites === acte.dites)) return;
                 const f = comenca(xs, de, o);
                 if (!f) return;
                 if (f.fet) { if (!q.length || acte.clau !== o.clau + o.dosi) { adopta(f.fet, f.on, f.amb); acte.clau = o.clau + o.dosi; onCanvi(); } return; }
-                feina = f; f.clau = clau; f.acte = o.clau + o.dosi;
+                feina = f; f.clau = clau; f.dites = dites; f.acte = o.clau + o.dosi;
                 if (!aFora(f)) aEstones(f);
             },
             /** Tot el que queda, en ordre. Si no hi ha cap acte a punt, se n'assaja un de pressa; amb `mira`, només s'ensenya el que hi ha. */
@@ -331,6 +377,8 @@
                 return [...q, ...seguits, ...altres.filter(Pastis.hiVa).map(x => x.id), ...Sessio.ordena(altres.filter(x => !Pastis.hiVa(x)), de)];
             },
             tempo: id => tempos.get(id) || null,
+            /** Un ordre fet sense assajar, amb les que es poden acabar la frase de costat. */
+            acosta: (ids, de) => acosta(ids, platDe, de),
             /** Els daus amb què es fa aquest canvi, assajant i tocant. */
             daus: dausDe,
             oblida() { acte = null; deixa(); },
@@ -375,7 +423,7 @@
         };
     }
 
-    const api = { creaMapes, creaGuio, aten, VERSIO, ACTE, SESSIONS, VAL, nota, resum, resumeix, plat, daus, dausDe, assaja, valor, busca, velDe };
+    const api = { creaMapes, creaGuio, aten, VERSIO, ACTE, SESSIONS, VAL, nota, resum, resumeix, plat, daus, dausDe, assaja, valor, busca, velDe, parelles, ajunta, acosta };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJAssaig = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -13,7 +13,7 @@
     const { recorda, cues, mitjana, aguanta, mira, trossos, forats, hiHaPou } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const { frases, tall } = root.DJFrases || (typeof require !== 'undefined' ? require('./dj-frases.js') : null);
     const { sort } = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
-    const { segonsDe } = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
+    const { segonsDe, copDe } = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
     const { rasca, FRASES } = root.DJPatrons || (typeof require !== 'undefined' ? require('./dj-patrons.js') : null);
     const { bessones } = root.DJParaules || (typeof require !== 'undefined' ? require('./dj-paraules.js') : null);
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -31,6 +31,7 @@
         pregunta: .2, fonda: .5,                          // fins on s'aprima la frase que es queda penjada, i quants greus hi queden: amb menys, no s'hi sent
         crida: 1.6,                                       // quant pugen els mitjos de la que diu la paraula que tothom espera
         pell: .06,                                        // els mitjos que queden als trossos dels malabars
+        costats: { dura: [3.7, 5], canta: .7, v: 1.3 },                // la veu que es passeja: quants segons, on, i les ganes de fer-ho
         apartat: [.5, .36],                               // quan es desmunta el bombo: què en queda, primer i després
     };
 
@@ -374,7 +375,7 @@
         function paraula(c) {
             const { S, E, de, a, viu, des, ara, fix, repos: { A, B }, k, junts, xoc, nomes } = c, DIU = .14, LLARG = 4;
             if (ara || !junts || !de.paraules || !a.paraules) return null;
-            const T = 3 * LLARG, tria = bessones(de, a, { xoc }).map(x => ({ ...x, seu: Math.round(x.a + (x.cau - x.b) / k) })).find(x => (fix === null || fix === undefined || Math.abs(fix - x.cau) < .5)
+            const T = 3 * LLARG, tria = bessones(de, a, { xoc, segures: !nomes }).map(x => ({ ...x, seu: Math.round(x.a + (x.cau - x.b) / k) })).find(x => (fix === null || fix === undefined || Math.abs(fix - x.cau) < .5)
                 && x.seu - T - 8 > des && x.seu < S.i1 - 2 && (nomes || !viu || (x.seu >= viu.des && x.seu <= viu.fins)) && canten(E.bombo, x.cau, x.cau + 16) >= .85);
             if (!tria) return null;
             const seu = tria.seu, diuA = tria.a - seu, diuB = (tria.b - tria.cau) / k, tall = Math.min(diuA, diuB) - .06, obre = diuB - Math.min(DIU, Math.max(.04, tria.buitB / 2)), o = escriu(), { mou, posa, fa } = o, volta = seu + tall - LLARG;
@@ -498,6 +499,13 @@
             mou(-2, 'A', 'to', A.to, A.to + 5, 1.98); mou(-2, 'A', 'hp', 0, .36, 1.9, 'exp');
             posa(0, 'A', { hp: 0, to: A.to }); fa(0, 'A', 'bucle', { temps: 0 }); fa(0, 'A', 'salta', { cop: c });
         }, fi: .25 },
+        /** Qui canta es passeja d'un costat a l'altre mentre dura la frase, passant pel mig, i s'hi torna a quedar. */
+        costats: { abans: 14, fes({ mou, posa }, A, c, { de, a }) {
+            const vuite = (a - de) / 8, mig = A.costat || 0;
+            mou(de, 'A', 'costat', mig, 1, vuite, 'potencia');
+            for (const [k, on] of [[1, 1], [3, -1], [5, 1]]) mou(de + k * vuite, 'A', 'costat', on, -on, vuite * 2, 's');
+            mou(a - vuite, 'A', 'costat', -1, mig, vuite, 's'); posa(a + .02, 'A', { costat: mig });
+        }, fi: .25 },
         /** L'última paraula es queda voltant a sobre de la frase que ve. */
         llanca: { abans: 2, fes({ posa }) { posa(-1.5, 'A', { pong: 1, ecoT: .75 }); posa(-1, 'A', { eco: .6 }); posa(-.02, 'A', { eco: 0 }); posa(8, 'A', { pong: 0, ecoT: 0 }); }, fi: 8.25 },
     };
@@ -596,6 +604,42 @@
         return surt;
     }
 
+    /**
+     * La veu que es passeja: dreta, esquerra, dreta, esquerra i al mig, a poc a poc i en menys de cinc segons. Hi va una frase sencera:
+     * arrenca quan qui canta agafa aire i torna al mig quan calla. Si no n'hi ha cap que hi càpiga, on més canti. Torna [{ c, de, v }], de millor a pitjor: de `c + de` a `c`.
+     */
+    function costats(x, m, des, fins) {
+        const { veu, pas } = x.veu, C = AJUST.costats, surt = [];
+        const entre = (a, z) => { let q = 0, k = 0; const i = Math.max(0, Math.floor(a / pas)), j = Math.max(i + 1, Math.floor(z / pas)); for (let n = i; n < Math.min(veu.length, j); n++, k++) q += veu[n]; return k ? q / k / 100 : 0; };
+        // On comença i on s'acaba cada frase: si se sap què diu, per les paraules; si no, pels forats de la veu
+        const inicis = [], finals = [], dites = (x.paraules || []).filter(w => w[3] === undefined || w[3] > .4), a = segonsDe(x.mapa, des), z = segonsDe(x.mapa, fins);
+        dites.forEach((w, k) => {
+            const abans = dites[k - 1], salt = abans ? w[1] - abans[2] : 9, buit = Math.max(0, .5 - entre(w[1] - .25, w[1])), nova = !abans || /[.?!,;]$/.test(abans[0]) || (/^\p{Lu}/u.test(w[0]) && !/^I\b/.test(w[0]));
+            if (salt < .25 && !nova && buit < .2) return;
+            const q = Math.min(1, salt / .8) * .5 + buit + (nova ? .3 : 0);
+            inicis.push({ s: w[1], q }); if (abans) finals.push({ s: Math.min(abans[2], w[1]), q });
+        });
+        if (!dites.length) for (let q = a; q < z; q += pas) {
+            const abans = entre(q - .35, q), ara = entre(q, q + .35);
+            if (abans < .3 && ara > abans + .3) inicis.push({ s: q, q: ara - abans });
+            if (ara < .3 && abans > ara + .3) finals.push({ s: q, q: abans - ara });
+        }
+        for (const i of inicis) for (const f of finals) {
+            const dura = f.s - i.s;
+            if (i.s < a || f.s > z || dura < C.dura[0] || dura > C.dura[1]) continue;
+            const canta = entre(i.s, f.s), c0 = copDe(x.mapa, i.s), c1 = copDe(x.mapa, f.s), c = Math.ceil(c1);
+            if (canta < C.canta) continue;
+            surt.push({ c, de: c0 - c, a: c1 - c, v: i.q + f.q * .6 + canta - .12 * (C.dura[1] - dura) });
+        }
+        // És un passeig suau i no talla res: si no hi ha cap frase que hi càpiga justa, allà on més canti, d'un compàs a un altre
+        for (let c = Math.ceil(des); c < fins; c++) {
+            if (m.pos(c) % 4) continue;
+            const s = segonsDe(x.mapa, c), n = Math.floor(copDe(x.mapa, s + C.dura[1]) - c + 1e-6), canta = entre(s, segonsDe(x.mapa, c + n));
+            if (c + n < fins && canta >= C.canta) surt.push({ c: c + n, de: -n, a: 0, v: canta - .4 });
+        }
+        return surt.sort((p, q) => q.v - p.v);
+    }
+
     function tocs(x, { des, fins, A, dosi = 1, atzar = Math.random, llavor = null, darrers = [], mostres = [] }) {
         x = recorda(x);
         // Amb `llavor`, la mateixa cançó fa sempre el mateix i al mateix lloc: el dau és del lloc i del toc, i no de l'ordre en què es mira
@@ -639,19 +683,21 @@
             if (bombo > .92 && canta < .3 && segueix < .5) { if (aguanta(m, c - 4, c)) posa('tall', .7); if (dosi) { posa('repica', .85); posa('batega', .5); } }
             if (canta > .55 && segueix < .3) posa('llanca', .9);
         }
+        const banda = dosi && costats(x, m, des, fins)[0];
+        if (banda) pot.push({ c: banda.c, nom: 'costats', v: AJUST.costats.v + dau(banda.c + 'costats'), mes: banda });
         for (const y of pot) y.v -= vist(y.nom);
         let fetes = 0;
         for (const y of pot.sort((a, b) => b.v - a.v)) {
             if (fetes >= mans) break;
             const T = TOCS[y.nom], a = y.c - T.abans - .1, z = y.c + T.fi;
             if (a < des || z > fins || !lliure(a, z, AJUST.lluny) || surt.some(q => q.nom === y.nom)) continue;
-            const o = fa(); T.fes(o, A, y.c);
+            const o = fa(); T.fes(o, A, y.c, y.mes);
             surt.push({ nom: y.nom, seu: y.c, linia: o.linia, inici: inici(o.linia), fi: T.fi }); fetes++;
         }
         return surt.sort((a, b) => a.seu - b.seu);
     }
 
-    const api = { AJUST, GRANS, rutines, vesteix, tocs, TOCS: Object.keys(TOCS) };
+    const api = { AJUST, GRANS, rutines, vesteix, tocs, costats: (x, des, fins) => { x = recorda(x); const m = mira(x); return m.sap ? costats(x, m, des, fins) : []; }, TOCS: Object.keys(TOCS) };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJMoments = api;
 })(typeof window !== 'undefined' ? window : globalThis);

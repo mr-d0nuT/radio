@@ -31,7 +31,7 @@
     // ---- Per ajustar d'oïda
     const AJUST = {
         // Com a les seves sessions: sobretot capes llargues i netes; la resta és sal
-        pesos: { respir: 11, capes: 13, flota: 13, alhora: 6, bandes: 7, resposta: 3, anada: 4, blend: 5, veu: 3, redoble: 4, tasta: 2, doble: 2, talls: 1.5, rescat: 2, escalada: 3, engany: 2.6, quequeig: 2.2, scratch: 3, falsa: 6, rentat: 2.4, tons: 2.4, suspens: 6, clava: 0, malabars: 0, traspas: 0, paraula: 0 },      // clava i malabars, aturades: l'una queia en bombo pelat, i els altres es quedaven sense melodia
+        pesos: { respir: 11, capes: 13, flota: 13, alhora: 6, bandes: 7, resposta: 3, anada: 4, blend: 5, veu: 3, redoble: 4, tasta: 2, doble: 2, talls: 1.5, rescat: 2, escalada: 3, engany: 2.6, quequeig: 2.2, scratch: 3, falsa: 6, rentat: 2.4, tons: 2.4, suspens: 6, clava: 0, malabars: 0, traspas: 0, paraula: 18 },      // clava i malabars, aturades: l'una queia en bombo pelat, i els altres es quedaven sense melodia
         estira: .08, estiraFirma: .08,                    // quant es pot estirar un tema
         // Après d'una sessió seva, mesurada cop a cop: sis de cada deu temes nous entren al respir, sense greus, i d'aquí a la caiguda
         // hi van de quatre a setze compassos; i els greus se'n van els tres o quatre cops d'abans d'una frase
@@ -46,7 +46,7 @@
     /** Quant pesa cada rutina segons la intensitat. El que no hi surt, igual. */
     const DOSI = [
         // Precís: capes i fosos, llargs; cap truc ni cap caiguda de cop
-        { blend: 1.5, bandes: 1.4, doble: 1.5, capes: 1.3, flota: 1.3, respir: .9, veu: 1.2, redoble: 0, talls: 0, tasta: 0, resposta: 0, anada: 0, alhora: 0, escalada: 0, engany: 0, quequeig: 0, scratch: 0, falsa: 0, rentat: 0, tons: 0, suspens: 0 },
+        { blend: 1.5, bandes: 1.4, doble: 1.5, capes: 1.3, flota: 1.3, respir: .9, veu: 1.2, redoble: 0, talls: 0, tasta: 0, resposta: 0, anada: 0, alhora: 0, escalada: 0, engany: 0, quequeig: 0, scratch: 0, falsa: 0, rentat: 0, tons: 0, suspens: 0, paraula: 0 },
         // Club: el mateix, amb una de grossa de tant en tant
         { blend: 1.2, bandes: 1.2, doble: 1.2, redoble: .5, talls: .4, resposta: .7, anada: .5, alhora: .8, escalada: .4, engany: .4, quequeig: .4, scratch: .4, falsa: .7, rentat: .5, tons: .5, suspens: .8 },
         { redoble: 1.6, talls: 2.5, tasta: 1.5, resposta: 1.6, anada: 2, alhora: 1.6, bandes: 1.4, blend: .5, doble: .7, escalada: 1.3, engany: 1.8, quequeig: 1.8, scratch: 1.8, falsa: 1.5, rentat: 1.6, tons: 1.7, suspens: 1.3 },

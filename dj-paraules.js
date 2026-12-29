@@ -32,7 +32,7 @@
                 if (!plenes.length || (n === 1 && p.t.length < 4) || sap < .55) continue;
                 const t = g.map(q => q.t).join(' '), abans = P.slice(Math.max(0, i - 8), i).filter(q => q.c > p.c - 8.5);
                 if (!G.has(t)) G.set(t, []);
-                G.get(t).push({ n, plenes: plenes.length, lletres: plenes.reduce((s, q) => s + q.t.length, 0), sap, c: p.c, cz: g[n - 1].cz, abans: abans.map(q => q.t), buit: i ? p.c - P[i - 1].cz : 8, compas: lloc(x.frase, p.c, 4) });
+                G.get(t).push({ n, plenes: plenes.length, lletres: plenes.reduce((s, q) => s + q.t.length, 0), sap, s: p.i, c: p.c, cz: g[n - 1].cz, abans: abans.map(q => q.t), buit: i ? p.c - P[i - 1].cz : 8, compas: lloc(x.frase, p.c, 4) });
             }
         });
         const r = { mapa: x.mapa, G }; memo.set(x.paraules, r);
@@ -44,13 +44,16 @@
     /**
      * On `a` pot acabar la frase de `de`, de millor a pitjor: { t, a: cop d'A on comença la paraula, b: el de B, cau: l'1 de B on cau
      * tot, abans: el que diu A just abans, val }. Buit si no se sap què canten o no comparteixen res que valgui la pena.
+     * `segures`: només les que ja han passat totes les proves (`provada`), a totes dues cançons.
      */
-    function bessones(de, a, { xoc = 0, max = 12 } = {}) {
+    function bessones(de, a, { xoc = 0, max = 12, segures = false } = {}) {
+        if (de.llengua && a.llengua && de.llengua !== a.llengua) return [];     // s'escriuran igual, però ni sonen ni volen dir el mateix
         const A = index(de), B = index(a);
         if (!A || !B || !de.forca || !a.forca) return [];
         const DA = dalt(de.forca), DB = dalt(a.forca), xs = [];
         for (const [t, as] of A.G) for (const y of B.G.get(t) || []) for (const x of as) {
             if (x.abans.length < 2 || x.buit > 2) continue;            // sense pregunta no hi ha resposta
+            if (segures && !(provada(de, t, x.s) > 0 && provada(a, t, y.s) > 0)) continue;
             // Del mateix punt del cop, sempre; del compàs, millor: amb una volta de dos cops, dos de diferència gairebé no es noten; un, sí
             const lluny = ((x.compas - y.compas) % 4 + 4) % 4, gira = Math.round(lluny) % 4, ball = Math.abs(lluny - Math.round(lluny));
             if (ball > .4) continue;
@@ -59,7 +62,7 @@
             const frase = lloc(a.frase, cau, 16), base = Math.min(1, mitjana(de.forca, x.c - 8, x.c) / DA);
             const val = (1.1 * x.plenes + .07 * Math.min(16, x.lletres) + (x.n > 1 ? .8 : 0) + (x.n > 2 ? .6 : 0)) * (.6 + .4 * base) * (.7 + .1 * Math.min(3, B.G.get(t).length)) * (.8 + .07 * Math.min(3, as.length))
                 * (1 - .5 * ball) * GIRA[gira] * (.55 + .45 * Math.min(x.sap, y.sap)) * (1 - .35 * xoc) * (1 + .5 * puja) * (frase === 0 ? 1.25 : frase === 8 ? 1.1 : 1);
-            xs.push({ t, n: x.n, a: x.c, b: y.c, bz: y.cz, buitB: y.buit, cau, abans: x.abans, puja, ball, gira, val });
+            xs.push({ t, n: x.n, sA: x.s, sB: y.s, a: x.c, b: y.c, bz: y.cz, buitB: y.buit, cau, abans: x.abans, puja, ball, gira, val });
         }
         return xs.sort((p, q) => q.val - p.val).slice(0, max);
     }
@@ -117,7 +120,7 @@
         }
         const surt = [];
         for (let [a, z] of trams) {
-            if (z - a < 2 * AIRE + .5) continue;             // un crit sol no és cap frase
+            if (z - a < 2 * AIRE + .9) continue;             // un crit sol no és cap frase
             const u = surt[surt.length - 1];
             if (u && z - u[0] <= ple) { u[1] = z; continue; }
             while (z - a > ple) {
@@ -143,7 +146,92 @@
         }).filter(w => neta(w[0]));
     }
 
-    const api = { BUIDES, neta, index, bessones, afina, finestres, ajunta };
+    /**
+     * Qui escolta de vegades s'encalla i repeteix el mateix fins que no hi cap més, ben segur del que diu. Quants trossets fa la volta que
+     * està donant (quatre cops seguits o més, i prou llarga), o 0. Una tornada també es repeteix: només vol dir que s'ha de tornar a sentir des d'allà.
+     */
+    function volta(ids) {
+        for (let k = 1; k <= 16; k++) {
+            const n = Math.max(4 * k, 16), fi = ids.length - n + k;
+            if (ids.length < n) continue;
+            let i = ids.length - 1;
+            while (i >= fi && ids[i] === ids[i - k]) i--;
+            if (i < fi) return k;
+        }
+        return 0;
+    }
+    /** La primera paraula d'una tirada que ningú no podria cantar tan de pressa, o -1. */
+    const embus = ps => ps.findIndex((w, i) => i + 3 < ps.length && ps[i + 3][1] - w[1] < .3);
+
+    /**
+     * Si `sentides` (una altra escolta) diu `frase` cap al segon `t`: la certesa de la paraula de què menys se'n fia, o 0. Han de ser les
+     * mateixes, seguides i al mateix lloc: una paraula que s'assembla fa que la mescla no tingui cap sentit.
+     */
+    function coincideix(sentides, t, frase, marge = .6) {
+        const P = sentides.map(([w, i, , p]) => ({ t: neta(w), i, p })).filter(p => p.t), F = frase.map(neta).filter(Boolean);
+        let bo = 0;
+        for (let i = 0; F.length && i + F.length <= P.length; i++) if (Math.abs(P[i].i - t) <= marge && F.every((f, k) => P[i + k].t === f)) bo = Math.max(bo, Math.min(...F.map((_, k) => P[i + k].p)));
+        return bo;
+    }
+
+    /**
+     * Una paraula confosa fa que la mescla no tingui cap sentit: val més no fer-ne cap. Abans de fer-la servir ha de tenir dues proves.
+     * Que la cançó la digui més d'un cop, o que sigui al títol: el que es repeteix és el que tothom espera, i costa que s'hagi sentit
+     * malament sempre igual. I que una segona orella (`coincideix`) la torni a sentir al mateix lloc, dues vegades, amb un altre tros al voltant.
+     */
+    const FERMA = .6, clau = (t, s) => t + '@' + s.toFixed(2);
+    /** Què se'n sap: la certesa si ha passat les proves, 0 si no les ha passat, undefined si encara no s'ha mirat. */
+    const provada = (x, t, s) => (x.segures || {})[clau(t, s)];
+    function esRepeteix(x, t) {
+        const g = index(x), xs = (g && g.G.get(t)) || [], titol = ' ' + neta(String(x.titol || '').replace(/[^\p{L}\p{N}'’]+/gu, ' ')).replace(/\s+/g, ' ').trim() + ' ';
+        return titol.includes(' ' + t + ' ') || xs.filter(q => q.sap >= FERMA).length >= 2;
+    }
+    /** Dues paraules que s'assemblen prou per confondre-les: comencen igual, o en canvien poques lletres. */
+    function semblen(a, b) {
+        if (a[0] === b[0] && Math.abs(a.length - b.length) < 3) return true;
+        let f = Array.from({ length: b.length + 1 }, (_, i) => i);
+        for (let i = 1; i <= a.length; i++) { const g = [i]; for (let j = 1; j <= b.length; j++) g.push(Math.min(f[j] + 1, g[j - 1] + 1, f[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))); f = g; }
+        return f[b.length] <= Math.max(a.length, b.length) / 2;
+    }
+    /**
+     * Si `t`, que es diu al segon `s`, no quadra amb la resta de la cançó: amb les mateixes dues paraules al davant (o al darrere), tan
+     * sovint hi sent això com una altra cosa que s'hi assembla. Vol dir que no ho acaba d'entendre.
+     */
+    function contradita(x, t, s) {
+        const P = (x.paraules || []).map(([w, i]) => ({ t: neta(w), i })).filter(p => p.t), F = t.split(' '), n = F.length, on = P.findIndex(p => Math.abs(p.i - s) < .02);
+        if (on < 0) return true;
+        const mira = (d, j) => {                                 // d: on són les dues que no canvien; j: la que es compara
+            const u = P[on + d], v = P[on + d + 1];
+            if (!u || !v) return false;
+            let igual = 0, diu = 0;
+            for (let i = Math.max(0, -d); i + Math.max(d + 1, n - 1) < P.length; i++) {
+                if (P[i + d].t !== u.t || P[i + d + 1].t !== v.t) continue;
+                if (P[i + j].t === F[j]) igual++; else if (semblen(P[i + j].t, F[j])) diu++;
+            }
+            return diu > 0 && diu >= igual;
+        };
+        return mira(-2, 0) || mira(n, n - 1);
+    }
+    /** Quant es pot assemblar el pols de dues cançons per dir-se la paraula: `r`, l'un partit per l'altre. */
+    const pols = (p, q) => { const r = q / p, k = r > 1.5 ? r / 2 : r < .75 ? r * 2 : r; return Math.abs(k - 1) <= .07; };
+
+    /**
+     * De `una` amb totes les `altres` ({ id, titol, bpm, mapa, frase, forca, durada, paraules, segures }): el que val la pena tornar a sentir, id → [{ t, paraules, clau }].
+     * El que ja no pot passar les proves es descarta sense sentir-ho.
+     */
+    function perRepassar(una, altres, perParella = 3) {
+        const surt = new Map(), posa = (x, t, s) => { if (provada(x, t, s) !== undefined) return; if (!surt.has(x.id)) surt.set(x.id, new Map()); surt.get(x.id).set(clau(t, s), { t: s, paraules: t.split(' '), clau: clau(t, s) }); };
+        for (const y of altres) {
+            if (y.id === una.id || !pols(una.bpm, y.bpm)) continue;
+            for (const [A, B] of [[una, y], [y, una]]) {
+                const bones = bessones(A, B, { max: 60 }).filter(q => provada(A, q.t, q.sA) !== 0 && provada(B, q.t, q.sB) !== 0 && esRepeteix(A, q.t) && esRepeteix(B, q.t) && !contradita(A, q.t, q.sA) && !contradita(B, q.t, q.sB) && q.sA > 45 && q.sB < .75 * (B.durada || 1e9));
+                for (const q of bones.slice(0, perParella)) { posa(A, q.t, q.sA); posa(B, q.t, q.sB); }
+            }
+        }
+        return new Map([...surt].map(([id, m]) => [id, [...m.values()].sort((a, b) => a.t - b.t)]));
+    }
+
+    const api = { BUIDES, neta, index, bessones, afina, finestres, ajunta, coincideix, volta, embus, contradita, perRepassar, provada, clau, FERMA };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJParaules = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

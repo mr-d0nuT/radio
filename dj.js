@@ -18,6 +18,7 @@
     const Caratula = root.DJCaratula || (typeof require !== 'undefined' ? require('./dj-caratula.js') : null);
     const Pastis = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
     const Assaig = root.DJAssaig || (typeof require !== 'undefined' ? require('./dj-assaig.js') : null);
+    const Lletra = root.DJLletra || (typeof require !== 'undefined' ? require('./dj-lletra.js') : null);
     const Cabina = root.DJCabina || (typeof require !== 'undefined' ? require('./dj-cabina.js') : null);
     const Midi = root.DJMidi || (typeof require !== 'undefined' ? require('./dj-midi.js') : null);
     const Motor = root.DJMotor || (typeof require !== 'undefined' ? require('./dj-motor.js') : null);
@@ -456,10 +457,25 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             llegeix: c => bytes(c, false), memoria: oides, sap: sapTot,
             repassa: id => mapes.vell(id), ocupat: () => Boolean(motor && motor.mesclant()),
             etiqueta: Generes.etiqueta,
-            onSentida: (id, { a, veu, durada, etiqueta }) => { mapes.desa(id, Assaig.resumeix(a, veu, durada, etiqueta)); },
+            onSentida: (id, { a, veu, durada, etiqueta }) => { const { lletra: v, paraules, llengua, segures } = mapes.llegeix(id) || {}; mapes.desa(id, { ...Assaig.resumeix(a, veu, durada, etiqueta), ...(v && { lletra: v, paraules, llengua, segures }) }); },
             alhora: (root.navigator && navigator.hardwareConcurrency >= 8 && !/Android|iPhone|iPad/i.test(navigator.userAgent)) ? 2 : 1,
-            onCanvi: () => { revisio++; brut = true; if (!rellotgePinta) rellotgePinta = setTimeout(() => { rellotgePinta = null; llistaBruta = true; assaja(); if (!triades.size && !orella.falten() && motor && motor.taula.auto && motor.sona()) escolta(); }, orella.falten() ? (motor && motor.sona() ? 3000 : 900) : 0); },
+            onCanvi: () => { revisio++; brut = true; if (!rellotgePinta) rellotgePinta = setTimeout(() => { rellotgePinta = null; llistaBruta = true; assaja(); if (!orella.falten()) escoltaLletra(); if (!triades.size && !orella.falten() && motor && motor.taula.auto && motor.sona()) escolta(); }, orella.falten() ? (motor && motor.sona() ? 3000 : 900) : 0); },
         });
+
+        // Què canten: quan ja se'n sap el ritme, d'una en una, i mai mentre es mescla
+        const lletres = Lletra.creaLletra({
+            llegeix: c => bytes(c, false), mapes, on: Lletra.onEs(root),
+            obrer: () => new root.Worker('dj-lletra-obrer.js'),
+            ocupat: () => Boolean((motor && motor.mesclant()) || orella.falten()),
+            onCanvi: () => { plaFet = null; clearTimeout(rellotgeLletra); rellotgeLletra = setTimeout(assaja, 3000); },
+        });
+        let rellotgeLletra = null;
+        /** De les que s'han marcat, totes; si AUTO tria de tota la Biblioteca, les que venen ara. Amb les dades del mòbil, no: qui escolta s'ha de baixar un cop. */
+        function escoltaLletra() {
+            const xarxa = root.navigator && navigator.connection;
+            if (xarxa && (xarxa.saveData || xarxa.type === 'cellular')) return;
+            lletres.demana(triades.size ? perTriar().filter(c => triades.has(c.id)) : motor && motor.taula.auto ? ordreSessio(true).slice(0, 20) : []);
+        }
 
         /**
          * Les seccions de la llista: preferides, cada llista, les soltes i cada carpeta amb les de dins.
@@ -568,7 +584,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             if (plaFet && plaFet.clau === clau) return plaFet.ordre;
             const des = de && de.canco ? { t: 0, m: 1, a: 0, k: 0, e: .6, b: de.bpm, c: de.confianca, ...oides.llegeix(de.canco.id), titol: de.canco.titol } : null;
             // Sense res marcat, AUTO posa el que es balla; el que encara no ha sentit, a sorts; i la resta, si no queda res més
-            const ordre = triades.size ? Sessio.sessio(xs, id => oides.llegeix(id), des, id => orella.falla(id)) : aCegues(xs, id => oides.llegeix(id), llavor);
+            const cru = triades.size ? Sessio.sessio(xs, id => oides.llegeix(id), des, id => orella.falla(id)) : aCegues(xs, id => oides.llegeix(id), llavor), per = new Map(cru.map(c => [c.id, c]));
+            const ordre = cab.dosi && triades.size ? guio.acosta(cru.map(c => c.id), de && de.canco ? de.canco.id : null).map(id => per.get(id)) : cru;
             plaFet = { clau, ordre };
             return ordre;
         }
@@ -593,6 +610,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                 mapes.obre().then(() => {
                     orella.demana(triades.size ? perTriar().filter(x => triades.has(x.id)) : aCegues(perTriar().filter(x => !sapTot(oides.llegeix(x.id), x.id) && !orella.falla(x.id)), id => oides.llegeix(id), llavor).slice(0, GRAPAT));
                     assaja(); llistaBruta = true;
+                    if (!orella.falten()) escoltaLletra();
                 });
             }, espera);
         }
@@ -687,6 +705,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             motor = Motor.creaMotor({
                 ctx: ctx(), memoria: mem,
                 llegeix: c => bytes(c, true), auto: true, seguent, estil,
+                lletra: id => { const d = mapes.llegeix(id); return d && d.paraules ? { paraules: d.paraules, llengua: d.llengua, segures: d.segures, titol: (cataleg().perId.get(id) || {}).titol } : null; },
                 xoc: (de, a, vel) => { const x = de && oides.llegeix(de.id), y = a && oides.llegeix(a.id); return x && y ? Sessio.xocDeTons(x, y, vel) : 0; },
                 grinyolen: (de, a, vel) => { const x = de && oides.llegeix(de.id), y = a && oides.llegeix(a.id); return Boolean(x && y && Sessio.grinyolen(x, y, vel)); },
                 onCanvi: () => { brut = true; sona(); engegaBucle(); },
