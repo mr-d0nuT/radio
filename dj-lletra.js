@@ -35,17 +35,19 @@
         return { diu: (m, passa) => new Promise((si, mal) => { ok = si; no = mal; w.postMessage(m, passa || []); }), tanca: () => w.terminate() };
     }
 
+    const SEGUIDES = 5;
+
     /**
      * `llegeix(canco)`: els bytes. `mapes`: creaMapes() de dj-assaig.js. `obrer()`: el fil. `on`: d'on es treu qui escolta, o null si no n'hi ha.
      * `ocupat()`: ara no és moment (es mescla, o encara s'escolten ritmes). `onCanvi(id)`: d'aquesta se'n sap més.
      */
     function creaLletra({ llegeix, mapes, obrer, on, ocupat = () => false, onCanvi = () => {}, mono = aMono, espera = 1500 }) {
-        let cua = [], fil = null, va = false, rellotge = null, mort = false;
+        let cua = [], fil = null, sentides = 0, va = false, rellotge = null, mort = false;
         const titols = new Map(), dites = new Set(), mirades = new Set(), vistes = new Set(), fallen = new Set(), sorda = d => !(d && d.mapa && d.mapa.length && d.veu);
         // El fil és lleuger; qui escolta, no: només s'obre quan hi ha alguna cosa per sentir
         const lloc = () => (fil = fil || parla(obrer()));
         const obert = f => (f.obert = f.obert || f.diu({ k: 'obre', on }));
-        const plega = () => { if (fil) fil.tanca(); fil = null; dites.clear(); };
+        const plega = () => { if (fil) fil.tanca(); fil = null; sentides = 0; dites.clear(); };
         const fitxa = (id, d) => ({ id, titol: titols.get(id) || '', bpm: d.bpm, mapa: d.mapa, frase: d.frase, forca: d.forca, durada: d.durada, paraules: d.paraules, llengua: d.llengua, segures: d.segures || {} });
         const calma = async () => { while (!mort && ocupat()) await new Promise(r => setTimeout(r, espera)); };
 
@@ -68,6 +70,8 @@
             }
         }
         async function una(c, totes) {
+            // Qui escolta s'omple i es fa lent: cada poques cançons, un de nou
+            if (sentides >= SEGUIDES) plega();
             const f = lloc(), per = new Map(totes.map(x => [x.id, x]));
             await mapes.porta(totes.map(x => x.id));
             let d = mapes.llegeix(c.id);
@@ -76,6 +80,7 @@
                 await obert(f);
                 const m = await mono(await llegeix(c)), { paraules, llengua } = await f.diu({ k: 'sent', mono: m, veu: d.veu }, [m.buffer]);
                 d = { ...mapes.llegeix(c.id), paraules, llengua, lletra: VERSIO, segures: {} };
+                sentides++;
                 await mapes.desa(c.id, d);
                 onCanvi(c.id);
             }

@@ -8,8 +8,8 @@ const base = { bpm: 120, mapa, frase: [[0, 0]], forca, durada: 300, veu: { pas: 
 const LLETRES = { a: diu([['give', 100], ['me', 101], ['moonlight', 102], ['give', 200], ['me', 201], ['moonlight', 202]]), b: diu([['moonlight', 62], ['again', 64], ['moonlight', 126]]), c: diu([['nothing', 40], ['here', 44]]) };
 
 /** Un fil de mentida, amb la mateixa feina que dj-lletra-obrer.js però sense model. */
-function banc({ segona = () => .9, noObre = false } = {}) {
-    const rebut = [], sabudes = new Map(), viu = new Map(['a', 'b', 'c'].map(id => [id, { ...base }]));
+function banc({ segona = () => .9, noObre = false, ids = ['a', 'b', 'c'] } = {}) {
+    const rebut = [], sabudes = new Map(), viu = new Map(ids.map(id => [id, { ...base }]));
     const mapes = { te: id => viu.has(id), llegeix: id => viu.get(id) || null, porta: async () => {}, desa: async (id, d) => { viu.set(id, d); } };
     let quina = '';
     const obrer = () => {
@@ -17,7 +17,7 @@ function banc({ segona = () => .9, noObre = false } = {}) {
             rebut.push(m.k + (m.k === 'sent' || m.k === 'repassa' ? ':' + quina : ''));
             let r = {};
             if (m.k === 'obre' && noObre) r = { mal: 'Failed to fetch' };
-            if (m.k === 'sent') r = { paraules: LLETRES[quina], llengua: 'en' };
+            if (m.k === 'sent') r = { paraules: LLETRES[quina] || LLETRES.c, llengua: 'en' };
             if (m.k === 'coneix') for (const x of m.cancons) sabudes.set(x.id, x);
             if (m.k === 'busca') r = { feina: [...P.perRepassar(sabudes.get(m.id), m.entre.map(x => sabudes.get(x)).filter(Boolean))] };
             if (m.k === 'repassa') r = { segures: m.punts.map(p => segona(quina, p)) };
@@ -88,4 +88,14 @@ test('la mateixa paraula en dues llengües no és la mateixa paraula', () => {
     assert.deepEqual(P.bessones(a('en'), b('de')), []);
     assert.equal(P.perRepassar(a('en'), [b('de')]).size, 0);
     assert.ok(P.bessones(a('en'), b('')).length, 'si no se sap, no es descarta');
+});
+test('amb moltes de seguides, qui escolta es renova cada poques: si no, cada cop va més a poc a poc', async () => {
+    const ids = Array.from({ length: 12 }, (_, i) => 'x' + i), { l, rebut, viu, fi } = banc({ ids });
+    l.demana(ids.map(id => ({ id, titol: '' }))); await fi();
+    assert.ok(ids.every(id => viu.get(id).lletra === VERSIO));
+    assert.equal(rebut.filter(x => x === 'obre').length, 3);
+    // El nou torna a saber el que sabia el vell
+    const nou = rebut.lastIndexOf('obre');
+    assert.ok(rebut.indexOf('coneix', nou) > nou);
+    assert.equal(rebut.filter(x => x.startsWith('sent')).length, 12, 'i no se\'n torna a sentir cap');
 });
