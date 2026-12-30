@@ -2,7 +2,8 @@
  * LLISTA D'UN FITXER — els temes d'una llista desada en un fitxer, per a la lupa de Spotyseek
  *
  * CSV (el que donen Spotify, Exportify, TuneMyMusic, Soundiiz o Apple Music), M3U/M3U8, PLS, XSPF,
- * JSPF/JSON, o text amb un tema per línia: «Artista - Títol». Es llegeix aquí mateix, sense pujar res enlloc.
+ * JSPF/JSON, o text amb un tema per línia: «Artista - Títol»; i una pàgina de Beatport copiada del navegador.
+ * Es llegeix aquí mateix, sense pujar res enlloc.
  */
 (function (root) {
     'use strict';
@@ -201,7 +202,52 @@
         return '\ufeff' + ['Track Name,Artist Name(s),Track Duration (ms)', ...files].join('\r\n') + '\r\n';
     }
 
-    const api = { llegeix, text, escriu };
+    /**
+     * La pàgina d'una llista de Beatport, copiada del navegador: `{ name, cover, url, tracks }` o `null`.
+     * Beatport no deixa que cap programa la llegeixi; qui la té oberta, sí que la pot copiar. A cada fila hi ha,
+     * en aquest ordre, la portada, l'enllaç del tema (amb la versió en un `span`), els dels artistes i la durada.
+     */
+    function beatport(html) {
+        const s = String(html || ''), camp = (e, n) => { const m = new RegExp('\\s' + n + '=(?:"([^"]*)"|\'([^\']*)\')', 'i').exec(e); return m ? net(desescapaXml(m[1] ?? m[2])) : ''; };
+        const pla1 = x => net(desescapaXml(x.replace(/<[^>]*>/g, ' ')));
+        const foto = e => { const m = /^https:\/\/geo-media\.beatport\.com\/image_size\/\d+x\d+\/([\w-]+\.\w{3,4})/.exec(camp(e, 'src')); return m && { src: 'https://geo-media.beatport.com/image_size/500x500/' + m[1], alt: camp(e, 'alt') }; };
+        const temes = new Map(), pagines = [];
+        let cap = null, darrera = null, tema1 = null;
+        for (const m of s.matchAll(/<img\b[^>]*>|(<a\b[^>]*>)([\s\S]*?)<\/a>|>\s*(\d{1,2}(?::\d\d){1,2})\s*</gi)) {
+            for (const i of (m[1] ? m[2].match(/<img\b[^>]*>/gi) || [] : m[3] ? [] : [m[0]])) {
+                const f = foto(i);
+                if (f) { cap = cap || f; darrera = f; }
+            }
+            if (m[3]) { if (tema1 && !tema1.durada) tema1.durada = segons(m[3]); continue; }
+            const on = m[1] && /^(?:https:\/\/(?:www\.)?beatport\.com)?\/(?:[a-z]{2}\/)?(track|artist|chart|playlists?|release)\/([^?#]+)/i.exec(camp(m[1], 'href'));
+            if (!on) continue;
+            const que = on[1].toLowerCase(), nom = pla1(m[2]);
+            if (que === 'track') {
+                const id = on[2].split('/').pop();
+                if (!temes.has(id)) temes.set(id, { titol: '', artistes: [], durada: 0, foto: darrera });
+                tema1 = temes.get(id);
+                darrera = null;
+                if (tema1.titol || !nom) continue;
+                const v = /^([\s\S]*?)<span\b[^>]*>([\s\S]*)<\/span>/i.exec(m[2]), base = v && pla1(v[1]), versio = v && pla1(v[2]);
+                tema1.titol = base && versio ? base + (/^original( mix)?$/i.test(versio) ? '' : ' (' + versio + ')') : nom;
+            } else if (que === 'artist') {
+                if (tema1 && !tema1.durada && nom && !tema1.artistes.includes(nom)) tema1.artistes.push(nom);
+            } else if (!temes.size) pagines.push(que + '/' + on[2]);
+        }
+        const primera = temes.size && [...temes.values()][0].foto, capcalera = cap && cap !== primera ? cap : null;
+        // El reproductor de baix repeteix el tema que sona
+        const vist = new Set(), nou = x => { const c = pla(x.artistes.join(',') + '|' + x.titol); return !vist.has(c) && vist.add(c); };
+        const tracks = [...temes.values()].filter(x => x.titol && nou(x)).map(x => {
+            const f = x.foto || cap;
+            return { ...tema(x.titol, x.artistes.join(', '), x.durada), ...(f ? { cover: f.src } : {}) };
+        });
+        if (!tracks.length) return null;
+        const name = (capcalera && capcalera.alt) || '', de = pla(name).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        const seva = de && pagines.find(x => x.split('/')[1] === de);
+        return { name, cover: capcalera ? capcalera.src : '', url: seva ? 'https://www.beatport.com/' + seva : '', tracks };
+    }
+
+    const api = { llegeix, text, escriu, beatport };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.LlistaFitxer = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -409,8 +409,9 @@
             esbCanco: 'Esborrar el fitxer', esbLlista: 'Esborrar la llista i {n} fitxers', esbCarpeta: 'Esborrar-ne {n} fitxers', esbAvis: 'S\'esborraran {n} fitxers d\'aquest dispositiu, i no es podran recuperar.', esbAvis1: 'El fitxer s\'esborrarà d\'aquest dispositiu, i no es podrà recuperar.', esbPaperera: 'Aniran a la Paperera {n} fitxers.', esbPaperera1: 'El fitxer anirà a la Paperera.',
             copiaUrl: 'Copiar la URL al porta-retalls', copiaCsv: 'Exportar la llista en CSV', csvFet: 'Llista exportada', csvNo: 'No s\'ha pogut desar el fitxer.', csvApp: 'Per desar fitxers cal l\'app 1.8: actualitza-la.', canviaLlista: 'Canviar el nom i la imatge',
             carpetaTria: 'Triar una carpeta teva', carpetaBuida: 'En aquesta carpeta no hi ha cap cançó.', carpetaError: 'No s\'ha pogut llegir aquesta carpeta.', carpetaVella: 'Tens dues Ràdio obertes. Tanca-les totes dues i obre només la més nova.', carpetaNom: 'La meva carpeta', carpetaObre: 'Toca per obrir la carpeta', carpetaCor: 'Les cançons d\'una carpeta no es poden desar a preferides.', enllacCopiat: 'Enllaç copiat', enllacFalta: 'D\'aquesta llista no se\'n va desar l\'enllaç. Enganxa\'l un cop al cercador i ja el recordaré.',
-            tab: 'Spotyseek', searchPh: 'Cançó, àlbum, llista o enllaç', cercaTitol: 'Què vols escoltar?', cercaCanco: 'Cançó, àlbum o artista', cercaEnllac: 'Enllaç de Spotify, Deezer, Apple Music, Bandcamp o YouTube', cercaLlista: 'Nom d\'una llista', cercaFitxer: 'Un fitxer de llista',
-            enllacLlegint: 'Llegint l\'enllaç…', enllacNo: 'Aquest enllaç no és d\'una cançó, un àlbum ni una llista compatible (Spotify, Deezer, Apple Music, Bandcamp, MusicBrainz, YouTube o SoundCloud).', enllacCancoNo: 'No s\'ha pogut llegir la cançó de l\'enllaç. Escriu-ne el nom i l\'artista.',
+            tab: 'Spotyseek', searchPh: 'Cançó, àlbum, llista o enllaç', cercaTitol: 'Què vols escoltar?', cercaCanco: 'Cançó, àlbum o artista', cercaEnllac: 'Enllaç de Spotify, Deezer, Apple Music, Beatport, Bandcamp o YouTube', cercaLlista: 'Nom d\'una llista', cercaFitxer: 'Un fitxer de llista',
+            bpVia: 'trobada a Deezer', bpTitol: 'Aquesta no l\'he trobada sol: me la pots enganxar', bpPas1: 'Obre la llista amb el botó blau.', bpTecles: 'Allà, prem {a} i després {c}: selecciona-ho tot i copia.', bpDits: 'Allà, mantén el dit sobre un text, tria «Selecciona-ho tot» i «Copia».', bpPas3: 'Torna aquí i prem «Enganxa-la».', bpObre: 'Obre a Beatport', bpEnganxa: 'Enganxa-la', bpNo: 'En el que has copiat no hi ha cap cançó. A la pàgina de Beatport, selecciona-ho tot i copia-ho.', bpMa: 'El navegador no m\'hi deixa entrar: enganxa-ho tu al quadre de cerca.',
+            enllacLlegint: 'Llegint l\'enllaç…', enllacNo: 'Aquest enllaç no és d\'una cançó, un àlbum ni una llista compatible (Spotify, Deezer, Apple Music, Bandcamp, MusicBrainz, YouTube, SoundCloud o Beatport).', enllacCancoNo: 'No s\'ha pogut llegir la cançó de l\'enllaç. Escriu-ne el nom i l\'artista.',
             fitxerNo: 'En aquest fitxer no hi ha cap llista de cançons. Serveixen els CSV, M3U, PLS, XSPF, JSON i els textos amb «Artista - Títol» a cada línia.', fitxerEnllacos: 'Aquest fitxer només té enllaços, sense el nom de cap cançó. Carrega el CSV de la llista.',
             enllacAfegeix: 'Afegir a la Biblioteca', enllacN: '{n} cançons', enllacN1: '1 cançó', triaUnes1: 'Afegir 1 cançó', esbLlista1: 'Esborrar la llista i el seu fitxer', esbCarpeta1: 'Esborrar-ne el fitxer', enllacMes: 'i {n} més', llistaNo: 'No s\'ha pogut llegir aquesta llista.', mesLlistes: 'llistes', mesAlbums: 'àlbums', etLlista: 'Llista', etAlbum: 'Àlbum', etCanco: 'Cançó', deQui: 'de {qui}',
             spPlayOrder: '▶ En ordre', spPlayShuffle: '🔀 Aleatori',
@@ -493,8 +494,9 @@
             esbCanco: 'Borrar el archivo', esbLlista: 'Borrar la lista y {n} archivos', esbCarpeta: 'Borrar sus {n} archivos', esbAvis: 'Se borrarán {n} archivos de este dispositivo, y no se podrán recuperar.', esbAvis1: 'El archivo se borrará de este dispositivo, y no se podrá recuperar.', esbPaperera: 'Irán a la Papelera {n} archivos.', esbPaperera1: 'El archivo irá a la Papelera.',
             copiaUrl: 'Copiar la URL al portapapeles', copiaCsv: 'Exportar la lista en CSV', csvFet: 'Lista exportada', csvNo: 'No se ha podido guardar el archivo.', csvApp: 'Para guardar archivos hace falta la app 1.8: actualízala.', canviaLlista: 'Cambiar el nombre y la imagen',
             carpetaTria: 'Elegir una carpeta tuya', carpetaBuida: 'En esta carpeta no hay ninguna canción.', carpetaError: 'No se ha podido leer esta carpeta.', carpetaVella: 'Tienes dos Ràdio abiertas. Cierra las dos y abre solo la más nueva.', carpetaNom: 'Mi carpeta', carpetaObre: 'Toca para abrir la carpeta', carpetaCor: 'Las canciones de una carpeta no se pueden guardar en favoritas.', enllacCopiat: 'Enlace copiado', enllacFalta: 'De esta lista no se guardó el enlace. Pégalo una vez en el buscador y ya lo recordaré.',
-            tab: 'Spotyseek', searchPh: 'Canción, álbum, lista o enlace', cercaTitol: '¿Qué quieres escuchar?', cercaCanco: 'Canción, álbum o artista', cercaEnllac: 'Enlace de Spotify, Deezer, Apple Music, Bandcamp o YouTube', cercaLlista: 'Nombre de una lista', cercaFitxer: 'Un archivo de lista',
-            enllacLlegint: 'Leyendo el enlace…', enllacNo: 'Este enlace no es de una canción, un álbum ni una lista compatible (Spotify, Deezer, Apple Music, Bandcamp, MusicBrainz, YouTube o SoundCloud).', enllacCancoNo: 'No se ha podido leer la canción del enlace. Escribe su nombre y el artista.',
+            tab: 'Spotyseek', searchPh: 'Canción, álbum, lista o enlace', cercaTitol: '¿Qué quieres escuchar?', cercaCanco: 'Canción, álbum o artista', cercaEnllac: 'Enlace de Spotify, Deezer, Apple Music, Beatport, Bandcamp o YouTube', cercaLlista: 'Nombre de una lista', cercaFitxer: 'Un archivo de lista',
+            bpVia: 'encontrada en Deezer', bpTitol: 'Esta no la he encontrado solo: me la puedes pegar', bpPas1: 'Abre la lista con el botón azul.', bpTecles: 'Allí, pulsa {a} y luego {c}: seleccionar todo y copiar.', bpDits: 'Allí, mantén el dedo sobre un texto y elige «Seleccionar todo» y «Copiar».', bpPas3: 'Vuelve aquí y pulsa «Pégala».', bpObre: 'Abrir en Beatport', bpEnganxa: 'Pégala', bpNo: 'En lo que has copiado no hay ninguna canción. En la página de Beatport, selecciónalo todo y cópialo.', bpMa: 'El navegador no me deja leer lo copiado: pégalo tú en el cuadro de búsqueda.',
+            enllacLlegint: 'Leyendo el enlace…', enllacNo: 'Este enlace no es de una canción, un álbum ni una lista compatible (Spotify, Deezer, Apple Music, Bandcamp, MusicBrainz, YouTube, SoundCloud o Beatport).', enllacCancoNo: 'No se ha podido leer la canción del enlace. Escribe su nombre y el artista.',
             fitxerNo: 'En este archivo no hay ninguna lista de canciones. Sirven los CSV, M3U, PLS, XSPF, JSON y los textos con «Artista - Título» en cada línea.', fitxerEnllacos: 'Este archivo solo tiene enlaces, sin el nombre de ninguna canción. Carga el CSV de la lista.',
             enllacAfegeix: 'Añadir a la Biblioteca', enllacN: '{n} canciones', enllacN1: '1 canción', triaUnes1: 'Añadir 1 canción', esbLlista1: 'Borrar la lista y su archivo', esbCarpeta1: 'Borrar su archivo', enllacMes: 'y {n} más', llistaNo: 'No se ha podido leer esta lista.', mesLlistes: 'listas', mesAlbums: 'álbumes', etLlista: 'Lista', etAlbum: 'Álbum', etCanco: 'Canción', deQui: 'de {qui}',
             spPlayOrder: '▶ En orden', spPlayShuffle: '🔀 Aleatorio',
@@ -577,8 +579,9 @@
             esbCanco: 'Delete the file', esbLlista: 'Delete the playlist and {n} files', esbCarpeta: 'Delete its {n} files', esbAvis: '{n} files will be deleted from this device and cannot be recovered.', esbAvis1: 'The file will be deleted from this device and cannot be recovered.', esbPaperera: '{n} files will go to the Trash.', esbPaperera1: 'The file will go to the Trash.',
             copiaUrl: 'Copy the URL to the clipboard', copiaCsv: 'Export the playlist as CSV', csvFet: 'Playlist exported', csvNo: 'The file could not be saved.', csvApp: 'Saving files needs app 1.8: please update it.', canviaLlista: 'Change the name and the picture',
             carpetaTria: 'Choose a folder of yours', carpetaBuida: 'There are no songs in this folder.', carpetaError: 'This folder could not be read.', carpetaVella: 'Two Ràdio apps are open. Quit both and open only the newest one.', carpetaNom: 'My folder', carpetaObre: 'Tap to open the folder', carpetaCor: 'Songs from a folder can\'t be saved to favourites.', enllacCopiat: 'Link copied', enllacFalta: 'The link of this playlist was not saved. Paste it once in the search box and I will remember it.',
-            tab: 'Spotyseek', searchPh: 'Song, album, playlist or link', cercaTitol: 'What do you want to hear?', cercaCanco: 'Song, album or artist', cercaEnllac: 'Spotify, Deezer, Apple Music, Bandcamp or YouTube link', cercaLlista: 'Name of a playlist', cercaFitxer: 'A playlist file',
-            enllacLlegint: 'Reading the link…', enllacNo: 'That link is not a supported song, album or playlist (Spotify, Deezer, Apple Music, Bandcamp, MusicBrainz, YouTube or SoundCloud).', enllacCancoNo: 'Could not read the song from that link. Type its name and artist.',
+            tab: 'Spotyseek', searchPh: 'Song, album, playlist or link', cercaTitol: 'What do you want to hear?', cercaCanco: 'Song, album or artist', cercaEnllac: 'Spotify, Deezer, Apple Music, Beatport, Bandcamp or YouTube link', cercaLlista: 'Name of a playlist', cercaFitxer: 'A playlist file',
+            bpVia: 'found on Deezer', bpTitol: 'I couldn\'t find this one by myself: you can paste it', bpPas1: 'Open the list with the blue button.', bpTecles: 'There, press {a} and then {c}: select all and copy.', bpDits: 'There, long-press any text and choose “Select all” and “Copy”.', bpPas3: 'Come back here and press “Paste it”.', bpObre: 'Open in Beatport', bpEnganxa: 'Paste it', bpNo: 'There are no songs in what you copied. On the Beatport page, select everything and copy it.', bpMa: 'The browser won\'t let me read what you copied: paste it in the search box yourself.',
+            enllacLlegint: 'Reading the link…', enllacNo: 'That link is not a supported song, album or playlist (Spotify, Deezer, Apple Music, Bandcamp, MusicBrainz, YouTube, SoundCloud or Beatport).', enllacCancoNo: 'Could not read the song from that link. Type its name and artist.',
             fitxerNo: 'There is no playlist in this file. CSV, M3U, PLS, XSPF and JSON files work, and so does text with “Artist - Title” on each line.', fitxerEnllacos: 'This file only has links, without any song names. Load the CSV of the playlist.',
             enllacAfegeix: 'Add to Library', enllacN: '{n} songs', enllacN1: '1 song', triaUnes1: 'Add 1 song', esbLlista1: 'Delete the playlist and its file', esbCarpeta1: 'Delete its file', enllacMes: 'and {n} more', llistaNo: 'Could not read this playlist.', mesLlistes: 'playlists', mesAlbums: 'albums', etLlista: 'Playlist', etAlbum: 'Album', etCanco: 'Song', deQui: 'by {qui}',
             spPlayOrder: '▶ In order', spPlayShuffle: '🔀 Shuffle',
@@ -664,6 +667,8 @@
     const ENLLAC_YOUTUBE = /https?:\/\/(?:(?:www|m|music)\.)?(?:youtube\.com\/(?:watch\?[^\s#]*?\bv=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i;
     const ENLLAC_SOUNDCLOUD = /https?:\/\/(?:(?:www|m)\.)?soundcloud\.com\/([A-Za-z0-9_-]+)\/(?!(?:sets|tracks|albums|popular-tracks|reposts|likes|followers|following|spotlight|comments)\b)([A-Za-z0-9_-]+)/i;
 
+    const ENLLAC_BEATPORT = /https?:\/\/(?:www\.)?beatport\.com\/(?:[a-z]{2}\/)?((?:chart|playlists?|release|track|genre|top-100)(?:\/[^\s?#]*)?)(?=[\s?#]|$)/i;
+
     function netejaArtista(s) {
         return String(s || '')
             .replace(/\u00a0/g, ' ')
@@ -718,7 +723,23 @@
         if (m) return { tipus: 'track', font: 'YouTube', id: m[1], url: 'https://www.youtube.com/watch?v=' + m[1] };
         m = ENLLAC_SOUNDCLOUD.exec(s);
         if (m) return { tipus: 'track', font: 'SoundCloud', url: 'https://soundcloud.com/' + m[1] + '/' + m[2] };
+        m = ENLLAC_BEATPORT.exec(s);
+        if (m) return { tipus: /^track/i.test(m[1]) ? 'track' : /^release/i.test(m[1]) ? 'album' : 'playlist', font: 'Beatport', url: 'https://www.beatport.com/' + m[1] };
         return null;
+    }
+
+    /** El nom que duu un enllaç de Beatport: `…/chart/el-millor-del-bosc/77` és «el millor del bosc». */
+    function nomBeatport(url) {
+        const m = /beatport\.com\/(?:chart|playlists?|release|track)\/([^/]*[a-z][^/]*)\/\d+\/?$/i.exec(String(url || ''));
+        let nom = m && m[1] !== 'share' ? m[1] : '';
+        try { nom = decodeURIComponent(nom); } catch {}
+        return nom.replace(/-+/g, ' ').trim();
+    }
+
+    /** D'unes llistes trobades, la que es diu exactament igual. Que s'hi assembli no val: seria una altra. */
+    function triaBeatport(llistes, nom) {
+        const paraules = x => plega(x).replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(y => y !== 'beatport' && y !== 'by').join(' '), vol = paraules(nom);
+        return (vol && (llistes || []).find(x => x && x.nb_tracks > 1 && paraules(x.title) === vol)) || null;
     }
 
     /** Fisher-Yates shuffle returning a new index order array [0..n-1]. */
@@ -2925,6 +2946,26 @@
             render();
         }
 
+        /** Una llista o un àlbum de Deezer, amb la portada de cada cançó. */
+        async function llistaDeezer(tipus, id) {
+            const [meta, llistaResp] = await Promise.all([
+                demanaDeezer(tipus + '/' + id).catch(() => null),
+                demanaDeezer(tipus + '/' + id + '/tracks?limit=400'),
+            ]);
+            const rawList = (llistaResp && llistaResp.data) || (meta && meta.tracks && meta.tracks.data) || [];
+            const coverMeta = (meta && (meta.cover_big || meta.picture_big || meta.cover_medium || meta.picture_medium)) || '';
+            const tracks = rawList.map(y => {
+                const title = String((y && y.title) || '').trim();
+                const artist = String((y && y.artist && y.artist.name) || (meta && meta.artist && meta.artist.name) || '').trim();
+                const duration = Number(y && y.duration) || 0;
+                const cover = (y && y.album && y.album.cover_big) || coverMeta;
+                return { title, artist, duration, durationMs: duration * 1000, query: (artist.split(',')[0].trim() + ' ' + title).trim(), ...(/^https:/.test(cover) ? { cover } : {}) };
+            }).filter(y => y.title);
+            if (!tracks.length) throw new Error(lang().llistaNo);
+            const name = String((meta && meta.title) || 'Deezer').trim();
+            return { type: tipus, source: 'Deezer', name, cover: /^https:/.test(coverMeta) ? coverMeta : '', total: tracks.length, tracks };
+        }
+
         async function obreEnllac(infoEnllac, ja = false) {
             const { tipus, url, font, id } = infoEnllac;
             const hiEra = state.enllac;
@@ -2934,11 +2975,18 @@
             }
             const text = state.searchQuery;
             netejaCerca();
+            const nomBp = font === 'Beatport' ? nomBeatport(url) : '';
+            if (nomBp && tipus !== 'playlist') return tipus === 'album' ? cercaTot(nomBp) : runSearch(nomBp);
             const e = { tipus, url, font: font || '', carrega: true, dades: null, error: '' };
             Object.assign(state, { searchQuery: text, enllac: e });
             render();
             try {
-                if (font === 'Deezer') {
+                if (font === 'Beatport') {
+                    // Beatport no es deixa llegir; les seves llistes solen ser també a Deezer, amb el mateix nom
+                    const x = nomBp && triaBeatport((await demanaDeezer('search/playlist?limit=50&q=' + encodeURIComponent(nomBp))).data, nomBp);
+                    if (x) e.dades = { ...await llistaDeezer('playlist', x.id), source: 'Beatport' };
+                    else Object.assign(e, { tipus: 'copia', avis: '' });
+                } else if (font === 'Deezer') {
                     if (tipus === 'track') {
                         const d = await demanaDeezer('track/' + id);
                         const title = String((d && d.title) || '').trim(), artist = String((d && d.artist && d.artist.name) || '').trim();
@@ -2946,22 +2994,7 @@
                         const cover = (d && d.album && (d.album.cover_big || d.album.cover_medium)) || '';
                         e.dades = { name: (artist ? artist + ' ' : '') + title, cover: /^https:/.test(cover) ? cover : '' };
                     } else {
-                        const [meta, llistaResp] = await Promise.all([
-                            demanaDeezer(tipus + '/' + id).catch(() => null),
-                            demanaDeezer(tipus + '/' + id + '/tracks?limit=400'),
-                        ]);
-                        const rawList = (llistaResp && llistaResp.data) || (meta && meta.tracks && meta.tracks.data) || [];
-                        const coverMeta = (meta && (meta.cover_big || meta.picture_big || meta.cover_medium || meta.picture_medium)) || '';
-                        const tracks = rawList.map(y => {
-                            const title = String((y && y.title) || '').trim();
-                            const artist = String((y && y.artist && y.artist.name) || (meta && meta.artist && meta.artist.name) || '').trim();
-                            const duration = Number(y && y.duration) || 0;
-                            const cover = (y && y.album && y.album.cover_big) || coverMeta;
-                            return { title, artist, duration, durationMs: duration * 1000, query: (artist.split(',')[0].trim() + ' ' + title).trim(), ...(/^https:/.test(cover) ? { cover } : {}) };
-                        }).filter(y => y.title);
-                        if (!tracks.length) throw new Error(lang().llistaNo);
-                        const name = String((meta && meta.title) || 'Deezer').trim();
-                        recordaEnllac(e.dades = { type: tipus, source: 'Deezer', name, cover: /^https:/.test(coverMeta) ? coverMeta : '', total: tracks.length, tracks }, url);
+                        recordaEnllac(e.dades = await llistaDeezer(tipus, id), url);
                     }
                 } else if (font === 'Apple Music') {
                     const { results } = await demanaItunes('lookup?id=' + id + '&entity=song&limit=200');
@@ -3026,6 +3059,35 @@
                 return runSearch(cerca, { deEnllac: true });
             }
             render();
+        }
+
+        /** Una pàgina de Beatport copiada. Un sol tema només val si s'estava esperant: podria ser un títol per cercar. */
+        function enganxaBeatport(html) {
+            const e = state.enllac && state.enllac.tipus === 'copia' ? state.enllac : null;
+            const ll = LlistaFitxer && LlistaFitxer.beatport(html);
+            if (!ll || (ll.tracks.length < 2 && !e)) return false;
+            const url = (e && e.url) || ll.url;
+            const name = ll.name || (url.replace(/^https:\/\/[^/]+\//, '').split('/').filter(x => x && !/^\d+$/.test(x)).slice(-2).join(' ').replace(/-/g, ' ')) || 'Beatport';
+            netejaCerca();
+            Object.assign(state, { searchQuery: name, enllac: { tipus: 'fitxer', font: 'Beatport', url, dades: { ...ll, name, url, source: 'Beatport', type: 'fitxer' }, error: '' } });
+            render();
+            return true;
+        }
+
+        /** El botó d'enganxar. On el navegador no ho deixa fer, ho ha de fer la persona al quadre. */
+        async function llegeixPortaretalls() {
+            const e = state.enllac;
+            if (!e || e.tipus !== 'copia') return;
+            let html = null;
+            try {
+                html = '';
+                for (const x of await navigator.clipboard.read()) if (x.types.includes('text/html')) html += await (await x.getType('text/html')).text();
+            } catch { html = null; }
+            if (state.enllac !== e || (html && enganxaBeatport(html))) return;
+            e.avis = html === null ? 'bpMa' : 'bpNo';
+            render();
+            const camp = html === null && container.querySelector('#trk-q');
+            if (camp && camp.focus) { camp.focus(); if (camp.select) camp.select(); }
         }
 
         /** `deEnllac`: el quadre conserva l'enllaç i no el nom que se n'ha llegit. */
@@ -5004,16 +5066,30 @@
             if (!e) return '';
             if (e.error) return '<div data-fila="enllac" class="rounded-xl bg-rose-500/15 border border-rose-500/40 p-3 mb-3 text-xs text-rose-100" role="alert">' + esc(t[e.error] || e.error) + '</div>';
             if (e.carrega) return '<div data-fila="enllac" class="text-center text-xs font-semibold text-white/80 mb-3" role="status">' + ones('corre') + esc(t.enllacLlegint) + '</div>';
+            if (e.tipus === 'copia') return renderCopia(e, t);
             const d = e.dades, cancons = d.tracks || [], llista = e.tipus !== 'track';
             const que = llista ? (e.tipus === 'album' ? t.etAlbum : t.etLlista) : t.etCanco;
             const nomFont = e.font || (d && d.source) || 'Spotify';
-            const toFont = nomFont === 'Deezer' ? 275 : nomFont === 'Apple Music' ? 345 : nomFont === 'Bandcamp' ? 195 : nomFont === 'MusicBrainz' ? 32 : 141;
+            const toFont = nomFont === 'Deezer' ? 275 : nomFont === 'Apple Music' ? 345 : nomFont === 'Bandcamp' ? 195 : nomFont === 'MusicBrainz' ? 32 : nomFont === 'Beatport' ? 150 : 141;
             const cap = '<div class="flex items-center gap-3">' +
                 (d.cover ? '<img src="' + esc(d.cover) + '" alt="" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-black/40 shadow-lg">' : '') +
-                '<div class="min-w-0">' + etiqueta(e.tipus === 'fitxer' ? que : que + ' ' + nomFont, toFont) + '<div class="text-base font-extrabold leading-tight text-white break-words mt-1">' + esc(d.name) + '</div>' +
-                (llista ? '<div class="text-xs text-white/70 mt-0.5">' + esc(quants('enllacN', cancons.length, t)) + '</div>' : '') + '</div></div>';
+                '<div class="min-w-0">' + etiqueta(e.tipus === 'fitxer' && !e.font ? que : que + ' ' + nomFont, toFont) + '<div class="text-base font-extrabold leading-tight text-white break-words mt-1">' + esc(d.name) + '</div>' +
+                (llista ? '<div class="text-xs text-white/70 mt-0.5">' + esc(quants('enllacN', cancons.length, t) + (e.font === 'Beatport' && e.tipus !== 'fitxer' ? ' · ' + t.bpVia : '')) + '</div>' : '') + '</div></div>';
             if (!llista) return '<div data-fila="enllac" class="targeta-enllac mb-3">' + cap + '</div>';
             return '<div data-fila="enllac" data-trk-enllac-afegeix="1" class="targeta-enllac mb-3 cursor-pointer">' + cap + dinsLlista(cancons, t) + '</div>';
+        }
+
+        /** Una de Beatport que no és enlloc més: com es copia la pàgina, i els dos botons que calen. */
+        function renderCopia(e, t) {
+            const dits = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
+            const mac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || ''), tecla = x => '<kbd class="px-1.5 py-0.5 rounded-md bg-white/15 border border-white/20 font-bold text-white">' + (mac ? '⌘ ' : 'Ctrl ') + x + '</kbd>';
+            const passos = [esc(t.bpPas1), dits ? esc(t.bpDits) : esc(t.bpTecles).replace('{a}', tecla('A')).replace('{c}', tecla('C')), esc(t.bpPas3)];
+            return '<div data-fila="enllac" class="targeta-enllac mb-3">' + etiqueta('Beatport', 150) +
+                '<div class="text-base font-extrabold leading-tight text-white mt-1">' + esc(t.bpTitol) + '</div>' +
+                '<ol class="mt-2.5 space-y-2 text-xs text-white/80 leading-relaxed">' + passos.map((x, i) => '<li class="flex gap-2"><b class="shrink-0 w-5 h-5 rounded-full bg-white/15 text-white text-center leading-5">' + (i + 1) + '</b><span>' + x + '</span></li>').join('') + '</ol>' +
+                (e.avis ? '<div class="mt-2.5 text-xs font-semibold text-amber-200" role="alert">' + esc(t[e.avis]) + '</div>' : '') +
+                '<div class="mt-3 grid grid-cols-2 gap-2"><a href="' + esc(e.url) + '" target="_blank" rel="noopener noreferrer" class="h-11 btn-led led-text led-blau encen">' + esc(t.bpObre) + '</a>' +
+                '<button type="button" data-trk-copia-enganxa="1" class="h-11 btn-led led-text led-verd encen">' + esc(t.bpEnganxa) + '</button></div></div>';
         }
 
         /** De quin tipus és un resultat. */
@@ -5283,6 +5359,8 @@
             if (camp) {
                 camp.oninput = ev => escriu(ev.target.value);
                 camp.onpaste = ev => {
+                    const html = ev && ev.clipboardData && ev.clipboardData.getData && ev.clipboardData.getData('text/html');
+                    if (html && enganxaBeatport(html)) return ev.preventDefault();
                     const enganxat = ev && ev.clipboardData && ev.clipboardData.getData && ev.clipboardData.getData('text');
                     if (enganxat && /\r|\n/.test(enganxat) && LlistaFitxer) {
                         const ll = LlistaFitxer.llegeix(enganxat, lang().etLlista);
@@ -5314,6 +5392,7 @@
             container.querySelectorAll('[data-trk-fitxer]').forEach(btn => {
                 btn.onclick = () => triaUn('.csv,.tsv,.txt,.m3u,.m3u8,.pls,.xspf,.jspf,.json,text/*,application/json,application/xspf+xml,application/vnd.ms-excel,audio/x-mpegurl,audio/x-scpls', obreFitxer);
             });
+            container.querySelectorAll('[data-trk-copia-enganxa]').forEach(btn => { btn.onclick = llegeixPortaretalls; });
             container.querySelectorAll('[data-trk-enllac-afegeix]').forEach(el => {
                 el.onclick = () => { if (state.enllac && state.enllac.dades) afegeixLlista({ ...state.enllac.dades, url: state.enllac.url }); };
             });
@@ -5801,6 +5880,8 @@
         friendlyAuthError,
         suggestUsername,
         llegeixEnllac,
+        nomBeatport,
+        triaBeatport,
         buildQueueOrder,
         streamStartThreshold,
         findLibraryMatchForFile,
