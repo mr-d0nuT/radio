@@ -180,3 +180,30 @@ test('a cegues també es nota el mode: FESTIVAL comença per les ràpides que ja
         assert.deepEqual(deu(1), deu(undefined));
     }
 });
+
+test('Android: el compositor gira sol, el so corregeix els salts i la mà té prioritat', () => {
+    const { giraDisc } = createRequire(import.meta.url)('../dj.js');
+    let inicis = 0, aturades = 0, ajustos = 0;
+    const node = { style: {}, animate() {
+        inicis++;
+        return { playbackRate: 1, cancel() { aturades++; },
+            set currentTime(t) { ajustos++; this.t = t; }, get currentTime() { return this.t; } };
+    } };
+    const e = { toca: true, v: 1.04 };
+    for (const canvi of [{ ma: true }, { grata: true }, { bucle: {} }, { toca: false }, { v: -1 }]) {
+        giraDisc(node, 3, e, true);
+        assert.equal(node._gir.playbackRate, 1.04);
+        const n = ajustos;
+        giraDisc(node, 3.01, e, true);
+        assert.equal(ajustos, n);
+        giraDisc(node, 8, e, true);
+        assert.equal(node._gir.currentTime, 8000);
+        giraDisc(node, .45, { ...e, ...canvi }, true);
+        assert.equal(node.style.transform, 'rotate(90.00deg)');
+        assert.equal(node._gir, null);
+    }
+    giraDisc(node, .9, e, false);
+    assert.equal(inicis, 5);
+    assert.equal(aturades, 5);
+    assert.equal(node.style.transform, 'rotate(180.00deg)');
+});
