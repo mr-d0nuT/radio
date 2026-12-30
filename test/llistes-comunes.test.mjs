@@ -41,6 +41,12 @@ test('canviada als dos llocs alhora no perd cançons, i qui l\'esborra no guanya
     assert.equal(noms(ajunta([], [pl('a', ['Sol', 'Vent'])], v)), 'a:Sol+Vent');
 });
 
+test('la que un ja ha baixat i l\'altre encara no és la mateixa: no surt dos cops, i es queda baixada', () => {
+    const era = [pl('a', ['Sol', 'Neu'])], v = petges(era), nua = titol => ({ artist: 'Pi', title: titol, query: 'Pi ' + titol }), feta = titol => ({ ...nua(titol), dlId: 'd' + titol });
+    const a = [pl('a', [], { tracks: [feta('Sol'), nua('Neu')] })], b = [pl('a', [], { tracks: [nua('Sol'), feta('Neu'), nua('Vent')] })];
+    for (const r of [ajunta(a, b, v), ajunta(b, a, v)]) assert.deepEqual(r.llistes[0].tracks.map(x => x.title + (x.dlId ? '!' : '')), ['Sol!', 'Neu!', 'Vent']);
+});
+
 test('la mateixa llista importada als dos llocs surt un sol cop', () => {
     const url = 'https://exemple.invalid/llista/1';
     assert.equal(noms(ajunta([pl('x', ['Sol'], { url })], [pl('y', ['Sol'], { url })], {})), 'y:Sol');

@@ -10,6 +10,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { WsHub } from './ws.mjs';
 import { fetchPublicMusicLink } from './spotify.mjs';
+import { llegeixPagina, ErrorPagina } from './pagina.mjs';
 import * as carpetes from './carpetes.mjs';
 import { creaEmissora } from './emissora.mjs';
 
@@ -301,6 +302,15 @@ export function createTracksServer({ engine, store, staticDir = null }) {
                     const body = await readJsonBody(req);
                     const list = await fetchPublicMusicLink(body.url);
                     return sendJson(res, 200, list);
+                }
+
+                // Una pàgina qualsevol, perquè la web hi busqui cançons
+                if (pathname === '/api/pagina' && req.method === 'POST') {
+                    const { url } = await readJsonBody(req);
+                    try { return sendJson(res, 200, await llegeixPagina(url)); } catch (e) {
+                        if (!(e instanceof ErrorPagina)) throw e;
+                        return sendJson(res, 422, { error: 'pagina-' + e.codi });
+                    }
                 }
 
                 // Search

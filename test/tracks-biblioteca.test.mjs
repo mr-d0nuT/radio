@@ -991,6 +991,43 @@ test('un enllaç d\'una altra cosa no es busca: es diu', async () => {
     assert.ok(p._html.includes(Tracks.esc(t.enllacNo)));
 });
 
+// ---------- Qualsevol web, i AUTO ----------
+test('una web qualsevol: s\'espera que s\'acabi d\'escriure, es baixa sola i surten totes les seves cançons', async () => {
+    const { p, cerques } = await obreCerca(), demanat = [];
+    const files = Array.from({ length: 30 }, (_, i) => `<tr><td>Banda ${i}<td>Tema ${i}`).join('');
+    window.Capacitor.Plugins.CapacitorHttp = { get: async o => { demanat.push(o.url); return o.url.includes('tancada') ? { status: 403, data: '' } : { status: 200, url: o.url, data: o.url.includes('buida') ? '<p>Hola</p>' : '<title>Les &lt;millors&gt;</title><table><tr><th>Artista<th>Títol' + files + '</table>' }; } };
+    await p.escriu('https://exemple.ca');
+    await p.escriu('https://exemple.cat/llista');
+    assert.deepEqual(demanat, []);
+    await pausa(750);
+    assert.deepEqual(demanat, ['https://exemple.cat/llista']);
+    assert.ok(p._html.includes('Tema 29') && p._html.includes('Les &lt;millors&gt;') && p._html.includes('exemple.cat'));
+    await p.prem('data-trk-enllac-afegeix', '1');
+    const pl = JSON.parse(desat.get('radioTracksPlaylist'))[0];
+    assert.deepEqual([pl.name, pl.tracks.length, pl.tracks[3].artist, pl.tracks[3].title], ['Les <millors>', 30, 'Banda 3', 'Tema 3']);
+    for (const [u, k] of [['https://exemple.cat/tancada', 'webTancada'], ['https://exemple.cat/buida', 'webRes']]) {
+        await p.prem('data-trk-tab', 'search');
+        await p.escriu(u); await pausa(750);
+        assert.ok(p._html.includes(Tracks.esc(t[k])), k);
+    }
+    const n = demanat.length;
+    for (const u of ['http://192.168.1.1/a', 'http://localhost/a', 'https://www.beatport.com/es/my-beatport', 'https://www.youtube.com/@algu']) { await p.escriu(u); await pausa(750); assert.ok(p._html.includes(Tracks.esc(t.enllacNo)), u); }
+    assert.equal(demanat.length, n); assert.deepEqual(cerques, []);
+});
+
+test('el botó AUTO, al costat del play: una llista porta les seves cançons al DJ; una cançó comença ella i segueix amb les d\'on és', async () => {
+    globalThis.DJ = { htmlComenca: d => '<button ' + d + '></button>', ESTIL_AUTO: '' };
+    try {
+        const dits = [], { p } = await obre({ cancons: CANCONS, llistes: LLISTES, onAuto: (ids, primera) => dits.push([ids, primera]) });
+        await p.prem('data-trk-auto', 'llista|pl1');
+        await p.prem('data-trk-lib-toggle', 'pl1');
+        await p.prem('data-trk-auto', 'canco|pl1|b');
+        await p.prem('data-trk-auto', 'canco||c');
+        assert.deepEqual(dits, [[['a', 'b'], ''], [['a', 'b'], 'b'], [[], 'c']]);
+        assert.match(p._html, /data-trk-lib-order="pl1"[\s\S]*?data-trk-auto="llista\|pl1"[\s\S]*?estiu al port/i);
+    } finally { delete globalThis.DJ; }
+});
+
 // ---------- Llistes per nom (Deezer) i etiquetes ----------
 const dz = (id, title, nb_tracks, extra = {}) => ({ id, title, nb_tracks, picture_medium: 'https://i.example/' + id, user: { name: 'Marta' }, ...extra });
 const ambDeezer = async (llistes, cancons = [{ title: 'Mar Endins', artist: { name: 'Banda Blava' }, duration: 200 }, { title: '' }], albums = []) => {

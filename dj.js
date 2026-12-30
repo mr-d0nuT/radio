@@ -181,8 +181,44 @@
      * resplendor, el metall, l'anell de llums que corre, la cúpula i el reflex. Amb AUTO parat va d'apagat a encès, tot alhora
      * (`ajPols`), per cridar; quan AUTO punxa (`.ences`) és verd fix, sense res que es mogui: mentre es mescla no gasta res.
      */
-    const htmlComenca = () => `<button type="button" data-dj-comenca="1" class="dj-comenca"><i class="aj-halo"></i><i class="aj-metall"></i><i class="aj-leds"></i><i class="aj-cupula"></i>`
+    const htmlComenca = (dades = 'data-dj-comenca="1"') => `<button type="button" ${dades} class="dj-comenca"><i class="aj-halo"></i><i class="aj-metall"></i><i class="aj-leds"></i><i class="aj-cupula"></i>`
         + `<b data-t="AUTO">AUTO</b><i class="aj-lluis"></i></button>`;
+    const ESTIL_AUTO = `:is(#dj,.bib-cap,.bib-fila) .dj-comenca{--s:46px;--led:60,255,140;--pols:2.2s;position:relative;flex:none;width:var(--s);height:var(--s);margin:0 8px;padding:0;border:0;border-radius:50%;background:none;isolation:isolate;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .16s cubic-bezier(.34,1.56,.64,1)}
+.dj-comenca i{position:absolute;display:block;border-radius:50%;pointer-events:none}
+.aj-halo{inset:-30%;z-index:-1;background:radial-gradient(circle closest-side,rgba(var(--led),.9) 58%,rgba(var(--led),.34) 74%,transparent)}
+.aj-halo,.aj-cupula::before,.dj-comenca>b::after{animation:ajPols var(--pols) cubic-bezier(.45,0,.55,1) infinite}
+@keyframes ajPols{0%,100%{opacity:0}45%,60%{opacity:1}}
+/* Les lletres canvien de clares a fosques de cop, a mig encendre: pel camí es quedarien grises */
+.dj-comenca>b::after{animation-name:ajLletra}
+@keyframes ajLletra{0%,19%,83%,100%{opacity:0}22%,80%{opacity:1}}
+.aj-metall{inset:0;background:conic-gradient(from 18deg,#55585f,#fff 7%,#a3a7ae 14%,#3a3d43 25%,#9a9ea6 35%,#fff 41%,#8d9198 50%,#34373c 60%,#f6f7f9 72%,#8d9198 80%,#4c4f56 90%,#55585f);box-shadow:0 0 0 1px #050506,0 4px 9px rgba(0,0,0,.8),inset 0 1px 1px rgba(255,255,255,.85),inset 0 -1px 2px rgba(0,0,0,.7)}
+.aj-metall::before{content:'';position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(rgba(0,0,0,.55) 0 1.7deg,rgba(255,255,255,.3) 1.7deg 3.4deg,transparent 3.4deg 5deg);-webkit-mask:radial-gradient(circle closest-side,transparent 91%,#000 93%);mask:radial-gradient(circle closest-side,transparent 91%,#000 93%)}
+.aj-metall::after{content:'';position:absolute;inset:8%;border-radius:50%;background:#040405;box-shadow:0 0 0 .5px rgba(255,255,255,.35),inset 0 2px 4px #000}
+/* Vint-i-quatre llums: la màscara no es mou, el feix hi passa per sota */
+.aj-leds{inset:9.5%;-webkit-mask:repeating-conic-gradient(from -5deg,#000 0 10deg,transparent 10deg 15deg);mask:repeating-conic-gradient(from -5deg,#000 0 10deg,transparent 10deg 15deg)}
+.aj-leds::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(var(--led),.26) 0 6%,rgba(var(--led),.5) 20%,rgb(var(--led)) 40%,#fff 48.5%,rgba(var(--led),.26) 50% 56%,rgba(var(--led),.5) 70%,rgb(var(--led)) 90%,#fff 98.5%,rgba(var(--led),.26));animation:djgira 2.4s linear infinite}
+.aj-cupula{inset:18.5%;background:radial-gradient(circle at 50% 30%,#1f6239,#0c301b 60%,#04120a);box-shadow:0 0 0 1.5px #060607,inset 0 -3px 6px rgba(0,0,0,.6)}
+.aj-cupula::before{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 50% 56%,color-mix(in srgb,rgb(var(--led)) 16%,#fff) 0,color-mix(in srgb,rgb(var(--led)) 55%,#fff) 36%,rgb(var(--led)) 68%,color-mix(in srgb,rgb(var(--led)) 50%,#000));box-shadow:0 0 12px rgba(var(--led),.95)}
+.aj-lluis{inset:19.5%;z-index:2;overflow:hidden;background:radial-gradient(ellipse 58% 27% at 50% 13%,rgba(255,255,255,.55),rgba(255,255,255,.1) 74%,transparent 78%)}
+.aj-lluis::after{content:'';position:absolute;inset:-10%;background:linear-gradient(108deg,transparent 40%,rgba(255,255,255,.85) 50%,transparent 60%);transform:translateX(-130%);animation:ajReflex 4.4s ease-in-out infinite}
+@keyframes ajReflex{0%,58%{transform:translateX(-130%)}86%,100%{transform:translateX(130%)}}
+.dj-comenca>b{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;color:rgb(134,226,170);pointer-events:none;font:500 calc(var(--s)*.25)/1 "Avenir Next Condensed","Roboto Condensed",sans-serif-condensed,"Arial Narrow",sans-serif;letter-spacing:.03em}
+.dj-comenca>b::after{content:attr(data-t);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#04130a}
+:is(#dj,.bib-cap,.bib-fila) .dj-comenca:active{transform:scale(.94)}
+:is(#dj,.bib-cap,.bib-fila) .dj-comenca.carrega{--pols:.8s}.dj-comenca.carrega .aj-leds::before{animation-duration:.7s}
+:is(#dj,.bib-cap,.bib-fila) .dj-comenca.ences :is(i,b),:is(#dj,.bib-cap,.bib-fila) .dj-comenca.ences :is(i,b)::before,:is(#dj,.bib-cap,.bib-fila) .dj-comenca.ences :is(i,b)::after{animation:none}
+.dj-comenca.ences .aj-leds::before{background:rgb(var(--led))}
+@media (hover:hover){:is(#dj,.bib-cap,.bib-fila) .dj-comenca:hover{transform:scale(1.05)}:is(#dj,.bib-cap,.bib-fila) .dj-comenca:hover .aj-leds::before{animation-duration:1.3s}}
+@media (prefers-reduced-motion:reduce){:is(#dj,.bib-cap,.bib-fila) .dj-comenca :is(i,b),:is(#dj,.bib-cap,.bib-fila) .dj-comenca :is(i,b)::before,:is(#dj,.bib-cap,.bib-fila) .dj-comenca :is(i,b)::after{animation:none}}
+@keyframes djgira{to{transform:rotate(360deg)}}
+/* A la Biblioteca n'hi ha a dotzenes: les llistes criden només amb la llum, i les cançons s'estan quietes fins que s'hi va */
+:is(#dj,.bib-cap,.bib-fila) .dj-comenca:not([data-dj-comenca]){--s:34px;margin:0 1px}
+.dj-comenca:not([data-dj-comenca]) .aj-halo{inset:-17%}
+:is(.bib-cap,.bib-fila) .dj-comenca:not(:hover) .aj-leds::before,:is(.bib-cap,.bib-fila) .dj-comenca:not(:hover) .aj-lluis::after{animation:none}
+.bib-fila .dj-comenca:not(:hover) .aj-halo,.bib-fila .dj-comenca:not(:hover) .aj-cupula::before,.bib-fila .dj-comenca:not(:hover)>b::after{animation:none}
+.bib-fila .dj-comenca:not(:hover) .aj-halo{opacity:.3}
+:is(.bib-cap,.bib-fila) .dj-comenca[disabled]{opacity:.35;pointer-events:none}
+`;
     const htmlLlista = () => `<div class="dj-llista"><div class="dj-cerca"><div class="dj-tria">${boto({ ico: 'fet', titol: '', led: 'verd', classe: 'led-m dj-marca dj-tots' })}<div class="dj-diu"><b></b><small></small><i></i></div>${boto({ ico: 'comandaments', titol: '', led: 'vermell', dades: { 'dj-tanca': '1' }, classe: 'led-m dj-tanca' })}${boto({ text: '—', titol: '', led: 'blau', dades: { 'dj-ordre': '1' }, classe: 'led-m dj-ordre' })}${htmlComenca()}</div><div class="prisma"><span class="prisma-aura"></span><span class="prisma-aura dos"></span><span class="prisma-llum"></span><label class="prisma-cos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label></div>${boto({ ico: 'carpeta', titol: '', led: 'or', dades: { 'dj-carpeta': 'tria' }, classe: 'led-m dj-carpeta' })}${boto({ ico: 'mes', titol: '', led: 'verd', dades: { 'dj-nova': '1' }, classe: 'led-m dj-mes' })}${boto({ text: '⤢', titol: '', led: 'blau', dades: { 'dj-gran': '1' }, classe: 'led-m dj-gran' })}</div><form class="dj-nova" hidden><input type="text" maxlength="120" autocomplete="off" enterkeyhint="done">${boto({ text: '—', titol: '', led: 'verd', dades: { 'dj-crea': '1' }, classe: 'led-m' })}</form><div class="dj-files"></div></div>
         <div class="dj-fitxa" hidden></div>`;
 
@@ -327,34 +363,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
 #dj .dj-marca.mig:not(.encen){box-shadow:inset 0 0 0 1.5px rgba(74,222,128,.75)}#dj .dj-marca.mig:not(.encen) svg{opacity:.7;color:#4ade80}
 #dj .dj-gran{display:none}#dj .dj-tria .led-text{flex:none}#dj .dj-comenca.res:not(.ences){display:none}
 #dj .dj-ordre{height:38px;padding:0 14px;font-size:13px;border-radius:12px}
-#dj .dj-comenca{--s:46px;--led:60,255,140;--pols:2.2s;position:relative;flex:none;width:var(--s);height:var(--s);margin:0 8px;padding:0;border:0;border-radius:50%;background:none;isolation:isolate;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .16s cubic-bezier(.34,1.56,.64,1)}
-.dj-comenca i{position:absolute;display:block;border-radius:50%;pointer-events:none}
-.aj-halo{inset:-30%;z-index:-1;background:radial-gradient(circle closest-side,rgba(var(--led),.9) 58%,rgba(var(--led),.34) 74%,transparent)}
-.aj-halo,.aj-cupula::before,.dj-comenca>b::after{animation:ajPols var(--pols) cubic-bezier(.45,0,.55,1) infinite}
-@keyframes ajPols{0%,100%{opacity:0}45%,60%{opacity:1}}
-/* Les lletres canvien de clares a fosques de cop, a mig encendre: pel camí es quedarien grises */
-.dj-comenca>b::after{animation-name:ajLletra}
-@keyframes ajLletra{0%,19%,83%,100%{opacity:0}22%,80%{opacity:1}}
-.aj-metall{inset:0;background:conic-gradient(from 18deg,#55585f,#fff 7%,#a3a7ae 14%,#3a3d43 25%,#9a9ea6 35%,#fff 41%,#8d9198 50%,#34373c 60%,#f6f7f9 72%,#8d9198 80%,#4c4f56 90%,#55585f);box-shadow:0 0 0 1px #050506,0 4px 9px rgba(0,0,0,.8),inset 0 1px 1px rgba(255,255,255,.85),inset 0 -1px 2px rgba(0,0,0,.7)}
-.aj-metall::before{content:'';position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(rgba(0,0,0,.55) 0 1.7deg,rgba(255,255,255,.3) 1.7deg 3.4deg,transparent 3.4deg 5deg);-webkit-mask:radial-gradient(circle closest-side,transparent 91%,#000 93%);mask:radial-gradient(circle closest-side,transparent 91%,#000 93%)}
-.aj-metall::after{content:'';position:absolute;inset:8%;border-radius:50%;background:#040405;box-shadow:0 0 0 .5px rgba(255,255,255,.35),inset 0 2px 4px #000}
-/* Vint-i-quatre llums: la màscara no es mou, el feix hi passa per sota */
-.aj-leds{inset:9.5%;-webkit-mask:repeating-conic-gradient(from -5deg,#000 0 10deg,transparent 10deg 15deg);mask:repeating-conic-gradient(from -5deg,#000 0 10deg,transparent 10deg 15deg)}
-.aj-leds::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(var(--led),.26) 0 6%,rgba(var(--led),.5) 20%,rgb(var(--led)) 40%,#fff 48.5%,rgba(var(--led),.26) 50% 56%,rgba(var(--led),.5) 70%,rgb(var(--led)) 90%,#fff 98.5%,rgba(var(--led),.26));animation:djgira 2.4s linear infinite}
-.aj-cupula{inset:18.5%;background:radial-gradient(circle at 50% 30%,#1f6239,#0c301b 60%,#04120a);box-shadow:0 0 0 1.5px #060607,inset 0 -3px 6px rgba(0,0,0,.6)}
-.aj-cupula::before{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 50% 56%,color-mix(in srgb,rgb(var(--led)) 16%,#fff) 0,color-mix(in srgb,rgb(var(--led)) 55%,#fff) 36%,rgb(var(--led)) 68%,color-mix(in srgb,rgb(var(--led)) 50%,#000));box-shadow:0 0 12px rgba(var(--led),.95)}
-.aj-lluis{inset:19.5%;z-index:2;overflow:hidden;background:radial-gradient(ellipse 58% 27% at 50% 13%,rgba(255,255,255,.55),rgba(255,255,255,.1) 74%,transparent 78%)}
-.aj-lluis::after{content:'';position:absolute;inset:-10%;background:linear-gradient(108deg,transparent 40%,rgba(255,255,255,.85) 50%,transparent 60%);transform:translateX(-130%);animation:ajReflex 4.4s ease-in-out infinite}
-@keyframes ajReflex{0%,58%{transform:translateX(-130%)}86%,100%{transform:translateX(130%)}}
-.dj-comenca>b{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;color:rgb(134,226,170);pointer-events:none;font:500 calc(var(--s)*.25)/1 "Avenir Next Condensed","Roboto Condensed",sans-serif-condensed,"Arial Narrow",sans-serif;letter-spacing:.03em}
-.dj-comenca>b::after{content:attr(data-t);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#04130a}
-#dj .dj-comenca:active{transform:scale(.94)}
-#dj .dj-comenca.carrega{--pols:.8s}.dj-comenca.carrega .aj-leds::before{animation-duration:.7s}
-#dj .dj-comenca.ences :is(i,b),#dj .dj-comenca.ences :is(i,b)::before,#dj .dj-comenca.ences :is(i,b)::after{animation:none}
-.dj-comenca.ences .aj-leds::before{background:rgb(var(--led))}
-@media (hover:hover){#dj .dj-comenca:hover{transform:scale(1.05)}#dj .dj-comenca:hover .aj-leds::before{animation-duration:1.3s}}
-@media (prefers-reduced-motion:reduce){#dj .dj-comenca :is(i,b),#dj .dj-comenca :is(i,b)::before,#dj .dj-comenca :is(i,b)::after{animation:none}}
-.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-height:42px;padding:3px 8px 3px 5px;border-radius:10px;background:linear-gradient(90deg,rgba(var(--a),.2),rgba(255,255,255,.05));border:1px solid rgba(var(--a),.28)}
+${ESTIL_AUTO}.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-height:42px;padding:3px 8px 3px 5px;border-radius:10px;background:linear-gradient(90deg,rgba(var(--a),.2),rgba(255,255,255,.05));border:1px solid rgba(var(--a),.28)}
 .dj-sec{min-width:0;border-radius:11px}.dj-sec.obert{grid-column:1/-1}
 .dj-dins{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:4px 8px;margin-top:4px}
 .dj-dins:has(>.forat)>.llista-buida{display:none}.dj-dins:empty{min-height:42px}
@@ -527,7 +536,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         const cab = Cabina.creaEstat(root.localStorage);
         const triades = guardat('radioDJtria'), obertes = guardat('radioDJobertes'), oides = creaMemoria(root.localStorage, 'radioDJoida', 4000), mapes = Assaig.creaMapes(root.indexedDB);
         const bytes = (c, ambApp) => (carpeta && carpeta.te(c.id) ? carpeta.llegeix(c.id) : llegeixCanco(() => fetch(url(c.id)), ambApp && desperta && (() => { toast(t().djMotor, 6000); return desperta(); })));
-        let catalegFet = null, veuOrdre = false, plaFet = null, posadaSola = '', rellotgeOida = null, rellotgePinta = null;
+        let catalegFet = null, veuOrdre = false, plaFet = null, posadaSola = '', obligada = '', rellotgeOida = null, rellotgePinta = null;
         /** De les lentes, amb el tempo ja n'hi ha prou; de les ràpides cal saber també si porten bombo seguit. */
         const sap = o => Boolean(o) && (o.p !== undefined || !((o.b < 100 ? o.b * 2 : o.b) >= 118));
         const sapTot = (o, id) => sap(o) && (!Pastis.hiVa(o) || mapes.te(id));      // de les que s'han d'assajar, també el mapa
@@ -727,7 +736,10 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         /** La que ve, per a l'automix. Si encara s'escolten cançons i no hi ha pressa, val la pena esperar-se. */
         function seguent(bpm, queda = 0) {
             const alsPlats = motor.plats.map(p => p.canco && p.canco.id).filter(Boolean), llista = perTriar(), lliures = llista.filter(c => !alsPlats.includes(c.id));
+            const demanada = obligada && lliures.find(c => c.id === obligada);
+            obligada = '';
             if (!lliures.length) return null;
+            if (demanada) { apuntaSentida(demanada.id, darrera); darrera = posadaSola = demanada.id; posades.add(demanada.id); llistaBruta = true; setTimeout(assaja, 1500); return demanada; }
             if (queda > 90 && (triades.size ? perEscoltar() : orella.falten())) return null;
             if (lliures.every(c => posades.has(c.id))) altraVolta();
             const ordre = ordreSessio(), c = ordre.length && (!triades.size || oides.llegeix(ordre[0].id)) ? ordre[0] : triaSeguent(llista, darrera, alsPlats, posades, bpm, id => (mem.llegeix(id) || {}).vist);
@@ -2022,20 +2034,23 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             calla() { if (motor && sonava) motor.fes('calla'); },
             /**
              * Sense pantalla (cotxe.js): AUTO, amb aquestes cançons i prou; cap, amb tota la Biblioteca. El que hi ha
-             * marcat al mòbil no es toca. Si ja punxava, hi va amb una mescla.
+             * marcat al mòbil no es toca. Si ja punxava, hi va amb una mescla. `primera`: per quina es comença (Biblioteca).
              */
-            async punxa(ids, dosi) {
+            async punxa(ids, dosi, primera = '') {
                 triades.clear();
                 for (const id of ids) triades.add(id);
                 posades.clear(); estilFet = plaFet = null;
                 canviaCataleg();
                 if ([0, 1, 2].includes(dosi)) cab.canviaDosi(dosi);
-                treuPosadaSola(new Set(perTriar().map(c => c.id)));
+                const m = faMotor(), bones = new Set(primera ? [primera] : perTriar().map(c => c.id));
+                // Als plats no hi ha d'esperar res que no sigui d'aquí
+                if (!m.mesclant()) [0, 1].forEach(d => { const c = m.plats[d].canco; if (c && !m.estat(d).toca && !bones.has(c.id)) m.fes(LLETRA[d] + '.treu'); });
+                obligada = primera;
                 orella.perdona(); escolta(0);
-                const m = faMotor();
                 await m.engega();
                 m.fes('auto', true);
-                if (m.sona()) m.fes('seguent');
+                const ara = m.sona() ? m.plats[m.mana()].canco : null;
+                if (ara && ara.id === primera) obligada = ''; else if (ara) m.fes('seguent');
             },
             dosi: () => cab.dosi, posaDosi(a) { if (![0, 1, 2].includes(a)) return; cab.canviaDosi(a); plaFet = null; assaja(); brut = true; },
             /** La porta de la mesa: les mateixes ordres que la pantalla. */
@@ -2048,7 +2063,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         };
     }
 
-    const api = { createUI, htmlBuida, senseRes, htmlHW, creaBucle, giraDisc, llegeixCanco, creaMemoria, triaSeguent, aCegues, filtra, TEXTOS };
+    const api = { createUI, htmlComenca, ESTIL_AUTO, htmlBuida, senseRes, htmlHW, creaBucle, giraDisc, llegeixCanco, creaMemoria, triaSeguent, aCegues, filtra, TEXTOS };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJ = api;
 })(typeof window !== 'undefined' ? window : globalThis);

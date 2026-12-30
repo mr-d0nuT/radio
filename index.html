@@ -59,6 +59,7 @@
     <script src="carpeta.js"></script>
     <script src="dj.js"></script>
     <script src="llista-fitxer.js"></script>
+    <script src="llista-web.js"></script>
     <script src="llistes-comunes.js"></script>
     <script src="tracks.js"></script>
     <style>
@@ -424,6 +425,7 @@
             .bib-cap { flex-wrap: wrap; }
             .bib-mes { display: none; order: 9; flex-basis: 100%; justify-content: flex-end; gap: 10px; padding: 1px 4px 3px 0; }
             .bib-cap.obert > .bib-mes { display: flex; }
+            .bib-cap:not(.obert) > [data-trk-lib-shuffle]:not(.encen) { display: none; }
         }
         .llista-sense { display: grid; place-items: center; color: rgba(255, 255, 255, .6); background: linear-gradient(145deg, rgba(52, 211, 153, .28), rgba(255, 255, 255, .06)); }
         .llista-sense svg { width: 20px; height: 20px; }
@@ -3751,6 +3753,12 @@
                     },
                     onPreferides: () => updateFavIcons(),
                     onBiblioteca: () => avisaMusica(),
+                    // AUTO des de la Biblioteca: cap al DJ, i que comenci amb això
+                    onAuto: (ids, primera) => {
+                        setMode('dj');
+                        const dj = ensureDJ();
+                        if (dj) dj.punxa(ids, undefined, primera).catch(() => toast((DJ.TEXTOS[currentLang] || DJ.TEXTOS.ca).djNoLlegeix));
+                    },
                     // S'ha canviat el títol d'una cançó: també al reproductor i als plats
                     onNom: (id, nom) => {
                         if (djUI) djUI.canviaNom(id, nom);
@@ -6878,7 +6886,7 @@
         // On GitHub serveix sempre la darrera APK publicada.
         const APK_URL = 'https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk';
         // La darrera app per a Mac (CFBundleShortVersionString de mac/Info.plist).
-        const MAC_VERSIO = '1.8';
+        const MAC_VERSIO = '1.9';
         const MAC_URL = 'https://github.com/mr-d0nuT/radio/releases/download/mac-v' + MAC_VERSIO + '/Radio-Mac.zip';
 
         /** Quina app per a Mac és aquesta: '1.2'; '' si és de les que encara no ho sabien dir (1.0 i 1.1); null si no ho és. */

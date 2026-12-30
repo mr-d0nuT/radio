@@ -81,7 +81,7 @@ test('amb AUTO punxant, ni cercador ni llista; en treure\'l, tornen', () => {
 test('el botó que engega AUTO és la joia de la taula, en verd i només amb la paraula: parat va d\'apagat a encès, i mentre punxa és fix i serveix per aturar-lo', () => {
     const dj = llegeix('dj.js'), html = dj.match(/const htmlComenca[\s\S]*?<\/button>/)[0];
     assert.match(html, /<b data-t="AUTO">AUTO<\/b>/); assert.doesNotMatch(html, /ICO/); assert.match(html, /aj-metall[\s\S]*aj-leds[\s\S]*aj-cupula/);
-    assert.match(dj, /#dj \.dj-comenca\{--s:46px;--led:60,255,140;/); assert.match(dj, /\.aj-halo,\.aj-cupula::before,\.dj-comenca>b::after\{animation:ajPols/);
+    assert.match(dj, /:is\(#dj,\.bib-cap,\.bib-fila\) \.dj-comenca\{--s:46px;--led:60,255,140;/); assert.match(dj, /\.aj-halo,\.aj-cupula::before,\.dj-comenca>b::after\{animation:ajPols/);
     assert.match(dj, /posaClasse\(comenca, 'ences', autoPunxa\(\)\)/); assert.match(dj, /\.dj-comenca\.ences :is\(i,b\)::before[^}]*\{animation:none\}/);
     assert.match(dj, /x\.djComenca && autoPunxa\(\)\) motor\.fes\('auto', false\)/);
 });
@@ -129,4 +129,12 @@ test('sense AUTO la llista s\'hi queda, i el botó dels comandaments, a l\'esque
     assert.match(dj, /if \(autoPunxa\(\)\) obreLlista\(false\);\n\s*\/\/ Amb una de sonant/);
     assert.match(dj, /x\.djTanca\) vullComandaments\(\)/); assert.match(dj, /perObrir = !punxava;\n\s*encaixaTaula\(\)/);
     assert.equal(dj.match(/comandaments: '/g).length, 9);
+});
+
+test('AUTO des de la Biblioteca: comença per la cançó tocada, i si ja sona no se la salta', () => {
+    const dj = llegeix('dj.js'), punxa = dj.match(/async punxa\([\s\S]*?\n            \},/)[0], seguent = dj.match(/function seguent\([\s\S]*?\n        \}/)[0];
+    assert.match(punxa, /obligada = primera/); assert.match(punxa, /ara\.id === primera\) obligada = ''; else if \(ara\) m\.fes\('seguent'\)/);
+    assert.ok(seguent.indexOf('return demanada') < seguent.indexOf('queda > 90'), 'passa davant de tot');
+    assert.match(llegeix('index.html'), /onAuto: \(ids, primera\) => \{\s*setMode\('dj'\);[\s\S]{0,120}dj\.punxa\(ids, undefined, primera\)/);
+    assert.match(dj, /:is\(#dj,\.bib-cap,\.bib-fila\) \.dj-comenca:not\(\[data-dj-comenca\]\)\{--s:34px/);
 });
