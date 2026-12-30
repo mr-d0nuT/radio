@@ -485,24 +485,58 @@ test('una cançó de llista: cancel·lar, eliminar, i les altres conserven el se
     assert.equal(JSON.parse(desat.get('radioTracksPlaylist'))[0].tracks.length, 2);
 });
 
-test('la llista entera: cancel·lar-la ho atura tot, i eliminar-la demana dos tocs', async () => {
+test('la llista entera: cancel·lar-la ho atura tot, i eliminar-la ho pregunta abans', async () => {
     const { p } = await llistaBaixant();
     await p.prem('data-trk-pl-cancel', 'pl1');
     assert.deepEqual(tretes, ['x0', 'x1', 'x2']);
     assert.ok(!p.te('data-trk-pl-cancel', 'pl1'));
-    await p.prem('data-trk-pl-treu', 'pl1');
-    assert.ok(p.innerHTML.includes('Estiu al Port') && p.innerHTML.includes(t.segurCurt));
-    rellotge += 1000;
+    await p.prem('data-trk-menu', 'pendents|pl1');
+    assert.ok(p.innerHTML.includes('Estiu al Port') && p.innerHTML.includes(t.baixTreu));
+    assert.ok(!p.te('data-trk-lib-del-list', 'pl1'), 'sense cap de baixada, no hi ha res per esborrar del disc');
     await p.prem('data-trk-pl-treu', 'pl1');
     assert.ok(!p.innerHTML.includes('Estiu al Port') && !p.innerHTML.includes('Solta'));
 });
 
 test('eliminar una llista de Descàrregues no toca les cançons que ja hi són', async () => {
     const { p } = await obreBaixades({ cancons: CANCONS, llistes: LLISTES });
-    await p.esborra('data-trk-pl-treu', 'pl1');
+    await p.prem('data-trk-menu', 'pendents|pl1');
+    await p.prem('data-trk-pl-treu', 'pl1');
     assert.ok(!p.innerHTML.includes('Estiu al Port'));
     await p.prem('data-trk-tab', 'library');
     assert.ok(p.innerHTML.includes('<small>' + t.enllacN.replace('{n}', 2) + '</small>'), 'ja hi són totes');
+    assert.deepEqual(esborrades, []);
+});
+
+test('des de Descàrregues també es pot esborrar tot: la llista, la Biblioteca i el disc, amb un segon toc', async () => {
+    const { p } = await obreBaixades({ cancons: CANCONS, llistes: LLISTES });
+    await p.prem('data-trk-menu', 'pendents|pl1');
+    assert.ok(p.te('data-trk-pl-treu', 'pl1') && p.innerHTML.includes(Tracks.esc(t.baixTot.replace('{n}', 2))), 'les dues opcions, i quants fitxers');
+    await p.prem('data-trk-lib-del-list', 'pl1');
+    assert.deepEqual(esborrades, [], 'el primer toc només avisa');
+    assert.ok(p.innerHTML.includes(Tracks.esc(t.esbAvis.replace('{n}', 2))));
+    rellotge += 1000;
+    await p.prem('data-trk-lib-del-list', 'pl1');
+    assert.deepEqual(esborrades, ['a', 'b']);
+    assert.ok(!p.innerHTML.includes('Estiu al Port'));
+    await p.prem('data-trk-tab', 'library');
+    assert.ok(!p.innerHTML.includes('Estiu al Port') && p.fila('c'), 'les altres cançons, intactes');
+});
+
+test('si només alguna és també en una altra llista, es diu d\'entrada: el nombre de fitxers no quadraria', async () => {
+    const altra = llista('pl2', 'Compartida', [{ title: 'Nit Clara', artist: 'Banda Blava' }]);
+    const { p } = await obreBaixades({ cancons: CANCONS, llistes: [...LLISTES, altra] });
+    await p.prem('data-trk-menu', 'pendents|pl1');
+    assert.ok(p.innerHTML.includes(Tracks.esc(t.baixTot.replace('{n}', 1))) && p.innerHTML.includes(Tracks.esc(t.libQueda1)));
+});
+
+test('des de Descàrregues, el que també és en una altra llista no s\'esborra del disc', async () => {
+    const altra = llista('pl2', 'Compartida', [{ title: 'Nit Clara', artist: 'Banda Blava' }, { title: 'Mar Endins', artist: 'Banda Blava' }]);
+    const { p } = await obreBaixades({ cancons: CANCONS, llistes: [...LLISTES, altra] });
+    await p.prem('data-trk-menu', 'pendents|pl1');
+    assert.ok(!p.te('data-trk-lib-del-list', 'pl1') && p.te('data-trk-lib-treu-list', 'pl1'));
+    assert.ok(p.innerHTML.includes(Tracks.esc(t.libQueda.replace('{n}', 2))));
+    await p.prem('data-trk-lib-treu-list', 'pl1');
+    assert.ok(!p.innerHTML.includes('Estiu al Port'));
     assert.deepEqual(esborrades, []);
 });
 

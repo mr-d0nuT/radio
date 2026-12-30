@@ -407,6 +407,7 @@
             copiaEnllac: 'Copiar o exportar la llista',
             triaMarca: 'Marcar o desmarcar', triaSencera: 'Afegir-la sencera · {n}', triaUnes: 'Afegir {n} cançons', triaDesa: 'Desar · {n}', triaEdita: 'Triar què se\'n veu', carpetaPosada: 'Carpeta afegida a la Biblioteca', carpetaCap: 'Buida: s\'hi ha tret tot. Amb el llapis tornes a triar què se\'n veu.',
             opcions: 'Més opcions', opTreu: 'Treure o esborrar', canviaTitol: 'Canviar el títol', titolNou: 'Títol de la cançó', treuDeLlista: 'Treure de la llista', treuLlista: 'Treure la llista, sense esborrar res', treuBib: 'Treure de la Biblioteca, sense esborrar res', treta: 'Fora de la Biblioteca. El fitxer és on era.',
+            baixTreu: 'Treure només de Descàrregues', baixTot: 'Esborrar també de la Biblioteca i del disc · {n}',
             esbCanco: 'Esborrar el fitxer', esbLlista: 'Esborrar la llista i {n} fitxers', esbCarpeta: 'Esborrar-ne {n} fitxers', esbAvis: 'S\'esborraran {n} fitxers d\'aquest dispositiu, i no es podran recuperar.', esbAvis1: 'El fitxer s\'esborrarà d\'aquest dispositiu, i no es podrà recuperar.', esbPaperera: 'Aniran a la Paperera {n} fitxers.', esbPaperera1: 'El fitxer anirà a la Paperera.',
             copiaUrl: 'Copiar la URL al porta-retalls', copiaCsv: 'Exportar la llista en CSV', csvFet: 'Llista exportada', csvNo: 'No s\'ha pogut desar el fitxer.', csvApp: 'Per desar fitxers cal l\'app 1.8: actualitza-la.', canviaLlista: 'Canviar el nom i la imatge',
             carpetaTria: 'Triar una carpeta teva', carpetaBuida: 'En aquesta carpeta no hi ha cap cançó.', carpetaError: 'No s\'ha pogut llegir aquesta carpeta.', carpetaVella: 'Tens dues Ràdio obertes. Tanca-les totes dues i obre només la més nova.', carpetaNom: 'La meva carpeta', carpetaObre: 'Toca per obrir la carpeta', carpetaCor: 'Les cançons d\'una carpeta no es poden desar a preferides.', enllacCopiat: 'Enllaç copiat', enllacFalta: 'D\'aquesta llista no se\'n va desar l\'enllaç. Enganxa\'l un cop al cercador i ja el recordaré.',
@@ -426,7 +427,7 @@
             subLibrary: 'Biblioteca', subCommunity: 'Comunitat', subSettings: 'Ajustos',
             all: 'Tot', lossless: 'FLAC', freeSlot: 'Slot lliure', peers: 'fonts',
             play: 'Reproduir', grab: 'Baixar', grabAlbum: 'Baixar àlbum', browse: 'Explorar',
-            cancel: 'Cancel·lar', del: 'Esborrar', treu: 'Eliminar', segurCurt: 'Segur?', connect: 'Connectar', disconnect: 'Desconnectar',
+            cancel: 'Cancel·lar', del: 'Esborrar', treu: 'Eliminar', connect: 'Connectar', disconnect: 'Desconnectar',
             save: 'Desar', connected: 'Connectat', connecting: 'Connectant…', offline: 'Desconnectat', entrant: 'Entrant com a {u}…', entrantLent: 'No hi ha manera de connectar encara. Ho torno a provar sol.', altreCompte: 'Fer servir un altre compte',
             engineOffline: 'Connecta el teu motor Tracks (Soulseek P2P) per cercar, baixar i reproduir música amb equalitzador i altaveus de casa.',
             engineUrl: 'URL del motor', apiToken: 'API Token', slskUser: 'Usuari Soulseek',
@@ -494,6 +495,7 @@
             copiaEnllac: 'Copiar o exportar la lista',
             triaMarca: 'Marcar o desmarcar', triaSencera: 'Añadirla entera · {n}', triaUnes: 'Añadir {n} canciones', triaDesa: 'Guardar · {n}', triaEdita: 'Elegir qué se ve', carpetaPosada: 'Carpeta añadida a la Biblioteca', carpetaCap: 'Vacía: se ha quitado todo. Con el lápiz vuelves a elegir qué se ve.',
             opcions: 'Más opciones', opTreu: 'Quitar o borrar', canviaTitol: 'Cambiar el título', titolNou: 'Título de la canción', treuDeLlista: 'Quitar de la lista', treuLlista: 'Quitar la lista, sin borrar nada', treuBib: 'Quitar de la Biblioteca, sin borrar nada', treta: 'Fuera de la Biblioteca. El archivo sigue donde estaba.',
+            baixTreu: 'Quitar solo de Descargas', baixTot: 'Borrar también de la Biblioteca y del disco · {n}',
             esbCanco: 'Borrar el archivo', esbLlista: 'Borrar la lista y {n} archivos', esbCarpeta: 'Borrar sus {n} archivos', esbAvis: 'Se borrarán {n} archivos de este dispositivo, y no se podrán recuperar.', esbAvis1: 'El archivo se borrará de este dispositivo, y no se podrá recuperar.', esbPaperera: 'Irán a la Papelera {n} archivos.', esbPaperera1: 'El archivo irá a la Papelera.',
             copiaUrl: 'Copiar la URL al portapapeles', copiaCsv: 'Exportar la lista en CSV', csvFet: 'Lista exportada', csvNo: 'No se ha podido guardar el archivo.', csvApp: 'Para guardar archivos hace falta la app 1.8: actualízala.', canviaLlista: 'Cambiar el nombre y la imagen',
             carpetaTria: 'Elegir una carpeta tuya', carpetaBuida: 'En esta carpeta no hay ninguna canción.', carpetaError: 'No se ha podido leer esta carpeta.', carpetaVella: 'Tienes dos Ràdio abiertas. Cierra las dos y abre solo la más nueva.', carpetaNom: 'Mi carpeta', carpetaObre: 'Toca para abrir la carpeta', carpetaCor: 'Las canciones de una carpeta no se pueden guardar en favoritas.', enllacCopiat: 'Enlace copiado', enllacFalta: 'De esta lista no se guardó el enlace. Pégalo una vez en el buscador y ya lo recordaré.',
@@ -513,7 +515,7 @@
             subLibrary: 'Biblioteca', subCommunity: 'Comunidad', subSettings: 'Ajustes',
             all: 'Todo', lossless: 'FLAC', freeSlot: 'Slot libre', peers: 'fuentes',
             play: 'Reproducir', grab: 'Bajar', grabAlbum: 'Bajar álbum', browse: 'Explorar',
-            cancel: 'Cancelar', del: 'Borrar', treu: 'Eliminar', segurCurt: '¿Seguro?', connect: 'Conectar', disconnect: 'Desconectar',
+            cancel: 'Cancelar', del: 'Borrar', treu: 'Eliminar', connect: 'Conectar', disconnect: 'Desconectar',
             save: 'Guardar', connected: 'Conectado', connecting: 'Conectando…', offline: 'Desconectado', entrant: 'Entrando como {u}…', entrantLent: 'Aún no se puede conectar. Lo sigo intentando solo.', altreCompte: 'Usar otra cuenta',
             engineOffline: 'Conecta tu motor Tracks (Soulseek P2P) para buscar, descargar y reproducir música con ecualizador y altavoces de casa.',
             engineUrl: 'URL del motor', apiToken: 'API Token', slskUser: 'Usuario Soulseek',
@@ -581,6 +583,7 @@
             copiaEnllac: 'Copy or export the playlist',
             triaMarca: 'Select or deselect', triaSencera: 'Add the whole folder · {n}', triaUnes: 'Add {n} songs', triaDesa: 'Save · {n}', triaEdita: 'Choose what is shown', carpetaPosada: 'Folder added to the Library', carpetaCap: 'Empty: everything was removed. Use the pencil to choose what is shown again.',
             opcions: 'More options', opTreu: 'Remove or delete', canviaTitol: 'Change the title', titolNou: 'Song title', treuDeLlista: 'Remove from the playlist', treuLlista: 'Remove the playlist, delete nothing', treuBib: 'Remove from the Library, delete nothing', treta: 'Out of the Library. The file is still where it was.',
+            baixTreu: 'Remove from Downloads only', baixTot: 'Also delete from Library and disk · {n}',
             esbCanco: 'Delete the file', esbLlista: 'Delete the playlist and {n} files', esbCarpeta: 'Delete its {n} files', esbAvis: '{n} files will be deleted from this device and cannot be recovered.', esbAvis1: 'The file will be deleted from this device and cannot be recovered.', esbPaperera: '{n} files will go to the Trash.', esbPaperera1: 'The file will go to the Trash.',
             copiaUrl: 'Copy the URL to the clipboard', copiaCsv: 'Export the playlist as CSV', csvFet: 'Playlist exported', csvNo: 'The file could not be saved.', csvApp: 'Saving files needs app 1.8: please update it.', canviaLlista: 'Change the name and the picture',
             carpetaTria: 'Choose a folder of yours', carpetaBuida: 'There are no songs in this folder.', carpetaError: 'This folder could not be read.', carpetaVella: 'Two Ràdio apps are open. Quit both and open only the newest one.', carpetaNom: 'My folder', carpetaObre: 'Tap to open the folder', carpetaCor: 'Songs from a folder can\'t be saved to favourites.', enllacCopiat: 'Link copied', enllacFalta: 'The link of this playlist was not saved. Paste it once in the search box and I will remember it.',
@@ -600,7 +603,7 @@
             subLibrary: 'Library', subCommunity: 'Community', subSettings: 'Settings',
             all: 'All', lossless: 'FLAC', freeSlot: 'Free slot', peers: 'peers',
             play: 'Play', grab: 'Grab', grabAlbum: 'Grab album', browse: 'Browse',
-            cancel: 'Cancel', del: 'Delete', treu: 'Remove', segurCurt: 'Sure?', connect: 'Connect', disconnect: 'Disconnect',
+            cancel: 'Cancel', del: 'Delete', treu: 'Remove', connect: 'Connect', disconnect: 'Disconnect',
             save: 'Save', connected: 'Connected', connecting: 'Connecting…', offline: 'Offline', entrant: 'Signing in as {u}…', entrantLent: 'Cannot connect yet. Still trying on its own.', altreCompte: 'Use another account',
             engineOffline: 'Connect your Tracks Engine (Soulseek P2P) to search, download and stream music with the equalizer and house speakers.',
             engineUrl: 'Engine URL', apiToken: 'API Token', slskUser: 'Soulseek username',
@@ -4896,6 +4899,18 @@
                 (seves ? opEsborra('llista:' + pl.id, { 'trk-lib-del-list': pl.id }, quants('esbLlista', seves, t), avisEsborra(seves, t) + (queda ? ' ' + queda : ''), t) : queda ? '<p>' + esc(queda) + '</p>' : ''));
         }
 
+        /**
+         * Eliminar una llista de Descàrregues: només el que hi faltava, i les baixades es queden a la Biblioteca, o tot, fitxers
+         * inclosos. Les que també són en una altra llista no s'esborren mai.
+         */
+        function menuPendents(pl, t) {
+            const { groups } = groupLibrary(state.library, state.playlists), g = groups.find(x => x.playlist === pl), items = g ? g.items : [];
+            const seves = g ? nomesSeves(g, groups).length : 0, altres = items.length - seves, queda = altres ? quants('libQueda', altres, t) : '';
+            return '<div class="bib-menu dins" role="menu">' + boto({ text: t.baixTreu, dades: { 'trk-pl-treu': pl.id }, classe: 'led-m' }) +
+                (seves ? opEsborra('llista:' + pl.id, { 'trk-lib-del-list': pl.id }, t.baixTot.replace('{n}', seves), avisEsborra(seves, t), t)
+                    : items.length ? boto({ text: t.treuLlista, dades: { 'trk-lib-treu-list': pl.id }, classe: 'led-m' }) : '') + (queda ? '<p>' + esc(queda) + '</p>' : '') + '</div>';
+        }
+
         /** Una carpeta, amb les de dins una sota l'altra. Cercant, només el que lliga. */
         function targetaCarpeta(s, t, fons = 0, tot = false) {
             const buscant = Boolean(state.libFilter.trim()), hiEs = tot || !buscant || teParaules({ title: s.nom }, state.libFilter);
@@ -5226,8 +5241,8 @@
                     '</div></div></button>' +
                     '<div class="flex justify-end shrink-0">' + (llistaEnMarxa(pl)
                         ? boto({ led: 'ambre', text: t.cancel, dades: { 'trk-pl-cancel': pl.id }, classe: 'led-m' })
-                        : boto({ led: 'vermell', text: armat.es('pendents:' + pl.id) ? t.segurCurt : t.treu, dades: { 'trk-pl-treu': pl.id }, classe: 'led-m' + (armat.es('pendents:' + pl.id) ? ' armat' : ''), estil: armat.es('pendents:' + pl.id) ? '--fet:-' + armat.fa() + 'ms' : '' })) +
-                    '</div></div>';
+                        : boto({ led: 'vermell', text: t.treu, dades: { 'trk-menu': 'pendents|' + pl.id }, premut: state.menu === 'pendents|' + pl.id, classe: 'led-m' + (state.menu === 'pendents|' + pl.id ? ' encen' : '') })) +
+                    '</div></div>' + (state.menu === 'pendents|' + pl.id && !llistaEnMarxa(pl) ? menuPendents(pl, t) : '');
 
                 if (pl.expanded) {
                     html += '<div class="px-2 py-1.5 border-t border-white/10 flex flex-col gap-1">';
@@ -5640,7 +5655,7 @@
             clic('data-trk-sp-treu', k => canco(k, treuCancons));
             clic('data-trk-pl-cancel', id => llista(id, cancelaLlista));
             // Les baixades es queden a la Biblioteca: només es treu el que faltava
-            clic('data-trk-pl-treu', id => { if (armat.toca('pendents:' + id)) llista(id, pl => treuCancons(pl, pl.tracks.filter(x => !esDesada(x)))); });
+            clic('data-trk-pl-treu', id => { state.menu = ''; llista(id, pl => treuCancons(pl, pl.tracks.filter(x => !esDesada(x)))); });
             container.querySelectorAll('[data-trk-auto]').forEach(btn => {
                 btn.onclick = () => { const f = autos.get(btn.dataset.trkAuto); if (f) { const { ids, primera } = f(); onAuto(ids, primera); } };
             });

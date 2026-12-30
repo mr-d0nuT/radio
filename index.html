@@ -419,6 +419,8 @@
         .bib-menu { position: absolute; z-index: 7; top: calc(100% + 5px); right: 4px; display: grid; gap: 6px; padding: 8px; border-radius: 12px; background: rgb(20, 20, 32); border: 1px solid rgba(86, 196, 255, .45); box-shadow: 0 14px 34px rgba(0, 0, 0, .6); }
         .bib-menu { width: max-content; max-width: min(330px, calc(100vw - 40px)); }
         .bib-menu p { margin: 0 4px 2px; font-size: 12px; line-height: 1.35; color: #fecdd3; user-select: none; }
+        .bib-menu.dins { position: static; width: auto; max-width: none; margin: 0 10px 10px; box-shadow: none; }
+        .bib-menu.dins .btn-led { height: auto; min-height: 38px; padding: 8px 14px; white-space: normal; text-align: left; }
         .bib-menu .btn-led { justify-content: flex-start; height: 38px; padding: 0 14px; font-size: 13px; }
         /* Al mòbil, els botons que es fan servir poc surten en desplegar la secció */
         @media (max-width: 699px) {
