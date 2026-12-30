@@ -135,3 +135,16 @@ test('la versión del Mac es la misma en la app, en el aviso y en el botón de d
   assert.ok(f('tracks.js').includes(`releases/download/mac-v${app}/Radio-Mac.zip`));
   assert.match(f('mac/main.swift'), /__RADIO_MAC__ = \{ versio:/);
 });
+
+test('la ficha del donut dice la versión: la app instalada y la fecha de la web', () => {
+  const textVersio = extreu('textVersio');
+  const ara = new Date('12/30/2026 12:30:00').getTime(), modificada = '12/30/2026 11:58:11';
+  assert.equal(textVersio({ app: null, modificada, ara }), 'Web 30.12.2026 11:58');
+  assert.equal(textVersio({ app: { instal: '2.2', mac: false }, modificada, ara }), 'Android 2.2 · Web 30.12.2026 11:58');
+  assert.equal(textVersio({ app: { instal: '1.5', mac: true }, modificada, ara }), 'Mac 1.5 · Web 30.12.2026 11:58');
+  assert.equal(textVersio({ app: { instal: '1.5', mac: true }, modificada: '12/30/2026 12:30:00', ara }), 'Mac 1.5',
+    'sin fecha del servidor, el navegador da la hora de ahora: no es ninguna versión');
+  assert.equal(textVersio({ app: { instal: '', mac: true }, modificada: '', ara }), 'Mac');
+  assert.equal(textVersio({ app: null, modificada: '', ara }), '');
+  assert.match(html, /id="about-versio"/);
+});

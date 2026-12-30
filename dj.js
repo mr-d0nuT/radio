@@ -171,7 +171,7 @@
             ${boto({ text: 'S2', titol: 'Traktor Kontrol S2 MK3', led: 'blau', dades: { 'dj-mesa': '1' }, classe: 'led-m dj-mesa' })}
             ${boto({ ico: 'taula', titol: '', led: 'blau', dades: { 'dj-taules': '1' }, classe: 'led-m dj-skin' })}
         </div>`;
-    const htmlLlista = () => `<div class="dj-llista"><div class="dj-cerca"><div class="dj-tria">${boto({ ico: 'fet', titol: '', led: 'verd', classe: 'led-m dj-marca dj-tots' })}<div class="dj-diu"><b></b><small></small><i></i></div>${boto({ text: '—', titol: '', led: 'blau', dades: { 'dj-ordre': '1' }, classe: 'led-m dj-ordre' })}${boto({ text: '—', titol: '', led: 'verd', dades: { 'dj-comenca': '1' }, classe: 'led-m dj-comenca' })}</div><input type="search" autocomplete="off" spellcheck="false">${boto({ ico: 'carpeta', titol: '', led: 'or', dades: { 'dj-carpeta': 'tria' }, classe: 'led-m dj-carpeta' })}${boto({ ico: 'mes', titol: '', led: 'verd', dades: { 'dj-nova': '1' }, classe: 'led-m dj-mes' })}${boto({ text: '⤢', titol: '', led: 'blau', dades: { 'dj-gran': '1' }, classe: 'led-m dj-gran' })}${boto({ ico: 'creu', titol: '', dades: { 'dj-tanca': '1' }, classe: 'led-m dj-tanca' })}</div><form class="dj-nova" hidden><input type="text" maxlength="120" autocomplete="off" enterkeyhint="done">${boto({ text: '—', titol: '', led: 'verd', dades: { 'dj-crea': '1' }, classe: 'led-m' })}</form><div class="dj-files"></div></div>
+    const htmlLlista = () => `<div class="dj-llista"><div class="dj-cerca"><div class="dj-tria">${boto({ ico: 'fet', titol: '', led: 'verd', classe: 'led-m dj-marca dj-tots' })}<div class="dj-diu"><b></b><small></small><i></i></div>${boto({ text: '—', titol: '', led: 'blau', dades: { 'dj-ordre': '1' }, classe: 'led-m dj-ordre' })}${boto({ text: '—', titol: '', led: 'verd', dades: { 'dj-comenca': '1' }, classe: 'led-m dj-comenca' })}</div><div class="prisma"><span class="prisma-aura"></span><span class="prisma-aura dos"></span><span class="prisma-llum"></span><label class="prisma-cos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label></div>${boto({ ico: 'carpeta', titol: '', led: 'or', dades: { 'dj-carpeta': 'tria' }, classe: 'led-m dj-carpeta' })}${boto({ ico: 'mes', titol: '', led: 'verd', dades: { 'dj-nova': '1' }, classe: 'led-m dj-mes' })}${boto({ text: '⤢', titol: '', led: 'blau', dades: { 'dj-gran': '1' }, classe: 'led-m dj-gran' })}${boto({ ico: 'creu', titol: '', dades: { 'dj-tanca': '1' }, classe: 'led-m dj-tanca' })}</div><form class="dj-nova" hidden><input type="text" maxlength="120" autocomplete="off" enterkeyhint="done">${boto({ text: '—', titol: '', led: 'verd', dades: { 'dj-crea': '1' }, classe: 'led-m' })}</form><div class="dj-files"></div></div>
         <div class="dj-fitxa" hidden></div>`;
 
     const html = () => `<div id="dj" dir="ltr">
@@ -294,7 +294,14 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
 .dj-fader.horitz::before{content:'';position:absolute;left:12px;right:12px;top:50%;height:4px;margin-top:-2px;border-radius:3px;background:linear-gradient(90deg,rgb(var(--a)),rgba(255,255,255,.25) 50%,rgb(var(--b)))}
 .dj-fader.horitz>i{position:absolute;top:3px;bottom:3px;width:26px;left:calc(var(--v)*(100% - 26px));border-radius:6px;background:linear-gradient(90deg,#e4e4e7,#a1a1aa 44%,#18181b 46% 54%,#a1a1aa 56%,#71717a);box-shadow:0 2px 7px rgba(0,0,0,.6)}
 .dj-llista{grid-area:l;min-height:0;min-width:0;display:flex;flex-direction:column;gap:6px;border-radius:12px;padding:6px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.12)}
-.dj-cerca{display:flex;flex-wrap:wrap;gap:6px}
+.dj-cerca{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#dj .dj-cerca .prisma{flex:1 1 230px;min-width:0;margin:5px 7px;padding:2px;border-radius:15px}
+#dj .dj-cerca .prisma-cos{border-radius:13px;padding-left:12px;cursor:text}.dj-cerca .prisma-cos svg{width:16px;height:16px;flex:none}
+#dj .dj-cerca .prisma-aura{inset:-4px;border-radius:19px;filter:blur(7px)}
+.dj-cerca .prisma input{flex:1;min-width:0;height:38px;padding:0 10px;font-size:15px;font-weight:600;color:#fff;background:none;border:0;outline:none}
+.dj-cerca .prisma input::placeholder{color:rgba(255,255,255,.6)}.dj-cerca .prisma input::-webkit-search-cancel-button{display:block}
+#dj .prisma:not(:focus-within),#dj .prisma:not(:focus-within) *,#dj .prisma:not(:focus-within) ::before,#dj .prisma:not(:focus-within) ::after{animation:none}
+#dj .prisma:not(:focus-within) .prisma-aura{opacity:.5}#dj .prisma:not(:focus-within) .prisma-aura.dos{opacity:.25}
 .dj-tria{display:flex;align-items:center;gap:6px;flex:3 1 330px;min-width:0}
 .dj-diu{position:relative;flex:1;min-width:0;line-height:1.15;padding:2px 0 4px}
 .dj-diu b,.dj-diu small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -323,7 +330,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
 .dj-plega svg{width:16px;height:16px;flex:none;opacity:.7;transition:transform .15s}.obert>.dj-plega svg{transform:rotate(180deg)}
 .dj-fila.triada{background:rgba(74,222,128,.13)}
 .dj-fila>em{flex:none;min-width:22px;text-align:center;font-style:normal;font-size:13px;font-weight:800;color:#4ade80;font-variant-numeric:tabular-nums}
-.dj-cerca input,.dj-nova input{min-width:0;flex:1 1 150px;height:32px;border-radius:9px;padding:0 10px;font-size:13px;color:#fff;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.14);outline:none}
+.dj-nova input{min-width:0;flex:1 1 150px;height:32px;border-radius:9px;padding:0 10px;font-size:13px;color:#fff;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.14);outline:none}
 .dj-files{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:4px 8px;align-content:start;user-select:none}
 .dj-fila{display:flex;align-items:center;gap:8px;min-width:0;padding:3px 5px;border-radius:9px;background:rgba(255,255,255,.05);content-visibility:auto;contain-intrinsic-size:auto 42px}
 .dj-fila.posada{opacity:.6}

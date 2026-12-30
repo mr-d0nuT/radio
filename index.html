@@ -176,6 +176,7 @@
             #stations-list { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
             #stations-list:has(.baix-btn) { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
             #tracks-panel .prisma { max-width: 900px; margin-left: auto; margin-right: auto; }
+            #tracks-panel .fila-prisma { max-width: 900px; margin-left: auto; margin-right: auto; }
             #tracks-panel .trk-pistes { max-width: 900px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
         }
         @media (min-width: 900px) and (min-height: 700px) {
@@ -302,6 +303,7 @@
         /* El quadre de Spoty: un prisma. L'arc de Sant Martí hi dona voltes, i a fora
            l'aura batega. Només es mouen transform i opacity: els desenfocats són quiets. */
         .prisma { position: relative; isolation: isolate; border-radius: 22px; padding: 3px; margin: 6px 0 20px; animation: prismaPols 3s ease-in-out infinite; }
+        .fila-prisma .prisma { margin-top: 0; margin-bottom: 0; }
         .prisma-aura { position: absolute; inset: -7px; z-index: -1; border-radius: 28px; pointer-events: none; filter: blur(13px);
             background: linear-gradient(90deg, #ff2d55, #ff9500, #ffe600, #2dff8c, #1ec8ff, #7a5cff, #ff2dd5); animation: prismaAura 3s ease-in-out infinite; }
         .prisma-aura.dos { background: linear-gradient(90deg, #1ec8ff, #7a5cff, #ff2dd5, #ff2d55, #ff9500, #ffe600, #2dff8c); animation-delay: -1.5s; }
@@ -1403,6 +1405,7 @@
                 <a href="mailto:mr_donut@hotmail.com" class="text-[#ffd600] hover:underline">mr_donut@hotmail.com</a>
                 <a href="mailto:donut.gub@gmail.com" class="text-[#ffd600] hover:underline">donut.gub@gmail.com</a>
             </div>
+            <div id="about-versio" class="text-[10px] tracking-wide text-white/35 tabular-nums"></div>
         </div>
     </div>
 
@@ -2118,6 +2121,7 @@
         function toggleAbout(obrir) {
             const a = byId('about');
             if (a) a.classList.toggle('hidden-app', !obrir);
+            if (obrir) pintaVersio();
         }
         document.getElementById('about').addEventListener('click', e => {
             if (!e.target.closest('#about-card')) toggleAbout(false);
@@ -6887,6 +6891,21 @@
                 try { instal = ((await P.versio()) || {}).versio || ''; } catch (e) {}
             }
             return { instal, darrera: APK_VERSIO, mac: false };
+        }
+
+        /** «Android 2.2 · Web 30.12.2026 11:58». La data de la web la diu el servidor (Last-Modified); si no la diu,
+            el navegador hi posa l'hora d'ara, i llavors callem. */
+        function textVersio({ app, modificada, ara }) {
+            const d = new Date(modificada), dos = n => String(n).padStart(2, '0');
+            const web = ara - d.getTime() > 5000
+                ? `Web ${dos(d.getDate())}.${dos(d.getMonth() + 1)}.${d.getFullYear()} ${dos(d.getHours())}:${dos(d.getMinutes())}` : '';
+            const nostra = app ? `${app.mac ? 'Mac' : 'Android'} ${app.instal || ''}`.trim() : '';
+            return [nostra, web].filter(Boolean).join(' · ');
+        }
+        /** Al peu de la fitxa del donut. */
+        async function pintaVersio() {
+            const app = await appOnSom().catch(() => null);
+            byId('about-versio').textContent = textVersio({ app, modificada: document.lastModified, ara: Date.now() });
         }
 
         /** Dins l'app, avisem si la publicada és més nova que la instal·lada.

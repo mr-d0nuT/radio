@@ -4215,6 +4215,8 @@
         const ICO_SEARCH_NAV = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.6 15.6L20 20"/></svg>';
         const ICO_DOWN = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>';
         const ICO_GEAR = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.2.6.7 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+        /** El marc d'arc de Sant Martí dels cercadors: el de la portada, el de la Biblioteca i, a dj.js, el del DJ. */
+        const PRISMA = '<span class="prisma-aura"></span><span class="prisma-aura dos"></span><span class="prisma-llum"></span>';
         const ICO_SEARCH = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
         // Un prestatge de discos, amb la nota
         const ICO_LIB = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16M8.5 4v16"/><path d="M14.5 17.5V6l6-1.6v11.2"/><circle cx="12.7" cy="17.6" r="1.9"/><circle cx="18.7" cy="15.8" r="1.9"/></svg>';
@@ -4338,7 +4340,7 @@
             let html = renderShareBanner(t) +
                 (buit ? '<h2 data-fila="cerca-titol" class="prisma-text text-center text-2xl font-black tracking-tight mt-5 mb-5">' + esc(t.cercaTitol) + '</h2>' : '') +
                 '<form id="trk-search-form" data-fila="cerca" class="prisma' + (cercant() ? ' cercant' : '') + '">' +
-                '<span class="prisma-aura"></span><span class="prisma-aura dos"></span><span class="prisma-llum"></span>' +
+                PRISMA +
                 '<div class="prisma-cos">' +
                 '<span class="pl-4 text-white shrink-0">' + (cercant() ? ICO_SPIN : ICO_SEARCH) + '</span>' +
                 '<input id="trk-q" type="search" value="' + esc(state.searchQuery) + '" placeholder="' + esc(t.searchPh) + '" aria-label="' + esc(t.searchPh) + '" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" class="flex-1 min-w-0 bg-transparent ml-3 mr-3 py-3.5 text-base font-semibold text-white placeholder-white/60 focus:outline-none">' +
@@ -4686,10 +4688,11 @@
             const groups = state.playlists.map(pl => ambCancons.find(g => g.playlist === pl) || { playlist: pl, items: [] });
             let html = formNova(t) + targetaTria(t);
             if (state.library.length >= 6 || botoCarpeta) {
-                html += '<div class="flex items-center gap-1.5 mb-2"><div class="relative flex-1 min-w-0">' +
-                    '<input id="trk-lib-filter" type="text" value="' + esc(state.libFilter) + '" placeholder="' + esc(t.subSearch + ' ' + t.subLibrary.toLowerCase() + '…') + '" class="w-full bg-black/30 border border-white/10 rounded-xl pl-3.5 pr-8 py-1.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#ffd600]/50">' +
-                    (state.libFilter ? '<button type="button" id="trk-lib-clear" class="absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 btn-led led-xs">×</button>' : '') +
-                    '</div>' + botoCarpeta + '</div>';
+                html += '<div data-fila="filtre" class="fila-prisma flex items-center gap-4 mt-2 mb-5"><div class="prisma flex-1 min-w-0">' + PRISMA +
+                    '<div class="prisma-cos"><span class="pl-4 text-white shrink-0">' + ICO_SEARCH + '</span>' +
+                    '<input id="trk-lib-filter" type="text" value="' + esc(state.libFilter) + '" placeholder="' + esc(t.subSearch + ' ' + t.subLibrary.toLowerCase() + '…') + '" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" class="flex-1 min-w-0 bg-transparent ml-3 mr-3 py-3.5 text-base font-semibold text-white placeholder-white/60 focus:outline-none">' +
+                    (state.libFilter ? '<button type="button" id="trk-lib-clear" class="mr-3 btn-led led-m" aria-label="×">×</button>' : '') +
+                    '</div></div>' + botoCarpeta + '</div>';
             }
 
             html += '<div class="bib">';
