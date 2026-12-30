@@ -38,6 +38,8 @@ import {
     encodePing,
     encodeHaveNoParent,
     encodeAcceptChildren,
+    encodeBranchLevel,
+    encodeBranchRoot,
     encodePeerInit,
     encodePierceFirewall,
     encodeSharesRequest,
@@ -65,6 +67,12 @@ import {
 } from './protocol.mjs';
 import { groupAndRankResults, nextFallbackPeer, mimeForFile } from './ranking.mjs';
 import { ShareIndex } from './shares.mjs';
+import { cercaFontsObertes, esUrlAudioSegura } from './fonts.mjs';
+
+function isLoopbackHost(host) {
+    const h = String(host || '').trim().toLowerCase();
+    return h === '127.0.0.1' || h === 'localhost' || h === '::1';
+}
 
 function safeFileName(name) {
     return String(name || 'track.bin')
@@ -96,10 +104,16 @@ function ensureUniquePath(baseDir, desiredName) {
 }
 
 export class TracksEngine extends EventEmitter {
-    constructor(store) {
+    constructor(store, opts = {}) {
         super();
         this.store = store;
         this.shares = new ShareIndex(store.data.sharedDirs);
+        this.fetchImpl = opts.fetchImpl || globalThis.fetch;
+        this.allowLoopbackHttp = Boolean(opts.allowLoopbackHttp);
+        this.openSources = opts.openSources; // undefined = auto (on except loopback mock server), true/false = explicit
+        this.httpUrlsByKey = new Map();      // `${username}\0${filename}` -> https URL
+        this.parentSocket = null;
+        this.connectingParent = false;
 
         this.status = 'disconnected'; // disconnected | connecting | connected | error
         this.lastError = null;
@@ -292,6 +306,11 @@ export class TracksEngine extends EventEmitter {
 
     disconnect() {
         this._clearTimers();
+        if (this.parentSocket) {
+            try { this.parentSocket.destroy(); } catch {}
+            this.parentSocket = null;
+        }
+        this.connectingParent = false;
         if (this.serverSocket) {
             try { this.serverSocket.destroy(); } catch {}
             this.serverSocket = null;
@@ -376,6 +395,10 @@ export class TracksEngine extends EventEmitter {
             }
             case 'FILE_SEARCH': {
                 this._handleIncomingSearch(msg.username, msg.token, msg.query);
+                break;
+            }
+            case 'POSSIBLE_PARENTS': {
+                this._connectDistributedParent(msg.parents || []);
                 break;
             }
             case 'WATCH_USER': {
@@ -607,6 +630,9 @@ export class TracksEngine extends EventEmitter {
     async ensurePeerConnection(username, timeoutMs = 10_000) {
         const existing = this.peerSockets.get(username);
         if (existing && !existing.destroyed) return existing;
+        if (!this.isConnected()) {
+            throw new Error('Not connected to Soulseek server');
+        }
 
         // Try direct TCP first using server-provided address
         try {
@@ -687,13 +713,17 @@ export class TracksEngine extends EventEmitter {
         sock.on('error', () => {});
     }
 
-    _attachDistributedSocket(sock, decoder = new FrameDecoder(), initialFrames = []) {
+    _attachDistributedSocket(sock, decoder = new FrameDecoder(), initialFrames = [], isParent = false) {
         const handleFrames = (frames) => {
             for (const f of frames) {
                 try {
                     const msg = decodeDistributedMessage(f);
                     if (msg.type === 'SEARCH') {
                         this._handleIncomingSearch(msg.username, msg.token, msg.query);
+                    } else if (isParent && msg.type === 'BRANCH_LEVEL') {
+                        this._sendServer(encodeBranchLevel((msg.level || 0) + 1));
+                    } else if (isParent && msg.type === 'BRANCH_ROOT') {
+                        if (msg.root) this._sendServer(encodeBranchRoot(msg.root));
                     }
                 } catch {}
             }
@@ -702,7 +732,39 @@ export class TracksEngine extends EventEmitter {
         sock.on('data', chunk => {
             try { handleFrames(decoder.push(chunk)); } catch { sock.destroy(); }
         });
+        if (isParent) {
+            sock.on('close', () => {
+                if (this.parentSocket === sock) {
+                    this.parentSocket = null;
+                    if (this.isConnected()) this._sendServer(encodeHaveNoParent(true));
+                }
+            });
+        }
         sock.on('error', () => {});
+    }
+
+    async _connectDistributedParent(parents) {
+        if (this.parentSocket || this.connectingParent || !Array.isArray(parents) || parents.length === 0) return;
+        if (isLoopbackHost(this.store.data.serverHost)) return;
+        this.connectingParent = true;
+        try {
+            for (const p of parents.slice(0, 5)) {
+                if (!this.isConnected() || this.parentSocket) break;
+                if (!p || !p.ip || !(p.port > 0 && p.port < 65536) || p.ip === '0.0.0.0') continue;
+                try {
+                    const sock = await this._connectDirect(p.username, p.ip, p.port, 'D', 3500);
+                    if (!this.isConnected()) { sock.destroy(); break; }
+                    this.parentSocket = sock;
+                    this._attachDistributedSocket(sock, new FrameDecoder(), [], true);
+                    this._sendServer(encodeHaveNoParent(false));
+                    return;
+                } catch {
+                    // Try next candidate parent
+                }
+            }
+        } finally {
+            this.connectingParent = false;
+        }
     }
 
     // ---------- Peer Messages ----------
@@ -873,10 +935,25 @@ export class TracksEngine extends EventEmitter {
 
     // ---------- Search API ----------
 
+    _shouldUseOpenSources() {
+        if (typeof this.openSources === 'boolean') return this.openSources;
+        return !isLoopbackHost(this.store.data.serverHost);
+    }
+
+    _rememberHttpUrl(username, filename, url) {
+        if (!username || !filename || !url) return;
+        if (this.httpUrlsByKey.size > 4000) {
+            const first = this.httpUrlsByKey.keys().next().value;
+            if (first !== undefined) this.httpUrlsByKey.delete(first);
+        }
+        this.httpUrlsByKey.set(`${username}\0${filename}`, url);
+    }
+
     startSearch(query, { wishlist = false } = {}) {
         const clean = String(query || '').trim();
         if (!clean) throw new Error('Search query cannot be empty');
-        if (!this.isConnected()) throw new Error('Not connected to Soulseek server');
+        const canOpen = !wishlist && this._shouldUseOpenSources();
+        if (!this.isConnected() && !canOpen) throw new Error('Not connected to Soulseek server');
         const token = this.nextToken();
         const search = {
             token,
@@ -890,9 +967,39 @@ export class TracksEngine extends EventEmitter {
             if (oldest !== undefined) this.searches.delete(oldest);
         }
         this.searches.set(token, search);
-        this._sendServer(wishlist ? encodeWishlistSearch(token, clean) : encodeFileSearch(token, clean));
+        if (this.isConnected()) {
+            this._sendServer(wishlist ? encodeWishlistSearch(token, clean) : encodeFileSearch(token, clean));
+        }
+        if (canOpen) {
+            this._runOpenSourceSearch(search);
+        }
         this.emitState('search_started', { token, query: clean, wishlist });
         return { token, query: clean, wishlist };
+    }
+
+    async _runOpenSourceSearch(search) {
+        try {
+            const items = await cercaFontsObertes(search.query, {
+                fetchImpl: this.fetchImpl,
+                allowLoopback: this.allowLoopbackHttp,
+            });
+            if (!items || items.length === 0 || this.searches.get(search.token) !== search) return;
+            for (const item of items) {
+                this._rememberHttpUrl(item.username, item.filename, item.url);
+            }
+            const room = Math.max(0, 900 - search.results.length);
+            const slice = items.slice(0, room);
+            if (slice.length === 0) return;
+            search.results.push(...slice);
+            this.emitState('search_results', {
+                token: search.token,
+                query: search.query,
+                added: slice.length,
+                totalRaw: search.results.length,
+            });
+        } catch {
+            // Open sources are best-effort and never break Soulseek P2P
+        }
     }
 
     _onSearchResponse(msg) {
@@ -1002,7 +1109,7 @@ export class TracksEngine extends EventEmitter {
 
     // ---------- Downloads (with Auto-Fallback & Progressive Streaming) ----------
 
-    enqueueDownload({ username, filename, size = 0, bitrate = 0, duration = 0, fallbacks = [] }) {
+    enqueueDownload({ username, filename, size = 0, bitrate = 0, duration = 0, url = '', fallbacks = [] }) {
         // Reuse existing active or completed download for the exact same peer+file (only if file still exists)
         for (const existing of this.downloads.values()) {
             if (existing.username === username && existing.filename === filename) {
@@ -1013,6 +1120,14 @@ export class TracksEngine extends EventEmitter {
                 }
             }
         }
+        const resolvedUrl = String(url || this.httpUrlsByKey.get(`${username}\0${filename}`) || '');
+        if (resolvedUrl) this._rememberHttpUrl(username, filename, resolvedUrl);
+        const enrichedFallbacks = Array.isArray(fallbacks) ? fallbacks.map(f => {
+            if (!f || typeof f !== 'object') return f;
+            const fUrl = f.url || this.httpUrlsByKey.get(`${f.username}\0${f.filename}`) || '';
+            if (fUrl) this._rememberHttpUrl(f.username, f.filename, fUrl);
+            return fUrl ? { ...f, url: fUrl } : f;
+        }) : [];
         const { name, dir } = splitVirtualPath(filename);
         const id = makeId(`${username}:${filename}`);
         const localPath = ensureUniquePath(this.store.data.downloadDir, name);
@@ -1020,6 +1135,7 @@ export class TracksEngine extends EventEmitter {
             id,
             username,
             filename,
+            url: resolvedUrl,
             title: name.replace(/\.[a-z0-9]{2,5}$/i, ''),
             album: dir.split('\\').filter(Boolean).pop() || '',
             localPath,
@@ -1037,7 +1153,7 @@ export class TracksEngine extends EventEmitter {
             triedKeys: new Set([`${username}\0${filename}`]),
             queuedPeers: new Map(),
             requeuedKeys: new Set(),
-            fallbacks: Array.isArray(fallbacks) ? fallbacks : [],
+            fallbacks: enrichedFallbacks,
             createdAt: Date.now(),
             updatedAt: Date.now(),
             _queuedSince: 0,
@@ -1045,6 +1161,7 @@ export class TracksEngine extends EventEmitter {
             _lastTs: Date.now(),
             _sock: null,
             _stream: null,
+            _httpAbort: null,
             _queueTimer: null,
             _queuePollTimer: null,
         };
@@ -1111,6 +1228,7 @@ export class TracksEngine extends EventEmitter {
 
     _closeDownloadHandles(dl) {
         this._clearQueueTimers(dl);
+        if (dl._httpAbort) { try { dl._httpAbort.abort(); } catch {} dl._httpAbort = null; }
         if (dl._sock) { try { dl._sock.destroy(); } catch {} dl._sock = null; }
         if (dl._stream) { try { dl._stream.end(); } catch {} dl._stream = null; }
     }
@@ -1226,6 +1344,11 @@ export class TracksEngine extends EventEmitter {
     async _kickDownload(dl) {
         if (dl.state === 'cancelled' || dl.state === 'completed') return;
         dl._queuedSince = 0;
+        const directUrl = dl.url || this.httpUrlsByKey.get(`${dl.username}\0${dl.filename}`) || '';
+        if (directUrl || String(dl.username || '').startsWith('@')) {
+            dl.url = directUrl;
+            return this._kickHttpDownload(dl);
+        }
         this._setDownloadState(dl, 'connecting', { reason: '' });
         this._armConnectingWatchdog(dl);
         try {
@@ -1238,6 +1361,117 @@ export class TracksEngine extends EventEmitter {
             sock.write(encodeTransferRequest(TRANSFER_DIR.DOWNLOAD, token, dl.filename));
         } catch (err) {
             this._handleDownloadFailure(dl, err.message || 'Peer unreachable');
+        }
+    }
+
+    async _kickHttpDownload(dl) {
+        if (dl.state === 'cancelled' || dl.state === 'completed') return;
+        if (!esUrlAudioSegura(dl.url, { allowLoopback: this.allowLoopbackHttp }) || typeof this.fetchImpl !== 'function') {
+            this._handleDownloadFailure(dl, 'Invalid or blocked audio URL');
+            return;
+        }
+        this._setDownloadState(dl, 'connecting', { reason: '', queuePlace: 0 });
+        const ac = new AbortController();
+        dl._httpAbort = ac;
+        let stallTimer = null;
+        const resetStall = () => {
+            if (stallTimer) clearTimeout(stallTimer);
+            stallTimer = setTimeout(() => ac.abort(new Error('HTTP transfer stalled (timeout)')), 25_000);
+            if (stallTimer.unref) stallTimer.unref();
+        };
+        resetStall();
+
+        let stream = null;
+        try {
+            const existingBytes = fs.existsSync(dl.localPath) ? fs.statSync(dl.localPath).size : 0;
+            const headers = { 'User-Agent': 'DonutRadio-TracksEngine/1.8' };
+            if (existingBytes > 0) headers.Range = `bytes=${existingBytes}-`;
+
+            const res = await this.fetchImpl(dl.url, { signal: ac.signal, headers, redirect: 'follow' });
+            if (dl.state === 'cancelled') return;
+            if (res.url && !esUrlAudioSegura(res.url, { allowLoopback: this.allowLoopbackHttp })) {
+                throw new Error('Blocked HTTP redirect');
+            }
+            if (!res.ok && res.status !== 206) {
+                throw new Error(`HTTP ${res.status}`);
+            }
+
+            const resuming = existingBytes > 0 && res.status === 206;
+            const startOffset = resuming ? existingBytes : 0;
+            const contentLen = Number(res.headers?.get?.('content-length')) || 0;
+            if (contentLen > 0) {
+                dl.size = startOffset + contentLen;
+            }
+            dl.downloaded = startOffset;
+            dl._lastBytes = startOffset;
+            dl._lastTs = Date.now();
+
+            stream = fs.createWriteStream(dl.localPath, { flags: resuming ? 'a' : 'w' });
+            dl._stream = stream;
+            this._setDownloadState(dl, 'downloading', { reason: '', queuePlace: 0 });
+
+            if (!res.body) throw new Error('Empty HTTP audio body');
+            for await (const rawChunk of res.body) {
+                if (dl.state === 'cancelled') return;
+                resetStall();
+                const chunk = Buffer.isBuffer(rawChunk) ? rawChunk : Buffer.from(rawChunk);
+                if (chunk.length === 0) continue;
+                const prevBytes = dl.downloaded;
+                dl.downloaded += chunk.length;
+                if (!stream.write(chunk)) {
+                    await new Promise(r => stream.once('drain', r));
+                }
+                const now = Date.now();
+                const crossedStart = (prevBytes < 131072 && dl.downloaded >= 131072)
+                    || (prevBytes < 262144 && dl.downloaded >= 262144);
+                if (crossedStart || now - dl._lastTs >= 320) {
+                    const dt = Math.max(1, now - dl._lastTs);
+                    dl.speed = Math.round(((dl.downloaded - dl._lastBytes) / dt) * 1000);
+                    dl._lastBytes = dl.downloaded;
+                    dl._lastTs = now;
+                    dl.updatedAt = now;
+                    this.emitState('download', this.publicDownload(dl));
+                }
+            }
+
+            if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
+            dl._httpAbort = null;
+            if (dl.state === 'cancelled') return;
+            await new Promise((resolve, reject) => stream.end(err => (err ? reject(err) : resolve())));
+            dl._stream = null;
+
+            if (dl.downloaded < 8192) {
+                throw new Error('HTTP audio file too small');
+            }
+            dl.size = Math.max(dl.size, dl.downloaded);
+            dl.speed = 0;
+            this._setDownloadState(dl, 'completed', { reason: '', queuePlace: 0 });
+            this.store.addLibraryItem({
+                id: dl.id,
+                title: dl.title,
+                album: dl.album,
+                username: dl.username,
+                filename: dl.filename,
+                localPath: dl.localPath,
+                mime: dl.mime,
+                size: dl.size,
+                bitrate: dl.bitrate,
+                duration: dl.duration,
+                streamUrl: `/api/stream/${dl.id}`,
+                addedAt: Date.now(),
+            });
+            this.emitState('library', this.store.getLibrary());
+            try {
+                this.rescanShares();
+                this.emitState('status', this.getStatus());
+            } catch {}
+        } catch (err) {
+            if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
+            dl._httpAbort = null;
+            if (stream) { try { stream.end(); } catch {} dl._stream = null; }
+            if (dl.state !== 'cancelled' && dl.state !== 'completed') {
+                this._handleDownloadFailure(dl, err.message || 'HTTP download failed');
+            }
         }
     }
 
@@ -1448,6 +1682,7 @@ export class TracksEngine extends EventEmitter {
             dl.mime = mimeForFile(name);
             dl.username = next.username;
             dl.filename = next.filename;
+            dl.url = next.url || this.httpUrlsByKey.get(`${next.username}\0${next.filename}`) || '';
             dl.size = next.size || dl.size;
             dl.bitrate = next.bitrate || dl.bitrate;
             dl.downloaded = 0;

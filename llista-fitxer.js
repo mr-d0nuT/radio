@@ -1,8 +1,8 @@
 /*
  * LLISTA D'UN FITXER — els temes d'una llista desada en un fitxer, per a la lupa de Spotyseek
  *
- * CSV (el que donen Spotify, Exportify, TuneMyMusic, Soundiiz o Apple Music), M3U, o text amb un
- * tema per línia: «Artista - Títol». Es llegeix aquí mateix, sense pujar res enlloc.
+ * CSV (el que donen Spotify, Exportify, TuneMyMusic, Soundiiz o Apple Music), M3U/M3U8, PLS, XSPF,
+ * JSPF/JSON, o text amb un tema per línia: «Artista - Títol». Es llegeix aquí mateix, sense pujar res enlloc.
  */
 (function (root) {
     'use strict';
@@ -74,7 +74,90 @@
         return { name, tracks };
     }
 
-    const ENLLAC = /^(https?:\/\/|spotify:)\S+$/i, DE_LLISTA = /open\.spotify\.com\/\S*(playlist|album)\/|^spotify:(playlist|album):/i;
+    function pls(linies) {
+        const entrades = new Map();
+        let name = '';
+        for (const l of linies) {
+            const m = /^(Title|File|Length)(\d+)\s*=\s*(.*)$/i.exec(l.trim());
+            const p = /^PlaylistName\s*=\s*(.*)$/i.exec(l.trim());
+            if (p) { name = net(p[1]); continue; }
+            if (!m) continue;
+            const clau = m[1].toLowerCase(), idx = Number(m[2]);
+            const cur = entrades.get(idx) || {};
+            cur[clau] = m[3].trim();
+            entrades.set(idx, cur);
+        }
+        const tracks = [...entrades.entries()]
+            .sort((a, b) => a[0] - b[0])
+            .map(([, v]) => {
+                const dur = segons(v.length);
+                if (v.title) return deLinia(v.title, dur);
+                if (v.file && !/^https?:\/\//i.test(v.file)) {
+                    return deLinia(v.file.split(/[\\/]/).pop().replace(/\.\w{2,5}\s*$/, ''), dur);
+                }
+                return null;
+            })
+            .filter(Boolean);
+        return { name, tracks };
+    }
+
+    function desescapaXml(s) {
+        return String(s || '')
+            .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+            .replace(/&quot;/g, '"')
+            .replace(/&apos;|&#39;/g, "'")
+            .replace(/&lt;/g, '<')
+            .replace(/&gt;/g, '>')
+            .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+            .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+            .replace(/&amp;/g, '&');
+    }
+
+    function xspf(s) {
+        const senseTracks = s.replace(/<trackList[\s\S]*?<\/trackList>/gi, '');
+        const mNom = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(senseTracks);
+        const name = mNom ? net(desescapaXml(mNom[1])) : '';
+        const tracks = [];
+        for (const m of s.matchAll(/<track\b[^>]*>([\s\S]*?)<\/track>/gi)) {
+            const bloc = m[1];
+            const camp = tag => {
+                const r = new RegExp('<' + tag + '\\b[^>]*>([\\s\\S]*?)<\\/' + tag + '>', 'i').exec(bloc);
+                return r ? net(desescapaXml(r[1])) : '';
+            };
+            const titol = camp('title'), artista = camp('creator'), durMs = Number(camp('duration')) || 0;
+            const dur = durMs > 0 ? Math.round(durMs >= 1000 ? durMs / 1000 : durMs) : 0;
+            if (titol) tracks.push(artista ? tema(titol, artista, dur) : deLinia(titol, dur));
+        }
+        return { name, tracks };
+    }
+
+    function jspf(s) {
+        let d;
+        try { d = JSON.parse(s); } catch { return null; }
+        if (!d || typeof d !== 'object') return null;
+        const arrel = d.playlist && typeof d.playlist === 'object' ? d.playlist : d;
+        const llista = Array.isArray(arrel) ? arrel
+            : Array.isArray(arrel.track) ? arrel.track
+            : Array.isArray(arrel.tracks) ? arrel.tracks
+            : Array.isArray(arrel.items) ? arrel.items : null;
+        if (!llista) return null;
+        const name = net(arrel.title || arrel.name || '');
+        const tracks = llista.map(item => {
+            if (typeof item === 'string') return deLinia(item);
+            const t = item && typeof item === 'object' ? (item.track && typeof item.track === 'object' ? item.track : item) : null;
+            if (!t) return null;
+            const titol = net(t.title || t.name || t.trackName || '');
+            const rawArt = Array.isArray(t.artists)
+                ? t.artists.map(a => (typeof a === 'string' ? a : a?.name || '')).filter(Boolean).join(', ')
+                : (t.creator || t.artist?.name || t.artist || t.artistName || t.subtitle || '');
+            const dur = t.duration_ms || t.durationMs ? Math.round(Number(t.duration_ms || t.durationMs) / 1000) : segons(t.duration);
+            return titol ? tema(titol, String(rawArt || ''), dur) : null;
+        }).filter(Boolean);
+        return tracks.length ? { name, tracks } : null;
+    }
+
+    const ENLLAC = /^(https?:\/\/|spotify:)\S+$/i;
+    const DE_LLISTA = /open\.spotify\.com\/\S*(playlist|album)\/|^spotify:(playlist|album):|deezer\.com\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(playlist|album)\/\d+|(?:music|itunes)\.apple\.com\/(?:[a-z]{2}\/)?album\/|[a-z0-9-]+\.bandcamp\.com\/album\/|musicbrainz\.org\/release\/[0-9a-f-]{36}/i;
 
     /** `{ name, tracks }`; `{ enllac }`, si a dins només hi ha el d'una llista; o `{ error }`, la clau del text que ho explica. */
     function llegeix(cru, nom = '') {
@@ -82,10 +165,26 @@
         if (!plenes.length || s.includes('\u0000')) return { error: 'fitxerNo' };
         if (plenes.every(l => ENLLAC.test(l))) return plenes.length === 1 && DE_LLISTA.test(plenes[0]) ? { enllac: plenes[0] } : { error: 'fitxerEnllacos' };
         let name = '', tracks;
+        const inici = plenes[0];
+        if ((inici[0] === '{' || inici[0] === '[') || /\.(?:jspf|json)$/i.test(nom)) {
+            const j = jspf(s);
+            if (j) return { name: j.name || net(nom.replace(/\.\w{2,5}$/, '')), tracks: j.tracks };
+            if (/\.(?:jspf|json)$/i.test(nom)) return { error: 'fitxerNo' };
+        }
+        if (/<playlist\b/i.test(s) && /<trackList\b/i.test(s)) {
+            ({ name, tracks } = xspf(s));
+            tracks = tracks.filter(Boolean);
+            return tracks.length ? { name: name || net(nom.replace(/\.\w{2,5}$/, '')), tracks } : { error: 'fitxerNo' };
+        }
+        if (/^\[playlist\]$/i.test(inici) || /\.pls$/i.test(nom)) {
+            ({ name, tracks } = pls(linies));
+            tracks = tracks.filter(Boolean);
+            return tracks.length ? { name: name || net(nom.replace(/\.\w{2,5}$/, '')), tracks } : { error: 'fitxerNo' };
+        }
         const cap = linies.find(net);
         const sep = [',', ';', '\t'].map(x => [cap.split(x).length, x]).sort((a, b) => b[0] - a[0])[0][1];
         const taula = files(s.replace(/\r\n?/g, '\n'), sep).filter(x => x.some(net)), c = columnes(taula[0]);
-        if (/^#EXT/i.test(plenes[0]) || /\.m3u8?$/i.test(nom)) ({ name, tracks } = m3u(linies));
+        if (/^#EXT/i.test(inici) || /\.m3u8?$/i.test(nom)) ({ name, tracks } = m3u(linies));
         else if (c) tracks = taula.slice(1).map(x => tema(x[c.titol], x[c.artista], segons(x[c.durada])));
         else tracks = plenes.filter(l => l[0] !== '#' && !ENLLAC.test(l)).map(l => deLinia(l));
         tracks = tracks.filter(Boolean);

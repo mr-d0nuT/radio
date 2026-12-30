@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { WsHub } from './ws.mjs';
-import { fetchSpotifyList } from './spotify.mjs';
+import { fetchPublicMusicLink } from './spotify.mjs';
 import * as carpetes from './carpetes.mjs';
 import { creaEmissora } from './emissora.mjs';
 
@@ -296,10 +296,10 @@ export function createTracksServer({ engine, store, staticDir = null }) {
                     return sendJson(res, 200, { ...stats, sharedDirs: next });
                 }
 
-                // Spotify public playlist / album importer
-                if (pathname === '/api/spotify/parse' && req.method === 'POST') {
+                // Public playlist / album / track link importer (Spotify, Bandcamp, MusicBrainz, YouTube, SoundCloud)
+                if ((pathname === '/api/spotify/parse' || pathname === '/api/link/parse') && req.method === 'POST') {
                     const body = await readJsonBody(req);
-                    const list = await fetchSpotifyList(body.url);
+                    const list = await fetchPublicMusicLink(body.url);
                     return sendJson(res, 200, list);
                 }
 

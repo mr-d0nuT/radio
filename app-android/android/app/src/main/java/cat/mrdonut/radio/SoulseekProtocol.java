@@ -51,8 +51,17 @@ final class SoulseekProtocol {
     static final int S_ROOM_LIST = 64;
     static final int S_HAVE_NO_PARENT = 71;
     static final int S_ACCEPT_CHILDREN = 100;
+    static final int S_POSSIBLE_PARENTS = 102;
     static final int S_WISHLIST_SEARCH = 103;
+    static final int S_BRANCH_LEVEL = 126;
+    static final int S_BRANCH_ROOT = 127;
     static final int S_CANT_CONNECT_TO_PEER = 1001;
+
+    // Distributed ('D') opcodes (uint8)
+    static final int D_PING = 0;
+    static final int D_SEARCH = 3;
+    static final int D_BRANCH_LEVEL = 4;
+    static final int D_BRANCH_ROOT = 5;
 
     // PeerInit opcodes (uint8)
     static final int PI_PIERCE_FIREWALL = 0;
@@ -481,6 +490,14 @@ final class SoulseekProtocol {
 
     static byte[] encodeAcceptChildren(boolean flag) {
         return new ByteWriter().bool(flag).frame32(S_ACCEPT_CHILDREN);
+    }
+
+    static byte[] encodeBranchLevel(int level) {
+        return new ByteWriter().u32(level).frame32(S_BRANCH_LEVEL);
+    }
+
+    static byte[] encodeBranchRoot(String root) {
+        return new ByteWriter().str(root).frame32(S_BRANCH_ROOT);
     }
 
     static byte[] encodePeerInit(String username, String connType, int token) {

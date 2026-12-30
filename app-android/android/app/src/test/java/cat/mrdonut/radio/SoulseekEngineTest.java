@@ -476,4 +476,38 @@ public class SoulseekEngineTest {
             assertTrue("volta " + volta + ": " + e, e == null || e instanceof java.io.IOException);
         }
     }
+
+    @Test
+    public void fontsObertesJsonEnllacosISeguretatUrl() throws Exception {
+        assertTrue(FontsObertes.esUrlAudioSegura("https://archive.org/download/synth/01.flac", false));
+        assertTrue(!FontsObertes.esUrlAudioSegura("http://archive.org/download/synth/01.flac", false));
+        assertTrue(!FontsObertes.esUrlAudioSegura("https://127.0.0.1/a.mp3", false));
+        assertTrue(!FontsObertes.esUrlAudioSegura("https://192.168.1.10/a.mp3", false));
+        assertTrue(FontsObertes.esUrlAudioSegura("http://127.0.0.1:8080/a.mp3", true));
+
+        String[] meta = FontsObertes.netejaMetaVideo("Daft Punk - One More Time (Official Video) [4K Remaster]", "DaftPunkVEVO");
+        assertEquals("Daft Punk", meta[0]);
+        assertEquals("One More Time", meta[1]);
+        assertEquals("Daft Punk One More Time", meta[2]);
+
+        String bcHtml = "<html><head><script type=\"application/ld+json\">"
+                + "{\"@type\":\"MusicAlbum\",\"name\":\"Mar Endins\",\"image\":\"https://f4.bcbits.com/img/a1.jpg\","
+                + "\"byArtist\":{\"name\":\"Banda Blava\"},\"track\":{\"itemListElement\":["
+                + "{\"item\":{\"name\":\"Port Vell\",\"duration\":\"PT03M25S\"}}]}}"
+                + "</script></head></html>";
+        FontsObertes.ParsedLink bc = FontsObertes.parseBandcampHtml(bcHtml, "album");
+        assertEquals("Bandcamp", bc.source);
+        assertEquals("Mar Endins", bc.name);
+        assertEquals(1, bc.tracks.size());
+        assertEquals(205, bc.tracks.get(0).duration);
+        assertEquals("Banda Blava Port Vell", bc.tracks.get(0).query);
+
+        String mbJson = "{\"title\":\"Nits\",\"artist-credit\":[{\"name\":\"Gel\"}],"
+                + "\"media\":[{\"tracks\":[{\"title\":\"Boira\",\"length\":180000}]}]}";
+        FontsObertes.ParsedLink mb = FontsObertes.parseMusicBrainzJson(
+                FontsObertes.parseJson(mbJson), "release", "123e4567-e89b-12d3-a456-426614174000");
+        assertEquals("MusicBrainz", mb.source);
+        assertEquals(1, mb.tracks.size());
+        assertEquals(180, mb.tracks.get(0).duration);
+    }
 }

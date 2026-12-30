@@ -97,18 +97,30 @@
             const acaba = (fn, x) => { clearTimeout(limit); removeEventListener('message', rep); marc.remove(); fn(x); };
             const rep = ev => {
                 if (ev.source !== marc.contentWindow) return;
-                if (ev.data && Array.isArray(ev.data.data)) acaba(ok, ev.data); else acaba(no, new Error('Deezer'));
+                if (ev.data && !ev.data.error && (Array.isArray(ev.data.data) || ev.data.id)) acaba(ok, ev.data); else acaba(no, new Error('Deezer'));
             };
             const limit = setTimeout(() => acaba(no, new Error('Deezer')), 9000);
             addEventListener('message', rep);
             marc.setAttribute('sandbox', 'allow-scripts');
             marc.referrerPolicy = 'no-referrer';
             marc.style.display = 'none';
+            const sep = cami.includes('?') ? '&' : '?';
             marc.srcdoc = '<meta name="referrer" content="no-referrer"><script>function rep(d){parent.postMessage(d,"*")}<\/script>' +
-                '<script src="' + esc('https://api.deezer.com/' + cami + '&output=jsonp&callback=rep') + '"><\/script>';
+                '<script src="' + esc('https://api.deezer.com/' + cami + sep + 'output=jsonp&callback=rep') + '"><\/script>';
             document.body.appendChild(marc);
         });
     }
+
+    /** Catàleg públic d'Apple Music / iTunes (CORS obert, sense claus). */
+    function itunesCors(cami) {
+        if (typeof window === 'undefined' || !window.document || typeof fetch !== 'function') return Promise.reject(new Error('iTunes'));
+        return fetch('https://itunes.apple.com/' + cami).then(r => {
+            if (!r.ok) throw new Error('iTunes ' + r.status);
+            return r.json();
+        });
+    }
+
+    const portadaItunesGran = u => (/^https:/.test(String(u || '')) ? String(u).replace(/\/\d+x\d+bb\./, '/600x600bb.') : '');
 
     const APOSTROFS = /['’‘`´ʼ‛′＇]/g;
     const CONTRACCIONS_RE = /\b(?:(don|can|won|shan|ain|isn|aren|wasn|weren|hasn|haven|hadn|doesn|didn|wouldn|couldn|shouldn)\s+t|(i)\s+m|(it|that|what|there|here|where|who|how|he|she|let)\s+s|(you|we|they)\s+(re|ve|ll|d)|(i)\s+(ve|ll|d)|(y)\s+all)\b/g;
@@ -181,9 +193,9 @@
     const FEAT_TAIL_RE = /(?:\s+[-–—/]\s+|\s+)(?:feat|ft|featuring|prod\.?\s+by)\b\.?\s+.*$/i;
     const REMASTER_PAREN_RE = /[([]\s*(?:(?:\d{4}|\d{1,3}(?:st|nd|rd|th)\s+anniversary)\s*[-–—/]?\s*)?(?:newly\s+|digital(?:ly)?\s+)?(?:remaster(?:ed|izado|izada|itzat|itzada|isation|ization)?|versio[n]?\s+remasterizada)(?:\s+(?:version|edition|\d{4}))?\s*(?:[-–—/]\s*(?:\d{4}|audio)\s*)?[)\]]/gi;
     const REMASTER_TAIL_RE = /\s+[-–—/]\s+(?:(?:\d{4}|\d{1,3}(?:st|nd|rd|th)\s+anniversary)\s*[-–—/]?\s*)?(?:newly\s+|digital(?:ly)?\s+)?(?:remaster(?:ed|izado|izada|itzat|itzada|isation|ization)?|versio[n]?\s+remasterizada)(?:\s+(?:version|edition|\d{4}))?(?:\s*[-–—/]\s*\d{4})?\s*$/i;
-    const EDITION_PAREN_RE = /[([]\s*(?:(?:\d{4}|\d{1,3}(?:st|nd|rd|th)\s+anniversary)\s+)?(?:deluxe|expanded|special|collector'?s|anniversary|super\s+deluxe|limited|bonus\s+track|explicit|clean|official\s+(?:audio|video|music\s+video)|hd|hq|flac|mp3|320(?:\s*kbps)?|v0|web|cd)(?:\s+(?:edition|version|release|issue|track))?\s*[)\]]/gi;
+    const EDITION_PAREN_RE = /[([]\s*(?:(?:\d{4}|\d{1,3}(?:st|nd|rd|th)\s+anniversary)\s+)?(?:deluxe|expanded|special|collector'?s|anniversary|super\s+deluxe|limited|bonus\s+track|explicit|clean|official\s*(?:music\s*)?(?:audio|video|lyric\s*video|visualizer)|music\s*video|lyric\s*video|lyrics?|letra|visualizer|audio(?:\s+oficial)?|video\s+oficial|full\s+(?:video|audio)|clip\s+officiel|4k(?:\s+remaster)?|hd|hq|mv|flac|mp3|320(?:\s*kbps)?|v0|web|cd)(?:\s+(?:edition|version|release|issue|track))?\s*[)\]]/gi;
     const VERSION_PAREN_RE = /[([]\s*(?:original\s+(?:mix|version|edit|radio\s+edit)|album\s+version|single\s+(?:version|edit)|radio\s+(?:edit|mix|version)|main\s+version)\s*[)\]]/gi;
-    const VERSION_TAIL_RE = /\s+[-–—]\s+(?:original\s+(?:mix|version|edit|radio\s+edit)|album\s+version|single\s+(?:version|edit)|radio\s+(?:edit|mix|version)|main\s+version|explicit(?:\s+version)?|clean(?:\s+version)?|bonus\s+track)\s*$/i;
+    const VERSION_TAIL_RE = /\s+[-–—|]\s+(?:original\s+(?:mix|version|edit|radio\s+edit)|album\s+version|single\s+(?:version|edit)|radio\s+(?:edit|mix|version)|main\s+version|explicit(?:\s+version)?|clean(?:\s+version)?|bonus\s+track|official\s*(?:music\s*)?(?:video|audio|lyric\s*video|visualizer)|video\s+oficial|lyric\s*video|lyrics?|visualizer)\s*$/i;
     const FROM_PAREN_RE = /[([]\s*from\s+(?:the\s+(?:motion\s+picture|original\s+soundtrack|series|film)\b[^)\]]*|["'«][^)\]]+)[)\]]/gi;
     const FROM_TAIL_RE = /\s+[-–—]\s+from\s+(?:the\s+(?:motion\s+picture|original\s+soundtrack|series|film)\b.*|["'«].*)$/i;
 
@@ -233,6 +245,39 @@
             .slice(0, 12);
     }
 
+    /** Àlbums del catàleg d'Apple Music / iTunes amb el mateix filtre de precisió que Deezer. */
+    function triaAlbumsItunes(results, query) {
+        const q = paraulesDe(query).join(' '), paraules = paraulesDe(senseAfegits(query) || query), vistes = new Set();
+        const te = (text, p) => (' ' + text + ' ').includes(' ' + p + ' ');
+        const totes = (text, ps) => ps.every(p => te(text, p));
+        const punts = x => (x.nom === q ? 3
+            : totes(q, (x.nom + ' ' + x.de).split(' ').filter(Boolean)) ? 3
+            : x.de === q ? 3 : x.nom.startsWith(q) ? 1 : 0);
+        return (results || []).filter(Boolean).map(x => {
+            const id = Number(x.collectionId);
+            const title = String(x.collectionName || '').replace(/\s*-\s*(?:Single|EP)$/i, '').trim();
+            const qui = String(x.artistName || '').trim();
+            const esSingle = /\bSingle$/i.test(String(x.collectionName || ''));
+            return {
+                id,
+                clau: 'ia' + id,
+                font: 'Apple Music',
+                type: 'album',
+                name: title,
+                nom: paraulesDe(title).join(' '),
+                qui,
+                de: paraulesDe(qui).join(' '),
+                cerca: paraulesAmpliades(title + ' ' + qui).join(' '),
+                total: esSingle ? 0 : Number(x.trackCount) || 0,
+                cover: portadaItunesGran(x.artworkUrl100),
+            };
+        })
+            .filter(x => Number.isSafeInteger(x.id) && x.id > 0 && x.total > 2 && paraules.length > 0 && totes(x.cerca, paraules))
+            .sort((a, b) => punts(b) - punts(a))
+            .filter(x => { const k = x.nom + '|' + x.de; return !vistes.has(k) && vistes.add(k); })
+            .slice(0, 10);
+    }
+
     // ---------- Portades ----------
     // La de cada cançó baixada es desa aquí, i així també surt sense connexió.
     const MEM_PORTADES = 'radio-portades';
@@ -245,6 +290,14 @@
         const x = (data || []).find(y => y && y.album && /^https:/.test(y.album.cover_big || '') &&
             hiEs(senseCua(senseAfegits(y.title) || y.title).replace(/\s+-\s.*$/, '')) && hiEs(y.artist && y.artist.name));
         return x ? x.album.cover_big : '';
+    }
+
+    function triaPortadaItunes(results, text) {
+        const disponibles = new Set(paraulesAmpliades(text));
+        const hiEs = s => { const ps = paraulesDe(s); return ps.length > 0 && ps.every(p => disponibles.has(p)); };
+        const x = (results || []).find(y => y && /^https:/.test(y.artworkUrl100 || '') &&
+            hiEs(senseCua(senseAfegits(y.trackName) || y.trackName).replace(/\s+-\s.*$/, '')) && hiEs(y.artistName));
+        return x ? portadaItunesGran(x.artworkUrl100) : '';
     }
 
     async function desaPortada(url) {
@@ -355,9 +408,9 @@
             esbCanco: 'Esborrar el fitxer', esbLlista: 'Esborrar la llista i {n} fitxers', esbCarpeta: 'Esborrar-ne {n} fitxers', esbAvis: 'S\'esborraran {n} fitxers d\'aquest dispositiu, i no es podran recuperar.', esbAvis1: 'El fitxer s\'esborrarà d\'aquest dispositiu, i no es podrà recuperar.', esbPaperera: 'Aniran a la Paperera {n} fitxers.', esbPaperera1: 'El fitxer anirà a la Paperera.',
             copiaUrl: 'Copiar la URL al porta-retalls', copiaCsv: 'Exportar la llista en CSV', csvFet: 'Llista exportada', csvNo: 'No s\'ha pogut desar el fitxer.', csvApp: 'Per desar fitxers cal l\'app 1.8: actualitza-la.', canviaLlista: 'Canviar el nom i la imatge',
             carpetaTria: 'Triar una carpeta teva', carpetaBuida: 'En aquesta carpeta no hi ha cap cançó.', carpetaError: 'No s\'ha pogut llegir aquesta carpeta.', carpetaVella: 'Tens dues Ràdio obertes. Tanca-les totes dues i obre només la més nova.', carpetaNom: 'La meva carpeta', carpetaObre: 'Toca per obrir la carpeta', carpetaCor: 'Les cançons d\'una carpeta no es poden desar a preferides.', enllacCopiat: 'Enllaç copiat', enllacFalta: 'D\'aquesta llista no se\'n va desar l\'enllaç. Enganxa\'l un cop al cercador i ja el recordaré.',
-            tab: 'Spotyseek', searchPh: 'Cançó, àlbum, llista o enllaç', cercaTitol: 'Què vols escoltar?', cercaCanco: 'Cançó, àlbum o artista', cercaEnllac: 'Enllaç de Spotify', cercaLlista: 'Nom d\'una llista', cercaFitxer: 'Un fitxer de llista',
-            enllacLlegint: 'Llegint l\'enllaç…', enllacNo: 'Aquest enllaç no és d\'una cançó, un àlbum ni una llista de Spotify.', enllacCancoNo: 'No s\'ha pogut llegir la cançó de l\'enllaç. Escriu-ne el nom i l\'artista.',
-            fitxerNo: 'En aquest fitxer no hi ha cap llista de cançons. Serveixen els CSV, els M3U i els textos amb «Artista - Títol» a cada línia.', fitxerEnllacos: 'Aquest fitxer només té enllaços, sense el nom de cap cançó. Carrega el CSV de la llista.',
+            tab: 'Spotyseek', searchPh: 'Cançó, àlbum, llista o enllaç', cercaTitol: 'Què vols escoltar?', cercaCanco: 'Cançó, àlbum o artista', cercaEnllac: 'Enllaç de Spotify, Deezer, Apple Music, Bandcamp o YouTube', cercaLlista: 'Nom d\'una llista', cercaFitxer: 'Un fitxer de llista',
+            enllacLlegint: 'Llegint l\'enllaç…', enllacNo: 'Aquest enllaç no és d\'una cançó, un àlbum ni una llista compatible (Spotify, Deezer, Apple Music, Bandcamp, MusicBrainz, YouTube o SoundCloud).', enllacCancoNo: 'No s\'ha pogut llegir la cançó de l\'enllaç. Escriu-ne el nom i l\'artista.',
+            fitxerNo: 'En aquest fitxer no hi ha cap llista de cançons. Serveixen els CSV, M3U, PLS, XSPF, JSON i els textos amb «Artista - Títol» a cada línia.', fitxerEnllacos: 'Aquest fitxer només té enllaços, sense el nom de cap cançó. Carrega el CSV de la llista.',
             enllacAfegeix: 'Afegir a la Biblioteca', enllacN: '{n} cançons', enllacN1: '1 cançó', triaUnes1: 'Afegir 1 cançó', esbLlista1: 'Esborrar la llista i el seu fitxer', esbCarpeta1: 'Esborrar-ne el fitxer', enllacMes: 'i {n} més', llistaNo: 'No s\'ha pogut llegir aquesta llista.', mesLlistes: 'llistes', mesAlbums: 'àlbums', etLlista: 'Llista', etAlbum: 'Àlbum', etCanco: 'Cançó', deQui: 'de {qui}',
             spPlayOrder: '▶ En ordre', spPlayShuffle: '🔀 Aleatori',
             spDownloadAll: '⬇ Baixar llista', spDownloadingAll: 'Baixant llista…',
@@ -438,9 +491,9 @@
             esbCanco: 'Borrar el archivo', esbLlista: 'Borrar la lista y {n} archivos', esbCarpeta: 'Borrar sus {n} archivos', esbAvis: 'Se borrarán {n} archivos de este dispositivo, y no se podrán recuperar.', esbAvis1: 'El archivo se borrará de este dispositivo, y no se podrá recuperar.', esbPaperera: 'Irán a la Papelera {n} archivos.', esbPaperera1: 'El archivo irá a la Papelera.',
             copiaUrl: 'Copiar la URL al portapapeles', copiaCsv: 'Exportar la lista en CSV', csvFet: 'Lista exportada', csvNo: 'No se ha podido guardar el archivo.', csvApp: 'Para guardar archivos hace falta la app 1.8: actualízala.', canviaLlista: 'Cambiar el nombre y la imagen',
             carpetaTria: 'Elegir una carpeta tuya', carpetaBuida: 'En esta carpeta no hay ninguna canción.', carpetaError: 'No se ha podido leer esta carpeta.', carpetaVella: 'Tienes dos Ràdio abiertas. Cierra las dos y abre solo la más nueva.', carpetaNom: 'Mi carpeta', carpetaObre: 'Toca para abrir la carpeta', carpetaCor: 'Las canciones de una carpeta no se pueden guardar en favoritas.', enllacCopiat: 'Enlace copiado', enllacFalta: 'De esta lista no se guardó el enlace. Pégalo una vez en el buscador y ya lo recordaré.',
-            tab: 'Spotyseek', searchPh: 'Canción, álbum, lista o enlace', cercaTitol: '¿Qué quieres escuchar?', cercaCanco: 'Canción, álbum o artista', cercaEnllac: 'Enlace de Spotify', cercaLlista: 'Nombre de una lista', cercaFitxer: 'Un archivo de lista',
-            enllacLlegint: 'Leyendo el enlace…', enllacNo: 'Este enlace no es de una canción, un álbum ni una lista de Spotify.', enllacCancoNo: 'No se ha podido leer la canción del enlace. Escribe su nombre y el artista.',
-            fitxerNo: 'En este archivo no hay ninguna lista de canciones. Sirven los CSV, los M3U y los textos con «Artista - Título» en cada línea.', fitxerEnllacos: 'Este archivo solo tiene enlaces, sin el nombre de ninguna canción. Carga el CSV de la lista.',
+            tab: 'Spotyseek', searchPh: 'Canción, álbum, lista o enlace', cercaTitol: '¿Qué quieres escuchar?', cercaCanco: 'Canción, álbum o artista', cercaEnllac: 'Enlace de Spotify, Deezer, Apple Music, Bandcamp o YouTube', cercaLlista: 'Nombre de una lista', cercaFitxer: 'Un archivo de lista',
+            enllacLlegint: 'Leyendo el enlace…', enllacNo: 'Este enlace no es de una canción, un álbum ni una lista compatible (Spotify, Deezer, Apple Music, Bandcamp, MusicBrainz, YouTube o SoundCloud).', enllacCancoNo: 'No se ha podido leer la canción del enlace. Escribe su nombre y el artista.',
+            fitxerNo: 'En este archivo no hay ninguna lista de canciones. Sirven los CSV, M3U, PLS, XSPF, JSON y los textos con «Artista - Título» en cada línea.', fitxerEnllacos: 'Este archivo solo tiene enlaces, sin el nombre de ninguna canción. Carga el CSV de la lista.',
             enllacAfegeix: 'Añadir a la Biblioteca', enllacN: '{n} canciones', enllacN1: '1 canción', triaUnes1: 'Añadir 1 canción', esbLlista1: 'Borrar la lista y su archivo', esbCarpeta1: 'Borrar su archivo', enllacMes: 'y {n} más', llistaNo: 'No se ha podido leer esta lista.', mesLlistes: 'listas', mesAlbums: 'álbumes', etLlista: 'Lista', etAlbum: 'Álbum', etCanco: 'Canción', deQui: 'de {qui}',
             spPlayOrder: '▶ En orden', spPlayShuffle: '🔀 Aleatorio',
             spDownloadAll: '⬇ Bajar lista', spDownloadingAll: 'Bajando lista…',
@@ -521,9 +574,9 @@
             esbCanco: 'Delete the file', esbLlista: 'Delete the playlist and {n} files', esbCarpeta: 'Delete its {n} files', esbAvis: '{n} files will be deleted from this device and cannot be recovered.', esbAvis1: 'The file will be deleted from this device and cannot be recovered.', esbPaperera: '{n} files will go to the Trash.', esbPaperera1: 'The file will go to the Trash.',
             copiaUrl: 'Copy the URL to the clipboard', copiaCsv: 'Export the playlist as CSV', csvFet: 'Playlist exported', csvNo: 'The file could not be saved.', csvApp: 'Saving files needs app 1.8: please update it.', canviaLlista: 'Change the name and the picture',
             carpetaTria: 'Choose a folder of yours', carpetaBuida: 'There are no songs in this folder.', carpetaError: 'This folder could not be read.', carpetaVella: 'Two Ràdio apps are open. Quit both and open only the newest one.', carpetaNom: 'My folder', carpetaObre: 'Tap to open the folder', carpetaCor: 'Songs from a folder can\'t be saved to favourites.', enllacCopiat: 'Link copied', enllacFalta: 'The link of this playlist was not saved. Paste it once in the search box and I will remember it.',
-            tab: 'Spotyseek', searchPh: 'Song, album, playlist or link', cercaTitol: 'What do you want to hear?', cercaCanco: 'Song, album or artist', cercaEnllac: 'Spotify link', cercaLlista: 'Name of a playlist', cercaFitxer: 'A playlist file',
-            enllacLlegint: 'Reading the link…', enllacNo: 'That link is not a Spotify song, album or playlist.', enllacCancoNo: 'Could not read the song from that link. Type its name and artist.',
-            fitxerNo: 'There is no playlist in this file. CSV and M3U files work, and so does text with “Artist - Title” on each line.', fitxerEnllacos: 'This file only has links, without any song names. Load the CSV of the playlist.',
+            tab: 'Spotyseek', searchPh: 'Song, album, playlist or link', cercaTitol: 'What do you want to hear?', cercaCanco: 'Song, album or artist', cercaEnllac: 'Spotify, Deezer, Apple Music, Bandcamp or YouTube link', cercaLlista: 'Name of a playlist', cercaFitxer: 'A playlist file',
+            enllacLlegint: 'Reading the link…', enllacNo: 'That link is not a supported song, album or playlist (Spotify, Deezer, Apple Music, Bandcamp, MusicBrainz, YouTube or SoundCloud).', enllacCancoNo: 'Could not read the song from that link. Type its name and artist.',
+            fitxerNo: 'There is no playlist in this file. CSV, M3U, PLS, XSPF and JSON files work, and so does text with “Artist - Title” on each line.', fitxerEnllacos: 'This file only has links, without any song names. Load the CSV of the playlist.',
             enllacAfegeix: 'Add to Library', enllacN: '{n} songs', enllacN1: '1 song', triaUnes1: 'Add 1 song', esbLlista1: 'Delete the playlist and its file', esbCarpeta1: 'Delete its file', enllacMes: 'and {n} more', llistaNo: 'Could not read this playlist.', mesLlistes: 'playlists', mesAlbums: 'albums', etLlista: 'Playlist', etAlbum: 'Album', etCanco: 'Song', deQui: 'by {qui}',
             spPlayOrder: '▶ In order', spPlayShuffle: '🔀 Shuffle',
             spDownloadAll: '⬇ Grab all', spDownloadingAll: 'Grabbing all…',
@@ -598,11 +651,70 @@
         },
     };
 
-    // L'enllaç, encara que vingui amb text al voltant, com el comparteix l'app de Spotify
-    const ENLLAC_SPOTIFY = /(?:https?:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}(?:-[a-z]{2})?\/)?(?:embed\/)?|spotify:)(playlist|album|track)[/:]([A-Za-z0-9]{22})/i;
+    // L'enllaç, encara que vingui amb text al voltant, de Spotify, Deezer, Apple Music, Bandcamp, MusicBrainz, YouTube o SoundCloud
+    const ENLLAC_SPOTIFY = /(?:https?:\/\/open\.spotify\.com\/(?:intl-[a-z]{2}(?:-[a-z]{2})?\/)?(?:embed\/)?|spotify:)(playlist|album|track)[/:]([A-Za-z0-9]{15,32})/i;
+    const ENLLAC_DEEZER = /https?:\/\/(?:www\.)?deezer\.com\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(playlist|album|track)\/(\d+)/i;
+    const ENLLAC_APPLE = /https?:\/\/(?:music|itunes)\.apple\.com\/(?:[a-z]{2}\/)?(album|song)\/(?:[^/?#\s]+\/)?(\d+)(?:\?[^\s#]*?\bi=(\d+))?/i;
+    const ENLLAC_BANDCAMP = /https?:\/\/([a-z0-9-]+\.bandcamp\.com)\/(album|track)\/([a-z0-9_-]+)/i;
+    const ENLLAC_MB = /https?:\/\/(?:beta\.)?musicbrainz\.org\/(release|recording)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
+    const ENLLAC_YOUTUBE = /https?:\/\/(?:(?:www|m|music)\.)?(?:youtube\.com\/(?:watch\?[^\s#]*?\bv=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i;
+    const ENLLAC_SOUNDCLOUD = /https?:\/\/(?:(?:www|m)\.)?soundcloud\.com\/([A-Za-z0-9_-]+)\/(?!(?:sets|tracks|albums|popular-tracks|reposts|likes|followers|following|spotlight|comments)\b)([A-Za-z0-9_-]+)/i;
+
+    function netejaArtista(s) {
+        return String(s || '')
+            .replace(/\u00a0/g, ' ')
+            .replace(/\s+-\s+Topic$/i, '')
+            .replace(/(?<=\p{L}{3})VEVO$/iu, '')
+            .replace(/\s+Official(?:\s+Channel)?$/i, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function netejaTitolVideo(rawTitle, rawAuthor = '') {
+        const author = netejaArtista(rawAuthor);
+        const net = senseAfegits(rawTitle) || String(rawTitle || '').trim();
+        const partit = /^(.+?)\s+[-–—]\s+(.+)$/.exec(net);
+        if (partit) {
+            const esq = netejaArtista(partit[1]);
+            const dre = senseAfegits(partit[2].replace(/^["'«“](.+)["'»”]$/, '$1')) || partit[2].trim();
+            if (esq && dre) return (esq.split(',')[0].trim() + ' ' + dre).trim();
+        }
+        const titol = net.replace(/^["'«“](.+)["'»”]$/, '$1').trim();
+        return ((author ? author.split(',')[0].trim() + ' ' : '') + titol).trim();
+    }
+
     function llegeixEnllac(raw) {
-        const m = ENLLAC_SPOTIFY.exec(String(raw || ''));
-        return m ? { tipus: m[1].toLowerCase(), url: 'https://open.spotify.com/' + m[1].toLowerCase() + '/' + m[2] } : null;
+        const s = String(raw || '');
+        let m = ENLLAC_SPOTIFY.exec(s);
+        if (m) return { tipus: m[1].toLowerCase(), url: 'https://open.spotify.com/' + m[1].toLowerCase() + '/' + m[2] };
+        m = ENLLAC_DEEZER.exec(s);
+        if (m) {
+            const tipus = m[1].toLowerCase();
+            return { tipus, font: 'Deezer', id: m[2], url: 'https://www.deezer.com/' + tipus + '/' + m[2] };
+        }
+        m = ENLLAC_APPLE.exec(s);
+        if (m) {
+            const esCanco = m[1].toLowerCase() === 'song' || Boolean(m[3]);
+            const id = m[3] || m[2];
+            return {
+                tipus: esCanco ? 'track' : 'album',
+                font: 'Apple Music',
+                id,
+                url: esCanco ? 'https://music.apple.com/album/' + m[2] + '?i=' + id : 'https://music.apple.com/album/' + m[2],
+            };
+        }
+        m = ENLLAC_BANDCAMP.exec(s);
+        if (m) return { tipus: m[2].toLowerCase(), font: 'Bandcamp', url: 'https://' + m[1].toLowerCase() + '/' + m[2].toLowerCase() + '/' + m[3] };
+        m = ENLLAC_MB.exec(s);
+        if (m) {
+            const kind = m[1].toLowerCase(), id = m[2].toLowerCase();
+            return { tipus: kind === 'release' ? 'album' : 'track', font: 'MusicBrainz', id, url: 'https://musicbrainz.org/' + kind + '/' + id };
+        }
+        m = ENLLAC_YOUTUBE.exec(s);
+        if (m) return { tipus: 'track', font: 'YouTube', id: m[1], url: 'https://www.youtube.com/watch?v=' + m[1] };
+        m = ENLLAC_SOUNDCLOUD.exec(s);
+        if (m) return { tipus: 'track', font: 'SoundCloud', url: 'https://soundcloud.com/' + m[1] + '/' + m[2] };
+        return null;
     }
 
     /** Fisher-Yates shuffle returning a new index order array [0..n-1]. */
@@ -683,9 +795,9 @@
     }
 
     function parteixArtistes(raw) {
-        return String(raw || '')
-            .split(/,|\s+(?:feat|ft|featuring|with|vs)\b\.?\s+/i)
-            .map(s => s.trim())
+        return netejaArtista(raw)
+            .split(/[,;]|\s+(?:feat|ft|featuring|with|vs)\b\.?\s+/i)
+            .map(s => netejaArtista(s))
             .filter(Boolean);
     }
 
@@ -819,7 +931,7 @@
         // 3. Variant amb accents originals per a clients antics que no pleguen UTF-8
         posa(netejaSoulseek(cap + (titolNet || rawQuery), { ascii: false, senseApostrof: false }));
 
-        return out.slice(0, 3);
+        return out.slice(0, 4);
     }
 
     /**
@@ -846,7 +958,7 @@
      * already failed or stopped sharing this track, prioritizing immediately free slots,
      * shortest upload queues (`queueLen`), and peers not already busy downloading for us (`busyUsers`).
      */
-    function pickFreshCandidate(groups, excludedUsers = new Set(), trk = null, busyUsers = null) {
+    function pickFreshCandidate(groups, excludedUsers = new Set(), trk = null, busyUsers = null, peerStats = null) {
         if (!Array.isArray(groups)) return null;
         const volCanco = Boolean(trk && (trk.title || trk.query));
         let clausTitol = [], totesTitol = [], exactesTitol = [], artistes = [];
@@ -874,6 +986,8 @@
             const peers = Array.isArray(g.peers) && g.peers.length > 0 ? g.peers : (g.best ? [g.best] : []);
             for (const p of peers) {
                 if (!p || !p.username || excludedUsers.has(p.username)) continue;
+                const st = peerStats && peerStats.get(p.username);
+                if (st && st.blocked) continue;
                 if (p.playable === false) continue;
                 if (!volCanco) {
                     pool.push({ p, rel: 0 });
@@ -897,6 +1011,7 @@
                     if (encerts < minim) continue;
                 }
                 let rel = 0;
+                const esFontWeb = String(p.username).startsWith('@');
                 if (artistes.length > 0) {
                     const setCami = new Set(paraulesAmpliades(camiComplet));
                     const textCami = [...setCami].join(' ');
@@ -904,9 +1019,10 @@
                     const artOk = curtTitol
                         ? artistes.some(a => a.every(w => setCami.has(w)))
                         : artistes.some(a => significativesArtista(a).some(w => textCami.includes(w)));
-                    if (!artOk && curtTitol) continue;
+                    if (!artOk && (curtTitol || esFontWeb)) continue;
                     rel += artOk ? 250 : -300;
                 }
+                if (esFontWeb) rel -= 45;
                 if (!volRemix && /\b(remix|rmx|bootleg|mashup|rework|vip)\b/i.test(nomArxiu)) rel -= 1300;
                 if (!volInstrumental && /\b(instrumental)\b/i.test(nomArxiu)) rel -= 1300;
                 if (!volDirecte && /\b(live|acoustic|unplugged)\b/i.test(nomArxiu)) rel -= 900;
@@ -923,11 +1039,15 @@
         }
         if (pool.length === 0) return null;
         const peerRank = x => {
-            const busy = (busyUsers && busyUsers.get(x.p.username)) || 0;
+            const esWeb = String(x.p.username).startsWith('@');
+            const busy = esWeb ? 0 : ((busyUsers && busyUsers.get(x.p.username)) || 0);
             const qLen = Math.max(0, Number(x.p.queueLen) || 0);
+            const st = peerStats && peerStats.get(x.p.username);
+            const rep = st ? Math.min(420, (st.ok || 0) * 140) - Math.min(1650, (st.fail || 0) * 550) : 0;
             return (x.p.slotFree ? 1200 : 0)
                 - Math.min(700, qLen * 18)
                 - busy * 650
+                + rep
                 + (Number(x.p.score) || 0)
                 + x.rel;
         };
@@ -1008,7 +1128,7 @@
 
     // ---------- Browser UI Controller ----------
 
-    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, onPreferides = () => {}, onPortada = () => {}, onPropia = () => {}, onNom = () => {}, demanaDeezer = deezerAillat, tornaEnMs = 5000, portadesCadaMs = 400, cercaCadaMs = 2400, pollCercaMs = 1100, cuaCanviMs = 35000, reintentLlistaMs = 22000, carpeta = null, desaFitxer = null, getLang, toast }) {
+    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, onPreferides = () => {}, onPortada = () => {}, onPropia = () => {}, onNom = () => {}, demanaDeezer = deezerAillat, demanaItunes = itunesCors, tornaEnMs = 5000, portadesCadaMs = 400, cercaCadaMs = 2400, pollCercaMs = 1100, cuaCanviMs = 35000, reintentLlistaMs = 22000, carpeta = null, desaFitxer = null, getLang, toast }) {
         const native = getNativePlugin();
         const LS_KEY = 'radioTracksConn';
         const LS_PL_KEY = 'radioTracksPlaylist';
@@ -1322,7 +1442,24 @@
                 const text = trk && trk.artist ? trk.artist + ' ' + trk.title : String((item && nomDe(item)) || '').replace(/^\d+[\s.-]+/, '');
                 const netTitol = trk ? (senseAfegits(trk.title) || trk.title) : (senseAfegits(text) || text);
                 const curt = trk && trk.artist ? trk.artist.split(',')[0] + ' ' + senseCua(netTitol) : senseCua(netTitol);
-                if (curt) url = triaPortada((await demanaDeezer('search/track?limit=10&q=' + encodeURIComponent(curt))).data, text);
+                if (curt) {
+                    let haContestat = false, ultimErr = null;
+                    try {
+                        const dz = await demanaDeezer('search/track?limit=10&q=' + encodeURIComponent(curt));
+                        haContestat = true;
+                        url = triaPortada(dz && dz.data, text);
+                    } catch (e) { ultimErr = e; }
+                    if (!url) {
+                        try {
+                            const it = await demanaItunes('search?media=music&entity=song&limit=10&term=' + encodeURIComponent(curt));
+                            if (it && Array.isArray(it.results)) {
+                                haContestat = true;
+                                url = triaPortadaItunes(it.results, text);
+                            }
+                        } catch (e) { ultimErr = ultimErr || e; }
+                    }
+                    if (!url && !haContestat && ultimErr) throw ultimErr;
+                }
             }
             if (url) onPortada(id, url);
             if (url || portadaLlista(pl)) await desaPortada(url || portadaLlista(pl));
@@ -1895,6 +2032,7 @@
                         const prevSt = trk.status;
                         if (data.state === 'completed') {
                             aturaMilloraCua(trk);
+                            if (data.username) marcaPeerBo(data.username, pl);
                             trk.progress = 1;
                             trk.speed = 0;
                             if (trk.status !== 'playing') trk.status = 'ready';
@@ -1907,9 +2045,11 @@
                             if (!trk.hardFailedUsers) trk.hardFailedUsers = new Set();
                             if (data.username) {
                                 trk.failedUsers.add(data.username);
-                                if (/not\s*shared|banned|denied|share|leech/i.test(data.reason || '')) {
+                                const esBloqueig = /not\s*shared|banned|denied|share|leech/i.test(data.reason || '');
+                                if (esBloqueig) {
                                     trk.hardFailedUsers.add(data.username);
                                 }
+                                marcaPeerFallit(data.username, esBloqueig);
                             }
                             if (data.state === 'failed' && !trk._resolving && (trk.reSearches || 0) < 2) {
                                 trk.dlId = null;
@@ -2558,6 +2698,15 @@
             const q = valor.trim(), enllac = llegeixEnllac(valor), obert = state.enllac;
             if (!q) { netejaCerca(); return render(); }
             if (obert && obert.tipus === 'fitxer' && valor === state.searchQuery) return ja && obert.dades ? afegeixLlista(obert.dades) : render();
+            if (/\r|\n/.test(valor) && LlistaFitxer) {
+                const llistaText = LlistaFitxer.llegeix(valor, lang().etLlista);
+                if (llistaText && llistaText.tracks && llistaText.tracks.length >= 2) {
+                    netejaCerca();
+                    const resum = llistaText.tracks[0].title + '… (' + llistaText.tracks.length + ')';
+                    Object.assign(state, { searchQuery: resum, enllac: { tipus: 'fitxer', url: '', dades: { ...llistaText, type: 'fitxer' }, error: '' } });
+                    return ja ? afegeixLlista(state.enllac.dades) : render();
+                }
+            }
             state.searchQuery = valor;
             if (enllac) return obreEnllac(enllac, ja);
             if (/^(https?:|spotify:|www\.)/i.test(q)) {
@@ -2571,7 +2720,7 @@
             render();
         }
 
-        /** Cançons a Soulseek i, alhora, àlbums i llistes que es diguin així. */
+        /** Cançons a Soulseek i fonts obertes i, alhora, àlbums i llistes de Deezer i Apple Music. */
         function cercaTot(q) {
             const cancons = runSearch(q, { llistes: true });
             cercaLlistes(q, cercaNum);
@@ -2579,16 +2728,30 @@
         }
 
         function cercaLlistes(q, meva) {
-            for (const type of ['album', 'playlist']) {
-                demanaDeezer('search/' + type + '?limit=50&q=' + encodeURIComponent(q))
-                    .then(r => triaLlistes(r.data, q, type === 'album'), () => [])
-                    .then(noves => {
-                        if (meva !== cercaNum) return;
-                        const altres = state.llistes.filter(x => x.type !== type);
-                        Object.assign(state, { llistes: type === 'album' ? [...noves, ...altres] : [...altres, ...noves], llistaOberta: null, totesLlistes: '' });
-                        render();
-                    });
-            }
+            let dzAlbums = [], itAlbums = [];
+            const fusionaAlbums = () => {
+                if (meva !== cercaNum) return;
+                const vistos = new Set(dzAlbums.map(x => x.nom + '|' + x.de));
+                const extra = itAlbums.filter(x => !vistos.has(x.nom + '|' + x.de));
+                const albums = [...dzAlbums, ...extra].slice(0, 14);
+                const llistes = state.llistes.filter(x => x.type !== 'album');
+                Object.assign(state, { llistes: [...albums, ...llistes], llistaOberta: null, totesLlistes: '' });
+                render();
+            };
+            demanaDeezer('search/album?limit=50&q=' + encodeURIComponent(q))
+                .then(r => triaLlistes(r.data, q, true), () => [])
+                .then(noves => { dzAlbums = noves; fusionaAlbums(); });
+            demanaItunes('search?media=music&entity=album&limit=35&term=' + encodeURIComponent(q))
+                .then(r => triaAlbumsItunes(r && r.results, q), () => [])
+                .then(noves => { if (noves.length) { itAlbums = noves; fusionaAlbums(); } });
+            demanaDeezer('search/playlist?limit=50&q=' + encodeURIComponent(q))
+                .then(r => triaLlistes(r.data, q, false), () => [])
+                .then(noves => {
+                    if (meva !== cercaNum) return;
+                    const albums = state.llistes.filter(x => x.type === 'album');
+                    Object.assign(state, { llistes: [...albums, ...noves], llistaOberta: null, totesLlistes: '' });
+                    render();
+                });
         }
 
         /** Tocar una llista trobada: ensenya què té. Tornar-hi, la plega. */
@@ -2600,12 +2763,22 @@
             render();
             if (x.tracks || state.llistaOberta !== clau) return;
             try {
-                const { data } = await demanaDeezer(x.type + '/' + x.id + '/tracks?limit=400');
-                x.tracks = data.map(y => {
-                    const title = String((y && y.title) || '').trim(), artist = String((y && y.artist && y.artist.name) || '').trim(), duration = Number(y && y.duration) || 0;
-                    const cover = (y && y.album && y.album.cover_big) || '';
-                    return { title, artist, duration, durationMs: duration * 1000, query: (artist + ' ' + title).trim(), ...(/^https:/.test(cover) ? { cover } : {}) };
-                }).filter(y => y.title);
+                if (x.font === 'Apple Music') {
+                    const { results } = await demanaItunes('lookup?id=' + x.id + '&entity=song&limit=200');
+                    x.tracks = (results || []).filter(y => y && (y.wrapperType === 'track' || y.kind === 'song')).map(y => {
+                        const title = String(y.trackName || '').trim(), artist = String(y.artistName || x.qui || '').trim();
+                        const durationMs = Number(y.trackTimeMillis) || 0, duration = durationMs > 0 ? Math.round(durationMs / 1000) : 0;
+                        const cover = portadaItunesGran(y.artworkUrl100) || x.cover || '';
+                        return { title, artist, duration, durationMs, query: (artist.split(',')[0].trim() + ' ' + title).trim(), ...(cover ? { cover } : {}) };
+                    }).filter(y => y.title);
+                } else {
+                    const { data } = await demanaDeezer(x.type + '/' + x.id + '/tracks?limit=400');
+                    x.tracks = data.map(y => {
+                        const title = String((y && y.title) || '').trim(), artist = String((y && y.artist && y.artist.name) || '').trim(), duration = Number(y && y.duration) || 0;
+                        const cover = (y && y.album && y.album.cover_big) || '';
+                        return { title, artist, duration, durationMs: duration * 1000, query: (artist + ' ' + title).trim(), ...(/^https:/.test(cover) ? { cover } : {}) };
+                    }).filter(y => y.title);
+                }
             } catch { x.error = true; }
             render();
         }
@@ -2620,7 +2793,8 @@
             render();
         }
 
-        async function obreEnllac({ tipus, url }, ja = false) {
+        async function obreEnllac(infoEnllac, ja = false) {
+            const { tipus, url, font, id } = infoEnllac;
             const hiEra = state.enllac;
             if (hiEra && hiEra.url === url && !(ja && hiEra.error)) {
                 if (ja && hiEra.dades && tipus !== 'track') return afegeixLlista({ ...hiEra.dades, url });
@@ -2628,23 +2802,97 @@
             }
             const text = state.searchQuery;
             netejaCerca();
-            const e = { tipus, url, carrega: true, dades: null, error: '' };
+            const e = { tipus, url, font: font || '', carrega: true, dades: null, error: '' };
             Object.assign(state, { searchQuery: text, enllac: e });
             render();
             try {
-                if (tipus === 'track') {
+                if (font === 'Deezer') {
+                    if (tipus === 'track') {
+                        const d = await demanaDeezer('track/' + id);
+                        const title = String((d && d.title) || '').trim(), artist = String((d && d.artist && d.artist.name) || '').trim();
+                        if (!title) throw new Error();
+                        const cover = (d && d.album && (d.album.cover_big || d.album.cover_medium)) || '';
+                        e.dades = { name: (artist ? artist + ' ' : '') + title, cover: /^https:/.test(cover) ? cover : '' };
+                    } else {
+                        const [meta, llistaResp] = await Promise.all([
+                            demanaDeezer(tipus + '/' + id).catch(() => null),
+                            demanaDeezer(tipus + '/' + id + '/tracks?limit=400'),
+                        ]);
+                        const rawList = (llistaResp && llistaResp.data) || (meta && meta.tracks && meta.tracks.data) || [];
+                        const coverMeta = (meta && (meta.cover_big || meta.picture_big || meta.cover_medium || meta.picture_medium)) || '';
+                        const tracks = rawList.map(y => {
+                            const title = String((y && y.title) || '').trim();
+                            const artist = String((y && y.artist && y.artist.name) || (meta && meta.artist && meta.artist.name) || '').trim();
+                            const duration = Number(y && y.duration) || 0;
+                            const cover = (y && y.album && y.album.cover_big) || coverMeta;
+                            return { title, artist, duration, durationMs: duration * 1000, query: (artist.split(',')[0].trim() + ' ' + title).trim(), ...(/^https:/.test(cover) ? { cover } : {}) };
+                        }).filter(y => y.title);
+                        if (!tracks.length) throw new Error(lang().llistaNo);
+                        const name = String((meta && meta.title) || 'Deezer').trim();
+                        recordaEnllac(e.dades = { type: tipus, source: 'Deezer', name, cover: /^https:/.test(coverMeta) ? coverMeta : '', total: tracks.length, tracks }, url);
+                    }
+                } else if (font === 'Apple Music') {
+                    const { results } = await demanaItunes('lookup?id=' + id + '&entity=song&limit=200');
+                    const items = Array.isArray(results) ? results : [];
+                    if (tipus === 'track') {
+                        const song = items.find(y => String(y.trackId) === String(id)) || items.find(y => y.wrapperType === 'track' || y.kind === 'song');
+                        if (!song || !song.trackName) throw new Error();
+                        const artist = String(song.artistName || '').trim(), title = String(song.trackName || '').trim();
+                        e.dades = { name: (artist ? artist.split(',')[0].trim() + ' ' : '') + title, cover: portadaItunesGran(song.artworkUrl100) };
+                    } else {
+                        const col = items.find(y => y.wrapperType === 'collection') || items[0];
+                        const cover = portadaItunesGran(col && col.artworkUrl100);
+                        const tracks = items.filter(y => y && (y.wrapperType === 'track' || y.kind === 'song')).map(y => {
+                            const title = String(y.trackName || '').trim(), artist = String(y.artistName || (col && col.artistName) || '').trim();
+                            const durationMs = Number(y.trackTimeMillis) || 0, duration = durationMs > 0 ? Math.round(durationMs / 1000) : 0;
+                            const trkCover = portadaItunesGran(y.artworkUrl100) || cover;
+                            return { title, artist, duration, durationMs, query: (artist.split(',')[0].trim() + ' ' + title).trim(), ...(trkCover ? { cover: trkCover } : {}) };
+                        }).filter(y => y.title);
+                        if (!tracks.length) throw new Error(lang().llistaNo);
+                        recordaEnllac(e.dades = { type: 'album', source: 'Apple Music', name: String((col && col.collectionName) || 'Apple Music').replace(/\s*-\s*(?:Single|EP)$/i, '').trim(), cover, total: tracks.length, tracks }, url);
+                    }
+                } else if (font === 'YouTube' || font === 'SoundCloud') {
+                    const endpoint = font === 'YouTube'
+                        ? 'https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(url)
+                        : 'https://soundcloud.com/oembed?format=json&url=' + encodeURIComponent(url);
+                    let d = null;
+                    try {
+                        const r = await fetch(endpoint);
+                        if (r.ok) d = await r.json();
+                    } catch {}
+                    if (d && d.title) {
+                        const query = netejaTitolVideo(d.title, d.author_name || '');
+                        if (!query) throw new Error();
+                        e.dades = { name: query, cover: /^https:/.test(d.thumbnail_url || '') ? d.thumbnail_url : '' };
+                    } else {
+                        const parsed = await api('/api/spotify/parse', { method: 'POST', body: { url } });
+                        if (!parsed || !parsed.name) throw new Error();
+                        e.dades = parsed;
+                    }
+                } else if (tipus === 'track' && !font) {
                     // Els motors només llegeixen llistes; el nom d'una cançó, Spotify el dona a tothom
                     const r = await fetch('https://open.spotify.com/oembed?url=' + encodeURIComponent(url));
                     const d = r.ok ? await r.json() : null;
                     if (!d || !d.title) throw new Error();
                     e.dades = { name: String(d.title), cover: /^https:/.test(d.thumbnail_url || '') ? d.thumbnail_url : '' };
-                } else recordaEnllac(e.dades = await api('/api/spotify/parse', { method: 'POST', body: { url } }), url);
+                } else {
+                    const parsed = await api('/api/spotify/parse', { method: 'POST', body: { url } });
+                    e.dades = parsed;
+                    if (parsed && parsed.type === 'track') {
+                        e.tipus = 'track';
+                    } else {
+                        recordaEnllac(parsed, url);
+                    }
+                }
             } catch (err) {
-                e.error = tipus === 'track' ? 'enllacCancoNo' : (err.message || String(err));
+                e.error = e.tipus === 'track' ? 'enllacCancoNo' : (err.message || String(err));
             }
             e.carrega = false;
             if (state.enllac !== e) return;   // mentrestant s'ha escrit una altra cosa
-            if (tipus === 'track' && e.dades) return runSearch(e.dades.name, { deEnllac: true });
+            if (e.tipus === 'track' && e.dades) {
+                const cerca = (e.dades.tracks && e.dades.tracks[0] && e.dades.tracks[0].query) || e.dades.name;
+                return runSearch(cerca, { deEnllac: true });
+            }
             render();
         }
 
@@ -2720,6 +2968,7 @@
                         size: best.size,
                         bitrate: best.bitrate,
                         duration: best.duration,
+                        ...(best.url ? { url: best.url } : {}),
                         fallbacks,
                     },
                 });
@@ -2802,6 +3051,7 @@
         }
 
         const urlDeezer = x => 'https://www.deezer.com/' + x.type + '/' + x.id;
+        const urlCataleg = x => (x && x.font === 'Apple Music' ? 'https://music.apple.com/album/' + x.id : urlDeezer(x));
 
         /** Les importades abans no duien l'enllaç: si se'n torna a llegir un amb les mateixes cançons, és el seu. */
         function recordaEnllac(data, url) {
@@ -3348,6 +3598,84 @@
             if (tm) { clearTimeout(tm); cuaTimers.delete(trk); }
         }
 
+        const peerStats = new Map();        // username -> { ok, fail, blocked }
+        const memBrowsePeers = new Map();   // username -> Promise<dirs[]>
+
+        function marcaPeerBo(username, pl = null) {
+            if (!username) return;
+            const cur = peerStats.get(username) || { ok: 0, fail: 0, blocked: false };
+            cur.ok = (cur.ok || 0) + 1;
+            cur.fail = Math.max(0, (cur.fail || 0) - 1);
+            peerStats.set(username, cur);
+            if (pl && !String(username).startsWith('@')) {
+                if (!Array.isArray(pl._bonsPeers)) pl._bonsPeers = [];
+                pl._bonsPeers = [username, ...pl._bonsPeers.filter(u => u !== username)].slice(0, 6);
+            }
+        }
+
+        function marcaPeerFallit(username, bloquejat = false) {
+            if (!username || String(username).startsWith('@')) return;
+            const cur = peerStats.get(username) || { ok: 0, fail: 0, blocked: false };
+            cur.fail = (cur.fail || 0) + 1;
+            if (bloquejat) cur.blocked = true;
+            peerStats.set(username, cur);
+        }
+
+        /**
+         * Si una cançó d'un àlbum o llista no ha sortit a la cerca global de Soulseek (per exemple
+         * perquè el fitxer es diu «04 - Titol.flac» sense el nom de l'artista), explora les carpetes
+         * dels usuaris que ja ens han servit altres cançons d'aquesta mateixa llista.
+         */
+        async function cercaEnPeersDeLaLlista(pl, trk, exclosos, ocupats, aturat) {
+            const candidats = Array.isArray(pl && pl._bonsPeers)
+                ? pl._bonsPeers.filter(u => u && !String(u).startsWith('@') && !(exclosos && exclosos.has(u)))
+                : [];
+            if (!candidats.length) return null;
+            const grups = [];
+            for (const username of candidats.slice(0, 2)) {
+                if (aturat && aturat()) return null;
+                let pDirs = memBrowsePeers.get(username);
+                if (!pDirs) {
+                    if (memBrowsePeers.size >= 15) {
+                        const antic = memBrowsePeers.keys().next().value;
+                        if (antic !== undefined) memBrowsePeers.delete(antic);
+                    }
+                    pDirs = api('/api/browse/' + encodeURIComponent(username)).then(r => (r && r.dirs) || [], () => []);
+                    memBrowsePeers.set(username, pDirs);
+                }
+                const dirs = await pDirs;
+                if (!Array.isArray(dirs) || !dirs.length) continue;
+                const peers = [];
+                for (const d of dirs) {
+                    const dirName = String((d && d.name) || '');
+                    const album = dirName.split(/[\\/]/).filter(Boolean).pop() || '';
+                    for (const f of (d && d.files) || []) {
+                        if (!f || !f.filename) continue;
+                        const ext = String(f.ext || (/\.([a-z0-9]{2,5})$/i.exec(f.filename) || [])[1] || '').toLowerCase();
+                        if (!/^(flac|wav|mp3|m4a|aac|ogg|opus)$/.test(ext)) continue;
+                        const full = dirName ? dirName + '\\' + f.filename : f.filename;
+                        peers.push({
+                            username,
+                            filename: full,
+                            title: String(f.filename).replace(/\.[a-z0-9]{2,5}$/i, ''),
+                            album,
+                            ext,
+                            lossless: ext === 'flac' || ext === 'wav',
+                            playable: true,
+                            size: Number(f.size) || 0,
+                            bitrate: Number(f.bitrate) || 0,
+                            duration: Number(f.duration) || 0,
+                            slotFree: true,
+                            queueLen: 0,
+                            score: ext === 'flac' ? 88 : (Number(f.bitrate) >= 320 ? 78 : 65),
+                        });
+                    }
+                }
+                if (peers.length) grups.push({ best: peers[0], peers });
+            }
+            return grups.length ? pickFreshCandidate(grups, exclosos, trk, ocupats, peerStats) : null;
+        }
+
         /** Quantes baixades actives o en cua tenim ara mateix amb cada usuari de Soulseek, per repartir la càrrega. */
         function usuarisOcupats(ignoraDlId = null) {
             const m = new Map();
@@ -3395,14 +3723,14 @@
                             if (aturat()) return;
                             const res = await api('/api/search/' + srch.token + '?limit=80');
                             darrers = res.groups || [];
-                            const cand = pickFreshCandidate([...totsGrups, ...darrers], exclosos, trk, usuarisOcupats(dlId));
+                            const cand = pickFreshCandidate([...totsGrups, ...darrers], exclosos, trk, usuarisOcupats(dlId), peerStats);
                             if (cand && cand.best && cand.best.slotFree && !(usuarisOcupats(dlId).get(cand.best.username) > 0)) {
                                 picked = cand;
                                 break;
                             }
                         }
                         totsGrups.push(...darrers);
-                        if (!picked) picked = pickFreshCandidate(totsGrups, exclosos, trk, usuarisOcupats(dlId));
+                        if (!picked) picked = pickFreshCandidate(totsGrups, exclosos, trk, usuarisOcupats(dlId), peerStats);
                         if (picked && picked.best && picked.best.slotFree && !(usuarisOcupats(dlId).get(picked.best.username) > 0)) break;
                     }
 
@@ -3432,6 +3760,7 @@
                             size: millor.size,
                             bitrate: millor.bitrate,
                             duration: millor.duration || trk.duration || 0,
+                            ...(millor.url ? { url: millor.url } : {}),
                             fallbacks: [...(picked.peers || []), reservaActual],
                         },
                     });
@@ -3639,15 +3968,18 @@
                             const res = await api('/api/search/' + srch.token + '?limit=80');
                             darrers = res.groups || [];
                             const ocupats = usuarisOcupats();
-                            picked = pickFreshCandidate([...totsGrups, ...darrers], trk.failedUsers, trk, ocupats);
+                            picked = pickFreshCandidate([...totsGrups, ...darrers], trk.failedUsers, trk, ocupats, peerStats);
                             if (picked && picked.best && picked.best.slotFree && !(ocupats.get(picked.best.username) > 0) && attempt >= 1) break;
                             if (qi < queries.length - 1 && attempt >= 2 && (!res.totalRaw || (!picked && attempt >= 3))) break;
                         }
                         totsGrups.push(...darrers);
                         const ocupats = usuarisOcupats();
-                        picked = pickFreshCandidate(totsGrups, trk.failedUsers, trk, ocupats);
+                        picked = pickFreshCandidate(totsGrups, trk.failedUsers, trk, ocupats, peerStats);
                         // Si ja tenim una font amb slot lliure (o una cua curtíssima), no cal provar més variants; si només hi ha cues llargues, provem la següent variant per trobar una font lliure
                         if (picked && picked.best && (picked.best.slotFree || (Number(picked.best.queueLen) || 0) <= 2) && !(ocupats.get(picked.best.username) > 1)) break;
+                    }
+                    if (!picked && !aturat()) {
+                        picked = await cercaEnPeersDeLaLlista(pl, trk, trk.failedUsers, usuarisOcupats(), aturat);
                     }
                     if (trk.status === 'cancelled') return null;
                     if (!picked || !picked.best) {
@@ -3664,6 +3996,7 @@
                             size: picked.best.size,
                             bitrate: picked.best.bitrate,
                             duration: picked.best.duration || trk.duration || 0,
+                            ...(picked.best.url ? { url: picked.best.url } : {}),
                             fallbacks: picked.peers,
                         },
                     });
@@ -4098,7 +4431,7 @@
                             '<div class="truncate flex-1"><span class="' + (p.slotFree ? 'text-emerald-400' : 'text-white/40') + '">' + esc(p.username) + '</span> · ' +
                             esc(etiquetaSo(p)) + (p.playable === false ? ' ⚠' : '') + ' · ' + esc(fmtSize(p.size)) + (p.queueLen ? ' · q:' + p.queueLen : '') + '</div>' +
                             '<div class="flex items-center gap-1.5 shrink-0">' +
-                            '<button type="button" data-trk-browse="' + esc(p.username) + '" title="' + esc(t.browse) + '" class="btn-led led-m">📁</button>' +
+                            (!String(p.username || '').startsWith('@') ? '<button type="button" data-trk-browse="' + esc(p.username) + '" title="' + esc(t.browse) + '" class="btn-led led-m">📁</button>' : '') +
                             boto({ led: 'blau', ico: 'baixa', titol: t.grab, dades: { 'trk-grab-peer': g.key + '|' + p.username }, classe: 'led-m' }) +
                             boto({ cristall: true, ico: 'play', titol: t.play, dades: { 'trk-play-peer': g.key + '|' + p.username }, classe: 'led-m' }) +
                             '</div></div>';
@@ -4521,7 +4854,7 @@
         const ONES = Array.from({ length: 32 }, (_, i) => '<i style="--i:' + i + '"></i>').join('');
         const ones = classe => '<div class="ones ' + classe + '" aria-hidden="true">' + ONES + '</div>';
 
-        /** El que hi ha darrere d'un enllaç de Spotify: es toca i s'afegeix, o se'n busca la cançó. */
+        /** El que hi ha darrere d'un enllaç musical: es toca i s'afegeix, o se'n busca la cançó. */
         function renderEnllac(t) {
             const e = state.enllac;
             if (!e) return '';
@@ -4529,9 +4862,11 @@
             if (e.carrega) return '<div data-fila="enllac" class="text-center text-xs font-semibold text-white/80 mb-3" role="status">' + ones('corre') + esc(t.enllacLlegint) + '</div>';
             const d = e.dades, cancons = d.tracks || [], llista = e.tipus !== 'track';
             const que = llista ? (e.tipus === 'album' ? t.etAlbum : t.etLlista) : t.etCanco;
+            const nomFont = e.font || (d && d.source) || 'Spotify';
+            const toFont = nomFont === 'Deezer' ? 275 : nomFont === 'Apple Music' ? 345 : nomFont === 'Bandcamp' ? 195 : nomFont === 'MusicBrainz' ? 32 : 141;
             const cap = '<div class="flex items-center gap-3">' +
                 (d.cover ? '<img src="' + esc(d.cover) + '" alt="" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-black/40 shadow-lg">' : '') +
-                '<div class="min-w-0">' + etiqueta(e.tipus === 'fitxer' ? que : que + ' Spotify', 141) + '<div class="text-base font-extrabold leading-tight text-white break-words mt-1">' + esc(d.name) + '</div>' +
+                '<div class="min-w-0">' + etiqueta(e.tipus === 'fitxer' ? que : que + ' ' + nomFont, toFont) + '<div class="text-base font-extrabold leading-tight text-white break-words mt-1">' + esc(d.name) + '</div>' +
                 (llista ? '<div class="text-xs text-white/70 mt-0.5">' + esc(quants('enllacN', cancons.length, t)) + '</div>' : '') + '</div></div>';
             if (!llista) return '<div data-fila="enllac" class="targeta-enllac mb-3">' + cap + '</div>';
             return '<div data-fila="enllac" data-trk-enllac-afegeix="1" class="targeta-enllac mb-3 cursor-pointer">' + cap + dinsLlista(cancons, t) + '</div>';
@@ -4561,7 +4896,7 @@
                     '<div data-trk-llista="' + x.clau + '" role="button" aria-expanded="' + oberta + '" class="flex items-center gap-2.5 cursor-pointer">' +
                     (x.cover ? '<img src="' + esc(x.cover) + '" alt="" class="w-11 h-11 rounded-lg object-cover shrink-0 bg-black/40">' : '') +
                     '<div class="min-w-0 flex-1"><div class="text-[13px] font-bold leading-tight text-white break-words">' + esc(x.name) + '</div>' +
-                    '<div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1 text-[10.5px] text-white/60">' + etiqueta((album ? t.etAlbum : t.etLlista) + ' Deezer', album ? 330 : 270) +
+                    '<div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1 text-[10.5px] text-white/60">' + etiqueta((album ? t.etAlbum : t.etLlista) + ' ' + (x.font || 'Deezer'), x.font === 'Apple Music' ? 345 : (album ? 330 : 270)) +
                     '<span>' + esc(quants('enllacN', x.total, t)) + '</span>' + (x.qui ? '<span class="truncate max-w-[9rem]">' + esc(t.deQui.replace('{qui}', x.qui)) + '</span>' : '') + '</div></div>' +
                     '<span class="text-white/60 text-xs shrink-0 px-1">' + (oberta ? '▾' : '▸') + '</span></div>' +
                     (!oberta ? '' : x.error || (x.tracks && !x.tracks.length) ? '<p class="mt-2 text-xs text-rose-200">' + esc(t.llistaNo) + '</p>'
@@ -4800,7 +5135,19 @@
             const libClear = container.querySelector('#trk-lib-clear');
             if (libClear) libClear.onclick = () => { state.libFilter = ''; render(); };
             const camp = container.querySelector('#trk-q');
-            if (camp) camp.oninput = ev => escriu(ev.target.value);
+            if (camp) {
+                camp.oninput = ev => escriu(ev.target.value);
+                camp.onpaste = ev => {
+                    const enganxat = ev && ev.clipboardData && ev.clipboardData.getData && ev.clipboardData.getData('text');
+                    if (enganxat && /\r|\n/.test(enganxat) && LlistaFitxer) {
+                        const ll = LlistaFitxer.llegeix(enganxat, lang().etLlista);
+                        if (ll && ll.tracks && ll.tracks.length >= 2) {
+                            ev.preventDefault();
+                            escriu(enganxat);
+                        }
+                    }
+                };
+            }
             const sf = container.querySelector('#trk-search-form');
             if (sf) sf.onsubmit = ev => {
                 ev.preventDefault();
@@ -4813,14 +5160,14 @@
             container.querySelectorAll('[data-trk-llista-afegeix]').forEach(btn => {
                 btn.onclick = () => {
                     const x = state.llistes.find(y => y.clau === btn.dataset.trkLlistaAfegeix);
-                    if (x && x.tracks) afegeixLlista({ ...x, url: urlDeezer(x) });
+                    if (x && x.tracks) afegeixLlista({ ...x, url: urlCataleg(x) });
                 };
             });
             container.querySelectorAll('[data-trk-llistes-totes]').forEach(btn => {
                 btn.onclick = () => { state.totesLlistes += btn.dataset.trkLlistesTotes; render(); };
             });
             container.querySelectorAll('[data-trk-fitxer]').forEach(btn => {
-                btn.onclick = () => triaUn('.csv,.tsv,.txt,.m3u,.m3u8,text/*,application/vnd.ms-excel,audio/x-mpegurl', obreFitxer);
+                btn.onclick = () => triaUn('.csv,.tsv,.txt,.m3u,.m3u8,.pls,.xspf,.jspf,.json,text/*,application/json,application/xspf+xml,application/vnd.ms-excel,audio/x-mpegurl,audio/x-scpls', obreFitxer);
             });
             container.querySelectorAll('[data-trk-enllac-afegeix]').forEach(el => {
                 el.onclick = () => { if (state.enllac && state.enllac.dades) afegeixLlista({ ...state.enllac.dades, url: state.enllac.url }); };
@@ -5326,6 +5673,9 @@
         formatBadge,
         etiquetaSo,
         triaPortada,
+        triaPortadaItunes,
+        triaAlbumsItunes,
+        netejaTitolVideo,
         portadaDesada,
         tr,
         createUI,

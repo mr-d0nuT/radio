@@ -47,6 +47,7 @@ final class SoulseekRanking {
         final boolean slotFree;
         final long avgSpeed;
         final int queueLen;
+        String url = "";
         double score;
 
         Candidate(String username, String filename, long size, int bitrate, int duration,
@@ -70,6 +71,11 @@ final class SoulseekRanking {
             this.slotFree = slotFree;
             this.avgSpeed = avgSpeed;
             this.queueLen = queueLen;
+        }
+
+        Candidate withUrl(String directUrl) {
+            this.url = directUrl == null ? "" : directUrl;
+            return this;
         }
     }
 
@@ -129,7 +135,7 @@ final class SoulseekRanking {
     static String normalizeTrackKey(String filename) {
         String name = SoulseekProtocol.stripExt(SoulseekProtocol.splitVirtualPath(filename)[1]);
         String s = name.replaceFirst("(?i)^(?:(?:cd|disc)\\s*\\d+\\s*[-._]\\s*|\\d{1,2}\\s*-\\s*)?\\d{1,3}\\s*[-._)]\\s*", "");
-        s = s.replaceAll("(?i)\\[[^\\]]*\\]|\\([^)]*(?:flac|320|mp3|v0|remaster|original\\s+mix|album\\s+version|single\\s+version|radio\\s+edit|web|cd)[^)]*\\)", " ");
+        s = s.replaceAll("(?i)\\[[^\\]]*\\]|\\([^)]*(?:flac|320|mp3|v0|remaster|original\\s+mix|album\\s+version|single\\s+version|radio\\s+edit|official\\s*(?:music\\s*)?(?:video|audio)|lyric\\s*video|lyrics?|visualizer|web|cd)[^)]*\\)", " ");
         s = s.replaceAll("(?i)\\s+[-–—]\\s+(?:\\d{4}\\s*[-–—]?\\s*)?(?:digital(?:ly)?\\s+)?remaster(?:ed|izado|izada|itzat)?(?:\\s+\\d{4})?\\s*$", " ");
         return foldSearchText(s);
     }
@@ -188,6 +194,7 @@ final class SoulseekRanking {
         }
 
         if (c.duration > 0) s += 2;
+        if (c.username != null && c.username.startsWith("@")) s -= 6.0;
         return Math.round(s * 10.0) / 10.0;
     }
 

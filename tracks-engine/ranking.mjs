@@ -58,7 +58,7 @@ export function normalizeTrackKey(filename) {
     const noExt = name.replace(/\.[a-z0-9]{2,5}$/i, '');
     const stripped = noExt
         .replace(/^(?:(?:cd|disc)\s*\d+\s*[-._]\s*|\d{1,2}\s*-\s*)?\d{1,3}\s*[-._)]\s*/i, '') // strip leading disc/track numbers
-        .replace(/\[[^\]]*\]|\([^)]*(?:flac|320|mp3|v0|remaster|original\s+mix|album\s+version|single\s+version|radio\s+edit|web|cd)[^)]*\)/gi, ' ')
+        .replace(/\[[^\]]*\]|\([^)]*(?:flac|320|mp3|v0|remaster|original\s+mix|album\s+version|single\s+version|radio\s+edit|official\s*(?:music\s*)?(?:video|audio)|lyric\s*video|lyrics?|visualizer|web|cd)[^)]*\)/gi, ' ')
         .replace(/\s+[-–—]\s+(?:\d{4}\s*[-–—]?\s*)?(?:digital(?:ly)?\s+)?remaster(?:ed|izado|izada|itzat)?(?:\s+\d{4})?\s*$/i, ' ');
     return foldSearchText(stripped);
 }
@@ -135,8 +135,9 @@ export function scoreResult(item, query = '') {
         }
     }
 
-    // Small boost for having duration metadata
+    // Small boost for having duration metadata; keep direct P2P studio releases slightly ahead of open web mirrors on ties
     if ((Number(item.duration) || 0) > 0) score += 2;
+    if (String(item.username || '').startsWith('@')) score -= 6;
 
     return Math.round(score * 10) / 10;
 }

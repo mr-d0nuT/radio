@@ -482,6 +482,7 @@ public class TracksPlugin extends Plugin {
         o.put("avgSpeed", c.avgSpeed);
         o.put("queueLen", c.queueLen);
         o.put("score", c.score);
+        if (c.url != null && !c.url.isEmpty()) o.put("url", c.url);
         return o;
     }
 
@@ -542,6 +543,7 @@ public class TracksPlugin extends Plugin {
     public void enqueueDownload(PluginCall call) {
         String username = call.getString("username", "");
         String filename = call.getString("filename", "");
+        String url = call.getString("url", "");
         long size = call.getLong("size", 0L);
         int bitrate = call.getInt("bitrate", 0);
         int duration = call.getInt("duration", 0);
@@ -557,10 +559,10 @@ public class TracksPlugin extends Plugin {
                             fb.optInt("bitrate"), fb.optInt("duration"), fb.optBoolean("vbr"),
                             fb.optInt("bitDepth"), fb.optBoolean("slotFree"),
                             fb.optLong("avgSpeed"), fb.optInt("queueLen")
-                    ));
+                    ).withUrl(fb.optString("url", "")));
                 }
             }
-            SoulseekEngine.DownloadEntry d = engine.enqueueDownload(username, filename, size, bitrate, duration, fallbacks);
+            SoulseekEngine.DownloadEntry d = engine.enqueueDownload(username, filename, size, bitrate, duration, url, fallbacks);
             call.resolve(downloadJson(d));
         });
     }
@@ -704,94 +706,39 @@ public class TracksPlugin extends Plugin {
         wishlist(call);
     }
 
-    // ---------- Spotify public playlist / album parser ----------
-
-    private static final Pattern SPOTIFY_URI = Pattern.compile("^spotify:(playlist|album):([A-Za-z0-9]{15,32})$", Pattern.CASE_INSENSITIVE);
-    private static final Pattern SPOTIFY_URL = Pattern.compile("^https?://open\\.spotify\\.com/(?:intl-[a-z]{2}(?:-[a-z]{2})?/)?(?:embed/)?(playlist|album)/([A-Za-z0-9]{15,32})", Pattern.CASE_INSENSITIVE);
-    private static final Pattern NEXT_DATA = Pattern.compile("<script\\s+id=\"__NEXT_DATA__\"\\s+type=\"application/json\">([\\s\\S]*?)</script>", Pattern.CASE_INSENSITIVE);
+    // ---------- Public music playlist / album / track link parser ----------
 
     @PluginMethod
     public void spotifyParse(PluginCall call) {
         String raw = call.getString("url", "").trim();
-        Matcher m = SPOTIFY_URI.matcher(raw);
-        if (!m.find()) {
-            m = SPOTIFY_URL.matcher(raw);
-            if (!m.find()) {
-                call.reject("Enlace de Spotify no válido");
-                return;
-            }
+        if (raw.isEmpty()) {
+            call.reject("Enlace no válido");
+            return;
         }
-        String type = m.group(1).toLowerCase();
-        String id = m.group(2);
         new Thread(() -> {
-            HttpURLConnection conn = null;
             try {
-                URL u = new URL("https://open.spotify.com/embed/" + type + "/" + id);
-                conn = (HttpURLConnection) u.openConnection();
-                conn.setConnectTimeout(10_000);
-                conn.setReadTimeout(12_000);
-                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36");
-                int code = conn.getResponseCode();
-                if (code != 200) {
-                    call.reject("Spotify devolvió HTTP " + code);
-                    return;
-                }
-                InputStream in = conn.getInputStream();
-                ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                byte[] buf = new byte[8192];
-                int n;
-                while ((n = in.read(buf)) != -1) bos.write(buf, 0, n);
-                String html = bos.toString(StandardCharsets.UTF_8.name());
-                Matcher dm = NEXT_DATA.matcher(html);
-                if (!dm.find()) {
-                    call.reject("No se pudo leer la lista de Spotify");
-                    return;
-                }
-                JSONObject root = new JSONObject(dm.group(1));
-                JSONObject entity = root.getJSONObject("props").getJSONObject("pageProps")
-                        .getJSONObject("state").getJSONObject("data").getJSONObject("entity");
-                String name = entity.optString("name", entity.optString("title", "Spotify Playlist")).replace('\u00a0', ' ').trim();
-                String cover = "";
-                JSONObject vi = entity.optJSONObject("visualIdentity");
-                if (vi != null) {
-                    JSONArray imgs = vi.optJSONArray("image");
-                    if (imgs != null && imgs.length() > 0) cover = imgs.getJSONObject(0).optString("url", "");
-                }
-                JSONArray tl = entity.optJSONArray("trackList");
+                FontsObertes.ParsedLink parsed = FontsObertes.llegeixEnllacPublic(raw);
                 JSArray tracks = new JSArray();
-                if (tl != null) {
-                    for (int i = 0; i < tl.length(); i++) {
-                        JSONObject item = tl.getJSONObject(i);
-                        String title = item.optString("title", item.optString("name", "")).replace('\u00a0', ' ').trim();
-                        String artist = item.optString("subtitle", "").replace('\u00a0', ' ').trim();
-                        long durMs = item.optLong("duration", 0);
-                        if (title.isEmpty()) continue;
-                        String firstArtist = artist.split(",")[0].trim();
-                        String q = (firstArtist + " " + title).trim();
-                        JSObject t = new JSObject();
-                        t.put("title", title);
-                        t.put("artist", artist);
-                        t.put("durationMs", durMs);
-                        t.put("duration", durMs > 0 ? Math.round(durMs / 1000f) : 0);
-                        t.put("query", q);
-                        tracks.put(t);
-                    }
-                }
-                if (tracks.length() == 0) {
-                    call.reject("La lista está vacía o no es pública");
-                    return;
+                for (FontsObertes.TrackInfo item : parsed.tracks) {
+                    JSObject t = new JSObject();
+                    t.put("title", item.title);
+                    t.put("artist", item.artist);
+                    t.put("durationMs", item.durationMs);
+                    t.put("duration", item.duration);
+                    t.put("query", item.query);
+                    if (!item.cover.isEmpty()) t.put("cover", item.cover);
+                    tracks.put(t);
                 }
                 JSObject out = new JSObject();
-                out.put("type", type);
-                out.put("name", name);
-                out.put("cover", cover);
+                out.put("type", parsed.type);
+                out.put("source", parsed.source);
+                out.put("name", parsed.name);
+                out.put("cover", parsed.cover);
                 out.put("total", tracks.length());
                 out.put("tracks", tracks);
                 call.resolve(out);
             } catch (Exception e) {
-                call.reject(e.getMessage() == null ? "Error leyendo Spotify" : e.getMessage());
-            } finally {
-                if (conn != null) conn.disconnect();
+                call.reject(e.getMessage() == null ? "Error leyendo el enlace" : e.getMessage());
             }
         }).start();
     }

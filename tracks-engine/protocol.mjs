@@ -49,6 +49,8 @@ export const SERVER_MSG = Object.freeze({
     ROOM_TICKER_SET: 116,
     ROOM_SEARCH: 120,
     SEND_UPLOAD_SPEED: 121,
+    BRANCH_LEVEL: 126,
+    BRANCH_ROOT: 127,
     EXCLUDED_SEARCH_PHRASES: 160,
     CANT_CONNECT_TO_PEER: 1001,
 });
@@ -502,6 +504,14 @@ export function encodeAcceptChildren(flag = false) {
 
 export function encodeSendUploadSpeed(bytesPerSec) {
     return new ByteWriter().u32(bytesPerSec).frame32(SERVER_MSG.SEND_UPLOAD_SPEED);
+}
+
+export function encodeBranchLevel(level) {
+    return new ByteWriter().u32(level >>> 0).frame32(SERVER_MSG.BRANCH_LEVEL);
+}
+
+export function encodeBranchRoot(root) {
+    return new ByteWriter().str(root).frame32(SERVER_MSG.BRANCH_ROOT);
 }
 
 // ---------- Server Message Decoder ----------
