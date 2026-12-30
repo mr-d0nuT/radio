@@ -462,6 +462,26 @@ ${ESTIL_AUTO}.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-hei
         return r.arrayBuffer();
     }
 
+    // A Android el compositor pot continuar girant mentre es dibuixen les ones.
+    // El so mana: un salt, un bucle o la mà al plat han de tenir resposta immediata.
+    function giraDisc(node, segons, estat, android) {
+        if (!node) return;
+        let a = node._gir;
+        const v = estat.v;
+        if (android && node.animate && estat.toca && !estat.ma && !estat.grata && !estat.bucle && v > .5 && v < 2) {
+            if (!a || a.playState === 'idle') {
+                a = node._gir = node.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }],
+                    { duration: VOLTA * 1000, iterations: Infinity, easing: 'linear' });
+                a.currentTime = segons * 1000;
+            }
+            if (Math.abs(a.playbackRate - v) > .003) a.playbackRate = v;
+            if (Math.abs(a.currentTime - segons * 1000) > 40) a.currentTime = segons * 1000;
+            return;
+        }
+        if (a) { a.cancel(); node._gir = null; }
+        node.style.transform = `rotate(${(segons / VOLTA * 360 % 360).toFixed(2)}deg)`;
+    }
+
     /**
      * El que fa moure la mesa, fotograma a fotograma. Torna `desperta`: es pot cridar tantes vegades com
      * es vulgui. S'atura quan no es veu, i res més no l'atura: el fotograma següent es demana abans de
@@ -1001,7 +1021,15 @@ ${ESTIL_AUTO}.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-hei
         }
 
         /** Una peça d'un plat. Amb les taules, el plat i la seva pantalla són en llocs diferents. */
-        const peca = (d, s) => el.querySelector(`[data-plat="${d}"] ${s}`);
+        const android = /Android/i.test(root.navigator?.userAgent || '');
+        const peces = [new Map(), new Map()];
+        function peca(d, s) {
+            const anterior = peces[d].get(s);
+            if (anterior && anterior.isConnected) return anterior;
+            const node = el.querySelector(`[data-plat="${d}"] ${s}`);
+            if (node) peces[d].set(s, node);
+            return node;
+        }
         const totes = (d, s) => el.querySelectorAll(`[data-plat="${d}"] ${s}`);
         /** El plat que està lliure: buit i aturat, o si més no aturat. */
         const lliure = () => { const buit = d => !motor || !motor.plats[d].canco, para = d => !motor || !motor.estat(d).toca; return [0, 1].find(d => buit(d) && para(d)) ?? [0, 1].find(para) ?? 0; };
@@ -1224,9 +1252,10 @@ ${ESTIL_AUTO}.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-hei
             v.setAttribute('aria-label', [t.ve + ': ' + r.b, r.small, r.i && `${t.en} ${r.i} ${t[r.i === '1' ? 'compas' : 'compassos']}`].filter(Boolean).join('. '));
         }
 
+        let controls = [], midesBucle = [];
         function pintaControls() {
             brut = false;
-            for (const c of el.querySelectorAll('[data-ctl]')) {
+            for (const c of controls) {
                 const v = valorDe(c.dataset.ctl).toFixed(3);
                 if (c.dataset.v !== v) { c.dataset.v = v; c.style.setProperty('--v', v); c.setAttribute('aria-valuenow', Math.round(v * 100)); }
             }
@@ -1269,9 +1298,9 @@ ${ESTIL_AUTO}.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-hei
                     for (const b of totes(d, '.dj-bucle')) posaClasse(b, 'viu', Boolean(e.bucle && e.bucle.temps === Number(b.dataset.val)));
                     totes(d, '.dj-punt').forEach((b, i) => posaClasse(b, 'encen', punts[i] !== null));
                 }
-                peca(d, '.dj-bpm b').textContent = p.bpm ? motor.bpmAra(d).toFixed(1) : '–';
+                posaText(peca(d, '.dj-bpm b'), p.bpm ? motor.bpmAra(d).toFixed(1) : '–');
                 const pct = (e.vel - 1) * 100;
-                peca(d, '.dj-bpm small').textContent = p.bpm ? (pct >= 0 ? '+' : '−') + Math.abs(pct).toFixed(1) + '%' + (Math.round(p.to) ? ' ♪' + (p.to > 0 ? '+' : '−') + Math.abs(Math.round(p.to)) : '') : 'BPM';
+                posaText(peca(d, '.dj-bpm small'), p.bpm ? (pct >= 0 ? '+' : '−') + Math.abs(pct).toFixed(1) + '%' + (Math.round(p.to) ? ' ♪' + (p.to > 0 ? '+' : '−') + Math.abs(Math.round(p.to)) : '') : 'BPM');
                 const clau = [p.cue, ...punts].join();
                 if (abans.ondes !== p.ondes || abans.punts !== clau) { abans.ondes = p.ondes; abans.punts = clau; pintaSencera(d); }
             }
@@ -1373,12 +1402,17 @@ ${ESTIL_AUTO}.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-hei
                 for (const d of [0, 1]) {
                     const p = motor.plats[d], ara = p.ondes ? motor.pos(d) : 0, e = motor.estat(d);
                     s += '|' + ara.toFixed(4) + (e.bucle ? e.bucle.temps : '') + e.vel + (p.canco || {}).id + p.cue + motor.punts(d) + p.bpm;
-                    const n = e.toca ? motor.nivell(d) : 0, canal = el.querySelector(`[data-ctl="${LLETRA[d]}.vol"]`);
+                    const n = e.toca ? motor.nivell(d) : 0, canal = !hw() && el.querySelector(`[data-ctl="${LLETRA[d]}.vol"]`);
                     if (hw()) agulles[d] = Math.max(n, agulles[d] - .03); else canal.style.setProperty('--n', n.toFixed(2));
-                    if (!p.ondes) { if (hw()) pintaMescla(d, ''); continue; }
-                    const gir = `rotate(${(ara / VOLTA * 360 % 360).toFixed(2)}deg)`, anell = hw() && peca(d, '.hw-anell');
-                    peca(d, '.dj-vinil').style.transform = gir;
-                    if (anell) anell.style.transform = gir;
+                    if (!p.ondes) {
+                        if (hw()) pintaMescla(d, '');
+                        if (android) for (const node of [peca(d, '.dj-vinil'), hw() && peca(d, '.hw-anell')]) {
+                            if (node && node._gir) { node._gir.cancel(); node._gir = null; }
+                        }
+                        continue;
+                    }
+                    giraDisc(peca(d, '.dj-vinil'), ara, e, android);
+                    if (hw()) giraDisc(peca(d, '.hw-anell'), ara, e, android);
                     const agulla = peca(d, '.dj-tot i');
                     agulla.style.opacity = 1; agulla.style.transform = `translateX(${(ara / p.durada * 100).toFixed(2)}%)`;
                     const seu = ve && ve.d === d ? ve : null, text = seu ? seu.text : temps(ara) + '  −' + temps((p.durada - ara) / (e.vel || 1)) + (p.canco.sub && !(hw() && root.innerWidth < 1000) ? ' · ' + p.canco.sub : ''), small = peca(d, '.dj-nom small');
@@ -1460,7 +1494,7 @@ ${ESTIL_AUTO}.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-hei
                 v.leds.forEach((u, i) => u.classList.toggle('on', i >= v.leds.length - k));
             }
             if (motor) for (const d of [0, 1]) pintaEspectre(peca(d, '.hw-esp'), d, b => motor.estat(d).toca ? motor.espectre(d, b) : b.fill(0));
-            for (const p of el.querySelectorAll('[data-mida]')) {
+            for (const p of midesBucle) {
                 const g = motor && motor.gest(Number(p.dataset.mida)), v = g && g.mida ? g.mida : motor ? motor.plats[Number(p.dataset.mida)].midaBucle : 4, text = v < 1 ? '1' + ({ .5: '2', .25: '4', .125: '8' })[v] : String(v).padStart(2, ' ');
                 if (p.dataset.text === text) continue;
                 p.dataset.text = text;
@@ -1518,12 +1552,18 @@ ${ESTIL_AUTO}.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-hei
         }
 
         function munta() {
+            for (const grup of peces) {
+                for (const node of grup.values()) node._gir?.cancel();
+                grup.clear();
+            }
             titolObert = null;
             const oberta = el.querySelector('.dj-fitxa') && !el.querySelector('.dj-fitxa').hidden;
             if (hw()) { const x = Skins.taulaDe(skin); Aspecte.materials(); el.innerHTML = htmlHW(x); caresDe(el); } else el.innerHTML = html();
             ve = null;
             if (!hw()) el.insertAdjacentHTML('beforeend', Cabina.html()); else paraulesDosi();
             el.insertAdjacentHTML('beforeend', Gira.html(t(), Gira.potGirar(root.Capacitor && root.Capacitor.isNativePlatform && root.Capacitor.isNativePlatform())));
+            controls = el.querySelectorAll('[data-ctl]');
+            midesBucle = el.querySelectorAll('[data-mida]');
             camp = el.querySelector('.dj-cerca input');
             camp.value = cerca;
             camp.addEventListener('input', cercaAra);
@@ -2055,7 +2095,7 @@ ${ESTIL_AUTO}.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-hei
         };
     }
 
-    const api = { createUI, htmlComenca, ESTIL_AUTO, htmlBuida, senseRes, htmlHW, creaBucle, llegeixCanco, creaMemoria, triaSeguent, aCegues, filtra, TEXTOS };
+    const api = { createUI, htmlComenca, ESTIL_AUTO, htmlBuida, senseRes, htmlHW, creaBucle, giraDisc, llegeixCanco, creaMemoria, triaSeguent, aCegues, filtra, TEXTOS };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJ = api;
 })(typeof window !== 'undefined' ? window : globalThis);
