@@ -410,6 +410,8 @@
             baixTreu: 'Treure només de Descàrregues', baixTot: 'Esborrar també de la Biblioteca i del disc · {n}',
             esbCanco: 'Esborrar el fitxer', esbLlista: 'Esborrar la llista i {n} fitxers', esbCarpeta: 'Esborrar-ne {n} fitxers', esbAvis: 'S\'esborraran {n} fitxers d\'aquest dispositiu, i no es podran recuperar.', esbAvis1: 'El fitxer s\'esborrarà d\'aquest dispositiu, i no es podrà recuperar.', esbPaperera: 'Aniran a la Paperera {n} fitxers.', esbPaperera1: 'El fitxer anirà a la Paperera.',
             copiaUrl: 'Copiar la URL al porta-retalls', copiaCsv: 'Exportar la llista en CSV', csvFet: 'Llista exportada', csvNo: 'No s\'ha pogut desar el fitxer.', csvApp: 'Per desar fitxers cal l\'app 1.8: actualitza-la.', canviaLlista: 'Canviar el nom i la imatge',
+            muda: 'Moure la Biblioteca a una altra carpeta', mudaAra: 'Ara és a {on}', mudaVa: 'Movent la Biblioteca a «{on}»', mudaFet: 'La Biblioteca ara és a «{on}».', mudaQueden: 'A «{de}» hi queden {n} arxius que no eren de la Biblioteca.', mudaMateixa: 'La Biblioteca ja és en aquesta carpeta.', mudaNo: 'En aquesta carpeta no s\'hi pot posar la Biblioteca. Tria\'n una altra.', mudaEspai: 'No hi cap: calen {cal} i n\'hi ha {hiHa} de lliures. No s\'ha mogut res.', mudaMig: '{n} cançons no s\'han pogut moure. Continuen on eren i sonen igual: torna-hi quan vulguis.', mudaError: 'No s\'ha pogut obrir el selector de carpetes.',
+            esperaXarxa: 'Esperant Soulseek: continuarà sola',
             carpetaTria: 'Triar una carpeta teva', carpetaBuida: 'En aquesta carpeta no hi ha cap cançó.', carpetaError: 'No s\'ha pogut llegir aquesta carpeta.', carpetaVella: 'Tens dues Ràdio obertes. Tanca-les totes dues i obre només la més nova.', carpetaNom: 'La meva carpeta', carpetaObre: 'Toca per obrir la carpeta', carpetaCor: 'Les cançons d\'una carpeta no es poden desar a preferides.', enllacCopiat: 'Enllaç copiat', enllacFalta: 'D\'aquesta llista no se\'n va desar l\'enllaç. Enganxa\'l un cop al cercador i ja el recordaré.',
             tab: 'Spotyseek', searchPh: 'Cançó, àlbum, llista o enllaç', cercaTitol: 'Què vols escoltar?', cercaCanco: 'Cançó, àlbum o artista', cercaEnllac: 'Enllaç de Spotify, Beatport, Deezer… o qualsevol web amb una llista', cercaLlista: 'Nom d\'una llista', cercaFitxer: 'Un fitxer de llista',
             autoDJ: 'Porta-ho al DJ i comença la sessió en AUTO',
@@ -498,6 +500,8 @@
             baixTreu: 'Quitar solo de Descargas', baixTot: 'Borrar también de la Biblioteca y del disco · {n}',
             esbCanco: 'Borrar el archivo', esbLlista: 'Borrar la lista y {n} archivos', esbCarpeta: 'Borrar sus {n} archivos', esbAvis: 'Se borrarán {n} archivos de este dispositivo, y no se podrán recuperar.', esbAvis1: 'El archivo se borrará de este dispositivo, y no se podrá recuperar.', esbPaperera: 'Irán a la Papelera {n} archivos.', esbPaperera1: 'El archivo irá a la Papelera.',
             copiaUrl: 'Copiar la URL al portapapeles', copiaCsv: 'Exportar la lista en CSV', csvFet: 'Lista exportada', csvNo: 'No se ha podido guardar el archivo.', csvApp: 'Para guardar archivos hace falta la app 1.8: actualízala.', canviaLlista: 'Cambiar el nombre y la imagen',
+            muda: 'Mover la Biblioteca a otra carpeta', mudaAra: 'Ahora está en {on}', mudaVa: 'Moviendo la Biblioteca a «{on}»', mudaFet: 'La Biblioteca ahora está en «{on}».', mudaQueden: 'En «{de}» quedan {n} archivos que no eran de la Biblioteca.', mudaMateixa: 'La Biblioteca ya está en esta carpeta.', mudaNo: 'En esta carpeta no se puede poner la Biblioteca. Elige otra.', mudaEspai: 'No cabe: hacen falta {cal} y hay {hiHa} libres. No se ha movido nada.', mudaMig: '{n} canciones no se han podido mover. Siguen donde estaban y suenan igual: repítelo cuando quieras.', mudaError: 'No se ha podido abrir el selector de carpetas.',
+            esperaXarxa: 'Esperando a Soulseek: seguirá sola',
             carpetaTria: 'Elegir una carpeta tuya', carpetaBuida: 'En esta carpeta no hay ninguna canción.', carpetaError: 'No se ha podido leer esta carpeta.', carpetaVella: 'Tienes dos Ràdio abiertas. Cierra las dos y abre solo la más nueva.', carpetaNom: 'Mi carpeta', carpetaObre: 'Toca para abrir la carpeta', carpetaCor: 'Las canciones de una carpeta no se pueden guardar en favoritas.', enllacCopiat: 'Enlace copiado', enllacFalta: 'De esta lista no se guardó el enlace. Pégalo una vez en el buscador y ya lo recordaré.',
             tab: 'Spotyseek', searchPh: 'Canción, álbum, lista o enlace', cercaTitol: '¿Qué quieres escuchar?', cercaCanco: 'Canción, álbum o artista', cercaEnllac: 'Enlace de Spotify, Beatport, Deezer… o cualquier web con una lista', cercaLlista: 'Nombre de una lista', cercaFitxer: 'Un archivo de lista',
             autoDJ: 'Llévalo al DJ y empieza la sesión en AUTO',
@@ -586,6 +590,8 @@
             baixTreu: 'Remove from Downloads only', baixTot: 'Also delete from Library and disk · {n}',
             esbCanco: 'Delete the file', esbLlista: 'Delete the playlist and {n} files', esbCarpeta: 'Delete its {n} files', esbAvis: '{n} files will be deleted from this device and cannot be recovered.', esbAvis1: 'The file will be deleted from this device and cannot be recovered.', esbPaperera: '{n} files will go to the Trash.', esbPaperera1: 'The file will go to the Trash.',
             copiaUrl: 'Copy the URL to the clipboard', copiaCsv: 'Export the playlist as CSV', csvFet: 'Playlist exported', csvNo: 'The file could not be saved.', csvApp: 'Saving files needs app 1.8: please update it.', canviaLlista: 'Change the name and the picture',
+            muda: 'Move the Library to another folder', mudaAra: 'Now in {on}', mudaVa: 'Moving the Library to “{on}”', mudaFet: 'The Library is now in “{on}”.', mudaQueden: '{n} files that were not in the Library stay in “{de}”.', mudaMateixa: 'The Library is already in this folder.', mudaNo: 'The Library cannot go in this folder. Choose another one.', mudaEspai: 'Not enough room: {cal} needed, {hiHa} free. Nothing has been moved.', mudaMig: '{n} songs could not be moved. They stay where they were and still play: try again whenever you like.', mudaError: 'The folder picker could not be opened.',
+            esperaXarxa: 'Waiting for Soulseek: it will resume by itself',
             carpetaTria: 'Choose a folder of yours', carpetaBuida: 'There are no songs in this folder.', carpetaError: 'This folder could not be read.', carpetaVella: 'Two Ràdio apps are open. Quit both and open only the newest one.', carpetaNom: 'My folder', carpetaObre: 'Tap to open the folder', carpetaCor: 'Songs from a folder can\'t be saved to favourites.', enllacCopiat: 'Link copied', enllacFalta: 'The link of this playlist was not saved. Paste it once in the search box and I will remember it.',
             tab: 'Spotyseek', searchPh: 'Song, album, playlist or link', cercaTitol: 'What do you want to hear?', cercaCanco: 'Song, album or artist', cercaEnllac: 'Link from Spotify, Beatport, Deezer… or any website with a list', cercaLlista: 'Name of a playlist', cercaFitxer: 'A playlist file',
             autoDJ: 'Take it to the DJ and start an AUTO session',
@@ -1760,10 +1766,11 @@
         }
 
         // ---------- Tornar a entrar sol (app del Mac) ----------
-        // Si la xarxa no deixa arribar a Soulseek, s'hi torna quan canvia i cada minut. Sense repintar fins que
+        // Si la xarxa no deixa arribar a Soulseek, s'hi torna quan canvia i de tant en tant. Sense repintar fins que
         // hi és: potser algú està escrivint la contrasenya
-        const CADA_MAC = 60;
-        let macTimer = null, macEscolta = false;
+        const CADA_MAC = [5, 15, 30, 60];     // segons entre intents: si era un tall curt, de seguida
+        let macTimer = null, macEscolta = false, macIntents = 0;
+        const programaMac = () => { clearTimeout(macTimer); macTimer = setTimeout(tornaAlMac, CADA_MAC[Math.min(macIntents++, CADA_MAC.length - 1)] * 1000); };
         async function tornaAlMac() {
             clearTimeout(macTimer);
             const pot = () => !native && !noEntris && !state.submittingAuth && state.status !== 'connected' && state.config && state.config.username && state.config.hasPassword;
@@ -1774,14 +1781,13 @@
                 if (st.status !== 'connected' && st.status !== 'connecting') st = await api('/api/connect', { method: 'POST' });
                 if (st.status === 'connected') { state.error = ''; state.status = st.status; state.engineInfo = st; render(); return; }
             } catch (e) { if (!esXarxaTancada(e.message)) return; }
-            macTimer = setTimeout(tornaAlMac, CADA_MAC * 1000);
+            programaMac();
         }
         /** No s'ha pogut entrar: es diu per què, i si és cosa de la xarxa, s'hi tornarà. */
         function noHaEntrat(e, isSignup = false) {
             state.error = friendlyAuthError(e.message, isSignup, lang());
             if (native || !esXarxaTancada(e.message)) return;
-            clearTimeout(macTimer);
-            macTimer = setTimeout(tornaAlMac, CADA_MAC * 1000);
+            programaMac();
             if (macEscolta || typeof window === 'undefined' || !window.addEventListener) return;
             macEscolta = true;
             window.addEventListener('online', tornaAlMac);
@@ -1862,7 +1868,7 @@
                             + (dl.queuePlace ? ' #' + dl.queuePlace : '')
                             + ' · ' + fmtSize(dl.downloaded) + (dl.size ? ' / ' + fmtSize(dl.size) : '')
                             + (dl.speed ? ' · ' + fmtSpeed(dl.speed) : '')
-                            + (dl.reason ? ' · ' + dl.reason : '');
+                            + (dl.espera ? ' · ' + t.esperaXarxa : dl.reason ? ' · ' + dl.reason : '');
                     } else {
                         el.textContent = dl.state === 'downloading'
                             ? (pct + '%' + (dl.speed ? ' · ' + fmtSpeed(dl.speed) : ''))
@@ -1972,7 +1978,7 @@
             const idx = state.downloads.findIndex(d => d.id === dl.id);
             if (idx >= 0) {
                 const prev = state.downloads[idx];
-                const changed = prev.state !== dl.state || prev.username !== dl.username || Boolean(prev.reason) !== Boolean(dl.reason);
+                const changed = prev.state !== dl.state || prev.username !== dl.username || Boolean(prev.reason) !== Boolean(dl.reason) || Boolean(prev.espera) !== Boolean(dl.espera);
                 state.downloads[idx] = dl;
                 return changed;
             }
@@ -2151,7 +2157,7 @@
                     || (state.status === 'error' && esXarxaTancada(data.lastError)))) {
                     noHaEntrat({ message: data.lastError || 'Connection closed' });
                 }
-                if (!native && state.status === 'connected') { clearTimeout(macTimer); state.error = ''; }
+                if (!native && state.status === 'connected') { clearTimeout(macTimer); macIntents = 0; state.error = ''; }
                 if (state.status === 'connected' && abans !== 'connected') {
                     for (const pl of state.playlists) if (persistents.has(pl.id)) programaReintentLlista(pl, true);
                 }
@@ -2335,6 +2341,7 @@
                 state.engineInfo = st;
                 state.status = st.status || 'disconnected';
                 state.config = cfg;
+                if (!native && cfg && cfg.muda && !mudant(state.muda)) segueixMuda();
                 if (cfg && cfg.username && cfg.hasPassword) {
                     state.authMode = 'login';
                     if (!native && !autoLoginTried && state.status === 'disconnected') {
@@ -2374,6 +2381,31 @@
             obreDesades();
             render();
         }
+
+        // ---------- Moure la Biblioteca a una altra carpeta (muda.mjs, a l'ordinador) ----------
+        const mudant = m => Boolean(m && (m.estat === 'tria' || m.estat === 'va'));
+        let mudaTimer = null, mudaFalla = 0;
+        /** Com va: es pregunta fins que acaba, i llavors es diu com ha anat. */
+        async function segueixMuda(demana = () => api('/api/muda')) {
+            clearTimeout(mudaTimer);
+            const abans = state.muda;
+            let m = null;
+            try { m = await demana(); mudaFalla = 0; } catch { if (mudant(abans) && ++mudaFalla < 20) { mudaTimer = setTimeout(segueixMuda, 1000); return; } }
+            state.muda = mudant(m) ? m : null;
+            if (mudant(m)) mudaTimer = setTimeout(segueixMuda, 500);
+            else if (mudant(abans) && m) {
+                avisaMuda(m);
+                if (m.estat === 'fet' || m.estat === 'mig') try { state.config = await api('/api/config'); } catch {}
+            }
+            if (mudant(m) || mudant(abans)) scheduleRender();
+        }
+        function avisaMuda(m) {
+            const t = lang(), text = { fet: t.mudaFet, mateixa: t.mudaMateixa, no: t.mudaNo, espai: t.mudaEspai, mig: t.mudaMig, error: t.mudaError }[m.estat];
+            if (!text) return;
+            const posa = x => x.replace('{on}', m.nom || '').replace('{de}', m.de || '').replace('{cal}', m.cal || '').replace('{hiHa}', m.hiHa || '');
+            notify(m.estat === 'fet' ? '✓ ' + posa(text) + (m.queden ? ' ' + posa(t.mudaQueden).replace('{n}', m.queden) : '') : posa(text).replace('{n}', m.falten || 0));
+        }
+        const mouBiblioteca = () => { if (!mudant(state.muda)) return segueixMuda(() => api('/api/muda', { method: 'POST', body: { lang: (getLang && getLang()) || 'ca' } })); };
 
         let errorCerca = false, lectura = 0;
         let grupsDe = null; // la cerca d'on surten els resultats que es veuen
@@ -4743,7 +4775,7 @@
                     (d.queuePlace ? ' #' + d.queuePlace : '') +
                     ' · ' + esc(fmtSize(d.downloaded)) + (d.size ? ' / ' + esc(fmtSize(d.size)) : '') +
                     (d.speed ? ' · ' + esc(fmtSpeed(d.speed)) : '') +
-                    (d.reason ? ' · ' + esc(d.reason) : '') +
+                    (d.espera ? ' · ' + esc(t.esperaXarxa) : d.reason ? ' · ' + esc(d.reason) : '') +
                     '</div>' +
                     (d.state === 'failed' ? '<div class="text-[10.5px] text-[#ffd600]">' + esc(t.tapRetry) + '</div>' : '') +
                     '</div>' + (d.state === 'failed' || d.state === 'cancelled'
@@ -4981,13 +5013,18 @@
             const { groups: ambCancons, loose } = groupLibrary(state.library, state.playlists);
             // Les acabades d'importar també hi són, encara que no en tinguin cap de baixada
             const groups = state.playlists.map(pl => ambCancons.find(g => g.playlist === pl) || { playlist: pl, items: [] });
+            const va = mudant(state.muda), on = String((state.config || {}).downloadDir || '').replace(/^\/Users\/[^/]+/, '~');
+            const botoMuda = state.config && state.config.muda ? boto({ ico: va ? 'gira' : 'mou', led: 'blau', titol: t.muda + (on ? ' · ' + t.mudaAra.replace('{on}', on) : ''), dades: { 'trk-muda': '1' }, classe: 'led-m' + (va ? ' encen carrega' : '') }) : '';
             let html = formNova(t) + targetaTria(t);
-            if (state.library.length >= 6 || botoCarpeta) {
+            if (state.library.length >= 6 || botoCarpeta || botoMuda) {
                 html += '<div data-fila="filtre" class="fila-prisma flex items-center gap-4 mt-2 mb-5"><div class="prisma flex-1 min-w-0">' + PRISMA +
                     '<div class="prisma-cos"><span class="pl-4 text-white shrink-0">' + ICO_SEARCH + '</span>' +
                     '<input id="trk-lib-filter" type="text" value="' + esc(state.libFilter) + '" placeholder="' + esc(t.subSearch + ' ' + t.subLibrary.toLowerCase() + '…') + '" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" class="flex-1 min-w-0 bg-transparent ml-3 mr-3 py-3.5 text-base font-semibold text-white placeholder-white/60 focus:outline-none">' +
                     (state.libFilter ? '<button type="button" id="trk-lib-clear" class="mr-3 btn-led led-m" aria-label="×">×</button>' : '') +
-                    '</div></div>' + botoCarpeta + '</div>';
+                    '</div></div>' + (botoCarpeta && botoMuda ? '<div class="flex gap-2 shrink-0">' + botoCarpeta + botoMuda + '</div>' : botoCarpeta + botoMuda) + '</div>';
+            }
+            if (va && state.muda.estat === 'va') {
+                html += '<div data-fila="muda" class="bib-muda" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + state.muda.pct + '" style="--p:' + state.muda.pct + '%"><span>' + esc(t.mudaVa.replace('{on}', state.muda.nom)) + '</span><b>' + state.muda.pct + ' %</b></div>';
             }
 
             html += '<div class="bib">';
@@ -5724,6 +5761,7 @@
             clic('data-trk-menu', obreMenu);
             clic('data-trk-titol', clau => { const id = clau.slice(clau.startsWith('dirc|') ? 5 : clau.indexOf('|', 6) + 1), x = troba(id); state.menu = ''; state.titol = x && { clau, id, nom: nomDe(x) }; render(); enfoca('#trk-can-nom', true); });
             clic('data-trk-lib-treu', x => { const i = x.indexOf('|'); state.menu = ''; mouCanco(x.slice(0, i), x.slice(i + 1), null, null); });
+            clic('data-trk-muda', mouBiblioteca);
             clic('data-trk-carpeta', x => obreCarpeta(...x.split('|')));
             clic('data-trk-dir-atzar', barrejaCarpeta);
             clic('data-trk-dir-tria', k => triaDe(k));

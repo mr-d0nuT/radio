@@ -1,0 +1,197 @@
+/**
+ * MUDAR LA BIBLIOTECA — portar totes les cançons a una altra carpeta, i que a partir d'ara sigui la bona
+ *
+ * La carpeta es tria al tauler del Mac, que obre el motor mateix: així funciona igual a l'app i al navegador, i cap web no pot
+ * dir a quina carpeta va res. Les cançons conserven l'identificador, i per això les llistes, els cors i els noms no se n'assabenten.
+ *
+ * Cap cançó no deixa de ser al disc en cap moment: al mateix disc només canvia de lloc, i a un altre no s'esborra la vella fins
+ * que la nova hi és sencera. Mai no se'n trepitja cap. Si es talla a mig fer, tot segueix sonant i es continua en tornar a obrir.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+
+const TAULER = `ObjC.import('AppKit');
+function run(a) {
+    const app = $.NSApplication.sharedApplication, p = $.NSOpenPanel.openPanel;
+    app.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
+    p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true; p.allowsMultipleSelection = false;
+    p.message = a[0]; p.prompt = a[1]; p.directoryURL = $.NSURL.fileURLWithPath(a[2]);
+    app.activateIgnoringOtherApps(true);
+    return p.runModal === 1 ? p.URL.path.js : '';
+}`;
+const DIU = {
+    ca: ['Tria on vols la Biblioteca, o crea una carpeta nova. S\'hi mouran {n} cançons ({mida}) i les noves també hi aniran. El que hi hagi de música es compartirà a Soulseek, com fins ara.', 'Moure-la aquí'],
+    es: ['Elige dónde quieres la Biblioteca, o crea una carpeta nueva. Se moverán {n} canciones ({mida}) y las nuevas también irán ahí. La música que haya se compartirá en Soulseek, como hasta ahora.', 'Moverla aquí'],
+    en: ['Choose where you want the Library, or create a new folder. {n} songs ({mida}) will move there, and new ones will go there too. Any music in it will be shared on Soulseek, as it is now.', 'Move it here'],
+};
+
+/** Obre el tauler i torna la carpeta triada, o '' si s'ha deixat córrer. */
+export const tauler = (missatge, boto, des) => new Promise((ok, no) => {
+    execFile('/usr/bin/osascript', ['-l', 'JavaScript', '-e', TAULER, missatge, boto, des], (e, out) => (e ? no(e) : ok(String(out).replace(/\n$/, ''))));
+});
+
+const MARGE = 50e6;                             // que el disc no quedi ple del tot
+const net = p => path.resolve(p).normalize('NFC');
+const dins = (p, dir) => net(p).startsWith(net(dir).replace(/\/$/, '') + path.sep);
+const real = p => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+const midaDe = p => { try { return fs.statSync(p).size; } catch { return 0; } };
+const enGB = b => (b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB');
+
+/** Un nom que no hi és: `Tema.mp3`, `Tema (1).mp3`… */
+function lliure(p) {
+    const ext = path.extname(p), cos = p.slice(0, p.length - ext.length);
+    let r = p;
+    for (let i = 1; fs.existsSync(r); i++) r = `${cos} (${i})${ext}`;
+    return r;
+}
+
+/** Les carpetes que han quedat buides, fora; el .DS_Store del Finder no compta. Torna quants arxius hi queden. */
+function escombra(dir, deixa, dalt = true) {
+    let queden = 0, xs = [];
+    try { xs = fs.readdirSync(dir, { withFileTypes: true }); } catch { return 0; }
+    for (const x of xs) {
+        const p = path.join(dir, x.name);
+        if (net(p) === net(deixa)) continue;
+        if (x.isDirectory()) queden += escombra(p, deixa, false);
+        else if (!x.name.startsWith('.')) queden++;
+    }
+    if (!queden && !dins(deixa, dir)) try {
+        if (fs.readdirSync(dir).every(n => n === '.DS_Store')) { fs.rmSync(path.join(dir, '.DS_Store'), { force: true }); fs.rmdirSync(dir); }
+    } catch {}
+    return queden;
+}
+
+/**
+ * `tria(missatge, boto, des)`: d'on surt la carpeta. `reposa`: quant s'espera a moure una cançó que s'acabava de baixar, que
+ * potser encara s'escolta mentre arriba.
+ */
+export function creaMuda({ store, engine, onFet = () => {}, tria = tauler, reposa = 5000, rename = fs.renameSync }) {
+    let ara = null, ocupat = false;
+    const vives = new Set();                    // les que s'estaven baixant quan s'ha mudat: hi van quan acaben
+    const diu = x => (ara = { ...(ara || {}), ...x });
+
+    /** On ha d'anar: amb les carpetes de dins que tenia, si en tenia. */
+    function desti(x, de, a) {
+        if (de && dins(x.localPath, de) && !(dins(a, de) && dins(x.localPath, a))) return path.join(a, path.relative(net(de), net(x.localPath)));
+        return dins(x.localPath, a) ? x.localPath : path.join(a, path.basename(x.localPath));
+    }
+
+    async function mou(x, de, a) {
+        const vell = x.localPath, vol = desti(x, de, a);
+        if (net(vol) === net(vell) || !fs.existsSync(vell)) return;
+        const apunta = nou => {
+            store.canviaLloc(x.id, nou, path.basename(nou) !== path.basename(vell));
+            const dl = engine.downloads && engine.downloads.get(x.id);
+            if (dl && dl.localPath === vell) dl.localPath = nou;
+        };
+        fs.mkdirSync(path.dirname(vol), { recursive: true });
+        let nou = lliure(vol);
+        try { rename(vell, nou); return apunta(nou); } catch (e) { if (e.code !== 'EXDEV') throw e; }
+        // Un altre disc: primer la còpia sencera, i després fora la vella
+        const tros = path.join(path.dirname(vol), '.muda-' + x.id + '.part');
+        try {
+            await fs.promises.copyFile(vell, tros);
+            const f = await fs.promises.open(tros, 'r+');
+            try { await f.sync(); } finally { await f.close(); }
+            const abans = fs.statSync(vell);
+            if (fs.statSync(tros).size !== abans.size) throw new Error('copy');
+            try { fs.utimesSync(tros, abans.atime, abans.mtime); } catch {}
+            if (!store.getLibraryItem(x.id)) return;       // mentrestant l'han esborrada
+            nou = lliure(vol);
+            fs.renameSync(tros, nou);
+        } finally { fs.rmSync(tros, { force: true }); }
+        apunta(nou);
+        store.desaLloc();                                  // abans d'esborrar la vella, que consti on és la nova
+        fs.rmSync(vell, { force: true });
+    }
+
+    async function porta(de, a) {
+        const ids = store.library.map(x => x.id), total = ids.reduce((s, id) => s + midaDe(store.getLibraryItem(id).localPath), 0) || 1;
+        let fets = 0, motiu = '', desat = Date.now();
+        diu({ estat: 'va', nom: path.basename(a), dir: a, pct: 0, total: ids.length });
+        for (const id of ids) {
+            const x = store.getLibraryItem(id);
+            if (!x) continue;
+            fets += midaDe(x.localPath);
+            try { await mou(x, de, a); } catch (e) {
+                motiu = e.code === 'ENOSPC' ? 'espai' : !fs.existsSync(a) ? 'disc' : motiu;
+                if (motiu) break;
+            }
+            diu({ pct: Math.min(99, Math.floor(fets / total * 100)) });
+            if (Date.now() - desat > 1000) { store.desaLloc(); desat = Date.now(); }
+            await new Promise(r => setImmediate(r));       // que mentrestant segueixi sonant
+        }
+        store.desaLloc();
+        const falten = store.library.filter(x => !vives.has(x.id) && net(desti(x, de, a)) !== net(x.localPath)).length;
+        let queden = 0;
+        if (!falten && !motiu) {
+            const mateix = net(de) === net(a);
+            if (!mateix && !dins(de, a)) queden = escombra(de, a);
+            // La d'abans ja no es comparteix. Si alguna encara s'hi baixa, hi anirà quan acabi
+            store.posaCarpeta({ sharedDirs: (store.data.sharedDirs || []).filter(d => mateix || net(d) !== net(de)), mudaDe: undefined });
+        }
+        try { engine.rescanShares(); } catch {}
+        diu({ estat: falten || motiu ? 'mig' : 'fet', pct: 100, falten, motiu, queden, de: path.basename(de) });
+        onFet();
+    }
+
+    /** Les que es baixaven: les que encara no han escrit res ja van a la nova. */
+    function baixades(a) {
+        for (const dl of engine.downloads ? engine.downloads.values() : []) {
+            if (!['queued', 'connecting', 'downloading'].includes(dl.state) || dins(dl.localPath, a)) continue;
+            if (!dl._stream && !fs.existsSync(dl.localPath)) dl.localPath = lliure(path.join(a, path.basename(dl.localPath)));
+            else vives.add(dl.id);
+        }
+    }
+    if (engine.on) engine.on('library', () => {
+        for (const id of vives) if (store.getLibraryItem(id)) {
+            vives.delete(id);
+            const t = setTimeout(async () => {
+                const x = store.getLibraryItem(id);
+                if (!x) return;
+                try { await mou(x, '', store.data.downloadDir); store.desaLloc(); engine.rescanShares(); } catch {}
+            }, reposa);
+            if (t.unref) t.unref();
+        }
+    });
+
+    async function comenca(lang) {
+        const items = store.getLibrary(), mida = items.reduce((s, x) => s + midaDe(x.localPath), 0), actual = store.data.downloadDir;
+        const [text, boto] = DIU[lang] || DIU.en;
+        let dir = '';
+        try { dir = await tria(text.replace('{n}', items.length).replace('{mida}', enGB(mida)), boto, path.dirname(actual)); } catch { return diu({ estat: 'error' }); }
+        if (!dir) return diu({ estat: 'res' });
+        const a = real(dir), casa = real(store.home || '/');
+        try { if (!path.isAbsolute(dir) || !fs.statSync(a).isDirectory()) throw new Error('dir'); fs.accessSync(a, fs.constants.W_OK); } catch { return diu({ estat: 'no' }); }
+        // Ni l'arrel del disc, ni la carpeta d'usuari sencera, ni la que té amagada el motor
+        if (a === '/' || a === '/Volumes' || net(a) === net(casa) || net(a) === net(real(store.dataDir)) || dins(a, real(store.dataDir))) return diu({ estat: 'no' });
+        const de = store.data.mudaDe && net(a) === net(actual) ? store.data.mudaDe : actual;
+        if (net(a) === net(real(actual)) && store.library.every(x => dins(x.localPath, actual))) return diu({ estat: 'mateixa' });
+        const perMoure = items.filter(x => net(desti(x, de, a)) !== net(x.localPath)), disc = fs.statSync(a).dev;
+        const cal = perMoure.reduce((s, x) => { try { const st = fs.statSync(x.localPath); return s + (st.dev === disc ? 0 : st.size); } catch { return s; } }, 0);
+        const f = fs.statfsSync(a), hiHa = Number(f.bavail) * Number(f.bsize);
+        if (cal && hiHa < cal + MARGE) return diu({ estat: 'espai', cal: enGB(cal + MARGE), hiHa: enGB(hiHa) });
+        // La nova, primer: si es talla, el motor ja sap on buscar les que hi han arribat
+        store.posaCarpeta({ downloadDir: a, sharedDirs: [...new Set([a, ...(store.data.sharedDirs || [])])], mudaDe: de });
+        baixades(a);
+        await porta(de, a);
+    }
+
+    const unaSola = fes => {
+        if (ocupat) return ara;
+        ocupat = true;
+        Promise.resolve().then(fes).catch(() => diu({ estat: 'error' })).finally(() => { ocupat = false; });
+        return ara;
+    };
+    return {
+        estat: () => ara || { estat: 'res' },
+        /** Obre el tauler i, si se'n tria una, comença. Torna de seguida: com va, ho diu `estat()`. */
+        tria: lang => { if (!ocupat) ara = { estat: 'tria' }; return unaSola(() => comenca(lang)); },
+        /** En engegar: el que va quedar a mig fer. Si la carpeta nova ara no hi és (un disc desendollat), un altre dia. */
+        continua() {
+            const { mudaDe: de, downloadDir: a } = store.data;
+            if (de && fs.existsSync(a)) unaSola(() => porta(de, a));
+        },
+    };
+}

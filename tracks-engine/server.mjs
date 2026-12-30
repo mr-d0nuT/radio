@@ -13,6 +13,7 @@ import { fetchPublicMusicLink } from './spotify.mjs';
 import { llegeixPagina, ErrorPagina } from './pagina.mjs';
 import * as carpetes from './carpetes.mjs';
 import { creaEmissora } from './emissora.mjs';
+import { creaMuda } from './muda.mjs';
 
 function timingSafeEqualStr(a, b) {
     const ba = Buffer.from(String(a || ''), 'utf8');
@@ -211,9 +212,12 @@ const STATIC_MIME = {
     '.m3u': 'audio/x-mpegurl',
 };
 
-export function createTracksServer({ engine, store, staticDir = null }) {
+export function createTracksServer({ engine, store, staticDir = null, triaCarpeta }) {
     const ws = new WsHub();
     const emissora = creaEmissora();
+    const muda = creaMuda({ store, engine, onFet: () => ws.broadcast('library', store.getLibrary()), ...(triaCarpeta && { tria: triaCarpeta }) });
+    // El tauler s'obre en aquest ordinador: només per a qui hi és al davant
+    const potMudar = req => isLoopbackRemote(req) && Boolean(triaCarpeta || process.platform === 'darwin');
 
     const forwardEvents = [
         'status', 'search_started', 'search_results', 'download',
@@ -267,13 +271,13 @@ export function createTracksServer({ engine, store, staticDir = null }) {
                     return sendJson(res, 200, engine.getStatus());
                 }
                 if (pathname === '/api/config' && req.method === 'GET') {
-                    return sendJson(res, 200, store.publicConfig());
+                    return sendJson(res, 200, { ...store.publicConfig(), muda: potMudar(req) });
                 }
                 if (pathname === '/api/config' && req.method === 'PUT') {
                     const body = await readJsonBody(req);
                     const updated = store.saveConfig(body);
                     if (body.sharedDirs) engine.rescanShares();
-                    return sendJson(res, 200, updated);
+                    return sendJson(res, 200, { ...updated, muda: potMudar(req) });
                 }
 
                 // Connection
@@ -428,6 +432,14 @@ export function createTracksServer({ engine, store, staticDir = null }) {
                     return f ? serveAudioStream(req, res, f) : sendJson(res, 404, { error: 'Audio file not found' });
                 }
 
+                // Portar la Biblioteca a una altra carpeta: se n'obre el tauler i es va preguntant com va
+                if (pathname === '/api/muda' && (req.method === 'POST' || req.method === 'GET')) {
+                    if (!potMudar(req)) return sendJson(res, 403, { error: 'Local only' });
+                    if (req.method === 'GET') return sendJson(res, 200, muda.estat());
+                    const { lang } = await readJsonBody(req);
+                    return sendJson(res, 200, muda.tria(lang));
+                }
+
                 // Rooms / Chat / PM
                 if (pathname === '/api/rooms' && req.method === 'GET') {
                     engine.requestRoomList();
@@ -554,6 +566,7 @@ export function createTracksServer({ engine, store, staticDir = null }) {
     return {
         server,
         ws,
+        muda,
         close: () => new Promise(resolve => {
             ws.closeAll();
             server.close(() => resolve());
