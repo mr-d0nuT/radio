@@ -38,7 +38,7 @@ function extDeNomOUrl(nom, fallback = '') {
     return AUDIO_EXTS.has(ext) ? ext : '';
 }
 
-function esIpPrivada(host) {
+export function esIpPrivada(host) {
     const h = String(host || '').replace(/^\[|\]$/g, '').toLowerCase();
     if (!h || h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local')) return true;
     const tipus = net.isIP(h);

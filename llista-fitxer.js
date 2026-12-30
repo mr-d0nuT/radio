@@ -247,7 +247,7 @@
         return { name, cover: capcalera ? capcalera.src : '', url: seva ? 'https://www.beatport.com/' + seva : '', tracks };
     }
 
-    const api = { llegeix, text, escriu, beatport };
+    const api = { llegeix, text, escriu, beatport, eines: { net, pla, desescapaXml, segons, tema } };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.LlistaFitxer = api;
 })(typeof window !== 'undefined' ? window : globalThis);

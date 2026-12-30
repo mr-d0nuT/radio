@@ -22,11 +22,16 @@
     }
     const petges = llistes => Object.fromEntries(llistes.map(x => [x.id, petja(x)]));
 
-    const clauCanco = x => x.id || x.dlId || x.query || [x.artist, x.title].join(' ');
+    // Tot el que la distingeix: en un costat pot estar ja baixada (`dlId`) i a l'altre encara no, i és la mateixa
+    const claus = x => [x.id, x.dlId, x.query, x.title && [x.artist, x.title].join(' ')].filter(Boolean);
     /** Canviada als dos llocs alhora: no se'n perd cap cançó. */
     function suma(una, altra) {
-        const hi = new Set(altra.tracks.map(clauCanco));
-        return { ...altra, ...una, tracks: [...altra.tracks, ...una.tracks.filter(x => !hi.has(clauCanco(x)))] };
+        const hi = new Map(altra.tracks.flatMap(x => claus(x).map(k => [k, x]))), noves = [], baixades = new Map();
+        for (const x of una.tracks) {
+            const seva = claus(x).map(k => hi.get(k)).find(Boolean);
+            if (!seva) noves.push(x); else if (x.dlId && !seva.dlId) baixades.set(seva, x);
+        }
+        return { ...altra, ...una, tracks: [...altra.tracks.map(x => baixades.get(x) || x), ...noves] };
     }
 
     /**

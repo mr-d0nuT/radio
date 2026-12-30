@@ -11,6 +11,7 @@
     const DJSessio = root.DJSessio || (typeof require !== 'undefined' ? require('./dj-sessio.js') : null);
     const LlistesComunes = root.LlistesComunes || (typeof require !== 'undefined' ? require('./llistes-comunes.js') : null);
     const LlistaFitxer = root.LlistaFitxer || (typeof require !== 'undefined' ? require('./llista-fitxer.js') : null);
+    const LlistaWeb = root.LlistaWeb || (typeof require !== 'undefined' ? require('./llista-web.js') : null);
 
     // ---------- Pure helpers (unit-tested in Node) ----------
 
@@ -371,7 +372,7 @@
     /** Els botons de qui obre Spoty des d'un navegador, que no té motor: cap a l'app. */
     function bridgeButtons(platform) {
         const obre = { id: 'obre-mac', text: 'openMacBtn', ico: '💻', led: 'led-or encen', href: 'donutradio://obre' };
-        const mac = { id: 'baixa-mac', text: 'downloadMacBtn', ico: '⬇️', led: 'led-blau', href: 'https://github.com/mr-d0nuT/radio/releases/download/mac-v1.8/Radio-Mac.zip' };
+        const mac = { id: 'baixa-mac', text: 'downloadMacBtn', ico: '⬇️', led: 'led-blau', href: 'https://github.com/mr-d0nuT/radio/releases/download/mac-v1.9/Radio-Mac.zip' };
         const apk = { id: 'baixa-apk', text: 'downloadApkBtn', ico: '📱', led: 'led-verd', href: 'https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk' };
         return platform === 'mac' ? [obre, mac] : platform === 'android' ? [apk] : [mac, apk];
     }
@@ -409,7 +410,9 @@
             esbCanco: 'Esborrar el fitxer', esbLlista: 'Esborrar la llista i {n} fitxers', esbCarpeta: 'Esborrar-ne {n} fitxers', esbAvis: 'S\'esborraran {n} fitxers d\'aquest dispositiu, i no es podran recuperar.', esbAvis1: 'El fitxer s\'esborrarà d\'aquest dispositiu, i no es podrà recuperar.', esbPaperera: 'Aniran a la Paperera {n} fitxers.', esbPaperera1: 'El fitxer anirà a la Paperera.',
             copiaUrl: 'Copiar la URL al porta-retalls', copiaCsv: 'Exportar la llista en CSV', csvFet: 'Llista exportada', csvNo: 'No s\'ha pogut desar el fitxer.', csvApp: 'Per desar fitxers cal l\'app 1.8: actualitza-la.', canviaLlista: 'Canviar el nom i la imatge',
             carpetaTria: 'Triar una carpeta teva', carpetaBuida: 'En aquesta carpeta no hi ha cap cançó.', carpetaError: 'No s\'ha pogut llegir aquesta carpeta.', carpetaVella: 'Tens dues Ràdio obertes. Tanca-les totes dues i obre només la més nova.', carpetaNom: 'La meva carpeta', carpetaObre: 'Toca per obrir la carpeta', carpetaCor: 'Les cançons d\'una carpeta no es poden desar a preferides.', enllacCopiat: 'Enllaç copiat', enllacFalta: 'D\'aquesta llista no se\'n va desar l\'enllaç. Enganxa\'l un cop al cercador i ja el recordaré.',
-            tab: 'Spotyseek', searchPh: 'Cançó, àlbum, llista o enllaç', cercaTitol: 'Què vols escoltar?', cercaCanco: 'Cançó, àlbum o artista', cercaEnllac: 'Enllaç de Spotify, Deezer, Apple Music, Beatport, Bandcamp o YouTube', cercaLlista: 'Nom d\'una llista', cercaFitxer: 'Un fitxer de llista',
+            tab: 'Spotyseek', searchPh: 'Cançó, àlbum, llista o enllaç', cercaTitol: 'Què vols escoltar?', cercaCanco: 'Cançó, àlbum o artista', cercaEnllac: 'Enllaç de Spotify, Beatport, Deezer… o qualsevol web amb una llista', cercaLlista: 'Nom d\'una llista', cercaFitxer: 'Un fitxer de llista',
+            autoDJ: 'Porta-ho al DJ i comença la sessió en AUTO',
+            webLlegint: 'Buscant cançons a la pàgina…', webRes: 'En aquesta pàgina no hi he trobat cap llista de cançons amb artista i títol.', webTancada: 'Aquesta web no deixa que cap app la llegeixi.', webNo: 'No s\'ha pogut obrir la pàgina. Comprova l\'adreça.', webApp: 'Per llegir qualsevol web cal l\'última versió de l\'app.',
             bpVia: 'trobada a Deezer', bpTitol: 'Aquesta no l\'he trobada sol: me la pots enganxar', bpPas1: 'Obre la llista amb el botó blau.', bpTecles: 'Allà, prem {a} i després {c}: selecciona-ho tot i copia.', bpDits: 'Allà, mantén el dit sobre un text, tria «Selecciona-ho tot» i «Copia».', bpPas3: 'Torna aquí i prem «Enganxa-la».', bpObre: 'Obre a Beatport', bpEnganxa: 'Enganxa-la', bpNo: 'En el que has copiat no hi ha cap cançó. A la pàgina de Beatport, selecciona-ho tot i copia-ho.', bpMa: 'El navegador no m\'hi deixa entrar: enganxa-ho tu al quadre de cerca.',
             enllacLlegint: 'Llegint l\'enllaç…', enllacNo: 'Aquest enllaç no és d\'una cançó, un àlbum ni una llista compatible (Spotify, Deezer, Apple Music, Bandcamp, MusicBrainz, YouTube, SoundCloud o Beatport).', enllacCancoNo: 'No s\'ha pogut llegir la cançó de l\'enllaç. Escriu-ne el nom i l\'artista.',
             fitxerNo: 'En aquest fitxer no hi ha cap llista de cançons. Serveixen els CSV, M3U, PLS, XSPF, JSON i els textos amb «Artista - Títol» a cada línia.', fitxerEnllacos: 'Aquest fitxer només té enllaços, sense el nom de cap cançó. Carrega el CSV de la llista.',
@@ -494,7 +497,9 @@
             esbCanco: 'Borrar el archivo', esbLlista: 'Borrar la lista y {n} archivos', esbCarpeta: 'Borrar sus {n} archivos', esbAvis: 'Se borrarán {n} archivos de este dispositivo, y no se podrán recuperar.', esbAvis1: 'El archivo se borrará de este dispositivo, y no se podrá recuperar.', esbPaperera: 'Irán a la Papelera {n} archivos.', esbPaperera1: 'El archivo irá a la Papelera.',
             copiaUrl: 'Copiar la URL al portapapeles', copiaCsv: 'Exportar la lista en CSV', csvFet: 'Lista exportada', csvNo: 'No se ha podido guardar el archivo.', csvApp: 'Para guardar archivos hace falta la app 1.8: actualízala.', canviaLlista: 'Cambiar el nombre y la imagen',
             carpetaTria: 'Elegir una carpeta tuya', carpetaBuida: 'En esta carpeta no hay ninguna canción.', carpetaError: 'No se ha podido leer esta carpeta.', carpetaVella: 'Tienes dos Ràdio abiertas. Cierra las dos y abre solo la más nueva.', carpetaNom: 'Mi carpeta', carpetaObre: 'Toca para abrir la carpeta', carpetaCor: 'Las canciones de una carpeta no se pueden guardar en favoritas.', enllacCopiat: 'Enlace copiado', enllacFalta: 'De esta lista no se guardó el enlace. Pégalo una vez en el buscador y ya lo recordaré.',
-            tab: 'Spotyseek', searchPh: 'Canción, álbum, lista o enlace', cercaTitol: '¿Qué quieres escuchar?', cercaCanco: 'Canción, álbum o artista', cercaEnllac: 'Enlace de Spotify, Deezer, Apple Music, Beatport, Bandcamp o YouTube', cercaLlista: 'Nombre de una lista', cercaFitxer: 'Un archivo de lista',
+            tab: 'Spotyseek', searchPh: 'Canción, álbum, lista o enlace', cercaTitol: '¿Qué quieres escuchar?', cercaCanco: 'Canción, álbum o artista', cercaEnllac: 'Enlace de Spotify, Beatport, Deezer… o cualquier web con una lista', cercaLlista: 'Nombre de una lista', cercaFitxer: 'Un archivo de lista',
+            autoDJ: 'Llévalo al DJ y empieza la sesión en AUTO',
+            webLlegint: 'Buscando canciones en la página…', webRes: 'En esta página no he encontrado ninguna lista de canciones con artista y título.', webTancada: 'Esta web no deja que ninguna app la lea.', webNo: 'No se ha podido abrir la página. Comprueba la dirección.', webApp: 'Para leer cualquier web hace falta la última versión de la app.',
             bpVia: 'encontrada en Deezer', bpTitol: 'Esta no la he encontrado solo: me la puedes pegar', bpPas1: 'Abre la lista con el botón azul.', bpTecles: 'Allí, pulsa {a} y luego {c}: seleccionar todo y copiar.', bpDits: 'Allí, mantén el dedo sobre un texto y elige «Seleccionar todo» y «Copiar».', bpPas3: 'Vuelve aquí y pulsa «Pégala».', bpObre: 'Abrir en Beatport', bpEnganxa: 'Pégala', bpNo: 'En lo que has copiado no hay ninguna canción. En la página de Beatport, selecciónalo todo y cópialo.', bpMa: 'El navegador no me deja leer lo copiado: pégalo tú en el cuadro de búsqueda.',
             enllacLlegint: 'Leyendo el enlace…', enllacNo: 'Este enlace no es de una canción, un álbum ni una lista compatible (Spotify, Deezer, Apple Music, Bandcamp, MusicBrainz, YouTube, SoundCloud o Beatport).', enllacCancoNo: 'No se ha podido leer la canción del enlace. Escribe su nombre y el artista.',
             fitxerNo: 'En este archivo no hay ninguna lista de canciones. Sirven los CSV, M3U, PLS, XSPF, JSON y los textos con «Artista - Título» en cada línea.', fitxerEnllacos: 'Este archivo solo tiene enlaces, sin el nombre de ninguna canción. Carga el CSV de la lista.',
@@ -579,7 +584,9 @@
             esbCanco: 'Delete the file', esbLlista: 'Delete the playlist and {n} files', esbCarpeta: 'Delete its {n} files', esbAvis: '{n} files will be deleted from this device and cannot be recovered.', esbAvis1: 'The file will be deleted from this device and cannot be recovered.', esbPaperera: '{n} files will go to the Trash.', esbPaperera1: 'The file will go to the Trash.',
             copiaUrl: 'Copy the URL to the clipboard', copiaCsv: 'Export the playlist as CSV', csvFet: 'Playlist exported', csvNo: 'The file could not be saved.', csvApp: 'Saving files needs app 1.8: please update it.', canviaLlista: 'Change the name and the picture',
             carpetaTria: 'Choose a folder of yours', carpetaBuida: 'There are no songs in this folder.', carpetaError: 'This folder could not be read.', carpetaVella: 'Two Ràdio apps are open. Quit both and open only the newest one.', carpetaNom: 'My folder', carpetaObre: 'Tap to open the folder', carpetaCor: 'Songs from a folder can\'t be saved to favourites.', enllacCopiat: 'Link copied', enllacFalta: 'The link of this playlist was not saved. Paste it once in the search box and I will remember it.',
-            tab: 'Spotyseek', searchPh: 'Song, album, playlist or link', cercaTitol: 'What do you want to hear?', cercaCanco: 'Song, album or artist', cercaEnllac: 'Spotify, Deezer, Apple Music, Beatport, Bandcamp or YouTube link', cercaLlista: 'Name of a playlist', cercaFitxer: 'A playlist file',
+            tab: 'Spotyseek', searchPh: 'Song, album, playlist or link', cercaTitol: 'What do you want to hear?', cercaCanco: 'Song, album or artist', cercaEnllac: 'Link from Spotify, Beatport, Deezer… or any website with a list', cercaLlista: 'Name of a playlist', cercaFitxer: 'A playlist file',
+            autoDJ: 'Take it to the DJ and start an AUTO session',
+            webLlegint: 'Looking for songs on the page…', webRes: 'I found no list of songs with artist and title on this page.', webTancada: 'This website doesn\'t let any app read it.', webNo: 'The page could not be opened. Check the address.', webApp: 'Reading any website needs the latest version of the app.',
             bpVia: 'found on Deezer', bpTitol: 'I couldn\'t find this one by myself: you can paste it', bpPas1: 'Open the list with the blue button.', bpTecles: 'There, press {a} and then {c}: select all and copy.', bpDits: 'There, long-press any text and choose “Select all” and “Copy”.', bpPas3: 'Come back here and press “Paste it”.', bpObre: 'Open in Beatport', bpEnganxa: 'Paste it', bpNo: 'There are no songs in what you copied. On the Beatport page, select everything and copy it.', bpMa: 'The browser won\'t let me read what you copied: paste it in the search box yourself.',
             enllacLlegint: 'Reading the link…', enllacNo: 'That link is not a supported song, album or playlist (Spotify, Deezer, Apple Music, Bandcamp, MusicBrainz, YouTube, SoundCloud or Beatport).', enllacCancoNo: 'Could not read the song from that link. Type its name and artist.',
             fitxerNo: 'There is no playlist in this file. CSV, M3U, PLS, XSPF and JSON files work, and so does text with “Artist - Title” on each line.', fitxerEnllacos: 'This file only has links, without any song names. Load the CSV of the playlist.',
@@ -1153,7 +1160,7 @@
 
     // ---------- Browser UI Controller ----------
 
-    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, onPreferides = () => {}, onBiblioteca = () => {}, onPortada = () => {}, onPropia = () => {}, onNom = () => {}, demanaDeezer = deezerAillat, demanaItunes = itunesCors, tornaEnMs = 5000, portadesCadaMs = 400, cercaCadaMs = 2400, pollCercaMs = 1100, cuaCanviMs = 35000, reintentLlistaMs = 22000, carpeta = null, desaFitxer = null, getLang, toast }) {
+    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, onPreferides = () => {}, onBiblioteca = () => {}, onPortada = () => {}, onPropia = () => {}, onNom = () => {}, onAuto = null, demanaDeezer = deezerAillat, demanaItunes = itunesCors, tornaEnMs = 5000, portadesCadaMs = 400, cercaCadaMs = 2400, pollCercaMs = 1100, cuaCanviMs = 35000, reintentLlistaMs = 22000, carpeta = null, desaFitxer = null, getLang, toast }) {
         const native = getNativePlugin();
         const LS_KEY = 'radioTracksConn';
         const LS_PL_KEY = 'radioTracksPlaylist';
@@ -2862,6 +2869,17 @@
             }
             state.searchQuery = valor;
             if (enllac) return obreEnllac(enllac, ja);
+            const web = LlistaWeb && /^(https?:|www\.)/i.test(q) ? LlistaWeb.adreca(q) : '';
+            // D'aquestes ja se sap quins enllaços valen: la resta no porten cap llista, i alguna no vol programes
+            if (web && !/(^|\.)(spotify\.(com|link)|youtube\.com|youtu\.be|beatport\.com|deezer\.com|music\.apple\.com)$/i.test(new URL(web).hostname)) {
+                const info = { tipus: 'web', url: web, font: new URL(web).hostname.replace(/^www\./, '') };
+                if (ja || (obert && obert.url === web)) return obreEnllac(info, ja);
+                // Escrivint-la, a mitges ja sembla una adreça: s'espera que s'aturi
+                netejaCerca();
+                state.searchQuery = valor;
+                cercaTimer = setTimeout(() => { cercaTimer = null; obreEnllac(info); }, PAUSA);
+                return render();
+            }
             if (/^(https?:|spotify:|www\.)/i.test(q)) {
                 netejaCerca();
                 Object.assign(state, { searchQuery: valor, enllac: { error: 'enllacNo' } });
@@ -2946,6 +2964,43 @@
             render();
         }
 
+        /** El text d'una pàgina de fora: el baixa el motor o, al telèfon, l'app. El navegador sol no hi pot entrar. */
+        async function baixaPagina(url) {
+            const t = lang(), diu = { tancada: t.webTancada, tipus: t.webRes, adreca: t.webNo, no: t.webNo };
+            if (!native) {
+                try { return await api('/api/pagina', { method: 'POST', body: { url } }); } catch (e) {
+                    const m = /^pagina-(\w+)$/.exec(e.message);
+                    throw new Error(m ? diu[m[1]] || t.webNo : /route not found|HTTP 404/i.test(e.message) ? t.webApp : e.message);
+                }
+            }
+            const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
+            if (!H) throw new Error(t.webApp);
+            let r;
+            try { r = await H.get({ url, responseType: 'text', connectTimeout: 12000, readTimeout: 15000, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; DonutRadio/1.8)', Accept: 'text/html,application/xhtml+xml' } }); } catch { throw new Error(t.webNo); }
+            if (r.status !== 200) throw new Error([401, 403, 429, 451, 503].includes(r.status) ? t.webTancada : t.webNo);
+            return { url: r.url || url, html: typeof r.data === 'string' ? r.data : '<script type="application/json">' + JSON.stringify(r.data) + '</script>' };
+        }
+
+        /** La primera imatge que s'obre: n'hi ha de les webs que només es veuen des d'allà. */
+        async function portadaBona(urls) {
+            for (const src of urls.filter(Boolean)) {
+                if (typeof Image === 'undefined') return src;
+                if (await new Promise(r => { const img = new Image(); img.onload = () => r(true); img.onerror = () => r(false); setTimeout(() => r(false), 4000); img.src = src; })) return src;
+            }
+            return '';
+        }
+
+        /** «Una cosa - Una altra»: hi ha webs que posen el títol davant. Unes quantes, preguntades a Deezer, ho aclareixen. */
+        async function posaAlDret(tracks) {
+            const n = Math.min(5, tracks.length), mostra = Array.from({ length: n }, (_, i) => tracks[Math.floor(i * tracks.length / n)]);
+            const hiEs = async (a, b) => {
+                const net1 = x => x.replace(/["()[\]]/g, ' ').replace(/\s+/g, ' ').trim();
+                try { const { data } = await demanaDeezer('search?limit=1&q=' + encodeURIComponent('artist:"' + net1(a) + '" track:"' + net1(b) + '"')); return data && data.length ? 1 : 0; } catch { return 0; }
+            };
+            const punts = await Promise.all(mostra.map(async x => await hiEs(x.title, x.artist) - await hiEs(x.artist, x.title)));
+            return punts.reduce((p, q) => p + q, 0) > 0 ? LlistaWeb.gira(tracks) : tracks;
+        }
+
         /** Una llista o un àlbum de Deezer, amb la portada de cada cançó. */
         async function llistaDeezer(tipus, id) {
             const [meta, llistaResp] = await Promise.all([
@@ -2981,7 +3036,13 @@
             Object.assign(state, { searchQuery: text, enllac: e });
             render();
             try {
-                if (font === 'Beatport') {
+                if (tipus === 'web') {
+                    const p = await baixaPagina(url), x = LlistaWeb.llegeix(p.html, p.url || url);
+                    if (!x) throw new Error(LlistaWeb.barrada(p.html) ? lang().webTancada : lang().webRes);
+                    const tracks = x.dubte ? await posaAlDret(x.tracks) : x.tracks;
+                    const cover = await portadaBona([x.cover, ...tracks.slice(0, 2).map(y => y.cover)]);
+                    recordaEnllac(e.dades = { type: 'playlist', source: font, name: x.name, cover, total: tracks.length, tracks }, url);
+                } else if (font === 'Beatport') {
                     // Beatport no es deixa llegir; les seves llistes solen ser també a Deezer, amb el mateix nom
                     const x = nomBp && triaBeatport((await demanaDeezer('search/playlist?limit=50&q=' + encodeURIComponent(nomBp))).data, nomBp);
                     if (x) e.dades = { ...await llistaDeezer('playlist', x.id), source: 'Beatport' };
@@ -4413,6 +4474,17 @@
             const pausat = id && state.pausedId === id;
             return boto({ cristall: true, ico: 'play', titol: pausat ? t.resume : titol, dades: pausat ? { 'trk-cont': id } : dades, classe: classe + (pausat ? ' encen viu' : '') });
         }
+        /**
+         * El botó AUTO del DJ, al costat del play: porta això als plats i comença la sessió. `ids`: d'on tria (cap, tota la
+         * Biblioteca), i `primera`, per quina cançó es comença.
+         */
+        const autos = new Map();
+        function botoAuto(clau, ids, t, primera = '', pot = true) {
+            if (!onAuto || !root.DJ) return '';
+            autos.set(clau, () => ({ ids: ids(), primera }));
+            return root.DJ.htmlComenca('data-trk-auto="' + esc(clau) + '" title="' + esc(t.autoDJ) + '" aria-label="' + esc(t.autoDJ) + '"' + (pot ? '' : ' disabled'));
+        }
+        const idsDe = xs => () => xs.map(x => x.id);
         const ICO_SPIN = '<svg viewBox="0 0 24 24" class="w-4 h-4 animate-spin stroke-current" fill="none" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg>';
         const ICO_SEARCH_NAV = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.6 15.6L20 20"/></svg>';
         const ICO_DOWN = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>';
@@ -4722,7 +4794,8 @@
             const clau = 'canco|' + (preferida ? PREFERIDES : on) + '|' + item.id, obert = state.menu === clau;
             const altres = obert ? state.playlists.filter(pl => pl.id !== on && pl.tracks.some(x => x.dlId === item.id)).length : 0;
             return '<div data-fila="' + esc(item.id) + '"' + (preferida ? '' : ' data-trk-mou="' + esc(item.id) + '"') + ' class="bib-fila' + sonaFila(item.id) + (obert ? ' amb-menu' : '') + '">' +
-                botoPlay(item.id, { 'trk-lib-play': item.id }, t, { classe: 'led-m' }) + imatge(portadaVista(item.id)) + textFila(item, sub, clau, t) +
+                botoPlay(item.id, { 'trk-lib-play': item.id }, t, { classe: 'led-m' }) +
+                botoAuto(clau, () => (preferida ? state.library.filter(x => esPreferida(x.id)) : on ? desadesDe(on) : []).map(x => x.id), t, item.id) + imatge(portadaVista(item.id)) + textFila(item, sub, clau, t) +
                 cor({ 'trk-fav': item.id }, esPreferida(item.id), t) + botoMenu(clau, t) +
                 (obert ? menu(boto({ text: t.canviaTitol, dades: { 'trk-titol': clau }, classe: 'led-m' }) +
                     (preferida ? '' : (on ? boto({ text: t.treuDeLlista, dades: { 'trk-lib-treu': on + '|' + item.id }, classe: 'led-m' }) : '') +
@@ -4730,11 +4803,15 @@
                 arc(item.id) + '</div>';
         }
 
+        /** Les cançons d'una llista que ja són a la Biblioteca. */
+        const desadesDe = id => (groupLibrary(state.library, state.playlists).groups.find(g => g.playlist.id === id) || { items: [] }).items;
+
         /** La d'una carpeta: el fitxer no és de l'app, i per això es pot treure de la vista sense esborrar-lo. */
         function filaCarpeta(item, t) {
             const clau = 'dirc|' + item.id, obert = state.menu === clau, pot = carpeta.pot();
             return '<div data-fila="' + esc(item.id) + '" class="bib-fila' + sonaFila(item.id) + (obert ? ' amb-menu' : '') + '">' +
-                botoPlay(item.id, { 'trk-lib-play': item.id }, t, { classe: 'led-m' }) + imatge(portadaVista(item.id)) + textFila(item, item.sub, clau, t) + botoMenu(clau, t) +
+                botoPlay(item.id, { 'trk-lib-play': item.id }, t, { classe: 'led-m' }) +
+                botoAuto(clau, () => (grupsCarpeta().find(g => g.items.some(x => x.id === item.id)) || { items: [] }).items.map(x => x.id), t, item.id) + imatge(portadaVista(item.id)) + textFila(item, item.sub, clau, t) + botoMenu(clau, t) +
                 (obert ? menu(boto({ text: t.canviaTitol, dades: { 'trk-titol': clau }, classe: 'led-m' }) + boto({ text: t.treuBib, dades: { 'trk-dir-treu-canco': item.id }, classe: 'led-m' }) +
                     (pot ? opEsborra('can:' + item.id, { 'trk-dir-del-canco': item.id }, t.esbCanco, avisEsborra(1, t, pot === 'paperera'), t) : '')) : '') +
                 arc(item.id) + '</div>';
@@ -4798,7 +4875,7 @@
             else html += capSeccio({
                 id: pl.id, nom: pl.name, portada: imatgeDe(pl), ico: ICO_NOTA, obert: open,
                 sota: (pl.fav ? '<i class="bib-cor">♥</i> ' : '') + esc(items.length === pl.tracks.length ? quants('enllacN', items.length, t) : t.libOf.replace('{n}', items.length).replace('{total}', pl.tracks.length)),
-                davant: playLlista(pl, t),
+                davant: playLlista(pl, t) + botoAuto('llista|' + pl.id, idsDe(items), t, '', items.length > 0),
                 darrere: barrejaLlista(pl, t) +
                     (pl.tracks.every(esDesada) || baixantLlista(pl) ? '' : boto({ led: 'blau', ico: 'baixa', titol: t.spDownloadAll, dades: { 'trk-pl-all': pl.id }, classe: 'led-m' })),
                 mes: boto({ ico: 'llapis', titol: t.canviaLlista, dades: { 'trk-pl-nom': pl.id }, classe: 'led-m' }) +
@@ -4829,7 +4906,7 @@
             const atzar = dalt && barrejada && barrejada.k === s.k && barrejada.ids.includes(state.playingId || state.pausedId), clau = 'dir|' + s.k, treu = dalt && state.menu === clau, pot = carpeta.pot();
             const cap = capSeccio({ id: s.id, nom: s.nom, ico: '📁', obert, fons,
                 sota: esc(s.tancada ? t.carpetaObre : quants('enllacN', items.length, t)),
-                davant: s.tancada ? boto({ ico: 'carpeta', led: 'or', titol: t.carpetaObre, dades: { 'trk-carpeta': 'obre|' + s.k }, classe: 'led-m' }) : ara ? botoPlay(ara.id, { 'trk-lib-play': ara.id }, t, { classe: 'led-m' }) : '',
+                davant: s.tancada ? boto({ ico: 'carpeta', led: 'or', titol: t.carpetaObre, dades: { 'trk-carpeta': 'obre|' + s.k }, classe: 'led-m' }) : ara ? botoPlay(ara.id, { 'trk-lib-play': ara.id }, t, { classe: 'led-m' }) + botoAuto('dir|' + s.id, () => enFila(s).map(x => x.id), t) : '',
                 darrere: dalt && items.length ? boto({ led: atzar ? 'or' : '', ico: 'barreja', titol: t.spPlayShuffle, dades: { 'trk-dir-atzar': s.k }, premut: Boolean(atzar), classe: 'led-m' + (atzar ? ' encen viu ple' : '') }) : '',
                 mes: dalt ? (s.tancada ? '' : boto({ ico: 'llapis', titol: t.triaEdita, dades: { 'trk-dir-tria': s.k }, classe: 'led-m' })) + botoMenu(clau, t, 'paperera', t.opTreu) : '',
                 menu: treu ? menu(boto({ text: t.treuBib, dades: { 'trk-dir-treu': s.k }, classe: 'led-m' }) +
@@ -4914,7 +4991,7 @@
                 const ara = looseShown.find(x => x.id === state.playingId || x.id === state.pausedId) || looseShown[0];
                 html += '<div data-fila="soltes" data-trk-cau="" class="bib-sec soltes' + (obertes ? ' oberta' : '') + (looseShown.length ? '' : ' buida') + '">' +
                     (sola ? '' : capSeccio({ id: SOLTES, nom: t.libLoose, ico: '♪', obert: obertes, sota: esc(looseShown.length ? quants('enllacN', looseShown.length, t) : t.libTreu),
-                        davant: ara ? botoPlay(ara.id, { 'trk-lib-play': ara.id }, t, { classe: 'led-m' }) : '' })) +
+                        davant: ara ? botoPlay(ara.id, { 'trk-lib-play': ara.id }, t, { classe: 'led-m' }) + botoAuto('soltes', idsDe(loose), t) : '' })) +
                     (obertes ? '<div data-trk-mou-pl="" class="bib-dins">' + looseShown.map(x => filaCanco(x, t)).join('') + '</div>' : '') + '</div>';
             }
             return html + dirs.map(s => targetaCarpeta(s, t)).join('') + '</div>';
@@ -5065,7 +5142,7 @@
             const e = state.enllac;
             if (!e) return '';
             if (e.error) return '<div data-fila="enllac" class="rounded-xl bg-rose-500/15 border border-rose-500/40 p-3 mb-3 text-xs text-rose-100" role="alert">' + esc(t[e.error] || e.error) + '</div>';
-            if (e.carrega) return '<div data-fila="enllac" class="text-center text-xs font-semibold text-white/80 mb-3" role="status">' + ones('corre') + esc(t.enllacLlegint) + '</div>';
+            if (e.carrega) return '<div data-fila="enllac" class="text-center text-xs font-semibold text-white/80 mb-3" role="status">' + ones('corre') + esc(e.tipus === 'web' ? t.webLlegint : t.enllacLlegint) + '</div>';
             if (e.tipus === 'copia') return renderCopia(e, t);
             const d = e.dades, cancons = d.tracks || [], llista = e.tipus !== 'track';
             const que = llista ? (e.tipus === 'album' ? t.etAlbum : t.etLlista) : t.etCanco;
@@ -5076,7 +5153,7 @@
                 '<div class="min-w-0">' + etiqueta(e.tipus === 'fitxer' && !e.font ? que : que + ' ' + nomFont, toFont) + '<div class="text-base font-extrabold leading-tight text-white break-words mt-1">' + esc(d.name) + '</div>' +
                 (llista ? '<div class="text-xs text-white/70 mt-0.5">' + esc(quants('enllacN', cancons.length, t) + (e.font === 'Beatport' && e.tipus !== 'fitxer' ? ' · ' + t.bpVia : '')) + '</div>' : '') + '</div></div>';
             if (!llista) return '<div data-fila="enllac" class="targeta-enllac mb-3">' + cap + '</div>';
-            return '<div data-fila="enllac" data-trk-enllac-afegeix="1" class="targeta-enllac mb-3 cursor-pointer">' + cap + dinsLlista(cancons, t) + '</div>';
+            return '<div data-fila="enllac" data-trk-enllac-afegeix="1" class="targeta-enllac mb-3 cursor-pointer">' + cap + dinsLlista(cancons, t, '', e.tipus === 'web') + '</div>';
         }
 
         /** Una de Beatport que no és enlloc més: com es copia la pàgina, i els dos botons que calen. */
@@ -5096,10 +5173,10 @@
         const etiqueta = (text, to) => '<span class="etiqueta" style="--h:' + to + '">' + esc(text) + '</span>';
         const etiquetaCanco = b => { const x = etiquetaSo(b); return etiqueta(x, b.playable === false ? 350 : x.includes('kbps') ? 48 : 190); };
 
-        /** Les primeres cançons d'una llista i el botó que l'afegeix. */
-        const dinsLlista = (cancons, t, dades = '') =>
-            '<ol class="mt-2.5 text-xs text-white/80 leading-relaxed">' + cancons.slice(0, MOSTRA).map(x => '<li class="truncate">' + esc(x.title) + (x.artist ? ' <span class="text-white/50">· ' + esc(x.artist) + '</span>' : '') + '</li>').join('') +
-            (cancons.length > MOSTRA ? '<li class="text-white/50">' + esc(t.enllacMes.replace('{n}', cancons.length - MOSTRA)) + '</li>' : '') + '</ol>' +
+        /** Les primeres cançons d'una llista, o totes (d'una web cal veure què s'hi ha trobat), i el botó que l'afegeix. */
+        const dinsLlista = (cancons, t, dades = '', totes = false) =>
+            '<ol class="mt-2.5 text-xs text-white/80 leading-relaxed' + (totes ? ' max-h-80 overflow-y-auto overscroll-contain' : '') + '">' + cancons.slice(0, totes ? cancons.length : MOSTRA).map(x => '<li class="truncate">' + esc(x.title) + (x.artist ? ' <span class="text-white/50">· ' + esc(x.artist) + '</span>' : '') + '</li>').join('') +
+            (!totes && cancons.length > MOSTRA ? '<li class="text-white/50">' + esc(t.enllacMes.replace('{n}', cancons.length - MOSTRA)) + '</li>' : '') + '</ol>' +
             '<button type="button"' + dades + ' class="mt-3 w-full h-11 btn-led led-text led-verd encen">' + esc(t.enllacAfegeix) + '</button>';
 
         const POQUES = 2;                     // àlbums i llistes que es veuen abans de demanar-los tots
@@ -5196,6 +5273,7 @@
             if (mou) { pintaDespres = true; return; }
             const t = lang();
             let body = '';
+            autos.clear();
             if (state.subTab === 'search') body = renderSearch(t);
             else if (state.subTab === 'transfers') body = renderTransfers(t);
             else if (state.subTab === 'library') body = renderLibrary(t);
@@ -5204,6 +5282,7 @@
             else if (state.subTab === 'community') body = renderCommunity(t);
             else body = renderSettings(t);
 
+            if (onAuto && root.DJ && typeof document !== 'undefined' && document.head && !document.getElementById('dj-estil-auto')) { const s = document.createElement('style'); s.id = 'dj-estil-auto'; s.textContent = root.DJ.ESTIL_AUTO; document.head.appendChild(s); }
             posaHtml(container, '<div class="pb-14">' + renderSubNav(t) + '<div data-fila="' + state.subTab + '">' + body + '</div></div>');
             bindEvents();
             // Cançó nova (o pestanya nova): cap a ella, si no hi ha ningú remenant la llista
@@ -5562,6 +5641,9 @@
             clic('data-trk-pl-cancel', id => llista(id, cancelaLlista));
             // Les baixades es queden a la Biblioteca: només es treu el que faltava
             clic('data-trk-pl-treu', id => { if (armat.toca('pendents:' + id)) llista(id, pl => treuCancons(pl, pl.tracks.filter(x => !esDesada(x)))); });
+            container.querySelectorAll('[data-trk-auto]').forEach(btn => {
+                btn.onclick = () => { const f = autos.get(btn.dataset.trkAuto); if (f) { const { ids, primera } = f(); onAuto(ids, primera); } };
+            });
             container.querySelectorAll('[data-trk-lib-play]').forEach(btn => {
                 btn.onclick = () => {
                     toggleItem(troba(btn.dataset.trkLibPlay), aVista());
