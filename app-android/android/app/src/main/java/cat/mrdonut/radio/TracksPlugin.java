@@ -299,6 +299,7 @@ public class TracksPlugin extends Plugin {
         o.put("state", d.state);
         o.put("queuePlace", d.queuePlace);
         o.put("reason", d.reason);
+        o.put("espera", d.espera);
         o.put("streamUrl", d.streamUrl());
         o.put("createdAt", d.createdAt);
         o.put("updatedAt", d.updatedAt);

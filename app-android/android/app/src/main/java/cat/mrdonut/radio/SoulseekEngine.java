@@ -103,6 +103,9 @@ final class SoulseekEngine {
         volatile int queuePlace;
         volatile String reason = "";
         volatile int transferToken;
+        volatile boolean espera;   // Soulseek s'ha tallat: continuarà quan hi torni
+        volatile int torn;         // cada intent és un torn: el que digui un de vell no compta
+        volatile long base;        // el que ja tenia en començar l'intent
         volatile long queuedSince;
         volatile ScheduledFuture<?> queueWatchdog;
         volatile ScheduledFuture<?> queuePoller;
@@ -549,6 +552,7 @@ final class SoulseekEngine {
                     serverOut = null;
                     if (!"error".equals(status)) status = "disconnected";
                     listener.onStatusChanged();
+                    aparca();
                 }
             } catch (Exception e) {
                 // Una connexió que ja s'ha deixat (disconnect o una de nova) no hi té res a dir
@@ -564,6 +568,7 @@ final class SoulseekEngine {
                 if (!"RELOGGED".equals(lastError)) lastError = e.getMessage() == null ? e.toString() : e.getMessage();
                 if (!future.isDone()) future.completeExceptionally(e);
                 listener.onStatusChanged();
+                aparca();
             }
         });
         return future;
@@ -586,6 +591,7 @@ final class SoulseekEngine {
         synchronized (adormits) { adormits.clear(); }
         status = "disconnected";
         listener.onStatusChanged();
+        aparca();
     }
 
     void shutdown() {
@@ -615,7 +621,52 @@ final class SoulseekEngine {
         ping = scheduler.scheduleAtFixedRate(() -> {
             if (isConnected()) sendServer(SoulseekProtocol.encodePing());
         }, 60, 60, TimeUnit.SECONDS);
+        haEntrat = true;
         listener.onStatusChanged();
+        continuaBaixades();
+    }
+
+    // ---------- Quan Soulseek es talla ----------
+    // El mateix que fa el motor del Mac (client.mjs): sense servidor no s'arriba a ningú, i les baixades s'esperen amb el tros que
+    // ja tenen en lloc de gastar totes les fonts. En tornar a entrar continuen soles.
+
+    /** Ha estat mai a dins: si no, una baixada que falla no espera res. */
+    private volatile boolean haEntrat;
+
+    private void deixaEnEspera(DownloadEntry dl) {
+        dl.torn++;
+        dl.espera = true;
+        clearQueueTimers(dl);
+        Socket s = dl.activeSocket;
+        if (s != null) { try { s.close(); } catch (IOException ignored) {} dl.activeSocket = null; }
+        dl.speed = 0;
+        setDownloadState(dl, "queued", "", 0);
+    }
+
+    private void aparca() {
+        if (!haEntrat) return;
+        for (DownloadEntry dl : downloads.values()) {
+            if (!dl.espera && dl.url.isEmpty() && ("connecting".equals(dl.state) || "queued".equals(dl.state))) deixaEnEspera(dl);
+        }
+    }
+
+    private void continuaBaixades() {
+        int i = 0;
+        for (DownloadEntry dl : downloads.values()) {
+            if (!dl.espera) continue;
+            scheduler.schedule(() -> {           // d'una en una, que no surtin totes de cop
+                if (!dl.espera || !"queued".equals(dl.state) || !isConnected()) return;
+                dl.samePeerRetries = 0;
+                kickDownload(dl);
+            }, 200L * i++, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    /** És culpa de la connexió? No ho és si l'altre ha dit que no, si el disc no pot o si la web contesta un error. */
+    static boolean potSerXarxa(String reason) {
+        return !isShareBlockReason(reason) && !java.util.regex.Pattern.compile(
+                "ENOSPC|EDQUOT|EACCES|EPERM|EROFS|ENOENT|No space|HTTP \\d|too small|blocked|not\\s*shared|denied|^queue",
+                java.util.regex.Pattern.CASE_INSENSITIVE).matcher(reason == null ? "" : reason).find();
     }
 
     int sharedFileCount() {
@@ -1402,6 +1453,7 @@ final class SoulseekEngine {
         DownloadEntry dl = downloads.get(id);
         if (dl == null) return;
         dl.state = "cancelled";
+        dl.espera = false;
         dl.updatedAt = System.currentTimeMillis();
         Socket s = dl.activeSocket;
         if (s != null) { try { s.close(); } catch (IOException ignored) {} }
@@ -1445,14 +1497,14 @@ final class SoulseekEngine {
         final String startFile = dl.filename;
         dl.queueWatchdog = scheduler.schedule(() -> {
             if (!startUser.equals(dl.username) || !startFile.equals(dl.filename)) return;
-            if ("connecting".equals(dl.state) && dl.downloaded == 0) {
+            if ("connecting".equals(dl.state) && dl.downloaded <= dl.base) {
                 handleDownloadFailure(dl, "Peer stalled at 0% (timeout)");
             }
         }, 14, TimeUnit.SECONDS);
     }
 
     private void onDownloadQueued(DownloadEntry dl, int place, String reason) {
-        if ("cancelled".equals(dl.state) || "completed".equals(dl.state) || dl.downloaded > 0) return;
+        if ("cancelled".equals(dl.state) || "completed".equals(dl.state) || dl.espera || dl.downloaded > dl.base) return;
         if (place > 0) dl.queuePlace = place;
         if (dl.queuedSince == 0) dl.queuedSince = System.currentTimeMillis();
         String key = dl.username + "\0" + dl.filename;
@@ -1462,7 +1514,8 @@ final class SoulseekEngine {
         ));
         setDownloadState(dl, "queued", reason, dl.queuePlace);
 
-        List<SoulseekRanking.Candidate> untried = untriedFallbacks(dl);
+        // Amb un bon tros ja baixat, val més esperar aquest: una altra font el tornaria a començar
+        List<SoulseekRanking.Candidate> untried = dl.base > 0 ? Collections.emptyList() : untriedFallbacks(dl);
         if (dl.queuePlace > 2) {
             for (SoulseekRanking.Candidate f : untried) {
                 if (f.slotFree || Math.max(0, f.queueLen) + 2 < dl.queuePlace) {
@@ -1477,7 +1530,7 @@ final class SoulseekEngine {
         final String startFile = dl.filename;
         if (!untried.isEmpty()) {
             dl.queueWatchdog = scheduler.schedule(() -> {
-                if (!"queued".equals(dl.state) || dl.downloaded > 0
+                if (!"queued".equals(dl.state) || dl.downloaded > dl.base
                         || !startUser.equals(dl.username) || !startFile.equals(dl.filename)) return;
                 if (!untriedFallbacks(dl).isEmpty()) {
                     handleDownloadFailure(dl, dl.queuePlace > 0 ? ("Queued #" + dl.queuePlace) : "Queued");
@@ -1496,7 +1549,7 @@ final class SoulseekEngine {
         final String startFile = dl.filename;
         if (dl.queuedSince == 0) dl.queuedSince = System.currentTimeMillis();
         dl.queuePoller = scheduler.scheduleAtFixedRate(() -> {
-            if (!"queued".equals(dl.state) || dl.downloaded > 0
+            if (!"queued".equals(dl.state) || dl.downloaded > dl.base
                     || !startUser.equals(dl.username) || !startFile.equals(dl.filename)) {
                 clearQueueTimers(dl);
                 return;
@@ -1520,6 +1573,9 @@ final class SoulseekEngine {
 
     private void kickDownload(DownloadEntry dl) {
         if ("cancelled".equals(dl.state) || "completed".equals(dl.state)) return;
+        final int torn = ++dl.torn;
+        dl.espera = false;
+        dl.base = dl.downloaded;
         dl.queuedSince = 0;
         String directUrl = (dl.url != null && !dl.url.isEmpty())
                 ? dl.url : httpUrlsByKey.getOrDefault(dl.username + "\0" + dl.filename, "");
@@ -1528,9 +1584,11 @@ final class SoulseekEngine {
             pool.execute(() -> kickHttpDownload(dl));
             return;
         }
+        if (haEntrat && !isConnected()) { deixaEnEspera(dl); return; }
         setDownloadState(dl, "connecting", "", 0);
         armConnectingWatchdog(dl);
         ensurePeerSocket(dl.username).whenComplete((sock, err) -> {
+            if (dl.torn != torn) return;
             if (err != null) {
                 handleDownloadFailure(dl, err.getMessage());
                 return;
@@ -1635,6 +1693,7 @@ final class SoulseekEngine {
     }
 
     private void openDownloadStream(DownloadEntry dl, int token) {
+        final int torn = dl.torn;
         Socket sock = null;
         try {
             PeerAddress addr = getPeerAddress(dl.username).get(5, TimeUnit.SECONDS);
@@ -1647,10 +1706,11 @@ final class SoulseekEngine {
                 sock = cf.get(10, TimeUnit.SECONDS);
             } catch (Exception e2) {
                 pendingPierce.remove(token);
-                handleDownloadFailure(dl, "Could not open file transfer");
+                if (dl.torn == torn) handleDownloadFailure(dl, "Could not open file transfer");
                 return;
             }
         }
+        if (dl.torn != torn) { try { sock.close(); } catch (IOException ignored) {} return; }
         receiveFileOnSocket(dl, sock, token, null, false);
     }
 
@@ -1687,6 +1747,7 @@ final class SoulseekEngine {
             return;
         }
         clearQueueTimers(dl);
+        dl.espera = false;
         dl.activeSocket = sock;
         try {
             sock.setSoTimeout(22_000);
@@ -1744,18 +1805,20 @@ final class SoulseekEngine {
                 advertiseShares();
                 setDownloadState(dl, "completed", "", 0);
             } else {
-                handleDownloadFailure(dl, "Transfer ended prematurely");
+                if (dl.activeSocket == sock) handleDownloadFailure(dl, "Transfer ended prematurely");
             }
         } catch (IOException e) {
-            if (!"cancelled".equals(dl.state)) handleDownloadFailure(dl, e.getMessage());
+            // Si el sòcol ja no és el de la baixada, l'ha tancat un altre: ja se n'ha ocupat
+            if (dl.activeSocket == sock && !"cancelled".equals(dl.state)) handleDownloadFailure(dl, e.getMessage());
         } finally {
-            dl.activeSocket = null;
+            if (dl.activeSocket == sock) dl.activeSocket = null;
             try { sock.close(); } catch (IOException ignored) {}
         }
     }
 
     private void handleDownloadFailure(DownloadEntry dl, String reason) {
-        if ("cancelled".equals(dl.state) || "completed".equals(dl.state)) return;
+        if ("cancelled".equals(dl.state) || "completed".equals(dl.state) || dl.espera) return;
+        if (haEntrat && !isConnected() && potSerXarxa(reason)) { deixaEnEspera(dl); return; }
         clearQueueTimers(dl);
         Socket oldSock = dl.activeSocket;
         if (oldSock != null) { try { oldSock.close(); } catch (IOException ignored) {} dl.activeSocket = null; }
