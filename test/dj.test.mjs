@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
-const { creaMemoria, triaSeguent, aCegues, filtra, TEXTOS, llegeixCanco, creaBucle, htmlHW } = createRequire(import.meta.url)('../dj.js');
+const { creaMemoria, triaSeguent, aCegues, filtra, TEXTOS, llegeixCanco, creaBucle, htmlHW, htmlBuida, senseRes } = createRequire(import.meta.url)('../dj.js');
 const Taules = createRequire(import.meta.url)('../dj-skins.js');
 const llegeix = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const html = llegeix('index.html');
@@ -87,6 +87,24 @@ test('si el motor del Mac és tancat, el plat el desperta i carrega; si no torna
     await assert.rejects(llegeixCanco(demana, async () => false), { codi: 'djMotorNo' });
     await assert.rejects(llegeixCanco(demana, null), TypeError);          // a Android no hi ha app per obrir
     await assert.rejects(llegeixCanco(async () => new Response('', { status: 404 }), async () => assert.fail('el motor hi és')), /404/);
+});
+
+test('sense cap cançó, primer es pot triar una carpeta: l\'app del Mac és una opció, i no una condició', () => {
+    const t = TEXTOS.ca, diu = o => htmlBuida(t, { ambCarpeta: true, tancada: false, despertant: false, ...o });
+    const mac = diu({ tancada: true });
+    assert.ok(mac.includes('data-dj-carpeta="tria"') && mac.includes('data-dj-desperta="1"'));
+    assert.ok(mac.indexOf('data-dj-carpeta') < mac.indexOf('data-dj-desperta'), 'la carpeta va al davant');
+    assert.ok(!diu({}).includes('data-dj-desperta') && diu({}).includes('data-dj-carpeta="tria"'), 'fora del Mac, o amb l\'app oberta, només la carpeta');
+    assert.ok(!diu({ tancada: true, ambCarpeta: false }).includes('data-dj-carpeta'));
+    assert.match(diu({ tancada: true, despertant: true }), /data-dj-desperta="1"[^>]*disabled|disabled[^>]*data-dj-desperta="1"/);
+});
+
+test('amb llistes però sense cap cançó també es diu d\'on en poden venir; amb una carpeta per tornar a obrir, no cal', () => {
+    const c = (secs, ids = []) => ({ secs, perId: new Map(ids.map(id => [id, {}])) });
+    assert.equal(senseRes(c([])), true);
+    assert.equal(senseRes(c([{ id: 'pl1', items: [] }])), true);
+    assert.equal(senseRes(c([{ id: 'dir:', items: [], tancada: true }])), false);
+    assert.equal(senseRes(c([{ id: 'pl1', items: [{}] }], ['a'])), false);
 });
 
 /** Un navegador de mentida: els fotogrames els dona qui prova, i es poden perdre. */

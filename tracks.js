@@ -4344,7 +4344,8 @@
             const dirs = grupsCarpeta().map(g => arbreDe(g, t)), res = state.library.length === 0 && state.playlists.length === 0;
             const botoCarpeta = carpeta ? boto({ ico: 'carpeta', led: 'or', titol: t.carpetaTria, dades: { 'trk-carpeta': 'tria' }, classe: 'led-m' }) : '';
             if (res && !dirs.length && !state.tria) {
-                return formNova(t) + (botoCarpeta ? '<div class="flex justify-end mb-2">' + botoCarpeta + '</div>' : '') + '<p class="text-xs text-white/40 py-8 text-center">' + esc(t.noLibrary) + '</p>';
+                return formNova(t) + '<p class="text-xs text-white/40 pt-8 pb-3 text-center">' + esc(t.noLibrary) + '</p>' +
+                    (carpeta ? '<div class="flex justify-center pb-8">' + boto({ led: 'or', text: t.carpetaTria, titol: t.carpetaTria, dades: { 'trk-carpeta': 'tria' } }) + '</div>' : '');
             }
             const matches = x => lliga(x, state.libFilter);
             const { groups: ambCancons, loose } = groupLibrary(state.library, state.playlists);
