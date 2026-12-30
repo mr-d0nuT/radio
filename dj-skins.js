@@ -452,10 +452,9 @@
 
     /**
      * Posa la taula a l'espai que hi ha. Tot s'escala igual; si en sobra a un costat, les
-     * peces se separen una mica (mai es deformen els plats ni els botons rodons). Dret, si al
-     * costat de la mescla hi queden `vora` píxels o més, es deixen lliures: `racó` diu quins.
+     * peces se separen una mica (mai es deformen els plats ni els botons rodons).
      */
-    function encaixa(cos, w, h, dret = w < h, vora = 0) {
+    function encaixa(cos, w, h, dret = w < h) {
         const [a, m, b] = cos.children, dada = e => [Number(e.dataset.w), Number(e.dataset.h)];
         const posa = (e, u, kx, ky) => { const [W, H] = dada(e), s = e.style; s.setProperty('--u', u.toFixed(4) + 'px'); s.setProperty('--ux', (u * kx).toFixed(4) + 'px'); s.setProperty('--uy', (u * ky).toFixed(4) + 'px'); s.width = (W * u * kx).toFixed(1) + 'px'; s.height = (H * u * ky).toFixed(1) + 'px'; };
         const [pw, ph] = dada(a), [mw, mh] = dada(m), lim = (x, i, s) => Math.max(i, Math.min(s, x));
@@ -469,10 +468,10 @@
         const g = 6, ample = pw / ph > 1.15, cw = ample ? w : (w - g) / 2, up = cw / pw, base = up * ph * (ample ? 2 : 1), sobra = h - g * (ample ? 2 : 1);
         const hp = lim(sobra * .58, Math.min(base, sobra * .62), base * 1.3), kp = Math.min(1, hp / base), uP = up * kp;
         posa(a, uP, cw / (pw * uP), hp / (base * kp)); posa(b, uP, cw / (pw * uP), hp / (base * kp));
+        // Al telèfon la mescla s'eixampla fins a omplir-lo; en una tauleta, estirada quedaria deforme: es queda com és, al mig
         const hm = sobra - hp, um = Math.min(w / mw, hm / mh);
-        const just = mw * um * 1.25, lliure = w - just - g, amb = vora > 0 && lliure >= vora;
-        posa(m, um, amb ? 1.25 : lim(w / (mw * um), 1, 3.2), lim(hm / (mh * um), 1, 1.35));
-        return { w, h, raco: amb ? { w: lliure, h: hm } : null };
+        posa(m, um, lim(w / (mw * um), 1, w < 684 ? 3.2 : 1.25), lim(hm / (mh * um), 1, 1.35));
+        return { w, h };
     }
 
     // ------------------------------------------------------------------ mans

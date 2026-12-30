@@ -104,3 +104,16 @@ test('el cercador només hi és amb la llista, que tapa els comandaments, i a da
 test('el camp de cerca canvia de lloc: ningú no el busca dins de la llista, que en obrir una carpeta ja no hi és', () => {
     assert.equal(llegeix('dj.js').split("querySelector('.dj-cerca input')").length - 1, 1, 'només en muntar-la');
 });
+
+test('una tauleta dreta: la llista surt sola a tota l\'amplada, a dues columnes, i s\'hi queda en posar una cançó', () => {
+    const dj = llegeix('dj.js'), css = llegeix('dj-porta.js');
+    assert.match(dj, /if \(perObrir && dreta\(\) && !autoPunxa\(\)\) return obreLlista\(true\)/);
+    assert.match(dj, /if \(dreta\(\)\) camp\.blur\(\); else obreLlista\(false\)/); assert.match(dj, /perObrir = !punxava/);
+    assert.match(css, /#dj\.tria:not\(\.gran\) \.dj-files\{grid-template-columns:repeat\(auto-fill,minmax\(min\(100%,300px\),1fr\)\)\}/);
+    assert.match(css, /:not\(\.ampla\) \.dj-fila \[data-dj-posa\]/); assert.doesNotMatch(dj + llegeix('dj-aspecte.js'), /['.]costat\b(?!')/);
+});
+
+test('a la ratlla d\'AUTO, la carpeta, el + i l\'ampliar van a la seva dreta', () => {
+    const css = llegeix('dj-porta.js');
+    assert.match(css, /\.dj-comenca\{--s:54px;order:1;[^}]*\}#dj\.tria:not\(\.gran\) :is\(\.dj-carpeta,\.dj-mes,\.dj-gran\)\{order:2\}#dj\.tria:not\(\.gran\) \.dj-tanca\{order:3/);
+});

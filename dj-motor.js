@@ -735,7 +735,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
     // ------------------------------------------------------------------ taula
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
     const { planifica, prepara, teRitme, COPS_MESCLA } = Rutines, { guanyCreuat, eqDb, filtreDe } = nucliPlats();
-    const MAX_PITCH = .16;
+    const MAX_PITCH = .16, MAX_A_PUNT = .07;               // el que es calcula sol no força el tempo més d'això
     const nouPlat = () => ({
         canco: null, carregant: false, error: '', bpm: 0, primer: 0, mapa: null, frase: [], inici: 0, forca: null, escala: 1, confianca: 0, durada: 0, ondes: null, cue: null, punts: Array(8).fill(null), auto: Array(8).fill(null), cita: 0,
         cascos: false, slip: false, reves: false, previ: false, midaBucle: 4, pre: .5, vol: 1, baix: .5, mig: .5, alt: .5, filtre: .5, hp: 0, lp: 0, eco: 0, pong: 0, ecoT: 0, rev: 0, aire: 0, to: 0, bomba: 0, gel: 0, costat: 0, guany: 1, toc: [], tocs: null,
@@ -1028,7 +1028,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
         async function obre(d, canco, { des = null } = {}) {
             const x = plats[d], meva = (x.meva = (x.meva || 0) + 1);
             if (mescla) aturaMescla(); else pla = null;       // canvia el disc: el que hi havia previst ja no val
-            Object.assign(x, { carregant: true, error: '', canco, velMa: false, cap: null });
+            Object.assign(x, { carregant: true, error: '', canco, velMa: false, aPunt: false, cap: null });
             canvi();
             try {
                 await engega();
@@ -1091,6 +1091,11 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
                 const p = ultim.p[d];
                 plats[d].gastat = false;
                 if (plats[d].previ) { plats[d].previ = false; return; }      // amb el CUE aguantat, es queda sonant
+                if (plats[d].aPunt && !p.toca) {
+                    plats[d].aPunt = false;
+                    if (ultim.p[1 - d].toca) { envia({ k: 'quadra', d, max: MAX_A_PUNT }); p.toca = true; return; }
+                    posaVel(d, 1);
+                }
                 envia({ k: 'toca', d, on: !p.toca }); p.toca = !p.toca;
             },
             /** El CUE d'una mesa: sonant, torna al punt; al punt, sona mentre s'aguanta; en un altre lloc, el marca. */
@@ -1147,6 +1152,19 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             /** Sense greus, sense veu, sense aguts: [greus, mitjos, aguts]. Un segon toc ho torna. */
             mata(d, quins) { const x = plats[d], ja = quins.every((q, i) => Boolean(q) === x.mates[i]); x.mates = quins.map(q => Boolean(q) && !ja); aplica(d); },
             magic(d) { envia({ k: 'quadra', d, max: MAX_PITCH }); },
+            /**
+             * Posada a mà mentre sona l'altra: ja al seu tempo i a l'1 del primer compàs, però parada. Amb el PLAY entra al cop
+             * (`play`). Si AUTO està encès, ja ho calcula ell; i si la mà toca el pitch, mana la mà.
+             */
+            aPunt(d) {
+                const x = plats[d], y = plats[1 - d], p = ultim.p[1 - d];
+                if (taula.auto || ultim.p[d].toca || !p.toca || !teRitme(x) || !teRitme(y)) return;
+                const v = [1, 2, .5].map(k => y.bpm * p.vel * k / x.bpm).sort((a, b) => Math.abs(Math.log(a)) - Math.abs(Math.log(b)))[0];
+                if (Math.abs(v - 1) > MAX_A_PUNT) return;
+                posaVel(d, v);
+                if (x.cue === null) ves(d, Math.max(0, Ritme.segonsDe(x.mapa, Math.ceil(Ritme.copDe(x.mapa, Math.max(0, x.primer)) / 4 - .01) * 4)));
+                x.aPunt = true;
+            },
             /** El gènere, a mà: una de les claus de PERFILS; null, que ho torni a decidir ell. */
             genere(d, g) { memoria.desa(plats[d].canco.id, { genere: Generes.PERFILS[g] ? g : undefined }); posaGenere(plats[d]); },
             /** El to es queda on és encara que es mogui el tempo. */
@@ -1175,7 +1193,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
                 aplica(d);
             },
             /** -1…1 → ±16 % */
-            pitch(d, v) { plats[d].velMa = true; posaVel(d, 1 + lim(v, -1, 1) * MAX_PITCH); },
+            pitch(d, v) { plats[d].velMa = true; plats[d].aPunt = false; posaVel(d, 1 + lim(v, -1, 1) * MAX_PITCH); },
             ves(d, s) { ves(d, s); },
             ma(d, on) { envia({ k: 'ma', d, on: Boolean(on) }); ultim.p[d].ma = Boolean(on); },
             gir(d, s) { envia({ k: 'gir', d, mostres: s * ctx.sampleRate }); },

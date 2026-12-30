@@ -42,12 +42,14 @@
 #dj.tria:not(.gran) .dj-llista{animation:djobre .18s ease-out}
 @keyframes djobre{from{opacity:0;transform:scale(.96)}}
 #dj.porta:is(.tria,.gran) .dj-llista{opacity:0;transform:scale(.92);pointer-events:none;transition:opacity .16s,transform .16s}
-#dj.tria:not(.gran) .dj-nansa{display:block}#dj.tria:not(.gran) .dj-fila :is([data-dj-posa],.dj-llapis){display:none}
+#dj.tria:not(.gran) .dj-nansa{display:block}#dj.tria:not(.gran) .dj-llapis,#dj.tria:not(.gran):not(.ampla) .dj-fila [data-dj-posa]{display:none}
 #dj.tria:not(.gran) .dj-tanca{margin-left:auto}
-/* A la mida de la mescla, el botó d'AUTO és gran i al mig de la segona ratlla */
-@media not all and (orientation:landscape) and (max-height:560px){#dj.tria:not(.gran) .dj-cerca .dj-tria{display:contents}#dj.tria:not(.gran) .dj-diu{flex:1 1 calc(100% - 134px)}#dj.tria:not(.gran) .dj-comenca{--s:54px;order:2;margin:2px calc(50% - 76px) 4px auto}#dj.tria:not(.gran) .dj-tanca{order:3}#dj.tria:not(.gran) .prisma{order:-1;flex-basis:100%}}
+/* A la mida de la mescla, la segona ratlla: AUTO a l'esquerra i els altres botons a la dreta, que no es mouen quan surt o s'amaga */
+@media not all and (orientation:landscape) and (max-height:560px){#dj.tria:not(.gran) .dj-cerca .dj-tria{display:contents}#dj.tria:not(.gran) .dj-diu{flex:1 1 calc(100% - 134px)}#dj.tria:not(.gran) .dj-cerca{justify-content:flex-end}#dj.tria:not(.gran) .dj-comenca{--s:54px;order:1;margin:2px auto 4px 8px}#dj.tria:not(.gran) :is(.dj-carpeta,.dj-mes,.dj-gran){order:2}#dj.tria:not(.gran) .dj-tanca{order:3;margin-left:0}#dj.tria:not(.gran) .prisma{order:-1;flex-basis:100%}
+  /* Amb prou amplada, tot en una sola ratlla: més cançons a la vista */
+  #dj.tria.ampla:not(.gran) .dj-diu{flex:1 1 150px}#dj.tria.ampla:not(.gran) .dj-comenca{margin:0 10px}}
 @media (orientation:landscape) and (max-height:560px){#dj.tria:not(.gran) .dj-cerca .prisma{flex:1 1 130px;margin:4px;order:-3}#dj.tria:not(.gran) .dj-cerca .dj-gran{order:-2}#dj.tria:not(.gran) .dj-tanca{order:-1;margin:0}#dj.tria:not(.gran) .dj-tria{flex-basis:100%}#dj.tria:not(.gran) :is(.dj-carpeta,.dj-mes){display:none}#dj.tria:not(.gran) .dj-comenca{--s:42px;margin:0 6px}#dj.tria:not(.gran) .dj-cerca .prisma input{height:30px}}
-#dj.tria:not(.gran) .dj-files{grid-template-columns:minmax(0,1fr)}
+#dj.tria:not(.gran) .dj-files{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
 #dj.punxa:not(.tria):not(.gran) .dj-llista{display:none}#dj.punxa .dj-obre{display:inline-flex!important}
 @media (min-height:700px) and (min-width:700px){#dj.punxa:not(.hw){grid-template-rows:38px minmax(90px,14%) minmax(0,1fr) 0}}
 .dj-zona{position:fixed;z-index:9990;pointer-events:none;border-radius:14px;box-shadow:inset 0 0 0 2px rgba(var(--c),.75),inset 0 0 40px rgba(var(--c),.3);background:rgba(var(--c),.07);animation:djzona .2s ease-out;transition:background .12s,box-shadow .12s}

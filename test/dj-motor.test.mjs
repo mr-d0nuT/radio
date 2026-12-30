@@ -280,6 +280,31 @@ test('AUTOMIX NOW: quadra, creua, canvia els baixos, atura l\'antiga i torna al 
     assert.ok(Math.abs(dj.estat(1).vel - 1) < .001);
 });
 
+test('una cançó posada a mà mentre sona l\'altra queda calculada, no arrenca sola, i amb PLAY entra al cop', async () => {
+    const { dj, passa } = await taula({ seguents: [] }), fase = d => ((dj.cop(d) % 4) + 4) % 4;
+    dj.fes('auto', false);
+    await dj.carrega(0, { id: 'x' }); dj.fes('a.play'); await passa(5.3);
+    await dj.carrega(1, { id: 'y' }); dj.fes('b.aPunt'); await passa(.5);
+    assert.equal(dj.estat(1).toca, false, 'no arrenca sola');
+    assert.ok(Math.abs(dj.estat(1).vel - .96) < 1e-6, 'ja és al tempo de la que sona');
+    assert.ok(Math.min(fase(1), 4 - fase(1)) < .02, 'i a l\'1 d\'un compàs');
+    dj.fes('b.play'); await passa(3);
+    const e = Math.abs(fase(0) - fase(1));
+    assert.ok(dj.estat(1).toca && Math.min(e, 4 - e) < .05, 'a sobre de l\'altra: ' + e);
+    // Si mentrestant l'altra s'ha aturat, sona al seu tempo; i si la mà ha tocat el pitch, mana la mà
+    dj.fes('calla'); await dj.carrega(1, { id: 'y' }); dj.fes('a.play'); await passa(1); dj.fes('b.aPunt'); dj.fes('a.play'); await passa(1);
+    dj.fes('b.play'); await passa(.5); assert.ok(dj.estat(1).toca && Math.abs(dj.estat(1).vel - 1) < 1e-6);
+    dj.fes('calla'); await dj.carrega(1, { id: 'y' }); dj.fes('a.play'); await passa(1); dj.fes('b.aPunt'); dj.fes('b.pitch', .5); dj.fes('b.play'); await passa(.5);
+    assert.ok(Math.abs(dj.estat(1).vel - 1.08) < 1e-6);
+});
+
+test('en silenci, o si porten tempos massa diferents, posar-la no li canvia res', async () => {
+    const { dj, passa } = await taula({ seguents: [] });
+    dj.fes('auto', false);
+    await dj.carrega(1, { id: 'y' }); dj.fes('b.aPunt'); await passa(.3);
+    assert.deepEqual([dj.estat(1).toca, dj.estat(1).vel], [false, 1]);
+});
+
 test('AUTO encadena cançons fins que no en queden, i tocar un control agafa el comandament', async () => {
     const { dj, passa } = await taula({ seguents: [{ id: 'y' }, { id: 'z' }], durada: 30 });
     await dj.carrega(0, { id: 'x' });

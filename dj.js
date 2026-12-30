@@ -851,8 +851,10 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             if (m.estat(d).toca) { toast(t().sona); return; }
             apuntaSentida(canco.id, darrera); darrera = canco.id; posadaSola = ''; posades.add(canco.id);
             llistaBruta = true; setTimeout(assaja, 1500);
-            obreLlista(false);
-            await m.carrega(d, canco);
+            // En una tauleta dreta els plats es veuen sencers a sobre: la llista s'hi queda, per posar-ne una altra
+            if (dreta()) camp.blur(); else obreLlista(false);
+            // Amb una de sonant, queda calculada i a punt pel PLAY. Amb una taula de debò, el tempo el posa el seu fader
+            if (await m.carrega(d, canco) && !connectada() && !nomMidi) m.fes(LLETRA[d] + '.aPunt');
         }
 
         // ------------------------------------------------------------- mesa
@@ -989,7 +991,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         const lliure = () => { const buit = d => !motor || !motor.plats[d].canco, para = d => !motor || !motor.estat(d).toca; return [0, 1].find(d => buit(d) && para(d)) ?? [0, 1].find(para) ?? 0; };
         /** La llista, sobre la mescla, amb el cercador a dalt de tot. En tancar-la, el que s'hi havia escrit se'n va. */
         function obreLlista(si, d = -1) {
-            acabaTitol(true); desti = d;
+            acabaTitol(true); desti = d; perObrir = false;
             const x = el && el.querySelector('#dj');
             if (!x) return;
             x.style.setProperty('--tria', `var(--${LLETRA[Math.max(0, d)]})`);
@@ -1000,13 +1002,17 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             if (si) pintaLlista();
         }
 
-        let camp = null, porta = null, punxava = false;
+        let camp = null, porta = null, punxava = false, perObrir = true;
         const mescla = () => el.querySelector('.hw-tros.mescla,.dj-mescla');
+        /** Una tauleta dreta: la llista va de banda a banda, encara que la mescla no hi arribi. */
+        const dreta = () => { const x = el.querySelector('#dj'); return hw() && x.clientWidth >= 700 && x.clientWidth < x.clientHeight; };
         /** AUTO punxa sol: ni cercador ni llista, si no es demanen. */
         const autoPunxa = () => Boolean(motor && motor.taula.auto && motor.sona());
         function llocLlista() {
             const dj = el.querySelector('#dj'), a = dj.getBoundingClientRect(), b = mescla().getBoundingClientRect(), v = root.visualViewport;
-            const q = Porta.lloc({ x: b.left - a.left, y: b.top - a.top, w: b.width, h: b.height }, a.width, a.height, v ? v.offsetTop + v.height - a.top : a.height);
+            const tot = dreta();
+            const q = Porta.lloc({ x: tot ? 8 : b.left - a.left, y: b.top - a.top, w: tot ? a.width - 16 : b.width, h: b.height }, a.width, a.height, v ? v.offsetTop + v.height - a.top : a.height);
+            posaClasse(dj, 'ampla', q.w >= 620);              // dues columnes, i hi caben els botons A i B
             for (const [k, n] of [['--lx', q.x], ['--ly', q.y], ['--lw', q.w], ['--lh', q.h]]) dj.style.setProperty(k, n + 'px');
         }
         function cercaAra() {
@@ -1207,6 +1213,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                 punxava = !punxava;
                 posaClasse(el.querySelector('#dj'), 'punxa', punxava);
                 if (punxava && !(porta && porta.movent())) { camp.blur(); obreLlista(false); }
+                perObrir = !punxava;
                 encaixaTaula();
             }
             const canta = el.querySelector('.dj-canta');
@@ -1442,10 +1449,12 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
 
         /** La taula, a tota l'amplada. Si a sota hi cap la llista, hi és sempre; si no, s'obre a sobre. */
         function encaixaTaula() {
-            const dj = el && el.querySelector('#dj'), fixa = () => dj.matches('.amb-llista,.costat'), era = dj && fixa();
+            const dj = el && el.querySelector('#dj'), fixa = () => dj.matches('.amb-llista'), era = dj && fixa();
             encaixaPeces();
             if (!dj || !camp) return;
             posaClasse(dj, 'amb-lupa', !fixa() && root.innerWidth > root.innerHeight && root.innerHeight <= 560);
+            // Una tauleta dreta: d'entrada, la llista, a dues columnes i a tota l'amplada; en tancar-la, els comandaments
+            if (perObrir && dreta() && !autoPunxa()) return obreLlista(true);
             if (!dj.matches('.tria')) return;
             if (!era && fixa()) obreLlista(false); else llocLlista();         // s'ha girat la pantalla i ara ja hi cap al costat
         }
@@ -1463,10 +1472,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             dj.classList.toggle('amb-llista', ambLlista);
             const lloc = dj.querySelector('.hw-lloc');
             Skins.recolloca(lloc.firstElementChild, t, lloc.clientWidth, lloc.clientHeight);
-            const { raco } = Skins.encaixa(lloc.firstElementChild, lloc.clientWidth, lloc.clientHeight, dret, sol ? 0 : 290);
+            Skins.encaixa(lloc.firstElementChild, lloc.clientWidth, lloc.clientHeight, dret);
             Skins.rotula(lloc.firstElementChild);
-            dj.classList.toggle('costat', Boolean(raco));
-            if (raco) { dj.style.setProperty('--rw', raco.w + 'px'); dj.style.setProperty('--rh', raco.h + 'px'); }
             signe = ''; midaOnes = null;
             if (motor) [0, 1].forEach(pintaSencera);
         }
@@ -1493,7 +1500,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             camp.value = cerca;
             camp.addEventListener('input', cercaAra);
             camp.addEventListener('keydown', e => { if (e.key === 'Enter') camp.blur(); else if (e.key === 'Escape') { obreLlista(false); camp.blur(); } });
-            punxava = autoPunxa();
+            punxava = autoPunxa(); perObrir = true;
             posaClasse(el.querySelector('#dj'), 'punxa', punxava);
             el.querySelector('.dj-nova').addEventListener('submit', e => { e.preventDefault(); creaNova(); });
             for (const d of [0, 1]) { peca(d, '.dj-disc').classList.add('buit'); estatPlats[d] = {}; }
