@@ -160,12 +160,13 @@
      * paraula. `abans`: els cops que la rutina necessita abans; `roda`: [quants cops abans comença un redoble, quant fa la
      * primera volta], que tampoc no ha de repetir mitja frase. null si no n'hi caben.
      */
-    function tallDe(S, { des, ara, abans, bombo = 0, viu = null, roda = null }) {
+    function tallDe(S, { des, ara, abans, bombo = 0, viu = null, roda = null, admet = null }) {
         const talla = c => (S.frases ? Math.max(Frases.tall(S.frases, c), roda ? .7 * Math.max(...[1, 2, 4].map(n => Frases.tall(S.frases, c - roda[0] + roda[1] / n))) : 0) : 0);
-        if (ara) { let c = Math.ceil(des + .15 + abans); while (S.pos(c) % 4) c++; return c < S.i1 - 2 ? c : null; }
+        if (ara) { let c = Math.ceil(des + .15 + abans); while (S.pos(c) % 4) c++; return c < S.i1 - 2 && (!admet || admet(c)) ? c : null; }
         let bo = null, bv = -1e9;
         const [x, z] = viu ? finestra(S, des + 2 + abans, viu) : [Math.max(Math.ceil(des) + 2 + abans, S.fi - 192), S.fi];
         for (let c = x; c <= z; c++) if (S.pos(c) % 8 === 0 && !(S.vetats && S.vetats.has(c))) {
+            if (admet && !admet(c)) continue;
             let perd = 0;
             if (viu) perd = .15 * (c - x); else for (let i = c; i < S.fi; i++) perd += S.ple(i);
             const v = 2 * val(S.pos(c)) + 2 * mitjana(S.ple, c - 8, c) + bombo * mitjana(S.bombo, c - abans, c) - .02 * perd - 4 * talla(c);
@@ -254,14 +255,36 @@
             va: (.45 + .55 * Math.min(1, f.v)) * C.gota.v * (1 - 1.5 * xoc) * (1 - calla) * (.4 + .6 * canten(S.bombo, seu - T, seu)), motiu: 'una frase cantada de B a sobre del ritme d\'A' };
     }
 
+    // El primer cop es repeteix fins a vuit vegades per temps. La mitjana de
+    // tota la pujada pot amagar-hi un silenci o una síl·laba enganxada.
+    const atacPle = (m, c) => m.bombo(c) && m.ple(c) >= .55 * m.dalt;
+    function voltaNeta(S, c, n) {
+        if (!atacPle(S, c)) return false;
+        for (let i = c; i < c + n; i++) {
+            if (!S.bombo(i) || S.ple(i) < .35 * S.dalt || S.veu(i) >= .6) return false;
+        }
+        return true;
+    }
+
     /** Loop Roll: la volta s'encongeix, puja el vent, i B cau a l'1. No cal que vagin al mateix tempo. */
-    function redoble({ S, E, viu, des, ara, fix, C, repos: { B }, k, propi, junts, llargs }) {
-        const meu = fix ?? (C.gota && C.gota.cop), T = ara || llargs[0] < 32 ? 8 : 16;
-        if (meu === null || meu === undefined) return null;
-        const seu = tallDe(S, { viu, des, ara, abans: T, bombo: 3, roda: [T, T >= 16 ? 4 : 2] });
+    function redoble({ S, E, viu, des, ara, fix, C, k, propi, junts, llargs }) {
+        // Si el primer bombo arriba tard, una altra gota. Un cue manual no es mou mai.
+        const bona = g => g && atacPle(E, g.cop) && mitjana(E.bombo, g.cop, g.cop + 16) >= .85
+            && mitjana(E.aguts, g.cop, g.cop + 4) >= .25 && mitjana(E.ple, g.cop, g.cop + 4) >= .5 * E.dalt;
+        const gota = fix !== null ? { cop: fix, v: C.gota?.v ?? .6 } : bona(C.gota) ? C.gota : C.altres?.find(bona);
+        if (!gota || !atacPle(E, gota.cop)) return null;
+        const meu = gota.cop;
+        // A igual final de frase conservem el redoble llarg. Si el curt pot
+        // arribar a l'1 en lloc de quedar-se a mitja frase, val més el curt.
+        const busca = T => tallDe(S, { viu, des, ara, abans: T, bombo: 3, roda: [T, T / 4],
+            admet: c => voltaNeta(S, c - T, T / 4) && canten(S.bombo, c - T, c) >= .6 });
+        let T = ara || llargs[0] < 32 ? 8 : 16, seu = busca(T);
+        if (T === 16 && (seu === null || S.pos(seu) % 16)) {
+            const curt = busca(8);
+            if (curt !== null && (seu === null || val(S.pos(curt)) > val(S.pos(seu)))) { T = 8; seu = curt; }
+        }
         if (seu === null) return null;
         const bombo = canten(S.bombo, seu - T, seu);
-        if (bombo < .6) return null;
         const { linia, mou, posa, fa } = escriu();
         // Cada volta, al menys dues vegades: si no, no se sent que redobla
         for (const [t, temps] of [[-16, 4], [-8, 2], [-4, 1], [-2, .5], [-1, .25], [-.25, .125]]) if (t >= -T) fa(t, 'A', 'bucle', { cop: seu - T, temps });
@@ -271,7 +294,7 @@
         mou(6, null, 'creuat', .5, 1, 1.5);
         fa(8, 'A', 'para');
         return { rutina: 'redoble', p: { seu, meu, llarg: 0, baix: 0, bucle: 0 }, linia, fi: 8.25, junts,
-            rull: [-Math.min(T, 8), -.05], va: (C.gota ? C.gota.v : .6) * bombo * (junts ? 1 : .8) * (.85 + .45 * esclata(E, meu)), motiu: `redoble de ${T} cops` };
+            rull: [-Math.min(T, 8), -.05], va: gota.v * bombo * (S.pos(seu) % 16 ? .7 : 1) * (junts ? 1 : .8) * (.85 + .45 * esclata(E, meu)), motiu: `redoble de ${T} cops` };
     }
 
     /** Fader Chops: ara l'una, ara l'altra, cada cop més de pressa. No sonen mai alhora, i així tant és el to i qui canti. */

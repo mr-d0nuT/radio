@@ -682,3 +682,72 @@ test('sonant-ne només un tros, el DJ busca el millor, no el primer; si el prime
     // I mai tan tard que no li quedi estona
     const final = plat([[32, 1, .4], [320, 1, .7], [96, 1, 1]], 128), f = cues(final, FESTIVAL).gota.cop; assert.ok(falta(final, f, FESTIVAL) <= 10, `cop ${f}`);
 });
+
+const provaRedoble = (a, b, opcions = {}) => prepara(a, b, {
+    des: 80, viu: { des: 128, fins: 160 }, nomes: 'redoble', atzar: () => .5,
+    repos: { A: REPOS, B: REPOS }, ...opcions,
+});
+const rodaDe = p => p.linia.find(e => e.plat === 'A' && e.fes === 'bucle' && e.temps);
+const pista = () => plat([[384, 1, 1]], 120);
+
+test('redoble: si el primer cop és buit, prim o cantat, busca una altra volta dins la finestra', () => {
+    for (const cas of ['buit', 'prim', 'veu', 'segon']) {
+        const a = canta(pista(), cas === 'veu' ? [[112, 1, 98, 90]] : []);
+        if (cas === 'buit') a.forca[112] = 0;
+        if (cas === 'prim') a.forca[112] = 128 + 9;
+        if (cas === 'segon') a.forca[113] = 0;
+        const p = provaRedoble(a, pista());
+        assert.equal(p.rutina, 'redoble', cas);
+        assert.ok(p.seu >= 128 && p.seu <= 160);
+        assert.notEqual(rodaDe(p).cop, 112, cas);
+    }
+});
+
+test('redoble: millor dos compassos nets que quatre amb la veu enganxada, i si no hi ha lloc el descarta', () => {
+    const a = canta(pista(), [[112, 4, 95, 90], [128, 12, 95, 90]]);
+    const p = provaRedoble(a, pista(), { viu: { des: 128, fins: 144 } });
+    assert.equal(p.rutina, 'redoble');
+    assert.equal(rodaDe(p).t, -8);
+    assert.equal(rodaDe(p).cop, 120);
+    const veu = canta(pista(), [[90, 90, 95, 90]]);
+    for (const ara of [false, true]) assert.notEqual(provaRedoble(veu, pista(), { ara, des: 100 }).rutina, 'redoble');
+});
+
+test('redoble: si a B li falta el primer bombo, prova una altra caiguda i respecta un cue manual', () => {
+    const b = pista();
+    b.forca[0] = 100;
+    const p = provaRedoble(pista(), b);
+    assert.equal(p.rutina, 'redoble');
+    assert.ok(p.meu > 0 && p.meu % 16 === 0);
+    const fix = provaRedoble(pista(), b, { fix: 0 });
+    assert.equal(fix.meu, 0);
+    assert.notEqual(fix.rutina, 'redoble');
+});
+
+test('redoble: al plat, la volta curta arriba a la caiguda sense desplaçar el primer atac de B', () => {
+    const a = canta(pista(), [[112, 4, 95, 90], [128, 12, 95, 90]]);
+    const p = provaRedoble(a, pista(), { viu: { des: 128, fins: 144 }, fix: 32 });
+    assert.equal(p.rutina, 'redoble');
+    assert.deepEqual(p.linia.filter(e => e.fes === 'bucle').map(e => e.temps), [2, 1, .5, .25, .125]);
+    const so = clics(120, 80), x = taula([[so, 120], [so, 120]]);
+    x.ordre({ k: 'ves', d: 0, pos: (p.seu - 12) * SR / 2 });
+    engega(x); x.ordre(linia(p));
+    const { A, sala } = toca(x, 8), zero = 6 * SR;
+    // Un clic per volta fins a l'última corxera de la subdivisió.
+    for (const t of [-8, -7, -6, -5, -4, -3, -2, -1.5, -1, -.75, -.5, -.25, -.125]) {
+        const i = zero + t * SR / 2;
+        assert.ok(pic(A.subarray(i - 96, i + 384)) > .1, 'falta el cop ' + t);
+    }
+    const atac = on(sala, .2, zero - 480)[0];
+    assert.ok(Math.abs(atac - zero) < SR * .005, 'desfasament en mostres: ' + (atac - zero));
+});
+
+test('redoble: un compàs de bombo pelat no queda amagat en una bona mitjana de vuit compassos', () => {
+    const b = pista();
+    b.aguts = new Uint8Array(384).fill(100);
+    b.aguts.fill(0, 0, 4);
+    assert.equal(cues(b).gota.cop, 0);
+    const p = provaRedoble(pista(), b);
+    assert.equal(p.rutina, 'redoble');
+    assert.ok(p.meu >= 16);
+});
