@@ -77,9 +77,12 @@ test('amb AUTO punxant, ni cercador ni llista; en treure\'l, tornen', () => {
     assert.match(dj, /autoPunxa = \(\) => Boolean\(motor && motor\.taula\.auto && motor\.sona\(\)\)/);
 });
 
-test('el botó verd diu què fa: AUTO, amb un vinil per O i el play al mig', () => {
-    const html = llegeix('dj.js').match(/const htmlComenca[\s\S]*?<\/button>/)[0];
-    assert.equal([...html.matchAll(/<span>([A-Z])<\/span>/g)].map(m => m[1]).join(''), 'AUT'); assert.match(html, /<em><i><\/i><s>\$\{Botons\.ICO\.play\}<\/s>/);
+test('el botó que engega AUTO és la joia de la taula, en verd i només amb la paraula: parat va d\'apagat a encès, i mentre punxa és fix i serveix per aturar-lo', () => {
+    const dj = llegeix('dj.js'), html = dj.match(/const htmlComenca[\s\S]*?<\/button>/)[0];
+    assert.match(html, /<b data-t="AUTO">AUTO<\/b>/); assert.doesNotMatch(html, /ICO/); assert.match(html, /aj-metall[\s\S]*aj-leds[\s\S]*aj-cupula/);
+    assert.match(dj, /#dj \.dj-comenca\{--s:46px;--led:60,255,140;/); assert.match(dj, /\.aj-halo,\.aj-cupula::before,\.dj-comenca>b::after\{animation:ajPols/);
+    assert.match(dj, /posaClasse\(comenca, 'ences', autoPunxa\(\)\)/); assert.match(dj, /\.dj-comenca\.ences :is\(i,b\)::before[^}]*\{animation:none\}/);
+    assert.match(dj, /x\.djComenca && autoPunxa\(\)\) motor\.fes\('auto', false\)/);
 });
 
 test('la portada que arriba es posa a la seva fila, sense tornar a pintar la llista, i les que es veuen van primer', () => {
@@ -95,7 +98,7 @@ test('el cercador només hi és amb la llista, que tapa els comandaments, i a da
     const dj = llegeix('dj.js'), css = llegeix('dj-porta.js');
     for (const f of ['dj.js', 'dj-porta.js', 'dj-aspecte.js', 'index.html']) assert.ok(!/dj-busca|amb-busca/.test(llegeix(f)), f + ': cap cercador a fora');
     assert.match(css, /#dj\.tria:not\(\.gran\) \.prisma\{order:-1;flex-basis:100%\}/);
-    assert.match(dj, /posaClasse\(comenca, 'res', !n\)/); assert.match(dj, /\.dj-comenca:is\(\.hidden,\.res\)\{display:none\}/);
+    assert.match(dj, /posaClasse\(comenca, 'res', !n\)/); assert.match(dj, /\.dj-comenca\.res:not\(\.ences\)\{display:none\}/);
 });
 
 test('el camp de cerca canvia de lloc: ningú no el busca dins de la llista, que en obrir una carpeta ja no hi és', () => {

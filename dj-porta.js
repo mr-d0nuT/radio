@@ -44,9 +44,9 @@
 #dj.porta:is(.tria,.gran) .dj-llista{opacity:0;transform:scale(.92);pointer-events:none;transition:opacity .16s,transform .16s}
 #dj.tria:not(.gran) .dj-nansa{display:block}#dj.tria:not(.gran) .dj-fila :is([data-dj-posa],.dj-llapis){display:none}
 #dj.tria:not(.gran) .dj-tanca{margin-left:auto}
-/* A la mida de la mescla, el botó d'AUTO fa tota la segona ratlla que els altres li deixen */
-@media not all and (orientation:landscape) and (max-height:560px){#dj.tria:not(.gran) .dj-cerca .dj-tria{display:contents}#dj.tria:not(.gran) .dj-diu{flex:1 1 calc(100% - 134px)}#dj.tria:not(.gran) .dj-comenca{flex:1 1 118px;order:2}#dj.tria:not(.gran) .dj-tanca{order:3}#dj.tria:not(.gran) .prisma{order:-1;flex-basis:100%}}
-@media (orientation:landscape) and (max-height:560px){#dj.tria:not(.gran) .dj-cerca .prisma{flex:1 1 130px;margin:4px;order:-3}#dj.tria:not(.gran) .dj-cerca .dj-gran{order:-2}#dj.tria:not(.gran) .dj-tanca{order:-1;margin:0}#dj.tria:not(.gran) .dj-tria{flex-basis:100%}#dj.tria:not(.gran) :is(.dj-carpeta,.dj-mes){display:none}#dj.tria:not(.gran) .dj-cerca .prisma input{height:30px}}
+/* A la mida de la mescla, el botó d'AUTO és gran i al mig de la segona ratlla */
+@media not all and (orientation:landscape) and (max-height:560px){#dj.tria:not(.gran) .dj-cerca .dj-tria{display:contents}#dj.tria:not(.gran) .dj-diu{flex:1 1 calc(100% - 134px)}#dj.tria:not(.gran) .dj-comenca{--s:54px;order:2;margin:2px calc(50% - 76px) 4px auto}#dj.tria:not(.gran) .dj-tanca{order:3}#dj.tria:not(.gran) .prisma{order:-1;flex-basis:100%}}
+@media (orientation:landscape) and (max-height:560px){#dj.tria:not(.gran) .dj-cerca .prisma{flex:1 1 130px;margin:4px;order:-3}#dj.tria:not(.gran) .dj-cerca .dj-gran{order:-2}#dj.tria:not(.gran) .dj-tanca{order:-1;margin:0}#dj.tria:not(.gran) .dj-tria{flex-basis:100%}#dj.tria:not(.gran) :is(.dj-carpeta,.dj-mes){display:none}#dj.tria:not(.gran) .dj-comenca{--s:42px;margin:0 6px}#dj.tria:not(.gran) .dj-cerca .prisma input{height:30px}}
 #dj.tria:not(.gran) .dj-files{grid-template-columns:minmax(0,1fr)}
 #dj.punxa:not(.tria):not(.gran) .dj-llista{display:none}#dj.punxa .dj-obre{display:inline-flex!important}
 @media (min-height:700px) and (min-width:700px){#dj.punxa:not(.hw){grid-template-rows:38px minmax(90px,14%) minmax(0,1fr) 0}}
