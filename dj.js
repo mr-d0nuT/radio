@@ -301,7 +301,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
 .dj-fader.horitz>i{position:absolute;top:3px;bottom:3px;width:26px;left:calc(var(--v)*(100% - 26px));border-radius:6px;background:linear-gradient(90deg,#e4e4e7,#a1a1aa 44%,#18181b 46% 54%,#a1a1aa 56%,#71717a);box-shadow:0 2px 7px rgba(0,0,0,.6)}
 .dj-llista{grid-area:l;min-height:0;min-width:0;display:flex;flex-direction:column;gap:6px;border-radius:12px;padding:6px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.12)}
 .dj-cerca{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-#dj .dj-cerca .prisma{flex:1 1 230px;min-width:0;margin:5px 7px;padding:2px;border-radius:15px}
+#dj .dj-cerca .prisma{flex:1 1 230px;min-width:0;margin:5px 7px 5px 0;padding:2px;border-radius:15px}
 #dj .dj-cerca .prisma-cos{border-radius:13px;padding-left:12px;cursor:text}.dj-cerca .prisma-cos svg{width:16px;height:16px;flex:none}
 #dj .dj-cerca .prisma-aura{inset:-4px;border-radius:19px;filter:blur(7px)}
 .dj-cerca .prisma input{flex:1;min-width:0;height:38px;padding:0 10px;font-size:15px;font-weight:600;color:#fff;background:none;border:0;outline:none}
@@ -309,6 +309,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
 #dj .prisma:not(:focus-within),#dj .prisma:not(:focus-within) *,#dj .prisma:not(:focus-within) ::before,#dj .prisma:not(:focus-within) ::after{animation:none}
 #dj .prisma:not(:focus-within) .prisma-aura{opacity:.5}#dj .prisma:not(:focus-within) .prisma-aura.dos{opacity:.25}
 .dj-tria{display:flex;align-items:center;gap:6px;flex:3 1 330px;min-width:0}
+/* Si tot hi cap en una ratlla, el cercador va el primer; si no, ja és a l'esquerra de la seva */
+@container (min-width:720px){#dj .dj-cerca .prisma{order:-1}}
 .dj-diu{position:relative;flex:1;min-width:0;line-height:1.15;padding:2px 0 4px}
 .dj-diu b,.dj-diu small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dj-diu b{font-size:13px;font-weight:700}.dj-diu small{font-size:10.5px;color:rgba(255,255,255,.6)}
