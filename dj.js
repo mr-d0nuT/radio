@@ -203,7 +203,6 @@
         return `<div id="dj" class="hw" dir="ltr">
         ${htmlBarra(true)}
         <div class="hw-pantalla">${info(0)}<div class="hw-ona">${tot(0)}<div class="dj-ones"><canvas></canvas></div>${tot(1)}</div>${info(1)}</div>
-        <div class="dj-busca"></div>
         <div class="hw-lloc">${Skins.htmlTaula(t)}</div>
         ${htmlLlista()}
     </div>`;
@@ -994,55 +993,32 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         const totes = (d, s) => el.querySelectorAll(`[data-plat="${d}"] ${s}`);
         /** El plat que està lliure: buit i aturat, o si més no aturat. */
         const lliure = () => { const buit = d => !motor || !motor.plats[d].canco, para = d => !motor || !motor.estat(d).toca; return [0, 1].find(d => buit(d) && para(d)) ?? [0, 1].find(para) ?? 0; };
-        /** La llista, sobre la mescla. `cercant`: l'ha obert el cercador; llavors, en tancar-la, el que s'hi havia escrit se'n va. */
-        function obreLlista(si, d = -1, cercant = false) {
+        /** La llista, sobre la mescla, amb el cercador a dalt de tot. En tancar-la, el que s'hi havia escrit se'n va. */
+        function obreLlista(si, d = -1) {
             acabaTitol(true); desti = d;
             const x = el && el.querySelector('#dj');
             if (!x) return;
             x.style.setProperty('--tria', `var(--${LLETRA[Math.max(0, d)]})`);
-            if (si) { perCerca = cercant; llocLlista(); }
-            else { x.classList.remove('gran'); posaClasse(el.querySelector('.dj-gran'), 'encen', false); if (perCerca) { perCerca = false; cerca = camp.value = ''; llistaBruta = true; } }
+            if (si) llocLlista();
+            else { x.classList.remove('gran'); posaClasse(el.querySelector('.dj-gran'), 'encen', false); if (cerca) { cerca = camp.value = ''; llistaBruta = true; } }
             x.classList.toggle('tria', si);
             if (motor) motor.plats.forEach((p, i) => { p.tria = si && i === d; });
             if (si) pintaLlista();
         }
 
-        let camp = null, perCerca = false, porta = null, punxava = false;
+        let camp = null, porta = null, punxava = false;
         const mescla = () => el.querySelector('.hw-tros.mescla,.dj-mescla');
         /** AUTO punxa sol: ni cercador ni llista, si no es demanen. */
         const autoPunxa = () => Boolean(motor && motor.taula.auto && motor.sona());
         function llocLlista() {
             const dj = el.querySelector('#dj'), a = dj.getBoundingClientRect(), b = mescla().getBoundingClientRect(), v = root.visualViewport;
             const q = Porta.lloc({ x: b.left - a.left, y: b.top - a.top, w: b.width, h: b.height }, a.width, a.height, v ? v.offsetTop + v.height - a.top : a.height);
-            const c = el.querySelector('.dj-busca'), r = dj.matches('.amb-busca') && c.getBoundingClientRect(), dins = Boolean(r && Math.abs(b.top - r.bottom) < 30);     // al mòbil hi ha els plats entremig
-            if (dins) { const y = r.top - a.top - 5; q.h += q.y - y; q.y = y; }
-            posaClasse(dj, 'busca-dins', dins);
             for (const [k, n] of [['--lx', q.x], ['--ly', q.y], ['--lw', q.w], ['--lh', q.h]]) dj.style.setProperty(k, n + 'px');
-        }
-        /**
-         * El cercador, sempre a la vista: a la franja del mig, just a sobre de la mescla. En obrir-se la llista no es mou de lloc, i li
-         * queda a dins, damunt de tot. En un mòbil fa tota l'amplada, i de costat, que no hi cap, és a la llista.
-         */
-        function llocCerca() {
-            const caixa = camp.closest('.prisma'), dalt = document.getElementById('dj-busca'), aqui = el.querySelector('.dj-busca'), dj = el.querySelector('#dj');
-            if (document.activeElement === camp) return;         // canviar-lo de lloc li faria perdre el teclat
-            const fixa = dj.matches('.amb-llista,.costat') || (!hw() && root.innerWidth >= 700 && root.innerHeight >= 700);
-            const alMig = hw() && !(root.innerWidth > root.innerHeight && root.innerHeight <= 560);
-            const lloc = fixa ? null : aqui && alMig ? aqui : dalt && dalt.offsetWidth >= 240 ? dalt : null;
-            const on = lloc || el.querySelector('.dj-cerca');
-            if (caixa.parentElement !== on) { if (lloc) on.appendChild(caixa); else el.querySelector('.dj-tria').after(caixa); }
-            const fila = lloc === aqui && Boolean(aqui) && !autoPunxa(), canvia = fila !== dj.classList.contains('amb-busca');
-            posaClasse(dj, 'amb-busca', fila); posaClasse(dj, 'amb-lupa', !lloc && !fixa);
-            return canvia;
         }
         function cercaAra() {
             cerca = camp.value;
-            const x = el.querySelector('#dj'), fora = !camp.closest('.dj-llista');
-            if (fora && cerca.trim() && !x.classList.contains('tria')) obreLlista(true, -1, true);
-            else if (fora && !cerca.trim() && perCerca) obreLlista(false);
-            else pintaLlista();
-            const files = el.querySelector('.dj-files');
-            if (files) files.scrollTop = 0;
+            pintaLlista();
+            el.querySelector('.dj-files').scrollTop = 0;
         }
 
         // ---------------------------------------------------------- pintar
@@ -1472,13 +1448,12 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
 
         /** La taula, a tota l'amplada. Si a sota hi cap la llista, hi és sempre; si no, s'obre a sobre. */
         function encaixaTaula() {
-            // Primer sense la ratlla del cercador: si la llista ja hi cap sempre, el cercador és amb ella
             const dj = el && el.querySelector('#dj'), fixa = () => dj.matches('.amb-llista,.costat'), era = dj && fixa();
-            if (dj && document.activeElement !== camp) dj.classList.remove('amb-busca');
             encaixaPeces();
-            if (camp && dj.offsetWidth && llocCerca()) encaixaPeces();
-            if (dj && !era && fixa() && dj.matches('.tria')) obreLlista(false);      // s'ha girat la pantalla i ara ja hi cap al costat
-            if (camp && dj.matches('.tria,.amb-busca')) llocLlista();
+            if (!dj || !camp) return;
+            posaClasse(dj, 'amb-lupa', !fixa() && root.innerWidth > root.innerHeight && root.innerHeight <= 560);
+            if (!dj.matches('.tria')) return;
+            if (!era && fixa()) obreLlista(false); else llocLlista();         // s'ha girat la pantalla i ara ja hi cap al costat
         }
         function encaixaPeces() {
             const dj = el && el.querySelector('#dj.hw');
@@ -1494,7 +1469,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             dj.classList.toggle('amb-llista', ambLlista);
             const lloc = dj.querySelector('.hw-lloc');
             Skins.recolloca(lloc.firstElementChild, t, lloc.clientWidth, lloc.clientHeight);
-            const { raco } = Skins.encaixa(lloc.firstElementChild, lloc.clientWidth, lloc.clientHeight, dret, sol || dj.matches('.amb-busca') ? 0 : 290);
+            const { raco } = Skins.encaixa(lloc.firstElementChild, lloc.clientWidth, lloc.clientHeight, dret, sol ? 0 : 290);
             Skins.rotula(lloc.firstElementChild);
             dj.classList.toggle('costat', Boolean(raco));
             if (raco) { dj.style.setProperty('--rw', raco.w + 'px'); dj.style.setProperty('--rh', raco.h + 'px'); }
@@ -1520,12 +1495,9 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             if (hw()) { const x = Skins.taulaDe(skin); Aspecte.materials(); el.innerHTML = htmlHW(x); caresDe(el); } else el.innerHTML = html();
             ve = null;
             if (!hw()) el.insertAdjacentHTML('beforeend', Cabina.html()); else paraulesDosi();
-            const dalt = document.getElementById('dj-busca');
-            if (dalt) dalt.textContent = '';              // el d'una altra taula
             camp = el.querySelector('.dj-cerca input');
             camp.value = cerca;
             camp.addEventListener('input', cercaAra);
-            camp.addEventListener('focus', () => { if (cerca.trim() && !el.querySelector('#dj').classList.contains('tria')) cercaAra(); });
             camp.addEventListener('keydown', e => { if (e.key === 'Enter') camp.blur(); else if (e.key === 'Escape') { obreLlista(false); camp.blur(); } });
             punxava = autoPunxa();
             posaClasse(el.querySelector('#dj'), 'punxa', punxava);
@@ -1886,7 +1858,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             if (x.djSurt) surt();
             else if (x.djLletra) canviaLletra();
             else if (x.djLlista) obreLlista(!el.querySelector('#dj').classList.contains('tria'));
-            else if (x.djLupa) { if (el.querySelector('#dj.tria')) obreLlista(false); else { obreLlista(true, -1, true); camp.focus(); } }
+            else if (x.djLupa) { if (el.querySelector('#dj.tria')) obreLlista(false); else { obreLlista(true); camp.focus(); } }
             else if (x.djTanca) obreLlista(false);
             else if (x.djTaules) obreTaules();
             else if (x.djCarpeta) obreCarpeta(x.djCarpeta);

@@ -44,7 +44,6 @@
 #dj.porta:is(.tria,.gran) .dj-llista{opacity:0;transform:scale(.92);pointer-events:none;transition:opacity .16s,transform .16s}
 #dj.tria:not(.gran) .dj-nansa{display:block}#dj.tria:not(.gran) .dj-fila :is([data-dj-posa],.dj-llapis){display:none}
 #dj.tria:not(.gran) .dj-tanca{margin-left:auto}
-#dj.tria.busca-dins:not(.gran) .dj-llista{padding-top:51px}
 /* A la mida de la mescla, el botó d'AUTO fa tota la segona ratlla que els altres li deixen */
 @media not all and (orientation:landscape) and (max-height:560px){#dj.tria:not(.gran) .dj-cerca .dj-tria{display:contents}#dj.tria:not(.gran) .dj-diu{flex:1 1 calc(100% - 134px)}#dj.tria:not(.gran) .dj-comenca{flex:1 1 118px;order:2}#dj.tria:not(.gran) .dj-tanca{order:3}#dj.tria:not(.gran) .prisma{order:-1;flex-basis:100%}}
 @media (orientation:landscape) and (max-height:560px){#dj.tria:not(.gran) .dj-cerca .prisma{flex:1 1 130px;margin:4px;order:-3}#dj.tria:not(.gran) .dj-cerca .dj-gran{order:-2}#dj.tria:not(.gran) .dj-tanca{order:-1;margin:0}#dj.tria:not(.gran) .dj-tria{flex-basis:100%}#dj.tria:not(.gran) :is(.dj-carpeta,.dj-mes){display:none}#dj.tria:not(.gran) .dj-cerca .prisma input{height:30px}}
@@ -62,16 +61,7 @@
 .dj-porta>b{position:absolute;top:110px;left:50%;transform:translateX(-50%);max-width:210px;width:max-content;padding:3px 9px;border-radius:9px;font-size:12px;font-weight:700;color:#fff;background:rgba(0,0,0,.85);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dj-porta.cau{transition:transform .22s cubic-bezier(.3,.7,.3,1),opacity .22s}.dj-porta.cau>b{display:none}
 @media (prefers-reduced-motion:reduce){.dj-zona i,.dj-porta>u,#dj.tria:not(.gran) .dj-llista{animation:none}}
-.dj-busca{display:none}
-body.al-dj #dj-busca{display:block;flex:1 1 0;min-width:0;max-width:470px;align-self:center}
-.dj-busca .prisma{min-width:0;margin:0 12px;padding:2px;border-radius:14px}
-.dj-busca .prisma-cos{border-radius:12px;padding-left:12px;cursor:text}.dj-busca .prisma-cos svg{width:16px;height:16px;flex:none}
-.dj-busca .prisma-aura{inset:-4px;border-radius:18px;filter:blur(7px)}
-.dj-busca .prisma input{flex:1;min-width:0;height:32px;padding:0 10px;font-size:16px;font-weight:600;color:#fff;background:none;border:0;outline:none}
-.dj-busca .prisma input::placeholder{color:rgba(255,255,255,.6)}
-.dj-busca .prisma:not(:focus-within),.dj-busca .prisma:not(:focus-within) *,.dj-busca .prisma:not(:focus-within) ::before,.dj-busca .prisma:not(:focus-within) ::after{animation:none}
-.dj-busca .prisma:not(:focus-within) .prisma-aura{opacity:.5}.dj-busca .prisma:not(:focus-within) .prisma-aura.dos{opacity:.25}
-body:has(#dj.punxa) #dj-busca,#dj.punxa .dj-busca,#dj.punxa .dj-lupa,#dj.porta.tria .dj-busca,#dj.gran .dj-busca{visibility:hidden}
+#dj.punxa .dj-lupa{visibility:hidden}
 #dj .dj-lupa{display:none}`;
 
     /**

@@ -68,12 +68,12 @@ test('fent córrer la llista o tocant un botó no s\'agafa res; mantenint-la pre
 
 test('la pàgina té el lloc del cercador i carrega el mòdul, també sense xarxa', () => {
     const html = llegeix('index.html');
-    assert.match(html, /<div id="dj-busca"/); assert.ok(html.indexOf('dj-porta.js') < html.indexOf('src="dj.js"')); assert.match(llegeix('sw.js'), /dj-porta\.js/);
+    assert.ok(html.indexOf('dj-porta.js') < html.indexOf('src="dj.js"')); assert.match(llegeix('sw.js'), /dj-porta\.js/);
 });
 
 test('amb AUTO punxant, ni cercador ni llista; en treure\'l, tornen', () => {
     const css = req('../dj-porta.js').ESTIL, dj = llegeix('dj.js');
-    assert.match(css, /#dj\.punxa:not\(\.tria\):not\(\.gran\) \.dj-llista\{display:none\}/); assert.match(css, /body:has\(#dj\.punxa\) #dj-busca/);
+    assert.match(css, /#dj\.punxa:not\(\.tria\):not\(\.gran\) \.dj-llista\{display:none\}/);
     assert.match(dj, /autoPunxa = \(\) => Boolean\(motor && motor\.taula\.auto && motor\.sona\(\)\)/);
 });
 
@@ -91,10 +91,10 @@ test('la portada que arriba es posa a la seva fila, sense tornar a pintar la lli
     assert.ok(!arriba.includes('llistaBruta')); assert.match(arriba, /posaImatge/);
 });
 
-test('el cercador és a la franja del mig, sobre la mescla, i el botó d\'AUTO només surt quan hi ha alguna cosa triada', () => {
-    const dj = llegeix('dj.js'), css = llegeix('dj-aspecte.js');
-    assert.match(css, /#dj\.hw\.amb-busca\{grid-template:"panta" var\(--hp,92px\) "busca" 40px "taula"/);
-    assert.match(dj, /aqui && alMig \? aqui : dalt/, 'la capçalera, només si al mig no hi cap');
+test('el cercador només hi és amb la llista, que tapa els comandaments, i a dalt de tot; el botó d\'AUTO, quan hi ha alguna cosa triada', () => {
+    const dj = llegeix('dj.js'), css = llegeix('dj-porta.js');
+    for (const f of ['dj.js', 'dj-porta.js', 'dj-aspecte.js', 'index.html']) assert.ok(!/dj-busca|amb-busca/.test(llegeix(f)), f + ': cap cercador a fora');
+    assert.match(css, /#dj\.tria:not\(\.gran\) \.prisma\{order:-1;flex-basis:100%\}/);
     assert.match(dj, /posaClasse\(comenca, 'res', !n\)/); assert.match(dj, /\.dj-comenca:is\(\.hidden,\.res\)\{display:none\}/);
 });
 
