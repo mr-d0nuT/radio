@@ -28,6 +28,9 @@ import { TracksEngine } from '../tracks-engine/client.mjs';
 import { createTracksServer } from '../tracks-engine/server.mjs';
 import { computeAcceptKey, WsFrameParser, encodeWsFrame } from '../tracks-engine/ws.mjs';
 
+// Les baixades de prova, mai a la música de debò de qui les passa
+process.env.TRACKS_DOWNLOAD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'trk-baixades-'));
+
 // La carpeta de descàrregues per defecte penja de HOME: que cap prova escrigui a la Música de debò
 const CASA = fs.mkdtempSync(path.join(os.tmpdir(), 'trk-casa-'));
 process.env.HOME = CASA;
@@ -307,7 +310,7 @@ test('static serving works inside dot-prefixed parent dirs and blocks hidden rep
     fs.writeFileSync(path.join(hiddenParent, '.git', 'config'), 'secret');
 
     const store = new StateStore(path.join(tmp, 'data'));
-    assert.ok(store.data.downloadDir.endsWith(path.join('Music', 'DonutTracks')));
+    assert.equal(store.data.downloadDir, process.env.TRACKS_DOWNLOAD_DIR);
     assert.deepEqual(store.data.sharedDirs, [store.data.downloadDir]);
 
     const engine = new TracksEngine(store);

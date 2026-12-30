@@ -12,12 +12,27 @@ export function defaultDataDir() {
     return process.env.TRACKS_DATA_DIR || path.join(os.homedir(), '.tracks-engine');
 }
 
-export function defaultDownloadDir() {
-    return process.env.TRACKS_DOWNLOAD_DIR || path.join(os.homedir(), 'Music', 'DonutTracks');
+export function defaultDownloadDir({ plataforma = process.platform, home = os.homedir() } = {}) {
+    return process.env.TRACKS_DOWNLOAD_DIR || path.join(home, 'Music', plataforma === 'darwin' ? 'Soulseek' : 'DonutTracks');
+}
+
+const hiEs = p => { try { const st = fs.statSync(p); return st.isFile() && st.size > 0; } catch { return false; } };
+
+/** Tots els arxius de dins d'una carpeta, sense els amagats. */
+function arxius(dir) {
+    let es = [];
+    try { es = fs.readdirSync(dir, { withFileTypes: true }); } catch {}
+    return es.filter(e => !e.name.startsWith('.')).flatMap(e => {
+        const p = path.join(dir, e.name);
+        return e.isDirectory() ? arxius(p) : e.isFile() ? [p] : [];
+    });
 }
 
 export class StateStore {
-    constructor(dataDir = defaultDataDir()) {
+    constructor(dataDir = defaultDataDir(), { plataforma = process.platform, home = os.homedir() } = {}) {
+        this.plataforma = plataforma;
+        this.home = home;
+        this.perdudes = []; // les de la Biblioteca que ara no són al seu lloc
         this.dataDir = path.resolve(dataDir);
         this.configPath = path.join(this.dataDir, 'config.json');
         this.libraryPath = path.join(this.dataDir, 'library.json');
@@ -39,7 +54,8 @@ export class StateStore {
         } catch {
             parsed = {};
         }
-        const downloadDir = parsed.downloadDir || defaultDownloadDir();
+        const muda = this._mudaCarpeta(parsed);
+        const downloadDir = parsed.downloadDir || defaultDownloadDir(this);
         this._ensureDir(downloadDir);
         const sharedDirs = Array.isArray(parsed.sharedDirs) && parsed.sharedDirs.length > 0
             ? parsed.sharedDirs
@@ -61,31 +77,53 @@ export class StateStore {
             friends: Array.isArray(parsed.friends) ? parsed.friends : [],
             rooms: Array.isArray(parsed.rooms) ? parsed.rooms : [],
             blockedUsers: Array.isArray(parsed.blockedUsers) ? parsed.blockedUsers : [],
+            carpetaMac: parsed.carpetaMac || this.plataforma === 'darwin',
         };
+        if (muda) this._writeJson(this.configPath, parsed);
         if (!parsed.apiToken) this._writeJson(this.configPath, cfg);
         return cfg;
     }
 
+    /**
+     * Al Mac, les cançons van a Música/Soulseek, que es veu al Finder. Qui encara tenia una de les carpetes
+     * d'abans hi passa un sol cop; la que ha triat un mateix no es toca. La vella es continua compartint si no és buida.
+     */
+    _mudaCarpeta(parsed) {
+        if (this.plataforma !== 'darwin' || parsed.carpetaMac || !parsed.downloadDir || process.env.TRACKS_DOWNLOAD_DIR) return false;
+        const vella = path.resolve(parsed.downloadDir), nova = defaultDownloadDir(this);
+        if (![path.join(this.dataDir, 'downloads'), path.join(this.home, 'Music', 'DonutTracks')].includes(vella)) return false;
+        try { this._ensureDir(nova); } catch { return false; }
+        const altres = (Array.isArray(parsed.sharedDirs) ? parsed.sharedDirs : []).filter(d => path.resolve(d) !== vella && path.resolve(d) !== nova);
+        Object.assign(parsed, { downloadDir: nova, sharedDirs: [nova, ...altres, ...(arxius(vella).length ? [vella] : [])], carpetaMac: true });
+        return true;
+    }
+
     _loadLibrary() {
-        try {
-            if (fs.existsSync(this.libraryPath)) {
-                const parsed = JSON.parse(fs.readFileSync(this.libraryPath, 'utf8'));
-                if (Array.isArray(parsed)) {
-                    const valid = parsed.filter(x => {
-                        if (!x || !x.localPath) return false;
-                        try {
-                            const st = fs.statSync(x.localPath);
-                            return st.isFile() && st.size > 0;
-                        } catch { return false; }
-                    });
-                    if (valid.length !== parsed.length) {
-                        try { this._writeJson(this.libraryPath, valid); } catch {}
-                    }
-                    return valid;
-                }
-            }
-        } catch {}
-        return [];
+        let desades = [];
+        try { desades = JSON.parse(fs.readFileSync(this.libraryPath, 'utf8')); } catch {}
+        this.library = Array.isArray(desades) ? desades.filter(x => x && x.localPath) : [];
+        return this.getLibrary();
+    }
+
+    /** Les que ara no hi són també es desen: si l'arxiu torna, tornen amb el títol i la llista que tenien. */
+    _desaLibrary() {
+        this._writeJson(this.libraryPath, [...this.library, ...this.perdudes]);
+    }
+
+    /** Busca per nom, a la carpeta de les cançons, les que han canviat de lloc. */
+    _retroba() {
+        const nom = p => path.basename(p).normalize('NFC'), on = new Map();
+        for (const p of arxius(this.data.downloadDir)) on.set(nom(p), [...(on.get(nom(p)) || []), p]);
+        const mida = p => { try { return fs.statSync(p).size; } catch { return 0; } };
+        const trobades = [];
+        this.perdudes = this.perdudes.filter(x => {
+            const ps = hiEs(x.localPath) ? [x.localPath] : (on.get(nom(x.localPath)) || []).filter(hiEs);
+            if (!ps.length) return true;
+            trobades.push({ ...x, localPath: ps.find(p => mida(p) === x.size) || ps[0] });
+            return false;
+        });
+        if (trobades.length) this.library = [...this.library, ...trobades].sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+        return trobades.length;
     }
 
     _writeJson(filePath, value) {
@@ -134,7 +172,8 @@ export class StateStore {
         const idx = this.library.findIndex(x => x.id === item.id);
         if (idx >= 0) this.library[idx] = { ...this.library[idx], ...item };
         else this.library.unshift(item);
-        this._writeJson(this.libraryPath, this.library);
+        this.perdudes = this.perdudes.filter(x => x.id !== item.id);
+        this._desaLibrary();
         return item;
     }
 
@@ -142,7 +181,7 @@ export class StateStore {
         const idx = this.library.findIndex(x => x.id === id);
         if (idx === -1) return null;
         const [removed] = this.library.splice(idx, 1);
-        this._writeJson(this.libraryPath, this.library);
+        this._desaLibrary();
         return removed;
     }
 
@@ -151,16 +190,15 @@ export class StateStore {
     }
 
     getLibrary() {
-        const before = this.library.length;
-        this.library = this.library.filter(x => {
-            if (!x || !x.localPath) return false;
-            try {
-                const st = fs.statSync(x.localPath);
-                return st.isFile() && st.size > 0;
-            } catch { return false; }
-        });
-        if (this.library.length !== before) {
-            try { this._writeJson(this.libraryPath, this.library); } catch {}
+        const falten = this.library.filter(x => !hiEs(x.localPath));
+        if (falten.length) {
+            this.library = this.library.filter(x => !falten.includes(x));
+            this.perdudes.push(...falten);
+        }
+        // Sense cap de nova, es torna a mirar cada mig minut: potser les estan movent ara
+        if (this.perdudes.length && (falten.length || Date.now() - (this._buscat || 0) > 30_000)) {
+            this._buscat = Date.now();
+            if (this._retroba()) { try { this._desaLibrary(); } catch {} }
         }
         return this.library;
     }

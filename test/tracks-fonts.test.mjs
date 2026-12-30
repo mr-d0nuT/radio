@@ -23,6 +23,9 @@ import {
 import { StateStore } from '../tracks-engine/state.mjs';
 import { TracksEngine } from '../tracks-engine/client.mjs';
 
+// Les baixades de prova, mai a la música de debò de qui les passa
+process.env.TRACKS_DOWNLOAD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'trk-baixades-'));
+
 const require = createRequire(import.meta.url);
 const Tracks = require('../tracks.js');
 const LlistaFitxer = require('../llista-fitxer.js');

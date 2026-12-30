@@ -13,6 +13,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+// Les baixades de prova, mai a la música de debò de qui les passa
+process.env.TRACKS_DOWNLOAD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'trk-baixades-'));
+
 test('normalizeTrackKey groups identical tracks across peers, accents, apostrophes, and remaster tags', () => {
     assert.equal(
         normalizeTrackKey('Music\\Artist\\01 - Song Name [FLAC].flac'),
