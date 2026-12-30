@@ -277,7 +277,7 @@
             if (ara) return null;
             // On cau B després d'un respir seu (també a mitja cançó: del principi ja se'n pot prescindir), i quant dura, a
             // sorts entre el que aguanta: li cal la melodia de camí cap a la gota, i gairebé cap bombo
-            const llocs = fix !== null ? [fix] : [...new Set([...(C.gota ? [C.gota.cop] : []), ...trossos(c.a).filter(t => t.cau).map(t => t.cop)])].filter(m => (pastis ? hiCap(c.a, m) : m <= E.i0 + 160)), pot = [];
+            const llocs = fix !== null ? [fix] : [...new Set([...(C.gota ? [C.gota.cop] : []), ...trossos(c.a).filter(t => t.cau).map(t => t.cop)])].filter(m => (pastis ? hiCap(c.a, m, c.quant) : m <= E.i0 + 160)), pot = [];
             for (const m of llocs) for (const [R, p, prou] of AJUST.respir) if (!(curt || c.diferents) || R <= 16) {
                 const quant = p * canten(E.mel, m - R * k, m - 4 * k) * (1 - .8 * canten(E.bombo, m - R * k, m - 8 * k)) * canten(E.bombo, m, m + 16);
                 // Amb prou cos: un respir on no hi ha gairebé res no és un respir, és un forat
@@ -372,7 +372,7 @@
                         if (base < .9 || cos < .5 || plena(E, Math.round(f)) < PLENA) continue;
                         if (veu > .35 && canten(E.veu, m, f) > .35) continue;          // dues veus alhora, mai
                         const xoquen = canten(E.mel, m, f) * mel * (.35 + .9 * xoc) + 1.5 * canten(E.veu, m, f) * veu;
-                        const v = .75 * mel + .25 * Math.min(1, cos) - xoquen + (C.gota && Math.abs(f - C.gota.cop) < 1 ? .3 : 0) + (E.pos(m) === 0 ? .05 : 0) + (S.pos(t.cop) === 0 ? .05 : 0) - .001 * (m - E.i0) - .6 * pesaPou(pous, f) - .02 * falta(a, m);
+                        const v = .75 * mel + .25 * Math.min(1, cos) - xoquen + (C.gota && Math.abs(f - C.gota.cop) < 1 ? .3 : 0) + (E.pos(m) === 0 ? .05 : 0) + (S.pos(t.cop) === 0 ? .05 : 0) - .001 * (m - E.i0) - .6 * pesaPou(pous, f) - .02 * falta(a, m, c.quant);
                         if (!bo || v > bo.v) bo = { v, seu: t.cop, meu: m, L, xoquen };
                     }
                 }
@@ -474,10 +474,11 @@
     const LLARG = 38, SEP = [.96, 1.05];                  // quants temes, i entre quins límits es pot moure el tempo de cadascun (per sota, només per entrar-hi): a les sessions de debò, vuit de cada deu no passen del cinc per cent
     /**
      * El pols de cada intensitat, dins del que hi ha per triar: `on`, entre quines de la més lenta (0) a la més ràpida (1) s'obre un
-     * acte; `ample` i `pes`, quant se'n poden apartar les altres; `puja`, els BPM que pot guanyar, com a molt; `fi`, quant s'estira l'última.
+     * acte; `ample` i `pes`, quant se'n poden apartar les altres; `puja`, els BPM que pot guanyar, com a molt; `fi`, quant s'estira l'última;
+     * `dura`, els segons que ha de tenir una cançó perquè hi càpiga tota l'estada: les que no hi arriben, si n'hi ha d'altres, no.
      */
     const MODES = [
-        { on: [.04, .2], ample: 2, pes: .35, puja: 3, fi: 1.01 },
+        { on: [.04, .2], ample: 2, pes: .35, puja: 3, fi: 1.01, dura: 260 },
         { on: [.2, .36], ample: 4, pes: .14, puja: 8, fi: 1.015 },
         { on: [.65, .85], ample: 5, pes: .07, puja: Infinity, fi: 1.015 },
     ];
@@ -530,7 +531,7 @@
         const bons = [];
         for (const x of xs) if (hiVa(x)) {
             const seu = delSeuGust(x.titol, x.sub), b = x.b < 100 ? x.b * 2 : x.b, vist = abans.reduce((n, l, i) => n + (l.includes(x.id) ? .55 / (i + 1) : 0), 0);
-            bons.push({ ...x, b, dau: sort(llavor, x.id), nota: rapida(b) + .25 * (x.p || 0) + .3 * (x.e || 0) + (seu ? 1.1 : SEUS.test(mots(x.titol + ' ' + (x.sub || '')).join(' ')) ? .6 : 0) + 1.1 * sort(llavor, x.id) - vist });
+            bons.push({ ...x, b, dau: sort(llavor, x.id), nota: rapida(b) + .25 * (x.p || 0) + .3 * (x.e || 0) + (seu ? 1.1 : SEUS.test(mots(x.titol + ' ' + (x.sub || '')).join(' ')) ? .6 : 0) + 1.1 * sort(llavor, x.id) - vist - (mode && mode.dura ? .014 * lim(mode.dura - x.s, 0, 100) : 0) });
         }
         bons.sort((a, b) => b.nota - a.nota);
         const tria = [], noms = ponts.map(p => Sessio.paraules(p.titol));

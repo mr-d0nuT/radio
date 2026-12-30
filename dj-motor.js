@@ -1344,9 +1344,9 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             const { firma = false, dosi = 1, estada = null, millor = false, atzar } = estil(plats[de].canco, plats[a].canco) || {}, x = plats[de];
             // La lletra se sent a poc a poc: el que ja se'n sàpiga ara
             for (const p of [plats[de], plats[a]]) { const l = p.canco && lletra(p.canco.id); if (l && l.paraules) Object.assign(p, { paraules: l.paraules, llengua: l.llengua || '', segures: l.segures || {}, titol: l.titol }); }
-            const des = compteDe(de), viu = estada && teRitme(x) ? sortida(x, desDOn(x, Ritme.copDe(x.mapa, x.entrat ?? pos(de))), estada, ultim.p[de].vel || 1) : null;
+            const des = compteDe(de), viu = estada && teRitme(x) ? sortida(x, desDOn(x, Ritme.copDe(x.mapa, x.entrat ?? pos(de)), estada[0]), estada, ultim.p[de].vel || 1) : null;
             if (!ja) B.to = 0;
-            return (mes.ara ? Rutines.preparaAra : prepara)(plats[de], plats[a], { vel: ultim.p[de].vel || 1, des, fix: ja ? null : triat(a), xoc: xocDe(de, a), grinyolen: grinyolen(plats[de].canco, plats[a].canco, Math.pow(2, pujaDe(de) / 12)), puja: pujaDe(de), x0: ja ? x0 : 0, repos: { A, B }, girat: ja && plats[a].baix > plats[de].baix, ja, passat, trucs, firma, dosi, millor, ...(atzar && { atzar }), viu, ...opcions, ...mes });
+            return (mes.ara ? Rutines.preparaAra : prepara)(plats[de], plats[a], { vel: ultim.p[de].vel || 1, des, fix: ja ? null : triat(a), xoc: xocDe(de, a), grinyolen: grinyolen(plats[de].canco, plats[a].canco, Math.pow(2, pujaDe(de) / 12)), puja: pujaDe(de), x0: ja ? x0 : 0, repos: { A, B }, girat: ja && plats[a].baix > plats[de].baix, ja, passat, trucs, firma, dosi, millor, ...(atzar && { atzar }), ...(estada && { quant: estada[0] }), viu, ...opcions, ...mes });
         }
         /**
          * Quant s'ha de pujar `a` perquè caigui tan forta com el que sonava, 1…1,33. El guany de sèrie iguala les cançons senceres,
@@ -1470,7 +1470,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
                 mescla = deute = null;
                 taula.creuat = a; [0, 1].forEach(aplica);
                 // Una sessió s'obre de camí a la primera gota, si ningú no ha triat per on
-                const x = plats[a], ob = (estil(x.canco) || {}).firma && teRitme(x) && triat(a) === null ? obertura(x) : null;
+                const x = plats[a], { firma, estada } = estil(x.canco) || {}, ob = firma && teRitme(x) && triat(a) === null ? obertura(x, estada ? estada[0] : undefined) : null;
                 if (ob) ves(a, Math.max(0, Ritme.segonsDe(x.mapa, ob.cop)));
                 ACCIONS.play(a);
                 plats[a].entrat = ob ? Ritme.segonsDe(x.mapa, ob.gota) : null;

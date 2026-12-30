@@ -9,7 +9,7 @@
 (function (root) {
     'use strict';
     const Ritme = root.DJRitme || (typeof require !== 'undefined' ? require('./dj-ritme.js') : null);
-    const { muda, mira, cues, sortida, desDOn, obertura, forats, ESTADA } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
+    const { muda, mira, marques, sortida, desDOn, obertura, forats, ESTADA } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const Generes = root.DJGeneres || (typeof require !== 'undefined' ? require('./dj-generes.js') : null);
     const Sessio = root.DJSessio || (typeof require !== 'undefined' ? require('./dj-sessio.js') : null);
     const Pastis = root.DJPastis || (typeof require !== 'undefined' ? require('./dj-pastis.js') : null);
@@ -60,7 +60,7 @@
     const dausDe = (de, a) => Object.assign(daus('mescla', de, a), { per: r => daus(r, de, a) });
 
     const REPOS = () => ({ baix: .5, mig: .5, alt: .5, vol: 1, eco: 0, hp: 0, lp: 0, filtre: .5, pong: 0, ecoT: 0, rev: 0, aire: 0, to: 0, bomba: 0, gel: 0, costat: 0 });
-    const onEntra = x => { const g = x.memo.cues || (x.memo.cues = cues(x, true)); return g.gota ? g.gota.cop : mira(x).i0; };
+    const onEntra = (x, quant) => { const g = marques(x, quant); return g.gota ? g.gota.cop : mira(x).i0; };
     /** A quina velocitat va una cançó per sonar a `tempo`. Una de comptada a la meitat, també. */
     const velDe = (x, tempo) => { const v = tempo / x.bpm; return v > 1.5 ? v / 2 : v < .75 ? v * 2 : v; };
 
@@ -68,7 +68,7 @@
     function nota(p, { sona, xoc, grinyolen = false, segur, gota, buit = 0, mut = 0, dosi = 2 }) {
         const v = VAL[p.rutina], net = dosi ? 1 : 1.6;   // a precís no hi ha cap truc que ho tapi: que lligui
         if (v === undefined) return -.6;                  // un rescat
-        return v * (.45 + .55 * lim(p.va, 0, 1)) + .2 * gota - .35 * net * xoc - (grinyolen && Rutines.SOLAPEN.has(p.rutina) ? GRINYOLA : 0) - .3 * (1 - segur) - .035 * lim(-3 - (p.brillo || 0), 0, 10) - .01 * Math.max(0, ESTADA[0] - 10 - sona) - .012 * Math.min(30, buit) - MUT * Math.min(8, mut) - LLEIG * net * Math.min(1.1, p.lleig || 0);
+        return v * (.45 + .55 * lim(p.va, 0, 1)) + .2 * gota - .35 * net * xoc - (grinyolen && Rutines.SOLAPEN.has(p.rutina) ? GRINYOLA : 0) - .3 * (1 - segur) - .035 * lim(-3 - (p.brillo || 0), 0, 10) - .01 * Math.max(0, ESTADA[dosi][0] - 10 - sona) - .012 * Math.min(30, buit) - MUT * Math.min(8, mut) - LLEIG * net * Math.min(1.1, p.lleig || 0);
     }
 
     /**
@@ -86,12 +86,12 @@
      * Torna { nota, canvis: [{ de, a, rutina, nota, sona }] }.
      */
     function assaja(l, { plats, r, de = null, dosi = 2, passat = [] }) {
-        const canvis = [], fila = de ? [de, ...l] : l, ob = !de && l.length ? obertura(plats(l[0].id)) : null;
-        let entrat = ob ? ob.gota : fila.length ? onEntra(plats(de.id)) : 0, lliure = 8;
+        const canvis = [], quant = ESTADA[dosi][0], fila = de ? [de, ...l] : l, ob = !de && l.length ? obertura(plats(l[0].id), quant) : null;
+        let entrat = ob ? ob.gota : fila.length ? onEntra(plats(de.id), quant) : 0, lliure = 8;
         for (let i = 0; i + 1 < fila.length; i++) {
-            const A = plats(fila[i].id), B = plats(fila[i + 1].id), vel = velDe(A, fila[i].tempo), viu = sortida(A, desDOn(A, entrat), ESTADA, vel), puja = i || de ? 0 : -12 * Math.log2(vel), xoc = lim((Sessio.xocDeTons(r(fila[i].id), r(fila[i + 1].id), Math.pow(2, puja / 12)) - .35) / .65, 0, 1), grinyolen = Sessio.grinyolen(r(fila[i].id), r(fila[i + 1].id), Math.pow(2, puja / 12));
+            const A = plats(fila[i].id), B = plats(fila[i + 1].id), vel = velDe(A, fila[i].tempo), viu = sortida(A, desDOn(A, entrat, quant), ESTADA[dosi], vel), puja = i || de ? 0 : -12 * Math.log2(vel), xoc = lim((Sessio.xocDeTons(r(fila[i].id), r(fila[i + 1].id), Math.pow(2, puja / 12)) - .35) / .65, 0, 1), grinyolen = Sessio.grinyolen(r(fila[i].id), r(fila[i + 1].id), Math.pow(2, puja / 12));
             const p = Rutines.prepara(A, B, { vel, des: entrat + lliure, viu, xoc, grinyolen, puja, repos: { A: REPOS(), B: REPOS() }, millor: true, firma: true, dosi, atzar: dausDe(fila[i].id, fila[i + 1].id) });
-            const sona = (p.seu - entrat) * 60 / (A.bpm * vel), g = B.memo.cues || (B.memo.cues = cues(B, true)), gota = g.gota && Math.abs(g.gota.cop - (p.cau ?? p.meu)) < 1 ? g.gota.v : 0;
+            const sona = (p.seu - entrat) * 60 / (A.bpm * vel), g = marques(B, quant), gota = g.gota && Math.abs(g.gota.cop - (p.cau ?? p.meu)) < 1 ? g.gota.v : 0;
             const pous = A.memo.forats || (A.memo.forats = forats(A)), buit = pous.reduce((n, f) => n + Math.max(0, Math.min(p.seu, f.cop + f.llarg) - Math.max(entrat, f.cop)), 0) * 60 / (A.bpm * vel);
             canvis.push({ de: fila[i].id, a: fila[i + 1].id, rutina: p.rutina, sona, des: entrat, seu: p.seu, nota: nota(p, { sona, xoc, grinyolen, segur: Rutines.seguretat(A, B), gota, buit, mut: muda(A, entrat, p.seu), dosi }) });
             entrat = p.meu ?? 0; lliure = 8 + (p.fi || 0);

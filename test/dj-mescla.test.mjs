@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 const req = createRequire(import.meta.url);
 const { nucliPlats, nucliSostre } = req('../dj-motor.js');
 const { prepara, talla, mena } = req('../dj-rutines.js');
-const { trossos, repetible, mira, plena, PLENA, forats, cues, sortida, ESTADA } = req('../dj-estructura.js');
+const { trossos, repetible, mira, plena, PLENA, forats, cues, marques, desDOn, falta, sortida, ESTADA } = req('../dj-estructura.js');
 const Plats = nucliPlats(), Sostre = nucliSostre(), SR = 48000;
 
 const sinus = (hz, s, g = .4) => new Float32Array(SR * s).map((_, i) => g * Math.sin(2 * Math.PI * hz * i / SR));
@@ -648,29 +648,35 @@ test('els pous d\'una cançó: el tros que s\'enfonsa sí, el respir amb melodia
 });
 
 test('cap cançó no s\'espera al final: se\'n surt on s\'acaba una part forta, i mai passats tres minuts i escaig', () => {
+    const CLUB = ESTADA[1];
     // Cinc minuts a 128: pista fins al cop 352 (2:45), respir, i una altra pista
     const x = plat([[32, 1, .5], [320, 1, 1], [32, 0, .4], [256, 1, 1], [64, 1, .5]], 128), s = c => c * 60 / 128;
-    const v = sortida(x, 0, ESTADA);
+    const v = sortida(x, 0, CLUB);
     assert.ok(v.des <= 352 && v.fins >= 352 && v.fins - v.des <= 64, JSON.stringify(v));
     for (const entrat of [0, 64, 130]) {
-        const w = sortida(x, entrat, ESTADA);
-        assert.ok(s(w.fins - Math.max(entrat, 0)) <= ESTADA[1] + 15.1 && w.des < w.fins, JSON.stringify([entrat, w]));
+        const w = sortida(x, entrat, CLUB);
+        assert.ok(s(w.fins - Math.max(entrat, 0)) <= CLUB[1] + 15.1 && w.des < w.fins, JSON.stringify([entrat, w]));
     }
     // I una de curta en deixa sempre un tros per barrejar-hi
-    const curta = plat([[32, 1, .5], [192, 1, 1], [32, 1, .5]], 128), c = sortida(curta, 0, ESTADA);
+    const curta = plat([[32, 1, .5], [192, 1, 1], [32, 1, .5]], 128), c = sortida(curta, 0, CLUB);
     assert.ok(c.des >= 32 && c.fins <= 256 - 24, JSON.stringify(c));
 });
 
-test('un tema sona entre dos minuts i mig i tres, amb qualsevol intensitat: ni un pou ni entrar tard no l\'escurcen', () => {
-    const { prepara: escriu } = req('../dj-rutines.js'), s = c => c * 60 / 128, [min, max] = ESTADA;
-    assert.deepEqual([min, max], [150, 180]);
+test('cada intensitat deixa sonar els temes el seu temps: precís, més de tres minuts; club, entre dos i tres; festival, menys de dos', () => {
+    const { prepara: escriu } = req('../dj-rutines.js'), s = c => c * 60 / 128;
+    assert.ok(ESTADA[0][0] >= 180 && ESTADA[1][0] >= 120 && ESTADA[1][1] <= 180 && ESTADA[2][0] >= 75 && ESTADA[2][1] <= 120, JSON.stringify(ESTADA));
     // S'enfonsa al minut: abans se'n sortia als trenta segons
-    const A = ambOnes([[32, 1, 1, 1], [96, 1, 1, 1], [32, 0, .1, .1], [480, 1, 1, 1]], 128), B = ambOnes([[32, 1, .5, 1], [600, 1, 1, 1]], 128);
+    const A = ambOnes([[32, 1, 1, 1], [96, 1, 1, 1], [32, 0, .1, .1], [640, 1, 1, 1]], 128), B = ambOnes([[32, 1, .5, 1], [600, 1, 1, 1]], 128);
     for (const dosi of [0, 1, 2]) for (let k = 0; k < 6; k++) {
-        const p = escriu(A, B, { des: 8, viu: sortida(A, 0, ESTADA), firma: true, dosi, atzar: () => (k * .17) % 1, repos: { A: REPOS, B: REPOS } });
+        const [min, max] = ESTADA[dosi], p = escriu(A, B, { des: 8, viu: sortida(A, 0, ESTADA[dosi]), firma: true, dosi, atzar: () => (k * .17) % 1, repos: { A: REPOS, B: REPOS } });
         assert.ok(s(p.seu) >= min - 16 && s(p.seu) <= max + 16, `${dosi} ${p.rutina}: ${s(p.seu).toFixed(0)} s`);
     }
     // De quatre minuts: per bona que sigui la gota del mig, s'hi entra per la que deixa temps
     const C = ambOnes([[32, 1, .5, 1], [32, 0, .5, .7], [160, 1, .9, .9], [32, 0, .5, .7], [256, 1, 1, 1]], 128);
-    assert.ok(s(mira(C).fi - cues(C, true).gota.cop) >= min + 20, `entra al cop ${cues(C, true).gota.cop}`);
+    for (const [min] of ESTADA) { const g = cues(C, min).gota.cop; assert.ok(g <= 32 || s(mira(C).fi - g) >= min + 20, `per sonar ${min} s, entra al cop ${g}`); }
+    // Una que no arriba als tres minuts també es pot punxar a precís: d'on comença, no li falta res
+    const curta = plat([[32, 1, .5], [288, 1, 1]], 140); assert.equal(falta(curta, mira(curta).i0, ESTADA[0][0]), 0); assert.ok(falta(curta, 128, ESTADA[0][0]) > 30);
+    // I si es canvia d'intensitat a mitja sessió, el lloc bo es torna a buscar
+    assert.ok(desDOn(C, 0, ESTADA[0][0]) === 0 && marques({ ...C, memo: {} }, ESTADA[2][0]).gota.cop >= 0);
+    const D = { ...C, memo: {} }; assert.ok(marques(D, 88) === marques(D, 88) && marques(D, 88) !== marques(D, 185));
 });
