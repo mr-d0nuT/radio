@@ -162,21 +162,21 @@
     /**
      * L'ordre de la sessió. `xs`: [{ id, titol, ...resum }]; `des`: la que sona ara (o null).
      * Torna els ids, sense `des`. Del veí més proper en surt un primer camí, i es van movent
-     * trossos de lloc fins que cap canvi no el millora.
+     * trossos de lloc fins que cap canvi no el millora. `viva`: es comença per les ràpides, i no suau.
      */
-    function ordena(xs, des = null) {
+    function ordena(xs, des = null, viva = false) {
         const n = xs.length;
         if (!n) return [];
         xs = xs.map(x => ({ ...SENSE, ...x })); if (des) des = { ...SENSE, ...des };
         if (n > TROS) {             // milers alhora trigarien massa: per trossos, de més lenta a més ràpida
-            const fila = [...xs].sort((a, b) => (teRitme(b) - teRitme(a)) || a.b - b.b), fet = [], perId = new Map(xs.map(x => [x.id, x]));
-            for (let i = 0; i < n; i += TROS) fet.push(...ordena(fila.slice(i, i + TROS), i ? perId.get(fet[fet.length - 1]) : des));
+            const fila = [...xs].sort((a, b) => (teRitme(b) - teRitme(a)) || (viva ? b.b - a.b : a.b - b.b)), fet = [], perId = new Map(xs.map(x => [x.id, x]));
+            for (let i = 0; i < n; i += TROS) fet.push(...ordena(fila.slice(i, i + TROS), i ? perId.get(fet[fet.length - 1]) : des, viva));
             return fet;
         }
         // Costos, un sol cop. La fila n és d'on es ve: la que sona, o del silenci (es comença suau)
-        const C = new Float32Array((n + 1) * n), tempos = xs.filter(teRitme).map(x => x.b).sort((a, b) => a - b), baix = tempos[Math.floor(tempos.length * .1)] || 0;
+        const C = new Float32Array((n + 1) * n), tempos = xs.filter(teRitme).map(x => x.b).sort((a, b) => a - b), baix = tempos[Math.floor(tempos.length * .1)] || 0, dalt = tempos[Math.floor(tempos.length * .9)] || 0;
         for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) C[i * n + j] = i === j ? 0 : cost(xs[i], xs[j]);
-        for (let j = 0; j < n; j++) C[n * n + j] = des ? cost(des, xs[j]) : 8 * xs[j].e + (teRitme(xs[j]) ? Math.max(0, xs[j].b - baix) * .12 : 6);
+        for (let j = 0; j < n; j++) C[n * n + j] = des ? cost(des, xs[j]) : viva ? 8 * (1 - xs[j].e) + (teRitme(xs[j]) ? Math.max(0, dalt - xs[j].b) * .5 : 20) : 8 * xs[j].e + (teRitme(xs[j]) ? Math.max(0, xs[j].b - baix) * .12 : 6);
         const c = (i, j) => (j < 0 ? 0 : C[(i < 0 ? n : i) * n + j]);
         const veins = () => {
             const lliure = new Set(xs.keys()), cami = [];
@@ -227,10 +227,10 @@
      * Les cançons (`{ id, titol }`) en l'ordre de la sessió: primer les escoltades, com ho faria un DJ;
      * després les que encara no, com venien, i al final les que no es poden llegir. `oida(id)`: el que se'n sap.
      */
-    function sessio(cancons, oida, des = null, falla = () => false) {
+    function sessio(cancons, oida, des = null, falla = () => false, viva = false) {
         const perId = new Map(cancons.map(x => [x.id, x])), sentides = [], sordes = [], males = [];
         for (const x of cancons) { const o = oida(x.id); if (o) sentides.push({ ...o, id: x.id, titol: x.titol }); else (falla(x.id) ? males : sordes).push(x); }
-        return [...ordena(sentides, des).map(id => perId.get(id)), ...sordes, ...males];
+        return [...ordena(sentides, des, viva).map(id => perId.get(id)), ...sordes, ...males];
     }
 
     /**

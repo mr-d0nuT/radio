@@ -151,3 +151,11 @@ test('de precís a festival es puja per esglaons, i sempre hi ha llista', () => 
 test('clava i malabars no surten soles a cap mode: escoltades, no van agradar', () => {
     for (const d of [0, 1, 2]) for (const r of ['clava', 'malabars']) assert.equal(dosifica(AJUST.pesos, d)[r], 0, `${r} a ${d}`);
 });
+
+// 30-12-2026: amb una llista de 215, gairebé totes al voltant de 128, FESTIVAL va obrir a 123, 125, 127 i 126
+test('FESTIVAL obre amb les ràpides de debò, encara que gairebé tota la llista vagi a 128', () => {
+    const xs = Array.from({ length: 215 }, (_, i) => ({ id: 'n' + i, titol: 'Tema ' + String.fromCharCode(97 + i % 26) + i, b: i < 55 ? 118 + i % 9 : i < 150 ? 126 + i % 4 : 130 + (i * 7) % 16, c: 1, p: .8, s: 220, t: i % 12, m: 1, a: 0, k: .7, e: .7 }));
+    const bs = xs.map(x => x.b).sort((a, b) => a - b), terra = bs[Math.floor(.7 * bs.length)];
+    const mig = [0, 1, 2].map(dosi => { const p = Array.from({ length: 40 }, (_, k) => llista(xs, { llavor: k + 1, llarg: 10, dosi })[0].tempo); if (dosi === 2) assert.ok(Math.min(...p) >= terra, `obre a ${Math.min(...p)} i el terra és ${terra}`); return p.reduce((s, x) => s + x, 0) / p.length; });
+    assert.ok(mig[2] > mig[1] + 4 && mig[1] > mig[0], mig.map(x => x.toFixed(1)).join(' '));
+});

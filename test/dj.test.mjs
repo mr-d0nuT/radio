@@ -171,3 +171,12 @@ test('sense res marcat, AUTO posa el que es balla; el que no ha sentit, després
     for (let llavor = 1; llavor < 20; llavor++) { const l = aCegues(xs, id => O[id], llavor); assert.equal(mena(l), 'balla balla ? ? lenta lenta'); ordres.add(l.map(x => x.id).join('')); }
     assert.ok(ordres.size > 3, 'i no sempre la mateixa');
 });
+
+test('a cegues també es nota el mode: FESTIVAL comença per les ràpides que ja coneix; PRECÍS, per les lentes', () => {
+    const xs = Array.from({ length: 20 }, (_, i) => ({ id: 'c' + i })), O = id => ({ b: 120 + Number(id.slice(1)) * 2, c: 1, p: .8, s: 240 });
+    for (let llavor = 1; llavor < 15; llavor++) {
+        const deu = d => aCegues(xs, O, llavor, d).slice(0, 10).map(x => O(x.id).b);
+        assert.ok(Math.min(...deu(2)) >= 140); assert.ok(Math.max(...deu(0)) < 140);
+        assert.deepEqual(deu(1), deu(undefined));
+    }
+});

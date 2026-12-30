@@ -317,3 +317,10 @@ test('dues cançons que es poden dir la mateixa paraula sonen de costat, si la p
     const lluny = van.map(x => (x.id === b ? { ...x, b: 175 } : x)), sense = l.filter(x => x.id !== b);
     assert.equal(ajunta(sense, lluny, ps[0], { de: null, dau: () => .5, dosi: 2 }), null, 'si el pols no hi arriba, no es força');
 });
+
+test('arreglant un acte de FESTIVAL no s\'hi cola cap de lenta al davant', () => {
+    const { busca } = req('../dj-assaig.js'), P = req('../dj-pastis.js');
+    const xs = Array.from({ length: 60 }, (_, i) => ({ ...canco('w' + i, i < 40 ? 122 + i % 8 : 132 + i % 9, i).seva })), M = new Map(xs.map((x, i) => [x.id, plat(canco(x.id, x.b, i).mapa)]));
+    const terra = [...xs].map(x => x.b).sort((a, b) => a - b)[Math.min(xs.length - 16, Math.floor(P.MODES[2].terra * xs.length))];
+    for (const llavor of [1, 2, 3]) { let bo; for (const b of busca(xs, { plats: id => M.get(id), r: id => xs.find(x => x.id === id), dosi: 2, llavor, quantes: 24 })) bo = b; assert.ok(bo.l.every(x => x.b >= terra), bo.l.map(x => x.b).join(' ')); }
+});

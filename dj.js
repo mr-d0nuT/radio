@@ -55,9 +55,11 @@
      * passa al davant la que hi lliga: la que caldria estirar massa espera el seu torn.
      */
     const GRAPAT = 40;                                    // quantes de la Biblioteca s'escolten d'una tirada, si no s'ha marcat res
-    /** Un ordre quan gairebé no se'n sap res: primer les ballables, després les que no s'han sentit, i al final les altres. A cada lloc, a sorts. */
-    function aCegues(xs, oida, llavor) {
-        const lloc = x => { const o = oida(x.id); return !o ? 1 : Pastis.hiVa(o) ? 0 : 2; }, n = new Map(xs.map(x => [x.id, lloc(x) + Assaig.daus(llavor, x.id, 'a cegues')()]));
+    /** Un ordre quan gairebé no se'n sap res: primer les ballables, després les que no s'han sentit, i al final les altres. A cada lloc, a sorts; de les ballables, a FESTIVAL la meitat ràpida va davant, i a PRECÍS la lenta. */
+    function aCegues(xs, oida, llavor, dosi = 1) {
+        const lloc = x => { const o = oida(x.id); return !o ? 1 : Pastis.hiVa(o) ? 0 : 2; }, pols = x => { const { b } = oida(x.id); return b < 100 ? b * 2 : b; };
+        const van = dosi === 1 ? [] : xs.filter(x => lloc(x) === 0).map(pols).sort((a, b) => a - b), mig = van[van.length >> 1], seva = x => !van.length || (dosi ? pols(x) >= mig : pols(x) < mig);
+        const n = new Map(xs.map(x => { const l = lloc(x), d = Assaig.daus(llavor, x.id, 'a cegues')(); return [x.id, l + (l || dosi === 1 ? d : d / 2 + (seva(x) ? 0 : .5))]; }));
         return [...xs].sort((a, b) => n.get(a.id) - n.get(b.id));
     }
     function triaSeguent(llista, darrera, alsPlats, posades, bpm = 0, bpmDe = () => 0) {
@@ -670,7 +672,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         /** El que queda per posar, en ordre: primer les escoltades, com ho faria un DJ; després la resta. `mira`: només per ensenyar-ho. */
         function ordreSessio(mira = false) {
             const { plat: de, xs, lliures, de: sona } = onSom();
-            const clau = [de && de.canco && de.canco.id, xs.length, xs.reduce((n, c) => n + (oides.llegeix(c.id) ? 1 : 0), 0), xs.map(c => c.id).join('|')].join();
+            const clau = [cab.dosi, de && de.canco && de.canco.id, xs.length, xs.reduce((n, c) => n + (oides.llegeix(c.id) ? 1 : 0), 0), xs.map(c => c.id).join('|')].join();
             const rap = totesLlestes();
             if (rap) {
                 const lloc = new Map(guio.ordre(rap.r.xs.filter(c => lliures.has(c.id)), sona, { ...rap.o, mira }).map((id, i) => [id, i])), pes = c => (lloc.has(c.id) ? lloc.get(c.id) : 1e6 + (orella.falla(c.id) ? 1 : 0));
@@ -679,7 +681,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             if (plaFet && plaFet.clau === clau) return plaFet.ordre;
             const des = de && de.canco ? { t: 0, m: 1, a: 0, k: 0, e: .6, b: de.bpm, c: de.confianca, ...oides.llegeix(de.canco.id), titol: de.canco.titol } : null;
             // Sense res marcat, AUTO posa el que es balla; el que encara no ha sentit, a sorts; i la resta, si no queda res més
-            const cru = triades.size ? Sessio.sessio(xs, id => oides.llegeix(id), des, id => orella.falla(id)) : aCegues(xs, id => oides.llegeix(id), llavor), per = new Map(cru.map(c => [c.id, c]));
+            const cru = triades.size ? Sessio.sessio(xs, id => oides.llegeix(id), des, id => orella.falla(id), cab.dosi === 2) : aCegues(xs, id => oides.llegeix(id), llavor, cab.dosi), per = new Map(cru.map(c => [c.id, c]));
             const ordre = cab.dosi && triades.size ? guio.acosta(cru.map(c => c.id), de && de.canco ? de.canco.id : null).map(id => per.get(id)) : cru;
             plaFet = { clau, ordre };
             return ordre;

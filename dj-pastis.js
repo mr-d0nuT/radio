@@ -11,21 +11,10 @@
 (function (root) {
     'use strict';
     const { fader, relleu, pica, llanca } = root.DJPatrons || (typeof require !== 'undefined' ? require('./dj-patrons.js') : null);
-    const { cues, mitjana, melodia, aguanta, trossos, plena, PLENA, forats, hiHaPou, pesaPou, falta, hiCap, esclata } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
-    const { frases } = root.DJFrases || (typeof require !== 'undefined' ? require('./dj-frases.js') : null);
+    const { cues, mitjana, aguanta, trossos, plena, PLENA, forats, hiHaPou, pesaPou, falta, hiCap, esclata } = root.DJEstructura || (typeof require !== 'undefined' ? require('./dj-estructura.js') : null);
     const Sessio = root.DJSessio || (typeof require !== 'undefined' ? require('./dj-sessio.js') : null);
 
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
-    /** El forat més ample, d'un parell de cops o més, que qui canta deixa entre dues frases i toca [a, z]: [d'on, fins on], o null. */
-    function entreFrases(x, a, z) {
-        const fs = frases(x);
-        let bo = null;
-        for (let i = 0; i + 1 < fs.length; i++) {
-            const [u, w] = [Math.max(a, fs[i].fi), fs[i + 1].cop];
-            if (u <= z && w - u >= 2 && (!bo || w - u > bo[1] - bo[0])) bo = [u, w];
-        }
-        return bo;
-    }
     /** 0 precís, 1 club, 2 festival. */
     const DOSIS = ['precis', 'club', 'festival'];
     // ---- Per ajustar d'oïda
@@ -39,7 +28,6 @@
         respir: [[64, 9, .6], [32, 8, .5], [16, 6, .4]], tall: [.2, .45, .7],
         tensio: .012,                                     // el que s'accelera cap a la caiguda, només a festival i sense veu
         eco: [.6, .75, .85],
-        fluixa: -4.5,                                     // dB: per sota d'això, la melodia de la nova no omple el lloc de la que se'n va
         bomba: .4,                                        // el que va a sobre d'un bombo, com s'hi aparta: que respirin junts
         retorn: [0, .25, .4],                             // cada quant, quan A ja és fora, en torna un crit
     };
@@ -193,10 +181,9 @@
             let T = ara || curt || diferents ? 32 : 64, seu = tallDe(S, { des, ara, viu, abans: T, bombo: 3 });
             if (seu === null || canten(S.bombo, seu - T, seu) < .6) { T = 32; seu = tallDe(S, { des, ara, viu, abans: T, bombo: 3 }); }
             if (seu === null) return null;
-            // Totes dues amb la seva melodia, i la de B ja de camí: juntes es trepitgen. La d'A calla abans, i no queda cua
-            // Cantar també és dur melodia, i el que compta és el final: allà és on B ja la porta oberta
-            const totes = Math.max(canten(S.mel, seu - 32, seu), canten(S.veu, seu - 32, seu)) > .45 && !capaDe(E, C, meu, T, k).volta && canten(E.mel, meu - 32 * k, meu) > .45;
-            if (totes) T = 32;
+            // La base d'A amb la melodia de B. Si A també en porta (cantar també ho és), i la de B ja és de camí, no n'hi ha cap que
+            // faci de base: juntes es trepitgen, i callar-ne una amb el filtre apaga la pista just abans de caure. Que ho faci una altra
+            if (Math.max(canten(S.mel, seu - 32, seu), canten(S.veu, seu - 32, seu)) > .45 && !capaDe(E, C, meu, T, k).volta && canten(E.mel, meu - 32 * k, meu) > .45) return null;
             const base = canten(S.bombo, seu - T, seu), capa = capaDe(E, C, meu, T, k), CA = cues(de), o = escriu(), { linia, mou, posa, fa } = o;
             if (base < .6 || canten(S.bombo, seu - 16, seu) < .6) return null;       // la base és d'A, i fins a l'últim cop
             // Qui té la melodia, i qui només el ritme. Si no lliguen, d'A no en queden mitjos
@@ -206,19 +193,12 @@
             comenca(o, T, capa);
             const bomba = base > .8 ? AJUST.bomba : 0;
             // Un tros de B que només gira hi entra amb els aguts sols, i a mig camí, quan torna a començar, se li obre el cos.
-            // I si la melodia hi és però arriba fluixa, també: sense la d'A, setze cops sense ningú que canti són un forat
-            const fluixa = totes && net && melodia(S, seu - 64, seu - 36, E, meu - 32 * k, meu - 16 * k) < AJUST.fluixa, aguts = net && (capa.volta > 0 || fluixa);
+            const aguts = net && capa.volta > 0;
             posa(-T - .05, 'B', { baix: 0, hp: aguts ? .68 : .3, mig: B.mig, alt: B.alt * (aguts ? 1.35 : .75), bomba: aguts ? 0 : bomba });
             mou(-T, null, 'creuat', 0, .5, 4); mou(-T, 'B', 'vol', 0, B.vol * .9, T / 8, 's');
             mou(-T, 'A', 'vol', undefined, A.vol * .95, T / 8);
-            if (aguts && !fluixa) { mou(-T, 'A', 'alt', undefined, A.alt * .5, 8); mou(mig - 4, 'A', 'mig', undefined, fons, 4); mou(mig, 'B', 'alt', undefined, B.alt, 1); if (capa.bombo <= .7) mou(mig, 'B', 'hp', .68, .3, 1); }
-            else if (totes) {
-                // El filtre se n'enduu la melodia de dalt a baix, i B troba el lloc net: d'A en queden el bombo i el baix
-                // Si hi canta, pel forat entre dues frases: ni en talla una a mitges ni en deixa començar una altra
-                const H = fluixa ? 16 : T, q = seu - H - 8 > des ? 8 : 0, forat = entreFrases(de, Math.max(des, seu - H - (fluixa ? 4 : 12)), seu - H + 4), t0 = forat ? forat[0] - seu : -H - q, dura = forat ? Math.min(8, forat[1] - forat[0]) : q || 4;
-                mou(t0, 'A', 'lp', 0, .74, dura, 's'); mou(t0 + dura / 2, 'A', 'mig', undefined, A.mig * .5, dura / 2);
-                if (fluixa) { mou(-T, 'A', 'alt', undefined, A.alt * .5, 8); mou(t0 + dura / 2, 'B', 'alt', undefined, B.alt, 1); if (capa.bombo <= .7) mou(t0 + dura / 2, 'B', 'hp', .68, .3, dura / 2); } else mou(mig - 4, 'B', 'alt', undefined, B.alt, 4);
-            } else { mou(-T, 'A', 'mig', undefined, fons, T / 8); mou(mig - 4, 'B', 'alt', undefined, B.alt, 4); }
+            if (aguts) { mou(-T, 'A', 'alt', undefined, A.alt * .5, 8); mou(mig - 4, 'A', 'mig', undefined, fons, 4); mou(mig, 'B', 'alt', undefined, B.alt, 1); if (capa.bombo <= .7) mou(mig, 'B', 'hp', .68, .3, 1); }
+            else { mou(-T, 'A', 'mig', undefined, fons, T / 8); mou(mig - 4, 'B', 'alt', undefined, B.alt, 4); }
             // Els bombos, per torns; si B no en té, el d'A respira
             if (capa.bombo > .7) { posa(mig, 'B', { hp: 0, bomba: 0 }); linia.push(...relleu({ t: mig, dura: T / 4, cada: T === 64 ? 4 : 2, A: A.baix, B: B.baix })); posa(raf, 'B', { baix: 0, hp: .3, bomba }); posa(raf, 'A', { baix: A.baix }); trucsFets.push('relleu'); }
             else for (let t = mig + 7; t < raf; t += 8) { posa(t, 'A', { baix: 0 }); posa(t + 1, 'A', { baix: A.baix }); }
@@ -231,7 +211,6 @@
                 if (capa.volta) { fa(0, 'B', 'bucle', { temps: 0 }); fa(0, 'B', 'salta', { cop: meu }); }
                 mou(-.6, 'A', 'baix', undefined, 0, .55); mou(-1, 'B', 'alt', undefined, B.alt, 1);
                 posa(0, 'B', { vol: B.vol, baix: B.baix, hp: 0, bomba: 0 }); posa(0, 'A', { bomba: AJUST.bomba });
-                if (totes) { mou(0, 'A', 'vol', undefined, 0, 3, 's'); mou(0, null, 'creuat', .5, 1, 3.5); fa(4, 'A', 'para'); return { ...com, p: { seu, meu, llarg: 0, baix: 0, bucle: 0 }, fi: 4.25, trucs: [...trucsFets, 'net'] }; }
                 mou(0, 'A', 'mig', undefined, A.mig * (1 - .85 * guerra) * .8, 4); mou(0, 'A', 'hp', 0, .3, 8, 's');
                 const cua = diferents ? 16 : 32;
                 mou(cua / 2, 'A', 'vol', undefined, 0, cua / 2 - 1, 's'); mou(cua / 2, null, 'creuat', .5, 1, cua / 2 - .5);
@@ -475,12 +454,13 @@
     /**
      * El pols de cada intensitat, dins del que hi ha per triar: `on`, entre quines de la més lenta (0) a la més ràpida (1) s'obre un
      * acte; `ample` i `pes`, quant se'n poden apartar les altres; `puja`, els BPM que pot guanyar, com a molt; `fi`, quant s'estira l'última;
-     * `dura`, els segons que ha de tenir una cançó perquè hi càpiga tota l'estada: les que no hi arriben, si n'hi ha d'altres, no.
+     * `terra`: per sota d'aquest punt no s'obre mai: només sumar-ho a la nota no n'hi ha prou, que l'atzar hi pot més i l'acte
+     * s'ordena de lenta a ràpida, o sigui que obriria la més lenta de totes; `dura`, els segons que ha de tenir una cançó perquè hi càpiga tota l'estada: les que no hi arriben, si n'hi ha d'altres, no.
      */
     const MODES = [
         { on: [.04, .2], ample: 2, pes: .35, puja: 3, fi: 1.01, dura: 260 },
         { on: [.2, .36], ample: 4, pes: .14, puja: 8, fi: 1.015 },
-        { on: [.65, .85], ample: 5, pes: .07, puja: Infinity, fi: 1.015 },
+        { on: [.75, .9], ample: 5, pes: .07, puja: Infinity, fi: 1.015, terra: .8 },
     ];
     /** Un número 0…1 per a cada cançó i cada llista: sempre el mateix, i així afegir-ne una no ho remena tot. */
     function sort(llavor, id) { let h = 2166136261; for (const c of llavor + '·' + id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return ((h ^ h >>> 15) >>> 0) / 4294967296; }
@@ -491,6 +471,15 @@
         const b = x.b < 100 ? x.b * 2 : x.b;
         if (['makina', 'trance'].includes(x.genere)) return b >= 130 && b <= 190;       // dit a mà
         return !['pop', 'rock'].includes(x.genere) && x.p > .36 && x.b >= 118 && x.b <= 190;
+    }
+
+    const pols = x => (x.b < 100 ? x.b * 2 : x.b);
+    /** Amb què es pot obrir en aquesta intensitat: les del terra en amunt (MODES), i setze com a mínim. Si el mode no en té, totes. */
+    function perObrir(xs, dosi) {
+        const terra = (MODES[dosi] || {}).terra;
+        if (!terra) return xs;
+        const van = xs.filter(hiVa).sort((a, b) => pols(b) - pols(a)), n = Math.min(van.length, Math.max(16, Math.ceil((1 - terra) * van.length - 1e-9)));
+        return n ? van.filter(x => pols(x) >= pols(van[n - 1])) : xs;
     }
 
     /**
@@ -523,6 +512,7 @@
             if (base && ara <= pot + BAIXA) { des = ara; llarg -= ponts.length; const hi = new Set(ponts.map(p => p.id)); xs = van.filter(x => !hi.has(x.id) && fins(x) >= ara - BAIXA); }
             else { des = 0; ponts.length = 0; }
         }
+        if (mode && !des) xs = perObrir(xs, dosi);
         // Un acte té el seu pols: unes nits s'obre amb house, d'altres ja amb trance, i des d'allà es puja
         // Si les de dalt són massa lluny per arribar-hi d'un salt, un acte d'esglaons: de tot el que hi ha pel camí
         const acte = llarg <= 12, puja = Boolean(mode && des && dosi === 2 && des < seva * .96), zona = mode ? (!des ? seva : dosi < 2 ? lim(seva, des * .98, des * 1.03) : puja ? des * 1.05 : 0) : acte && !des ? 126 + 20 * sort(llavor, 'zona') : 0;
@@ -577,7 +567,7 @@
     /** Si n'hi ha prou de ballables per fer-ne una sessió com cal: vuit, o tres si són la majoria. La resta sona després. */
     const esSeva = xs => { const n = xs.filter(hiVa).length; return n >= 8 || (n >= 3 && n >= xs.length * .6); };
 
-    const api = { TEMPO, SEP, GUST, sort, delSeuGust, hiVa, esSeva, llista, polsa, DOSIS, AJUST, MODES, perfil, dosifica, escull, rutines };
+    const api = { TEMPO, SEP, GUST, sort, delSeuGust, hiVa, esSeva, llista, polsa, DOSIS, AJUST, MODES, perObrir, perfil, dosifica, escull, rutines };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJPastis = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -147,3 +147,9 @@ test('mentre es mescla no se n\'escolta cap de nova; després, segueix sola', as
     mescla = false; t.mock.timers.tick(1000); await passa();
     assert.deepEqual([llegides, o.falten()], [['x', 'y'], 0]);
 });
+
+test('sense plans, una sessió viva no comença per la més lenta', () => {
+    const S = createRequire(import.meta.url)('../dj-sessio.js'), xs = Array.from({ length: 12 }, (_, i) => ({ id: 'v' + i, titol: 'Peça ' + String.fromCharCode(97 + i), b: 120 + i * 3, c: 1, t: 5, m: 1, a: 0, k: .7, e: .7 })), b = id => xs.find(x => x.id === id).b;
+    assert.ok(b(S.ordena(xs)[0]) <= 123);
+    assert.ok(b(S.ordena(xs, null, true)[0]) >= 147);
+});

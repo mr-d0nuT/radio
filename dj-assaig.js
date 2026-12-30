@@ -194,11 +194,13 @@
      */
     function* busca(xs, { totes = xs, feta = () => 0, sentida = () => 0, plats, r, de = null, dosi = 2, llavor = 1, quantes = SESSIONS, llarg = ACTE, passat }) {
         let bo = null;
+        // Les que s'hi posen arreglant-lo tampoc no poden ser més lentes que les que hi obren
+        const seves = de ? xs : Pastis.perObrir(xs, dosi), dHi = de ? totes : Pastis.perObrir(totes, dosi);
         const fins = totes.filter(Pastis.hiVa).map(x => ({ id: x.id, f: (x.b < 100 ? x.b * 2 : x.b) * Pastis.SEP[1] }));
-        const provades = new Set(), dites = dosi ? parelles([...(de ? [de] : []), ...totes], plats).filter(p => !de || p.a !== de.id).slice(0, 12) : [];
+        const provades = new Set(), dites = dosi ? parelles([...(de ? [de] : []), ...dHi], plats).filter(p => !de || p.a !== de.id).slice(0, 12) : [];
         for (let i = 0; i < quantes; i++) {
-            const dau = daus(llavor, i, 'dita'), dita = bo && dites.length && i % 3 === 1 ? ajunta(bo.l, totes, dites[Math.floor(dau() ** 1.5 * dites.length)], { de, dau, dosi }) : null;
-            const nou = dita || (bo && i >= REPARA && i % 2 ? retoca(bo, xs, { de, provades, r, dau: daus(llavor, i, 'repara'), dosi }) : null), seva = nou ? bo.llavor : llavor * 1000 + i;
+            const dau = daus(llavor, i, 'dita'), dita = bo && dites.length && i % 3 === 1 ? ajunta(bo.l, dHi, dites[Math.floor(dau() ** 1.5 * dites.length)], { de, dau, dosi }) : null;
+            const nou = dita || (bo && i >= REPARA && i % 2 ? retoca(bo, seves, { de, provades, r, dau: daus(llavor, i, 'repara'), dosi }) : null), seva = nou ? bo.llavor : llavor * 1000 + i;
             const l = nou || Pastis.llista(xs, { llavor: seva, llarg, des: de ? de.tempo : 0, dosi });
             if (!l.length) continue;                       // d'aquí no se'n pot seguir; potser d'una altra tria, sí
             const s = assaja(l, { plats, r, de: de && plats(de.id) ? de : null, dosi, passat }), hi = new Set(l.map(x => x.id)), cim = l[l.length - 1].tempo;

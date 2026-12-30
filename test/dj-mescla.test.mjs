@@ -256,38 +256,22 @@ test('capes: si de B només en gira un tros, hi entra amb els aguts sols, i el c
     assert.ok(!c.linia.some(e => e.plat === 'B' && e.fes === 'bucle' && e.temps) && c.linia.find(e => e.plat === 'B' && e.fes === 'hp').val === .3);
 });
 
-test('capes: si totes dues porten melodia, la que surt calla de seguida i no deixa cua', () => {
-    const A = mel => ({ ...canta(plat(TEMA), [[0, 448, 0, mel]]), genere: 'trance' }), B = { ...canta(plat([[64, 1, .6], [64, 1, .7], [320, 1, 1]], 143), [[0, 448, 0, 90]]), genere: 'trance' };
-    const fes = mel => prepara(A(mel), B, { des: 60, xoc: 0, nomes: 'capes', fix: 128, firma: true, dosi: 1, viu: { des: 150, fins: 250 }, atzar: () => .5, repos: { A: REPOS, B: REPOS } });
-    const entra = p => p.linia.find(e => e.fes === 'entra').t, para = p => p.linia.find(e => e.fes === 'para' && e.plat === 'A').t;
-    assert.deepEqual([entra(fes(10)), para(fes(10))], [-64, 32], 'si només canta la nova, com sempre');
-    // I encara que A només hi canti a l'últim tros, o que el que porti sigui veu
-    const tard = trams => prepara({ ...canta(plat(TEMA), trams), genere: 'trance' }, B, { des: 60, xoc: 0, nomes: 'capes', fix: 128, firma: true, dosi: 1, viu: { des: 150, fins: 250 }, atzar: () => .5, repos: { A: REPOS, B: REPOS } });
-    for (const quin of [[0, 90], [70, 20]]) { const s0 = fes(10).seu, q = tard([[0, 448, 0, 10], [s0 - 32, 32, ...quin]]); if (q.seu === s0) assert.deepEqual([entra(q), para(q) <= 4], [-32, true], quin.join()); else assert.fail('ha de sortir pel mateix lloc: ' + q.seu); }
-    const p = fes(90), T = entra(p), lp = p.linia.filter(e => e.plat === 'A' && e.fes === 'lp');
-    assert.equal(p.rutina, 'capes'); assert.equal(T, -32); assert.ok(para(p) <= 4 && p.fi <= 4.5, `${para(p)} ${p.fi}`);
-    // Amb el filtre, de dalt a baix, i quan entra B ja només en queden el bombo i el baix
-    assert.equal(lp.length, 1); assert.deepEqual([lp[0].t, lp[0].t + lp[0].dura], [T - 8, T]);
-    const hz = req('../dj-motor.js').nucliPlats().hzAguts(lp[0].fins); assert.ok(hz > 200 && hz < 450, `${hz} Hz`);
-    assert.ok(!p.linia.some(e => e.plat === 'A' && e.fes === 'mig' && (e.fins ?? e.val) > .3), 'i no li tornen els mitjos');
-    // Si A canta, el filtre passa pel forat entre dues frases: ni en talla una a mitges ni en deixa començar una altra
-    const s0 = fes(10).seu, v = tard([[0, 448, 0, 10], [s0 - 52, 15.4, 85, 60], [s0 - 34, 12, 85, 60], [s0 - 18, 11, 85, 60]]), f = v.linia.find(e => e.plat === 'A' && e.fes === 'lp');
-    assert.equal(v.seu, s0); assert.ok(f.t >= -37 && f.t + f.dura <= -33.5, `el filtre va de ${f.t} a ${f.t + f.dura}`);
+// 30-12-2026, sessió seva a l'app del Mac: Inna → iiO i iiO → Calvin Harris, «no me ha gustado nada». Una versió curta que
+// tancava la vella amb un filtre: deu decibels menys de mitjos i aguts just abans de caure
+test('capes: la base d\'una amb la melodia de l\'altra; si totes dues en porten, no és la mescla que toca', () => {
+    const A = trams => ({ ...canta(plat(TEMA), trams), genere: 'trance' }), B = { ...canta(plat([[64, 1, .6], [64, 1, .7], [320, 1, 1]], 143), [[0, 448, 0, 90]]), genere: 'trance' };
+    const fes = (trams, mes = { nomes: 'capes' }) => prepara(A(trams), B, { des: 60, xoc: 0, fix: 128, firma: true, dosi: 1, viu: { des: 150, fins: 250 }, atzar: () => .5, repos: { A: REPOS, B: REPOS }, ...mes });
+    const bona = fes([[0, 448, 0, 10]]), t = (p, f, d) => p.linia.find(e => e.fes === f && e.plat === d).t;
+    assert.deepEqual([bona.rutina, t(bona, 'entra', 'B'), t(bona, 'para', 'A')], ['capes', -64, 32], 'si només canta la nova, com sempre');
+    // Tant si hi canta sempre, com si només és a l'últim tros, com si el que porta és veu
+    for (const trams of [[[0, 448, 0, 90]], [[0, 448, 0, 10], [bona.seu - 32, 32, 0, 90]], [[0, 448, 0, 10], [bona.seu - 32, 32, 70, 20]]]) {
+        const p = fes(trams); assert.ok(p.rutina !== 'capes' || p.seu !== bona.seu, JSON.stringify(trams));
+        assert.ok(!fes(trams, { millor: true, dosi: 2 }).linia.some(e => e.plat === 'A' && e.fes === 'lp' && e.fins > .7 && e.t < -8), 'i ningú no la tapa amb el filtre');
+    }
 });
 
 /** El que se'n sent de melodia de debò, en dB: [[cop, llarg, dB]]. */
 const sona = (x, trams) => { const m = new Uint8Array(Math.round(x.durada * x.bpm / 60)).fill(160); for (const [c, l, dB] of trams) m.fill(-2 * dB, c, c + l); return { ...x, mitjos: m }; };
-
-test('capes: si la melodia de la nova arriba fluixa, la que surt no deixa la seva fins a mig camí: ningú no es queda sense', () => {
-    const A = sona({ ...canta(plat(TEMA), [[0, 448, 0, 90]]), genere: 'trance' }, [[0, 448, -20]]), B = abans => sona({ ...canta(plat([[64, 1, .6], [64, 1, .7], [320, 1, 1]], 143), [[0, 448, 0, 90]]), genere: 'trance' }, [[0, 128, abans], [128, 320, -20]]);
-    const fes = b => prepara(A, b, { des: 60, xoc: 0, nomes: 'capes', fix: 128, firma: true, dosi: 1, viu: { des: 150, fins: 250 }, atzar: () => .5, repos: { A: REPOS, B: REPOS } }), lp = p => p.linia.find(e => e.plat === 'A' && e.fes === 'lp'), hp = p => p.linia.filter(e => e.plat === 'B' && e.fes === 'hp').sort((x, y) => x.t - y.t);
-    const forta = fes(B(-21)), fluixa = fes(B(-28));
-    assert.deepEqual([lp(forta).t + lp(forta).dura, hp(forta)[0].val], [-32, .3], 'si se sent prou, com sempre');
-    assert.deepEqual([fluixa.rutina, fluixa.linia.find(e => e.fes === 'entra').t], ['capes', -32]);
-    assert.ok(Math.abs(lp(fluixa).t + lp(fluixa).dura + 16) <= 4, `el filtre acaba al ${lp(fluixa).t + lp(fluixa).dura}`);
-    assert.ok(hp(fluixa)[0].val > .6 && hp(fluixa)[1].t >= -20 && (hp(fluixa)[1].fins ?? hp(fluixa)[1].val) <= .3, 'mentrestant, de la nova només els aguts');
-    assert.ok(!fluixa.linia.some(e => e.plat === 'A' && e.fes === 'mig' && (e.fins ?? e.val) < .4 && e.t < -24));
-});
 
 test('si els tons no lliguen, no sonen juntes: guanya una que no les solapi', () => {
     const { SOLAPEN } = req('../dj-rutines.js'), punts = grinyolen => prepara(vella('makina'), nova(143, 'makina'), { des: 60, xoc: .4, grinyolen, firma: true, millor: true, dosi: 1, viu: { des: 150, fins: 250 }, atzar: () => .5, repos: { A: REPOS, B: REPOS } }).candidats;
