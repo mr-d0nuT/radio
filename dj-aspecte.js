@@ -231,7 +231,7 @@
 .hw-cos:not(.dret)>.hw-tros:first-child{border-radius:14px 0 0 14px}.hw-cos:not(.dret)>.hw-tros:last-child{border-radius:0 14px 14px 0}
 .hw-cos.dret{width:100%;height:100%;flex-wrap:wrap;gap:6px;justify-content:center;align-content:center;box-shadow:none}
 .hw-cos.dret>.hw-tros{border-radius:11px;box-shadow:0 0 0 1px #000,inset 0 1px 0 rgba(255,255,255,.2),0 8px 20px rgba(0,0,0,.7)}
-.hw-cos.dret>.hw-tros.mescla{order:3}
+.hw-cos.dret>.hw-tros.mescla{order:3}#dj.costat .hw-cos.dret{justify-content:flex-end;align-content:flex-start}
 .hw-cos.raspallat>.hw-tros{background-image:linear-gradient(168deg,rgba(255,255,255,.16),rgba(255,255,255,.02) 22%,rgba(255,255,255,.07) 46%,rgba(0,0,0,.1) 62%,rgba(0,0,0,.42)),var(--t-rasp);--base:#25262a}
 .hw-cos.blanc{--txt:#26282d;--base:#e9ebee}
 .hw-cos.blanc>.hw-tros{background-image:linear-gradient(170deg,#fff,rgba(255,255,255,.2) 40%,rgba(120,125,140,.16)),var(--t-gra)}
@@ -593,7 +593,13 @@ ${Object.entries({ vinil: 43.2, inpulse: 38.7, negre: 41.5, negre2: 41.6, alu: 4
 @media (min-height:700px) and (min-width:700px){.hw-esp{width:104px!important}.hw-pantalla{padding:6px 10px;gap:0 12px}}
 
 @media (orientation:portrait) and (min-width:700px){.hw-pantalla{--info:23%}.hw-info .dj-nom b{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.15}}
-#dj.hw:not(.amb-llista) .dj-gran{display:none}#dj.hw.amb-llista .dj-gran{display:inline-flex}
+#dj.hw.costat .dj-llista{display:flex;inset:auto auto 8px 8px;width:var(--rw);height:var(--rh);background:rgba(255,255,255,.045)}
+#dj.hw.costat .dj-tanca{display:none!important}
+#dj.hw.costat:not(.ampla) .dj-tria{display:contents}#dj.hw.costat:not(.ampla) .dj-diu{flex:1 1 84px}#dj.hw.costat:not(.ampla) .prisma{order:-1;flex-basis:100%}
+#dj.hw.costat .dj-files{grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}
+/* A dues columnes estretes no hi caben tants botons: s'arrossega al plat, o un toc al nom i va al que és lliure */
+#dj.hw.costat .dj-nansa{display:block}#dj.hw.costat .dj-llapis,#dj.hw.costat:not(.ampla) .dj-fila [data-dj-posa]{display:none}
+#dj.hw:not(.amb-llista):not(.costat) .dj-gran{display:none}#dj.hw:is(.amb-llista,.costat) .dj-gran{display:inline-flex}
 #dj.hw.gran .dj-llista{position:absolute;grid-area:1/1/-1/-1;inset:8px 12px;width:auto;height:auto;z-index:20;background:rgba(14,14,24,.97)}
 
 /* Triar taula */

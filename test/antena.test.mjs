@@ -38,7 +38,7 @@ test('els trossos arriben sencers, en ordre i d\'un en un, encara que la xarxa s
     let alhora = 0, max = 0;
     const a = Antena.creaAntena({ ...f, hz: 44100, envia: async b => { max = Math.max(max, ++alhora); await dorm(5); rebut.push(b.length); alhora--; } });
     for (let i = 0; i < 6; i++) a.rep(new Float32Array(2048));
-    await dorm(60);
+    for (let i = 0; i < 200 && rebut.length < 6; i++) await dorm(10);     // amb el Mac carregat triga més
     assert.equal(max, 1);
     assert.equal(rebut.reduce((x, y) => x + y, 0), 6 * 17);
     assert.ok(f.temps.every((t, i) => Math.abs(t - i * 1024 / 44100 * 1e6) <= 1));

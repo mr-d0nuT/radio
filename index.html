@@ -39,6 +39,7 @@
     <script src="dj-mostres.js"></script>
     <script src="dj-gestos.js"></script>
     <script src="dj-porta.js"></script>
+    <script src="dj-gira.js"></script>
     <script src="dj-midi.js"></script>
     <script src="dj-caratula.js"></script>
     <script src="dj-paraules.js"></script>
@@ -58,6 +59,7 @@
     <script src="carpeta.js"></script>
     <script src="dj.js"></script>
     <script src="llista-fitxer.js"></script>
+    <script src="llistes-comunes.js"></script>
     <script src="tracks.js"></script>
     <style>
         @keyframes spin-slow { 100% { transform: rotate(360deg); } }
@@ -3886,6 +3888,7 @@
             pintaModeActual();
             const isDJ = mode === 'dj';
             document.body.classList.toggle('al-dj', isDJ);
+            if (!isDJ && window.DJGira) DJGira.deixa();
             barresDelMobil();
             byId('dj-panel').classList.toggle('hidden', !isDJ);
             if (isDJ && ensureDJ()) { djUI.mount(byId('dj-panel')); byId('btn-taula').title = djUI.nomTaules(); } else if (djUI) djUI.fora();
@@ -6875,7 +6878,7 @@
         // On GitHub serveix sempre la darrera APK publicada.
         const APK_URL = 'https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk';
         // La darrera app per a Mac (CFBundleShortVersionString de mac/Info.plist).
-        const MAC_VERSIO = '1.6';
+        const MAC_VERSIO = '1.7';
         const MAC_URL = 'https://github.com/mr-d0nuT/radio/releases/download/mac-v' + MAC_VERSIO + '/Radio-Mac.zip';
 
         /** Quina app per a Mac és aquesta: '1.2'; '' si és de les que encara no ho sabien dir (1.0 i 1.1); null si no ho és. */

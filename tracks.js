@@ -9,6 +9,7 @@
     const Noms = root.Noms || (typeof require !== 'undefined' ? require('./noms.js') : null);
     const Botons = root.Botons || (typeof require !== 'undefined' ? require('./botons.js') : null);
     const DJSessio = root.DJSessio || (typeof require !== 'undefined' ? require('./dj-sessio.js') : null);
+    const LlistesComunes = root.LlistesComunes || (typeof require !== 'undefined' ? require('./llistes-comunes.js') : null);
     const LlistaFitxer = root.LlistaFitxer || (typeof require !== 'undefined' ? require('./llista-fitxer.js') : null);
 
     // ---------- Pure helpers (unit-tested in Node) ----------
@@ -370,7 +371,7 @@
     /** Els botons de qui obre Spoty des d'un navegador, que no té motor: cap a l'app. */
     function bridgeButtons(platform) {
         const obre = { id: 'obre-mac', text: 'openMacBtn', ico: '💻', led: 'led-or encen', href: 'donutradio://obre' };
-        const mac = { id: 'baixa-mac', text: 'downloadMacBtn', ico: '⬇️', led: 'led-blau', href: 'https://github.com/mr-d0nuT/radio/releases/download/mac-v1.6/Radio-Mac.zip' };
+        const mac = { id: 'baixa-mac', text: 'downloadMacBtn', ico: '⬇️', led: 'led-blau', href: 'https://github.com/mr-d0nuT/radio/releases/download/mac-v1.7/Radio-Mac.zip' };
         const apk = { id: 'baixa-apk', text: 'downloadApkBtn', ico: '📱', led: 'led-verd', href: 'https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk' };
         return platform === 'mac' ? [obre, mac] : platform === 'android' ? [apk] : [mac, apk];
     }
@@ -1202,23 +1203,27 @@
             queue: { active: false, shuffle: false, order: [], cursor: -1, currentDlId: null, runId: 0 },
             error: '',
         };
+        /** Una llista desada, tal com es fa servir aquí. */
+        function llistaDe(p, idx = 1) {
+            return {
+                id: p.id || ('pl-' + Date.now() + '-' + idx),
+                name: p.name || 'Spotify Playlist',
+                cover: p.cover || '',
+                cover0: p.cover0 || '',
+                nom0: p.nom0 || '',       // com es deia en importar-la
+                url: /^https:\/\//.test(p.url || '') ? p.url : '',
+                type: p.type || 'playlist',
+                fav: Boolean(p.fav),
+                expanded: p.expanded !== false && idx === 0,
+                tracks: p.tracks.map(t => ({ ...t, status: 'pending', dlId: t.dlId || null, trackUuid: null, progress: 0, speed: 0, badge: '' })),
+            };
+        }
         try {
             const rawSaved = JSON.parse(localStorage.getItem(LS_PL_KEY) || 'null');
             const arr = Array.isArray(rawSaved) ? rawSaved : (rawSaved && Array.isArray(rawSaved.tracks) ? [rawSaved] : []);
             state.playlists = arr
                 .filter(p => p && Array.isArray(p.tracks))   // buida també: s'hi poden arrossegar cançons
-                .map((p, idx) => ({
-                    id: p.id || ('pl-' + Date.now() + '-' + idx),
-                    name: p.name || 'Spotify Playlist',
-                    cover: p.cover || '',
-                    cover0: p.cover0 || '',
-                    nom0: p.nom0 || '',       // com es deia en importar-la
-                    url: /^https:\/\//.test(p.url || '') ? p.url : '',
-                    type: p.type || 'playlist',
-                    fav: Boolean(p.fav),
-                    expanded: p.expanded !== false && idx === 0,
-                    tracks: p.tracks.map(t => ({ ...t, status: 'pending', dlId: t.dlId || null, trackUuid: null, progress: 0, speed: 0, badge: '' })),
-                }));
+                .map((p, idx) => llistaDe(p, idx));
             if (state.playlists.length > 0) state.playlist = state.playlists[0];
         } catch {}
 
@@ -1232,22 +1237,91 @@
             try { localStorage.setItem(LS_OBERTES, JSON.stringify([...state.libOpen])); } catch {}
         }
 
+        const desades = (enCurs = false) => state.playlists.map(pl => ({
+            id: pl.id,
+            name: pl.name,
+            cover: pl.cover,
+            cover0: pl.cover0 || undefined,
+            nom0: pl.nom0 || undefined,
+            url: pl.url || undefined,
+            type: pl.type,
+            fav: pl.fav || undefined,
+            expanded: Boolean(pl.expanded),
+            tracks: pl.tracks.map(t => ({ title: t.title, artist: t.artist, duration: t.duration, durationMs: t.durationMs, query: t.query, cover: t.cover || undefined, dlId: (!(enCurs && baixant(t.dlId)) && t.dlId) || undefined })),
+        }));
+        const baixant = id => state.downloads.some(d => d.id === id && d.state !== 'completed');
+
         function savePlaylistLocal() {
+            comparteix();
             try {
-                localStorage.setItem(LS_PL_KEY, JSON.stringify(state.playlists.map(pl => ({
-                    id: pl.id,
-                    name: pl.name,
-                    cover: pl.cover,
-                    cover0: pl.cover0 || undefined,
-                    nom0: pl.nom0 || undefined,
-                    url: pl.url || undefined,
-                    type: pl.type,
-                    fav: pl.fav || undefined,
-                    expanded: Boolean(pl.expanded),
-                    tracks: pl.tracks.map(t => ({ title: t.title, artist: t.artist, duration: t.duration, durationMs: t.durationMs, query: t.query, cover: t.cover || undefined, dlId: t.dlId || undefined })),
-                }))));
+                localStorage.setItem(LS_PL_KEY, JSON.stringify(desades()));
                 return true;
             } catch { return false; }
+        }
+
+        // ---------- Les mateixes llistes a l'app del Mac i a cada navegador ----------
+        // El motor en guarda la còpia comuna (/api/llistes); com s'ajunten, a llistes-comunes.js.
+        let desadesLlegides = false;
+        const LS_COMUNES = 'radioTracksComunes';
+        let acord = {}, tornComunes = 0, ajuntant = null, unaAltra = false, senseComunes = false;
+        try { acord = JSON.parse(localStorage.getItem(LS_COMUNES) || '{}') || {}; } catch {}
+        const lesMeves = () => JSON.parse(JSON.stringify([{ id: PREFERIDES, tracks: favs }, ...desades(true)]));
+        /** D'aquí una estona, i només si aquí hi ha res de nou (o `mira`: potser és l'altre qui en té). */
+        function comparteix(mira = false) {
+            if (native || !desadesLlegides || senseComunes) return;
+            if (mira) { clearTimeout(tornComunes); tornComunes = 0; return ajuntaComunes(); }
+            if (tornComunes) return;
+            tornComunes = setTimeout(() => {
+                tornComunes = 0;
+                const ara = LlistesComunes.petges(lesMeves()), ids = Object.keys(ara);
+                if (ids.length !== Object.keys(acord).length || ids.some(id => ara[id] !== acord[id])) ajuntaComunes();
+            }, 1200);
+        }
+        // En tornar a aquesta finestra: potser s'han canviat a l'altra
+        if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('focus', () => comparteix(true));
+        async function ajuntaComunes() {
+            if (ajuntant) { unaAltra = true; return ajuntant; }
+            ajuntant = (async () => {
+                let comu = await api('/api/llistes');
+                for (let i = 0; i < 5 && Array.isArray(comu.llistes); i++) {
+                    const { llistes, canvia, puja } = LlistesComunes.ajunta(lesMeves(), comu.llistes, comu.rev ? acord : {});
+                    if (canvia && !posaComunes(llistes)) return;
+                    const r = puja ? await api('/api/llistes', { method: 'PUT', body: { base: comu.rev, llistes } }) : comu;
+                    if (r.conflicte) { comu = r; continue; }
+                    acord = LlistesComunes.petges(llistes);
+                    try { localStorage.setItem(LS_COMUNES, JSON.stringify(acord)); } catch {}
+                    return;
+                }
+            })().catch(e => { if (/404|not found/i.test(e.message)) senseComunes = true; });   // una app d'abans: cadascú amb les seves
+            await ajuntant;
+            ajuntant = null;
+            if (unaAltra) { unaAltra = false; return ajuntaComunes(); }
+        }
+        /** Posa aquí el que ha quedat, sense tallar la que sona. Fals si no s'ha pogut desar. */
+        function posaComunes(llistes) {
+            const abans = new Map(lesMeves().map(x => [x.id, LlistesComunes.petja(x)])), eren = state.playlists;
+            const noves = llistes.filter(x => x.id !== PREFERIDES).map(x => {
+                const pl = eren.find(y => y.id === x.id);
+                if (pl && abans.get(x.id) === LlistesComunes.petja(x)) return pl;
+                const nova = llistaDe(x);
+                if (!pl) return nova;
+                const clau = t => t.dlId || t.query || t.title, hi = new Map(pl.tracks.map(t => [clau(t), t]));
+                const tracks = nova.tracks.map(t => hi.get(clau(t)) || t);
+                refaLlista(pl, tracks);
+                const { name, cover, cover0, nom0, url, type, fav } = nova;
+                return Object.assign(pl, { name, cover, cover0, nom0, url, type, fav });
+            });
+            for (const pl of eren) if (!noves.includes(pl)) removePlaylist(pl.id);
+            state.playlists = noves;
+            if (!state.playlist) state.playlist = noves[0] || null;
+            const pref = llistes.find(x => x.id === PREFERIDES);
+            if (pref) { favs = pref.tracks.filter(f => f && f.id); desaFavs(); }
+            syncPlaylistWithLibrary();
+            const be = savePlaylistLocal();
+            if (!be) notify('⚠ ' + lang().noDesa);
+            omplePortades(); onPreferides(); onBiblioteca();
+            render();
+            return be;
         }
 
         // ---------- Preferides de Spoty ----------
@@ -1258,7 +1332,7 @@
         let favs = [];                                   // [{ id, title }], la darrera al davant
         try { favs = (JSON.parse(localStorage.getItem(LS_FAVS) || '[]') || []).filter(f => f && f.id); } catch {}
         const prefs = { id: PREFERIDES, name: '', tracks: [] };   // fa de llista, per poder-la fer sonar
-        const desaFavs = () => { try { localStorage.setItem(LS_FAVS, JSON.stringify(favs)); } catch {} };
+        const desaFavs = () => { try { localStorage.setItem(LS_FAVS, JSON.stringify(favs)); } catch {} comparteix(); };
         const idDe = uuid => String(uuid || '').replace(/^trk-/, '');
         const esPreferida = uuid => favs.some(f => f.id === idDe(uuid));
 
@@ -2016,6 +2090,7 @@
             if (wsRetry) { clearTimeout(wsRetry); wsRetry = null; }
             const url = wsUrlFromBase(conn.url, conn.token);
             if (!url) return;
+            senseComunes = false;
             try {
                 ws = new WebSocket(url);
                 ws.onmessage = ev => {
@@ -2143,6 +2218,8 @@
                 if (idx >= 0) state.uploads[idx] = data;
                 else state.uploads.unshift(data);
                 if (state.subTab === 'transfers') render();
+            } else if (event === 'llistes') {
+                comparteix(true);
             } else if (event === 'library') {
                 state.library = Array.isArray(data) ? data : [];
                 syncPlaylistWithLibrary();
@@ -2179,7 +2256,6 @@
             }, 600);
         }
 
-        let desadesLlegides = false;
         let senseMotor = false;   // al Mac: l'app Ràdio és tancada
         /** Sense res més que el dispositiu: ni xarxa, ni compte, ni la resta de dades. */
         async function carregaDesades() {
@@ -2189,6 +2265,7 @@
                 syncPlaylistWithLibrary();
                 aprenNoms(); aprenPropies();
                 onBiblioteca();
+                comparteix(true);
             } catch (e) { senseMotor = isEngineUnreachableError(e.message); }
         }
 

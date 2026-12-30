@@ -452,9 +452,10 @@
 
     /**
      * Posa la taula a l'espai que hi ha. Tot s'escala igual; si en sobra a un costat, les
-     * peces se separen una mica (mai es deformen els plats ni els botons rodons).
+     * peces se separen una mica (mai es deformen els plats ni els botons rodons). Dret, si a
+     * l'esquerra de la mescla hi queden `vora` píxels o més, es deixen lliures: `racó` diu quins.
      */
-    function encaixa(cos, w, h, dret = w < h) {
+    function encaixa(cos, w, h, dret = w < h, vora = 0) {
         const [a, m, b] = cos.children, dada = e => [Number(e.dataset.w), Number(e.dataset.h)];
         const posa = (e, u, kx, ky) => { const [W, H] = dada(e), s = e.style; s.setProperty('--u', u.toFixed(4) + 'px'); s.setProperty('--ux', (u * kx).toFixed(4) + 'px'); s.setProperty('--uy', (u * ky).toFixed(4) + 'px'); s.width = (W * u * kx).toFixed(1) + 'px'; s.height = (H * u * ky).toFixed(1) + 'px'; };
         const [pw, ph] = dada(a), [mw, mh] = dada(m), lim = (x, i, s) => Math.max(i, Math.min(s, x));
@@ -470,8 +471,9 @@
         posa(a, uP, cw / (pw * uP), hp / (base * kp)); posa(b, uP, cw / (pw * uP), hp / (base * kp));
         // Al telèfon la mescla s'eixampla fins a omplir-lo; en una tauleta, estirada quedaria deforme: es queda com és, al mig
         const hm = sobra - hp, um = Math.min(w / mw, hm / mh);
-        posa(m, um, lim(w / (mw * um), 1, w < 684 ? 3.2 : 1.25), lim(hm / (mh * um), 1, 1.35));
-        return { w, h };
+        const kx = lim(w / (mw * um), 1, w < 684 ? 3.2 : 1.25), lliure = w - mw * um * kx - g;
+        posa(m, um, kx, lim(hm / (mh * um), 1, 1.35));
+        return { w, h, raco: vora > 0 && lliure >= vora ? { w: lliure, h: hm } : null };
     }
 
     // ------------------------------------------------------------------ mans

@@ -36,6 +36,7 @@ export class StateStore {
         this.dataDir = path.resolve(dataDir);
         this.configPath = path.join(this.dataDir, 'config.json');
         this.libraryPath = path.join(this.dataDir, 'library.json');
+        this.llistesPath = path.join(this.dataDir, 'llistes.json');
         this.data = this._loadConfig();
         this.library = this._loadLibrary();
     }
@@ -131,6 +132,28 @@ export class StateStore {
         const tmp = `${filePath}.tmp`;
         fs.writeFileSync(tmp, JSON.stringify(value, null, 2), { mode: 0o600 });
         fs.renameSync(tmp, filePath);
+    }
+
+    /** Les llistes que comparteixen l'app i els navegadors d'aquest ordinador: { rev, llistes }. */
+    getLlistes() {
+        if (!this.llistes) {
+            try {
+                const x = JSON.parse(fs.readFileSync(this.llistesPath, 'utf8'));
+                if (Array.isArray(x.llistes)) this.llistes = { rev: Number(x.rev) || 1, llistes: x.llistes };
+            } catch {}
+        }
+        return this.llistes || { rev: 0, llistes: [] };
+    }
+
+    /** `base` és la versió que tenia qui les desa: si mentrestant n'hi ha una altra, no es trepitja (null). */
+    saveLlistes(llistes, base) {
+        const ara = this.getLlistes();
+        if (base !== ara.rev) return null;
+        if (!Array.isArray(llistes) || llistes.length > 2000 || !llistes.every(x => x && typeof x.id === 'string' && Array.isArray(x.tracks))) throw new Error('Invalid playlists');
+        const nou = { rev: ara.rev + 1, llistes };
+        if (ara.rev) try { fs.copyFileSync(this.llistesPath, this.llistesPath.replace('.json', '.anterior.json')); } catch {}
+        this._writeJson(this.llistesPath, nou);
+        return (this.llistes = nou);
     }
 
     saveConfig(patch = {}) {

@@ -366,6 +366,17 @@ export function createTracksServer({ engine, store, staticDir = null }) {
                 if (pathname === '/api/library' && req.method === 'GET') {
                     return sendJson(res, 200, { items: store.getLibrary() });
                 }
+                // Les llistes, les mateixes a l'app i a cada navegador (llistes-comunes.js diu com s'ajunten)
+                if (pathname === '/api/llistes' && req.method === 'GET') {
+                    return sendJson(res, 200, store.getLlistes());
+                }
+                if (pathname === '/api/llistes' && req.method === 'PUT') {
+                    const body = await readJsonBody(req, 32 * 1024 * 1024);
+                    const desat = store.saveLlistes(body.llistes, body.base);
+                    if (!desat) return sendJson(res, 200, { ...store.getLlistes(), conflicte: true });
+                    ws.broadcast('llistes', { rev: desat.rev });
+                    return sendJson(res, 200, { rev: desat.rev });
+                }
                 const libDelMatch = /^\/api\/library\/([^/]+)$/.exec(pathname);
                 if (libDelMatch && req.method === 'DELETE') {
                     const removed = store.removeLibraryItem(libDelMatch[1]);

@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 const req = createRequire(import.meta.url);
 const { gest, platSota, lloc, creaPorta } = req('../dj-porta.js');
+const Skins = req('../dj-skins.js');
 const llegeix = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 
 test('de costat se l\'emporta; amunt i avall, la llista corre; per la portada o amb el ratolí, sempre se l\'emporta', () => {
@@ -73,7 +74,7 @@ test('la pàgina té el lloc del cercador i carrega el mòdul, també sense xarx
 
 test('amb AUTO punxant, ni cercador ni llista; en treure\'l, tornen', () => {
     const css = req('../dj-porta.js').ESTIL, dj = llegeix('dj.js');
-    assert.match(css, /#dj\.punxa:not\(\.tria\):not\(\.gran\) \.dj-llista\{display:none\}/);
+    assert.match(css, /#dj\.punxa:not\(\.tria\):not\(\.gran\):not\(\.costat\) \.dj-llista\{display:none\}/);
     assert.match(dj, /autoPunxa = \(\) => Boolean\(motor && motor\.taula\.auto && motor\.sona\(\)\)/);
 });
 
@@ -105,15 +106,27 @@ test('el camp de cerca canvia de lloc: ningú no el busca dins de la llista, que
     assert.equal(llegeix('dj.js').split("querySelector('.dj-cerca input')").length - 1, 1, 'només en muntar-la');
 });
 
-test('una tauleta dreta: la llista surt sola a tota l\'amplada, a dues columnes, i s\'hi queda en posar una cançó', () => {
-    const dj = llegeix('dj.js'), css = llegeix('dj-porta.js');
-    assert.match(dj, /if \(perObrir && dreta\(\) && !autoPunxa\(\)\) return obreLlista\(true\)/);
-    assert.match(dj, /if \(dreta\(\)\) camp\.blur\(\); else obreLlista\(false\)/); assert.match(dj, /perObrir = !punxava/);
-    assert.match(css, /#dj\.tria:not\(\.gran\) \.dj-files\{grid-template-columns:repeat\(auto-fill,minmax\(min\(100%,300px\),1fr\)\)\}/);
-    assert.match(css, /:not\(\.ampla\) \.dj-fila \[data-dj-posa\]/); assert.doesNotMatch(dj + llegeix('dj-aspecte.js'), /['.]costat\b(?!')/);
+test('dret i amb prou amplada: els comandaments a la dreta, sense estirar, i la llista a tot el que queda, a dues columnes', () => {
+    const tros = (w, h) => ({ dataset: { w, h }, style: { setProperty() {} } }), posa = (w, h) => {
+        const parts = [tros(410, 640), tros(282, 640), tros(410, 640)];
+        return { r: Skins.encaixa({ children: parts, classList: { toggle() {} } }, w, h, true, 290).raco, m: parseFloat(parts[1].style.width), alt: parseFloat(parts[1].style.height) };
+    };
+    const { r, m, alt } = posa(784, 1060); assert.ok(r && Math.abs(r.w + m + 6 - 784) < 1 && r.w > 490 && Math.abs(r.h - alt) < 1);
+    assert.ok(m / alt < 282 / 640 * 1.26, 'sense estirar'); assert.equal(posa(396, 700).r, null, 'en un telèfon no hi cap');
+    const css = llegeix('dj-aspecte.js') + llegeix('dj-porta.js');
+    assert.match(css, /#dj\.hw\.costat \.dj-files\{grid-template-columns:repeat\(auto-fill,minmax\(min\(100%,240px\),1fr\)\)\}/);
+    assert.match(css, /#dj\.punxa:not\(\.tria\):not\(\.gran\):not\(\.costat\) \.dj-llista\{display:none\}/);
 });
 
 test('a la ratlla d\'AUTO, la carpeta, el + i l\'ampliar van a la seva dreta', () => {
     const css = llegeix('dj-porta.js');
-    assert.match(css, /\.dj-comenca\{--s:54px;order:1;[^}]*\}#dj\.tria:not\(\.gran\) :is\(\.dj-carpeta,\.dj-mes,\.dj-gran\)\{order:2\}#dj\.tria:not\(\.gran\) \.dj-tanca\{order:3/);
+    assert.match(css, /\.dj-comenca\{--s:54px;order:1;[^}]*\}#dj\.tria:not\(\.gran\) :is\(\.dj-carpeta,\.dj-mes,\.dj-gran\)\{order:2\}/);
+});
+
+test('sense AUTO la llista s\'hi queda, i el botó dels comandaments, a l\'esquerra de l\'ordre, hi torna', () => {
+    const dj = llegeix('dj.js');
+    assert.match(dj, /ico: 'comandaments'[^}]*\}, classe: 'led-m dj-tanca' \}\)\}\$\{boto\(\{ text: '—', titol: '', led: 'blau', dades: \{ 'dj-ordre'/);
+    assert.match(dj, /if \(autoPunxa\(\)\) obreLlista\(false\);\n\s*\/\/ Amb una de sonant/);
+    assert.match(dj, /x\.djTanca\) vullComandaments\(\)/); assert.match(dj, /perObrir = !punxava;\n\s*encaixaTaula\(\)/);
+    assert.equal(dj.match(/comandaments: '/g).length, 9);
 });
