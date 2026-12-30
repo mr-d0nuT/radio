@@ -11,13 +11,14 @@
 
     /**
      * D'on surt qui escolta: la biblioteca i el model, uns 95 MB, d'on els publiquen, un sol cop, i es queden a l'aparell.
+     * `pesos`: els bytes dels dos fitxers grossos i del motor (`wasm`), per dir quant falta.
      * null si aquest navegador no pot. `root.RADIO_LLETRA`: un altre lloc, per provar-ho.
      */
     function onEs(r) {
         if (!r || !r.location || typeof r.Worker !== 'function' || typeof r.WebAssembly !== 'object' || !/^http/.test(r.location.protocol)) return null;
         if (r.RADIO_LLETRA !== undefined) return r.RADIO_LLETRA;
         const de = f => 'https://cdn.jsdelivr.net/npm/' + f;
-        return { lib: de('@huggingface/transformers@4.4.0/dist/transformers.min.js'), wasm: { wasm: de('onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm'), mjs: de('onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.mjs') }, model: 'onnx-community/whisper-base_timestamped', versio: '608c49e61301901684bc36cac8f74b95ff6b5a8e', grossos: ['onnx/encoder_model_quantized.onnx', 'onnx/decoder_model_merged_quantized.onnx'] };
+        return { lib: de('@huggingface/transformers@4.4.0/dist/transformers.min.js'), wasm: { wasm: de('onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm'), mjs: de('onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.mjs') }, model: 'onnx-community/whisper-base_timestamped', versio: '608c49e61301901684bc36cac8f74b95ff6b5a8e', grossos: ['onnx/encoder_model_quantized.onnx', 'onnx/decoder_model_merged_quantized.onnx'], pesos: [23159167, 53712708, 14848852] };
     }
 
     /** Tota la cançó en mono, a 16.000 mostres per segon: la lletra no en necessita més, i ocupa sis vegades menys. */
@@ -28,26 +29,28 @@
     }
 
     /** Un fil que contesta: diu(missatge) → promesa. */
-    function parla(w) {
-        let ok = null, no = null;
-        w.onmessage = ({ data }) => { if (data.k === 'va' || !ok) return; const [si, mal] = [ok, no]; ok = no = null; if (data.mal) mal(new Error(data.mal)); else si(data); };
+    function parla(w, va = () => {}) {
+        let ok = null, no = null, mort = false;
+        w.onmessage = ({ data }) => { if (data.k === 'va') return va(data); if (!ok) return; const [si, mal] = [ok, no]; ok = no = null; if (data.mal) mal(new Error(data.mal)); else si(data); };
         w.onerror = e => { const mal = no; ok = no = null; if (mal) mal(new Error((e && e.message) || 'lletra')); };
-        return { diu: (m, passa) => new Promise((si, mal) => { ok = si; no = mal; w.postMessage(m, passa || []); }), tanca: () => w.terminate() };
+        return { diu: (m, passa) => new Promise((si, mal) => { if (mort) return mal(new Error(TANCAT)); ok = si; no = mal; w.postMessage(m, passa || []); }), tanca: () => { mort = true; w.terminate(); const mal = no; ok = no = null; if (mal) mal(new Error(TANCAT)); } };
     }
 
-    const SEGUIDES = 5;
+    const SEGUIDES = 5, TANCAT = 'tancat';
 
     /**
      * `llegeix(canco)`: els bytes. `mapes`: creaMapes() de dj-assaig.js. `obrer()`: el fil. `on`: d'on es treu qui escolta, o null si no n'hi ha.
      * `escrita(canco, fitxa)`: promesa de (paraules, segon) → si és a la lletra escrita, o null si no s'ha pogut mirar.
      * `ocupat()`: ara no és moment (es mescla, o encara s'escolten ritmes). `onCanvi(id)`: d'aquesta se'n sap més.
+     * `onBaixa(n)`: només si s'ha de baixar qui escolta: de 0 a 99, 100 quan ja hi és i null si s'ha quedat a mitges.
      */
-    function creaLletra({ llegeix, mapes, obrer, on, ocupat = () => false, onCanvi = () => {}, escrita = async () => () => true, mono = aMono, espera = 1500 }) {
-        let cua = [], fil = null, sentides = 0, va = false, rellotge = null, mort = false;
+    function creaLletra({ llegeix, mapes, obrer, on, ocupat = () => false, onCanvi = () => {}, onBaixa = () => {}, escrita = async () => () => true, mono = aMono, espera = 1500 }) {
+        let cua = [], fil = null, sentides = 0, va = false, rellotge = null, mort = false, baixant = false, vol = false, preparat = false;
         const titols = new Map(), dites = new Set(), mirades = new Set(), vistes = new Set(), fallen = new Set(), sorda = d => !(d && d.mapa && d.mapa.length && d.veu);
         // El fil és lleuger; qui escolta, no: només s'obre quan hi ha alguna cosa per sentir
-        const lloc = () => (fil = fil || parla(obrer()));
-        const obert = f => (f.obert = f.obert || f.diu({ k: 'obre', on }));
+        const lloc = () => (fil = fil || parla(obrer(), d => { if (d.baixat !== undefined) { baixant = true; onBaixa(d.baixat); } }));
+        const diuBaixa = n => { if (baixant) { baixant = false; onBaixa(n); } };
+        const obert = f => { if (!f.obert) { f.obert = f.diu({ k: 'obre', on }); f.obert.then(() => diuBaixa(100), () => diuBaixa(null)); } return f.obert; };
         const plega = () => { if (fil) fil.tanca(); fil = null; sentides = 0; dites.clear(); };
         const fitxa = (id, d) => ({ id, titol: titols.get(id) || '', bpm: d.bpm, mapa: d.mapa, frase: d.frase, forca: d.forca, durada: d.durada, paraules: d.paraules, llengua: d.llengua, segures: d.segures || {} });
         const calma = async () => { while (!mort && ocupat()) await new Promise(r => setTimeout(r, espera)); };
@@ -100,11 +103,16 @@
         async function corre(totes) {
             if (va) return;
             va = true;
+            // Baixar-lo no espera que hi hagi cançons ni que es deixi de mesclar: obrir-lo, que sí que és feina, ja vindrà
+            if (vol) {
+                vol = false;
+                try { await lloc().diu({ k: 'baixa', on }); diuBaixa(100); } catch { diuBaixa(null); preparat = false; }
+            }
             while (cua.length && !mort) {
                 await calma();
                 const c = cua.shift();
                 if (!c) break;
-                try { await una(c, totes()); } catch (e) { fallen.add(c.id); if (fil && fil.obert && !(await fil.obert.then(() => true, () => false))) { plega(); cua = []; if (/fetch|network|load/i.test(e.message)) fallen.clear(); else mort = true; break; } }
+                try { await una(c, totes()); } catch (e) { if (e.message === TANCAT) continue; fallen.add(c.id); if (fil && fil.obert && !(await fil.obert.then(() => true, () => false))) { plega(); cua = []; if (/fetch|network|load/i.test(e.message)) fallen.clear(); else mort = true; break; } }
             }
             va = false;
             // Quan ja no queda res per sentir, tot el que ocupa se'n va
@@ -114,6 +122,10 @@
         }
         let ara = [];
         return {
+            /** Que qui escolta ja sigui a l'aparell quan calgui. Si ja hi és, no fa res. */
+            prepara() { if (!on || mort || preparat || va) return; preparat = vol = true; corre(() => ara); },
+            /** Ja no el volen: s'atura tot, també si s'estava baixant. */
+            atura() { cua = []; vol = preparat = false; plega(); diuBaixa(null); },
             /** Aquestes, i cap més, per ordre. Les que ja se sap què diuen només es comparen amb les que no havien trobat mai. */
             demana(cancons) {
                 if (!on || mort) return;

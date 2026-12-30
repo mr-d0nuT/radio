@@ -3,21 +3,32 @@
  *
  * Un Whisper petit, sense enviar res enlloc. Rep { k: 'obre', on } (d'on surten els fitxers) i { k: 'sent', mono, veu } (la cançó a
  * 16.000 mostres per segon i el que n'ha tret DJVeu), i torna { k, paraules: [[paraula, inici, fi, certesa]], llengua }.
+ * Amb { k: 'baixa', on } només ho deixa baixat: { k }. Mentre baixa diu { k: 'va', baixat: 0…99 }.
  * Amb { k: 'repassa', mono, llengua, punts } torna a sentir unes frases concretes: { k, segures: [certesa…] }.
  */
 importScripts('represa.js', 'dj-ritme.js', 'dj-paraules.js');
 const { finestres, ajunta, afina, coincideix, volta, embus, perRepassar } = self.DJParaules, HZ = 16000, sabudes = new Map();
 let T, model, prepara, lletres;
 
-/** Els dos fitxers grossos, primer i d'un en un: si es talla, continuen on eren. La biblioteca els busca al mateix lloc; si no hi són, els baixa ella. */
-async function baixa({ model, versio = 'main', grossos = [] }) {
+/** Els dos fitxers grossos, primer i d'un en un: si es talla, continuen on eren. La biblioteca els busca al mateix lloc; si no hi són, els baixa ella (menys amb `nomes`: no s'ha de dir que hi són si no hi caben). */
+async function baixa({ model, versio = 'main', grossos = [], pesos = [], wasm }, nomes = false) {
     if (!grossos.length || !self.caches) return;
-    const cache = await caches.open('transformers-cache');
-    for (const g of grossos) {
+    const cache = await caches.open('transformers-cache'), tot = pesos.reduce((a, b) => a + b, 0);
+    let nou = false, fets = 0, dit = -1;
+    const diu = b => { const p = tot ? Math.min(99, Math.floor((fets + b) / tot * 100)) : 0; if (p > dit) postMessage({ k: 'va', baixat: dit = p }); };
+    for (const [i, g] of grossos.entries()) {
         const url = `https://huggingface.co/${model}/resolve/${versio}/${g}`;
-        if (await cache.match(url)) continue;
-        try { await self.Represa.baixa({ fetch: (...a) => fetch(...a), cache, clau: url, url }); } catch (e) { if (e.codi === 'xarxa') throw new Error('network'); }
+        if (!await cache.match(url)) {
+            nou = true; diu(0);
+            try { await self.Represa.baixa({ fetch: (...a) => fetch(...a), cache, clau: url, url, onProgres: diu }); } catch (e) { if (e.codi === 'xarxa' || nomes) throw new Error(e.codi === 'xarxa' ? 'network' : e.codi); }
+        }
+        fets += pesos[i] || 0;
     }
+    // I el motor que el fa anar: el navegador se'l guarda sol. Si ara no arriba, ja el demanarà la biblioteca
+    if (nou && wasm && wasm.wasm) try {
+        const lector = (await fetch(wasm.wasm)).body.getReader();
+        for (let n = 0, x; !(x = await lector.read()).done;) diu(n += x.value.length);
+    } catch {}
 }
 
 async function obre(on) {
@@ -127,5 +138,5 @@ const coneix = ({ cancons }) => { for (const x of cancons) sabudes.set(x.id, x);
 const busca = ({ id, entre }) => ({ feina: [...perRepassar(sabudes.get(id), entre.map(x => sabudes.get(x)).filter(Boolean))] });
 
 onmessage = async ({ data }) => {
-    try { postMessage({ k: data.k, ...(data.k === 'obre' ? await obre(data.on) : await { sent, repassa, coneix, busca }[data.k](data)) }); } catch (x) { postMessage({ k: data.k, mal: String((x && x.message) || x) }); }
+    try { postMessage({ k: data.k, ...(data.k === 'obre' ? await obre(data.on) : await { baixa: d => baixa(d.on, true), sent, repassa, coneix, busca }[data.k](data)) }); } catch (x) { postMessage({ k: data.k, mal: String((x && x.message) || x) }); }
 };

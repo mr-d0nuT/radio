@@ -114,3 +114,49 @@ test('amb moltes de seguides, qui escolta es renova cada poques: si no, cada cop
     assert.ok(rebut.indexOf('coneix', nou) > nou);
     assert.equal(rebut.filter(x => x.startsWith('sent')).length, 12, 'i no se\'n torna a sentir cap');
 });
+
+/** Un fil que només baixa: `passos`, el que va dient; `fi`: com acaba, o null si no acaba mai. */
+function baixador(passos, fi = {}) {
+    const vist = [], rebut = [], mapes = { te: () => false, llegeix: () => null, porta: async () => {}, desa: async () => {} };
+    const obrer = () => { const w = { terminate() { rebut.push('tanca'); }, postMessage(m) {
+        rebut.push(m.k);
+        setTimeout(() => { for (const baixat of passos) w.onmessage({ data: { k: 'va', baixat } }); if (fi) w.onmessage({ data: { k: m.k, ...fi } }); }, 0);
+    } }; return w; };
+    return { vist, rebut, l: creaLletra({ llegeix: async () => new ArrayBuffer(8), mapes, obrer, on: {}, espera: 1, onBaixa: n => vist.push(n), ocupat: () => true }) };
+}
+const dorm = ms => new Promise(r => setTimeout(r, ms));
+test('mentre es baixa qui escolta es diu quant en va, encara que es mescli, i quan hi és, també', async () => {
+    const { l, vist, rebut } = baixador([0, 40, 99]);
+    l.prepara(); l.prepara(); await dorm(10);
+    assert.deepEqual(vist, [0, 40, 99, 100]);
+    assert.deepEqual(rebut, ['baixa'], 'un sol cop, i sense obrir-lo');
+});
+test('si ja hi és, no se\'n diu res', async () => {
+    const { l, vist } = baixador([]);
+    l.prepara(); await dorm(10);
+    assert.deepEqual(vist, []);
+});
+test('si es talla, el comptador se\'n va i es pot tornar a provar', async () => {
+    const { l, vist, rebut } = baixador([0, 12], { mal: 'network' });
+    l.prepara(); await dorm(10);
+    assert.deepEqual(vist, [0, 12, null]);
+    l.prepara(); await dorm(10);
+    assert.deepEqual(rebut, ['baixa', 'baixa']);
+});
+test('si a mitja baixada ja no el volen, s\'atura, i després es pot tornar a demanar', async () => {
+    const { l, vist, rebut } = baixador([0, 30], null);
+    l.prepara(); await dorm(10);
+    l.atura(); await dorm(5);
+    assert.deepEqual(vist, [0, 30, null]);
+    assert.ok(rebut.includes('tanca'));
+    assert.equal(l.falten(), 0);
+    l.prepara(); await dorm(10);
+    assert.deepEqual(rebut, ['baixa', 'tanca', 'baixa']);
+});
+test('aturar-ho mentre es llegeix una cançó no ho deixa penjat', async () => {
+    let deixa; const viu = { ...base }, obrer = () => { const w = { terminate() {}, postMessage(m) { setTimeout(() => w.onmessage({ data: { k: m.k, paraules: [], llengua: '', feina: [] } }), 0); } }; return w; };
+    const l = creaLletra({ llegeix: () => new Promise(r => { deixa = r; }), mono: async () => new Float32Array(4), mapes: { te: () => true, llegeix: () => viu, porta: async () => {}, desa: async () => {} }, obrer, on: {}, espera: 1 });
+    l.demana([CANCONS[0]]); await dorm(10);
+    l.atura(); deixa(new ArrayBuffer(8)); await dorm(10);
+    assert.equal(l.falten(), 0);
+});

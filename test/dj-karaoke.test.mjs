@@ -52,3 +52,22 @@ test('la tria és a totes les llengües de l\'app, i diu què pesa', () => {
     assert.deepEqual(Object.keys(TRIA).sort(), ['ar', 'ca', 'de', 'en', 'es', 'fr', 'it', 'ja', 'zh']);
     for (const x of Object.values(TRIA)) { assert.deepEqual(Object.keys(x), Object.keys(TRIA.ca)); assert.match(x.ambSota, /95/); }
 });
+
+test('la baixada es veu mentre dura, segueix si es canvia de taula, i se\'n va', () => {
+    const fes = () => { const cl = new Set(), at = {}; return { children: [], style: { setProperty() {} }, at, cl, classList: { add: c => cl.add(c), remove: c => cl.delete(c), toggle: (c, si) => (si ? cl.add(c) : cl.delete(c)) },
+        append(...xs) { for (const x of xs) { x.parentNode = this; this.children.push(x); } }, setAttribute: (k, v) => { at[k] = v; } }; };
+    let taula = fes();
+    const b = globalThis.DJKaraoke.creaBaixada({ createElement: fes }, () => taula, () => 'Reconeixement de veu');
+    b.torna();
+    assert.equal(taula.children.length, 0, 'si no es baixa res, no hi és');
+    b.pinta(43);
+    const [e] = taula.children;
+    assert.equal(e.children[1].textContent, 'Reconeixement de veu · 43 %');
+    assert.equal(e.at['aria-valuenow'], '43'); assert.ok(e.cl.has('hi'));
+    taula = fes(); b.torna();
+    assert.equal(taula.children[0], e);
+    b.pinta(null);
+    assert.ok(!e.cl.has('hi'));
+    taula = null;
+    b.pinta(50);
+});
