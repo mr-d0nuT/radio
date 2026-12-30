@@ -24,7 +24,7 @@ const RADIO_ROOT = process.env.TRACKS_WEB_DIR || path.resolve(path.dirname(fileU
 
 const store = new StateStore();
 const engine = new TracksEngine(store);
-const { server, close } = createTracksServer({
+const { server, muda, close } = createTracksServer({
     engine,
     store,
     staticDir: SERVE_RADIO ? RADIO_ROOT : null,
@@ -58,6 +58,7 @@ server.listen(PORT, HOST, () => {
         console.log(`  API Token            : ${store.data.apiToken}`);
     }
     console.log(`  Carpeta descargas    : ${store.data.downloadDir}`);
+    muda.continua();
     console.log('');
 
     if (store.data.username && store.data.password) {

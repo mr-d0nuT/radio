@@ -267,6 +267,59 @@ test('al Mac també s\'esborra l\'arxiu, com a Android', async () => {
     assert.deepEqual(crides, ['/api/library/a?deleteFile=1']);
 });
 
+test('al Mac, si Soulseek es talla: s\'hi torna sol de seguida, i les baixades diuen que s\'esperen', async () => {
+    const res = d => ({ ok: true, status: 200, json: async () => d });
+    let ws = null, trucades = 0, st = { status: 'connected' };
+    const avisa = (event, data) => ws.onmessage({ data: JSON.stringify({ event, data }) }), debo = globalThis.setTimeout;
+    const baixada = { id: 'd1', title: 'Tema', username: 'amic', filename: 'M\\Tema.mp3', state: 'downloading', downloaded: 4e6, size: 8e6 };
+    globalThis.window = { addEventListener() {} }; globalThis.WebSocket = class { constructor() { ws = this; } };
+    globalThis.fetch = async (url) => {
+        const u = new URL(url);
+        if (u.pathname === '/api/connect') { trucades++; return res(st = { status: 'connected' }); }
+        return res({ '/api/library': { items: CANCONS }, '/api/status': st, '/api/downloads': { downloads: [baixada] }, '/api/config': { username: 'veina', hasPassword: true }, '/api/bootstrap': { token: 'prova' } }[u.pathname] || {});
+    };
+    const p = pantalla(), esperes = [];
+    Tracks.createUI({ onStopTrack() {}, getLang: () => 'ca', toast() {} }).mount(p);
+    await espera(); await espera();
+    try {
+        // Els segons que s'espera, apuntats i cent cops més curts
+        globalThis.setTimeout = (f, ms, ...a) => { if (ms >= 5000) esperes.push(ms); return debo(f, ms >= 5000 ? ms / 100 : ms, ...a); };
+        await p.prem('data-trk-tab', 'transfers');
+        st = { status: 'disconnected' }; avisa('status', st);
+        avisa('download', { ...baixada, state: 'queued', espera: true });
+        await new Promise(r => debo(r, 30));
+        assert.equal(trucades, 0);
+        await new Promise(r => debo(r, 250));
+        assert.equal(trucades, 1, 'hi torna sol'); assert.equal(esperes[0], 5000);
+    } finally { globalThis.setTimeout = debo; }
+    assert.ok(p.innerHTML.includes(Tracks.esc(t.esperaXarxa)), 'ho diu a Descàrregues');
+});
+
+test('moure la Biblioteca: el botó només hi és si el motor en sap, diu com va i com ha acabat', async () => {
+    const res = d => ({ ok: true, status: 200, json: async () => d });
+    let muda = false, estat = { estat: 'res' }; const cossos = [], avisos = [];
+    globalThis.window = {}; globalThis.WebSocket = class {};
+    globalThis.fetch = async (url, o = {}) => {
+        const u = new URL(url);
+        if (u.pathname === '/api/muda' && o.method === 'POST') { cossos.push(JSON.parse(o.body)); return res(estat = { estat: 'tria' }); }
+        return res({ '/api/library': { items: CANCONS }, '/api/status': { status: 'connected' }, '/api/config': { muda, downloadDir: '/Users/veina/Music/Soulseek' }, '/api/muda': estat, '/api/bootstrap': { token: 'prova' } }[u.pathname] || {});
+    };
+    const munta = async () => { const p = pantalla(); Tracks.createUI({ onStopTrack() {}, getLang: () => 'ca', toast: x => avisos.push(x) }).mount(p); await espera(); await p.prem('data-trk-tab', 'library'); return p; };
+    assert.ok(!(await munta()).te('data-trk-muda', '1'));
+    muda = true;
+    const p = await munta();
+    assert.ok(p.te('data-trk-muda', '1') && p.innerHTML.includes('~/Music/Soulseek'));
+    await p.prem('data-trk-muda', '1'); await p.prem('data-trk-muda', '1');
+    assert.deepEqual(cossos, [{ lang: 'ca' }], 'un sol tauler');
+    estat = { estat: 'va', nom: 'Discos <Meus>', pct: 43 };
+    await pausa(700);
+    assert.ok(p.innerHTML.includes(Tracks.esc(t.mudaVa.replace('{on}', 'Discos <Meus>'))) && p.innerHTML.includes('43 %'));
+    estat = { estat: 'fet', nom: 'Discos', de: 'Soulseek', queden: 33 };
+    await pausa(700);
+    assert.ok(!p.innerHTML.includes('bib-muda'));
+    assert.equal(avisos.length, 1); assert.match(avisos[0], /«Discos»/); assert.match(avisos[0], /33/);
+});
+
 test('al Mac, si la xarxa no deixa arribar a Soulseek: ho diu, obre la Biblioteca i hi entra sol quan canvia', async () => {
     const tancada = 'connect ECONNREFUSED 208.76.170.59:2242', res = (d, ok = true) => ({ ok, status: ok ? 200 : 500, json: async () => d });
     for (const [com, cancons] of [['disconnected', CANCONS], ['error', CANCONS], ['error', []]]) {

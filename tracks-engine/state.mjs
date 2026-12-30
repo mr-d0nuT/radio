@@ -57,7 +57,7 @@ export class StateStore {
         }
         const muda = this._mudaCarpeta(parsed);
         const downloadDir = parsed.downloadDir || defaultDownloadDir(this);
-        this._ensureDir(downloadDir);
+        this._carpetaACasa(downloadDir);
         const sharedDirs = Array.isArray(parsed.sharedDirs) && parsed.sharedDirs.length > 0
             ? parsed.sharedDirs
             : [downloadDir];
@@ -79,6 +79,7 @@ export class StateStore {
             rooms: Array.isArray(parsed.rooms) ? parsed.rooms : [],
             blockedUsers: Array.isArray(parsed.blockedUsers) ? parsed.blockedUsers : [],
             carpetaMac: parsed.carpetaMac || this.plataforma === 'darwin',
+            ...(parsed.mudaDe && { mudaDe: parsed.mudaDe }), // s'estava mudant des d'aquesta (muda.mjs)
         };
         if (muda) this._writeJson(this.configPath, parsed);
         if (!parsed.apiToken) this._writeJson(this.configPath, cfg);
@@ -165,10 +166,30 @@ export class StateStore {
         for (const k of allowed) {
             if (patch[k] !== undefined) this.data[k] = patch[k];
         }
-        this._ensureDir(this.data.downloadDir);
+        this._carpetaACasa(this.data.downloadDir);
         this._writeJson(this.configPath, this.data);
         return this.publicConfig();
     }
+
+    /** Si la carpeta és en un disc que ara no hi és, el motor engega igualment: les cançons tornen quan torna el disc. */
+    _carpetaACasa(dir) {
+        try { this._ensureDir(dir); } catch (e) { console.error(`  No s'arriba a ${dir}: ${e.code || e.message}`); }
+    }
+
+    /** La carpeta de les cançons, quan es muda (muda.mjs). */
+    posaCarpeta(canvis) {
+        Object.assign(this.data, canvis);
+        this._writeJson(this.configPath, this.data);
+    }
+
+    /** Una cançó ara és en un altre lloc. Es desa a part, que són moltes de seguides; `ja`: si ha canviat de nom, de seguida. */
+    canviaLloc(id, localPath, ja = false) {
+        const x = this.getLibraryItem(id);
+        if (x) x.localPath = localPath;
+        if (ja) this._desaLibrary();
+    }
+
+    desaLloc() { this._desaLibrary(); }
 
     /** Returns config safe to send to the web UI (never exposes raw password). */
     publicConfig() {
