@@ -28,7 +28,8 @@ import java.util.concurrent.Executors;
  * Una pàgina web només pot baixar l'àudio que el servidor li deixa llegir
  * (CORS); iVoox i d'altres no. Aquí el baixa el mòbil, sense aquest límit.
  * Desa a files/baixades/<id> (i <id>.img, la caràtula) i ClientRadio ho
- * serveix a la pàgina a …/__baixades__/<id>.
+ * serveix a la pàgina a …/__baixades__/<id>. Si es talla, <id>.part es queda i
+ * la pròxima vegada que es demana continua on era (Represa).
  * La web hi parla amb Capacitor.Plugins.Baixades (baixades.js, creaBaixadorNatiu):
  *   baixa({id,url,art,ua}) · cancela({id}) · esborra({id}) · llista()
  *   esdeveniments: progres {id,rebut,total} · fet {id,bytes,art} · error {id,codi}
@@ -38,6 +39,9 @@ public class BaixadesPlugin extends Plugin {
 
     /** El que ha de quedar lliure al mòbil després de baixar. */
     private static final long MARGE = 50L * 1024 * 1024;
+    /** Una de tallada que ningú no ha tornat a demanar en aquest temps ja no s'espera. */
+    private static final long CADUCA_MS = 14L * 24 * 60 * 60 * 1000;
+    private static final int REINTENTS = 6;
     private static final int MAX_CARATULA = 5 * 1024 * 1024;
 
     private final ExecutorService feina = Executors.newCachedThreadPool();
@@ -49,7 +53,7 @@ public class BaixadesPlugin extends Plugin {
         volatile HttpURLConnection conn;
     }
 
-    private static final class Falla extends Exception {
+    private static final class Falla extends Represa.Atura {
         final String codi;
         Falla(String codi) { super(codi); this.codi = codi; }
     }
@@ -62,9 +66,10 @@ public class BaixadesPlugin extends Plugin {
 
     @Override
     public void load() {
-        // Una baixada a mitges d'una sessió que ja no hi és no s'acabarà mai.
+        // Les tallades es queden per continuar-les, però no per sempre
+        long vell = System.currentTimeMillis() - CADUCA_MS;
         File[] fs = carpeta(getContext()).listFiles();
-        if (fs != null) for (File f : fs) if (f.getName().endsWith(".part")) f.delete();
+        if (fs != null) for (File f : fs) if (f.getName().endsWith(".part") && f.lastModified() < vell) f.delete();
     }
 
     @PluginMethod
@@ -147,34 +152,23 @@ public class BaixadesPlugin extends Plugin {
         File d = carpeta(getContext());
         File part = new File(d, id + ".part"), fitxer = new File(d, id);
         try {
-            HttpURLConnection c = obre(url, ua, e);
-            try {
-                int st = c.getResponseCode();
-                if (st < 200 || st >= 300) throw new Falla("http");
-                long total = c.getContentLengthLong();
-                e.total = Math.max(0, total);
-                if (total > 0 && d.getUsableSpace() < total + MARGE) throw new Falla("espai");
-                long darrer = 0;
-                try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(part)) {
-                    byte[] buf = new byte[64 * 1024];
-                    int n;
-                    while ((n = in.read(buf)) > 0) {
-                        if (e.cancelat) throw new Falla("cancel");
-                        out.write(buf, 0, n);
-                        e.rebut += n;
-                        long ara = SystemClock.elapsedRealtime();
-                        if (ara - darrer >= 500) {
-                            darrer = ara;
-                            avisa("progres", id, e);
-                        }
-                    }
+            long[] darrer = { 0 };
+            Represa.baixa(des -> obre(url, ua, e, des), part, (rebut, total) -> {
+                if (e.cancelat) throw new Falla("cancel");
+                // Només en començar (o en continuar) se sap quant en falta
+                if (total > 0 && e.total != total && d.getUsableSpace() < total - rebut + MARGE) throw new Falla("espai");
+                e.rebut = rebut;
+                e.total = total;
+                long ara = SystemClock.elapsedRealtime();
+                if (ara - darrer[0] >= 500) {
+                    darrer[0] = ara;
+                    avisa("progres", id, e);
                 }
-            } finally {
-                c.disconnect();
-            }
+            }, REINTENTS, ms -> {
+                // Que cancel·lar no hagi d'esperar el proper intent
+                for (long fi = SystemClock.elapsedRealtime() + ms; !e.cancelat && SystemClock.elapsedRealtime() < fi;) Thread.sleep(200);
+            });
             if (e.cancelat) throw new Falla("cancel");
-            // Tallada a mitges: el servidor havia dit quant feia.
-            if (e.total > 0 && e.rebut < e.total) throw new Falla("xarxa");
             if (!part.renameTo(fitxer)) throw new Falla("espai");
             boolean teArt = !art.isEmpty() && caratula(art, ua, new File(d, id + ".img"), e);
             enCurs.remove(id);
@@ -186,6 +180,8 @@ public class BaixadesPlugin extends Plugin {
             notifyListeners("fet", x, true);
         } catch (Falla f) {
             falla(id, e.cancelat ? "cancel" : f.codi, part);
+        } catch (Represa.Http x) {
+            falla(id, e.cancelat ? "cancel" : "http", part);
         } catch (IOException | RuntimeException x) {
             String m = String.valueOf(x.getMessage());
             falla(id, e.cancelat ? "cancel" : (m.contains("ENOSPC") || m.contains("No space") ? "espai" : "xarxa"), part);
@@ -193,7 +189,8 @@ public class BaixadesPlugin extends Plugin {
     }
 
     private void falla(String id, String codi, File part) {
-        part.delete();
+        // Si és cosa de la xarxa, el que ja es té es queda
+        if (!"xarxa".equals(codi)) part.delete();
         enCurs.remove(id);
         JSObject x = new JSObject();
         x.put("id", id);
@@ -214,7 +211,7 @@ public class BaixadesPlugin extends Plugin {
         if (!(url.startsWith("http://") || url.startsWith("https://"))) return false;
         HttpURLConnection c = null;
         try {
-            c = obre(url, ua, e);
+            c = obre(url, ua, e, 0);
             if (c.getResponseCode() / 100 != 2) return false;
             try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(desti)) {
                 byte[] buf = new byte[16 * 1024];
@@ -238,15 +235,16 @@ public class BaixadesPlugin extends Plugin {
      * Segueix les redireccions a mà: HttpURLConnection no passa d'https a http
      * pel seu compte, i els comptadors de podcasts (podtrac, chartable…) en fan.
      */
-    private static HttpURLConnection obre(String url, String ua, Estat e) throws IOException, Falla {
+    private static HttpURLConnection obre(String url, String ua, Estat e, long des) throws IOException {
         String u = url;
         for (int i = 0; i < 10; i++) {
             if (e.cancelat) throw new Falla("cancel");
             HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(20000);
-            c.setReadTimeout(60000);
+            c.setReadTimeout(30000);
             c.setRequestProperty("Accept-Encoding", "identity");
+            if (des > 0) c.setRequestProperty("Range", "bytes=" + des + "-");
             if (!ua.isEmpty()) c.setRequestProperty("User-Agent", ua);
             e.conn = c;
             int st = c.getResponseCode();

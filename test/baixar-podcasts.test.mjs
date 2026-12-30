@@ -83,6 +83,21 @@ test('al arrancar: la lista contra lo guardado, y las descargas de la app que se
   assert.match(cos('baixaEpisodi'), /navigator\.storage\.persist\(\)/);
 });
 
+test('si la red se corta: en pausa, y sigue sola al volver, al reabrir o con un toque', () => {
+  assert.ok(html.indexOf('<script src="represa.js"></script>') < html.indexOf('<script src="baixades.js"></script>'));
+  const f = cos('fallaBaixada');
+  assert.match(f, /codi === 'xarxa' && era/);
+  assert.match(f, /aturada = true/);
+  assert.match(html, /addEventListener\('online', continuaTotes\)/);
+  assert.match(cos('clickBaixada'), /continuaBaixada\(id\)/);
+  assert.match(cos('pintaLlistaBaixades'), /continua: id/);
+  const c = cos('conciliaBaixades');
+  assert.match(c, /'perduda' \? engegaBaixada\(fitxa\)/);
+  assert.match(c, /baixador\.neteja\(/);
+  assert.ok(!/removeItem\('baixadesEnCurs'\)/.test(html), 'recarregar ja no la perd');
+  assert.match(cos('esborraBaixada'), /desaPendent\(id, null\)/);
+});
+
 test('sin conexión se abre en los podcasts con "Descargados" abierto', () => {
   const i = html.indexOf('(function init()');
   const init = html.slice(i, html.indexOf('})();', i));
@@ -93,7 +108,7 @@ test('sin conexión se abre en los podcasts con "Descargados" abierto', () => {
 });
 
 test('los textos de las descargas están en los diez idiomas', () => {
-  for (const k of ['baixar', 'baixat', 'cancelaBaixada', 'esborrarBaixada', 'descarregats', 'esborrarTot', 'confirmaTot',
+  for (const k of ['continuaBaixada', 'baixadaAturada', 'baixar', 'baixat', 'cancelaBaixada', 'esborrarBaixada', 'descarregats', 'esborrarTot', 'confirmaTot',
                    'nomesApp', 'actualitzaApp', 'errorBaixada', 'senseEspai', 'lliure', 'senseBaixades', 'senseConnexio'])
     assert.equal(textos(k), 10, k);
 });

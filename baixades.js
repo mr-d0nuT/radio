@@ -5,11 +5,14 @@
  * amb Node. Hi ha dos baixadors amb la mateixa cara:
  *  - el web: fetch + Cache Storage, i el so surt d'un blob:. Només pot baixar
  *    el que deixa llegir l'àudio (CORS); iVoox, per exemple, no.
+ *    Si es talla, continua on era (represa.js), també després de recarregar.
  *  - el natiu: l'app d'Android baixa el fitxer ella mateixa (sense CORS) i el
  *    serveix a la pàgina a <base><id>.
  */
 (function (root) {
     'use strict';
+
+    const Represa = root.Represa || (typeof require !== 'undefined' ? require('./represa.js') : null);
 
     // ---------- Peces pures ----------
 
@@ -51,46 +54,25 @@
 
     // ---------- Baixador web ----------
 
-    function creaBaixadorWeb({ fetch: f, caches: C, URL: U, base, nom = 'radio-baixades', estimacio = null }) {
+    function creaBaixadorWeb({ fetch: f, caches: C, URL: U, base, nom = 'radio-baixades', estimacio = null, panys = null, represa = {} }) {
         const enCurs = new Map();       // id → AbortController
         const arts = new Map();         // id → blob: de la caràtula
         let blobAudio = null;
         const obre = () => C.open(nom);
 
-        const codiDe = (e, ac, perDefecte) => {
-            if ((ac && ac.signal.aborted) || (e && e.name === 'AbortError')) return 'cancel';
-            if (e && e.name === 'QuotaExceededError') return 'espai';
-            return perDefecte;
-        };
-
         async function treu(cache, id) {
             await cache.delete(base + id).catch(() => {});
             await cache.delete(base + id + '.img').catch(() => {});
+            await Represa.neteja(cache, k => k !== base + id).catch(() => {});
         }
 
-        async function baixa({ id, url, art }, onProgres = () => {}) {
+        /** Si falla amb 'xarxa', el que ja es tenia es queda: tornar-la a demanar continua on era. */
+        async function fes({ id, url, art }, onProgres) {
             const ac = new AbortController();
             enCurs.set(id, ac);
             const cache = await obre();
             try {
-                let r;
-                // Un TypeError aquí és que el servidor no deixa llegir l'àudio.
-                try { r = await f(url, { signal: ac.signal }); }
-                catch (e) { throw error(codiDe(e, ac, 'cors')); }
-                if (!r.ok) throw error('http');
-                const total = parseInt(r.headers.get('content-length'), 10) || 0;
-                let rebut = 0;
-                const compta = new TransformStream({
-                    transform(tros, c) {
-                        rebut += tros.byteLength;
-                        onProgres(rebut, total);
-                        c.enqueue(tros);
-                    }
-                });
-                const tipus = r.headers.get('content-type') || 'audio/mpeg';
-                // El Cache només desa la resposta quan l'ha llegida sencera.
-                try { await cache.put(base + id, new Response(r.body.pipeThrough(compta), { headers: { 'Content-Type': tipus } })); }
-                catch (e) { throw error(codiDe(e, ac, 'xarxa')); }
+                const { bytes } = await Represa.baixa({ fetch: f, cache, clau: base + id, url, signal: ac.signal, onProgres, ...represa });
                 let teArt = false;
                 if (art) {
                     try {
@@ -99,14 +81,22 @@
                     } catch (e) {}
                 }
                 if (ac.signal.aborted) throw error('cancel');
-                return { bytes: rebut, art: teArt };
+                return { bytes, art: teArt };
             } catch (e) {
-                await treu(cache, id);
-                throw e.codi ? e : error(codiDe(e, ac, 'xarxa'));
+                if (e.codi !== 'xarxa') await treu(cache, id);
+                throw e.codi ? e : error('xarxa');
             } finally {
                 enCurs.delete(id);
             }
         }
+        /** Amb dues pestanyes obertes, només una la baixa: a l'altra li surt 'ocupada'. */
+        const baixa = (que, onProgres = () => {}) => (!panys ? fes(que, onProgres)
+            : panys.request('radio-baixada-' + que.id, { ifAvailable: true }, pany => { if (!pany) throw error('ocupada'); return fes(que, onProgres); }));
+
+        /** Quant se'n té, d'una que es va quedar a mitges: { bytes, total } o null. */
+        const aMitges = async id => Represa.aMitges(await obre(), base + id);
+        /** El que va quedar a mitges i ja no s'espera (`vius`: els ids que sí) només ocupa lloc. */
+        const neteja = async vius => Represa.neteja(await obre(), k => vius.has(k.slice(base.length)));
 
         function cancela(id) {
             const ac = enCurs.get(id);
@@ -125,7 +115,7 @@
             const s = new Set();
             for (const k of claus) {
                 const u = k.url || String(k);
-                if (u.startsWith(base) && !u.endsWith('.img')) s.add(u.slice(base.length));
+                if (u.startsWith(base) && !u.endsWith('.img') && !Represa.ES_TROS.test(u)) s.add(u.slice(base.length));
             }
             return s;
         }
@@ -157,7 +147,7 @@
             } catch (x) { return null; }
         }
 
-        return { natiu: false, baixa, cancela, esborra, ids, urlLocal, urlArt, lliure };
+        return { natiu: false, baixa, cancela, esborra, aMitges, neteja, ids, urlLocal, urlArt, lliure };
     }
 
     // ---------- Baixador natiu (connector Baixades de l'app d'Android) ----------
@@ -192,7 +182,7 @@
             return p;
         }
 
-        /** Una baixada que ja anava abans de recarregar la pàgina. */
+        /** Una baixada que ja anava abans de recarregar la pàgina. 'perduda': l'app es va tancar i s'ha de tornar a demanar. */
         async function segueix(id, onProgres) {
             await escolta();
             const p = espera(id, onProgres);
@@ -201,7 +191,7 @@
             const fet = (l.fets || []).find(x => x.id === id);
             if (esperes.has(id)) {
                 if (fet) { esperes.delete(id); return { bytes: fet.bytes, art: !!fet.art }; }
-                if (!(l.enCurs || []).some(x => x.id === id)) { esperes.delete(id); throw error('xarxa'); }
+                if (!(l.enCurs || []).some(x => x.id === id)) { esperes.delete(id); throw error('perduda'); }
             }
             return p;
         }

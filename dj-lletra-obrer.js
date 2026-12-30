@@ -5,11 +5,23 @@
  * 16.000 mostres per segon i el que n'ha tret DJVeu), i torna { k, paraules: [[paraula, inici, fi, certesa]], llengua }.
  * Amb { k: 'repassa', mono, llengua, punts } torna a sentir unes frases concretes: { k, segures: [certesa…] }.
  */
-importScripts('dj-ritme.js', 'dj-paraules.js');
+importScripts('represa.js', 'dj-ritme.js', 'dj-paraules.js');
 const { finestres, ajunta, afina, coincideix, volta, embus, perRepassar } = self.DJParaules, HZ = 16000, sabudes = new Map();
 let T, model, prepara, lletres;
 
+/** Els dos fitxers grossos, primer i d'un en un: si es talla, continuen on eren. La biblioteca els busca al mateix lloc; si no hi són, els baixa ella. */
+async function baixa({ model, versio = 'main', grossos = [] }) {
+    if (!grossos.length || !self.caches) return;
+    const cache = await caches.open('transformers-cache');
+    for (const g of grossos) {
+        const url = `https://huggingface.co/${model}/resolve/${versio}/${g}`;
+        if (await cache.match(url)) continue;
+        try { await self.Represa.baixa({ fetch: (...a) => fetch(...a), cache, clau: url, url }); } catch (e) { if (e.codi === 'xarxa') throw new Error('network'); }
+    }
+}
+
 async function obre(on) {
+    await baixa(on);
     T = await import(on.lib);
     Object.assign(T.env, { allowLocalModels: Boolean(on.aqui), allowRemoteModels: !on.aqui, ...(on.aqui && { localModelPath: on.aqui }) });
     Object.assign(T.env.backends.onnx.wasm, { wasmPaths: on.wasm, numThreads: on.fils || 1 });

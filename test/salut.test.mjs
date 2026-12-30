@@ -52,7 +52,7 @@ test('3Cat: la dirección viva se usa al sonar, al descargar y al enviar a un al
   };
   assert.match(cos('streamCandidates'), /Salut\.redireccio3Cat\(/);
   assert.match(cos('urlsPerAltaveu'), /Salut\.redireccio3Cat\(/);
-  assert.match(cos('baixaEpisodi'), /Salut\.redireccio3Cat\(/);
+  assert.match(cos('engegaBaixada'), /Salut\.redireccio3Cat\(/);
 });
 
 test('StreamTheWorld: lo que no es un servidor numerado no se toca', () => {

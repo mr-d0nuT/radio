@@ -36,11 +36,11 @@ function cachesFalses({ quota = false } = {}) {
     async put(clau, resp) {
       const cos = new Uint8Array(await resp.arrayBuffer());   // com el de debò: llegeix tot el cos
       if (quota) throw Object.assign(new Error('ple'), { name: 'QuotaExceededError' });
-      desat.set(String(clau), { cos, tipus: resp.headers.get('content-type') });
+      desat.set(String(clau), { cos, tipus: resp.headers.get('content-type'), total: resp.headers.get('x-total') || '' });
     },
     async match(clau) {
       const d = desat.get(String(clau));
-      return d ? new Response(d.cos, { headers: { 'content-type': d.tipus || '' } }) : undefined;
+      return d ? new Response(d.cos, { headers: { 'content-type': d.tipus || '', 'x-total': d.total } }) : undefined;
     },
     async delete(clau) { return desat.delete(String(clau)); },
     async keys() { return [...desat.keys()].map(url => ({ url })); }
@@ -53,7 +53,7 @@ function servidor({ trossos = 4, mida = 1000, estat = 200, cors = true, penja = 
   const crides = [];
   const f = async (url, opc = {}) => {
     crides.push(url);
-    if (!cors) throw new TypeError('Failed to fetch');
+    if (!cors) { if (opc.mode === 'no-cors') return { type: 'opaque' }; throw new TypeError('Failed to fetch'); }
     if (url.endsWith('.jpg')) {
       if (!art) throw new TypeError('Failed to fetch');
       return new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/jpeg' } });
@@ -116,6 +116,45 @@ test('web: cancelar a medias → cancel, y no queda nada', async () => {
   const p = b.baixa({ id: 'aaaa000000000004', url: 'https://x/ep.mp3' }, () => b.cancela('aaaa000000000004'));
   await assert.rejects(p, e => e.codi === 'cancel');
   assert.equal(c.desat.size, 0);
+});
+
+test('web: si la red se corta, lo bajado se queda, no cuenta como descargado, y al pedirla otra vez sigue', async () => {
+  const c = cachesFalses(), dades = Uint8Array.from({ length: 9000 }, (_, i) => (i * 7 + (i >> 8)) & 255), rangs = [];
+  let viva = 5000;
+  const f = async (url, { headers = {} } = {}) => {
+    const des = headers.Range ? Number(/=(\d+)/.exec(headers.Range)[1]) : 0;
+    rangs.push(des);
+    if (viva === null && des) throw new TypeError('Failed to fetch');
+    const fi = viva; viva = null;
+    let i = 0;
+    return new Response(new ReadableStream({ pull(k) { if (i++) { if (fi) k.error(new TypeError('network')); else k.close(); } else k.enqueue(dades.slice(des, fi || undefined)); } }),
+      { status: des ? 206 : 200, headers: { 'content-type': 'audio/mpeg', 'content-length': String(dades.length - des) } });
+  };
+  const fora = async () => { throw new TypeError('Failed to fetch'); };
+  let xarxa = f;
+  const b = Baixades.creaBaixadorWeb({ fetch: (...a) => xarxa(...a), caches: c, URL, base: BASE, represa: { reintents: 0 } });
+  const id = 'aaaa000000000007';
+  await assert.rejects(b.baixa({ id, url: 'https://x/ep.mp3' }), e => e.codi === 'xarxa');
+  assert.deepEqual([...(await b.ids())], []);
+  assert.deepEqual(await b.aMitges(id), { bytes: 5000, total: 9000 });
+  xarxa = fora;
+  await assert.rejects(b.baixa({ id, url: 'https://x/ep.mp3' }), e => e.codi === 'xarxa');
+  await b.neteja(new Set([id]));
+  viva = 0; xarxa = f;
+  assert.deepEqual(await b.baixa({ id, url: 'https://x/ep.mp3' }), { bytes: 9000, art: false });
+  assert.deepEqual(rangs, [0, 5000 - 1024]);
+  assert.deepEqual([...c.desat.keys()], [BASE + id]);
+  assert.ok(Buffer.compare(c.desat.get(BASE + id).cos, dades) === 0);
+});
+
+test('web: con dos pestañas, solo una la baja', async () => {
+  const c = cachesFalses(), agafats = new Set();
+  const panys = { async request(nom, o, f) { if (agafats.has(nom)) return f(null); agafats.add(nom); try { return await f({}); } finally { agafats.delete(nom); } } };
+  const nou = f => Baixades.creaBaixadorWeb({ fetch: f, caches: c, URL, base: BASE, panys }), a = nou(servidor({ penja: true })), b = nou(servidor());
+  const p = a.baixa({ id: 'aaaa000000000008', url: 'https://x/ep.mp3' });
+  await assert.rejects(b.baixa({ id: 'aaaa000000000008', url: 'https://x/ep.mp3' }), e => e.codi === 'ocupada');
+  a.cancela('aaaa000000000008');
+  await assert.rejects(p, e => e.codi === 'cancel');
 });
 
 test('web: ids sin carátulas, borrar quita las dos cosas, y el local es un blob:', async () => {
@@ -202,6 +241,6 @@ test('nativo: seguir una descarga que ya acabó mientras la página se recargaba
   P.fets = [{ id: 'bbbb000000000005', bytes: 42, art: true }];
   const b = Baixades.creaBaixadorNatiu(P, { base: BASE });
   assert.deepEqual(await b.segueix('bbbb000000000005'), { bytes: 42, art: true });
-  // I una que ja no és enlloc (l'app es va tancar a mitges): error, no una espera eterna.
-  await assert.rejects(b.segueix('bbbb000000000006'), e => e.codi === 'xarxa');
+  // I una que ja no és enlloc (l'app es va tancar a mitges): es diu, i la pàgina la torna a demanar.
+  await assert.rejects(b.segueix('bbbb000000000006'), e => e.codi === 'perduda');
 });

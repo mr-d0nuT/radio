@@ -23,6 +23,7 @@
     <script src="salut.js"></script>
     <script src="escolta.js"></script>
     <script src="directe.js"></script>
+    <script src="represa.js"></script>
     <script src="baixades.js"></script>
     <script src="visuals.js"></script>
     <script src="sincro.js"></script>
@@ -1686,16 +1687,16 @@
 
         // Podcasts: baixar per escoltar sense connexió
         const BAIXADES_TEXT = {
-            es: { baixar: 'Descargar', baixat: 'Descargado · tócalo para borrarlo', cancelaBaixada: 'Cancelar la descarga', esborrarBaixada: '¿Borrar la descarga de este episodio?', descarregats: 'DESCARGADOS', esborrarTot: 'Borrar todo', confirmaTot: '¿Borrar todos los episodios descargados?', nomesApp: 'Este podcast no deja descargarse en el navegador: solo en la app de Android.', actualitzaApp: 'Para descargar este podcast, instala la última versión de la app (radio.apk).', errorBaixada: 'No se ha podido descargar el episodio.', senseEspai: 'No queda espacio para descargar el episodio.', lliure: '{m} libres', senseBaixades: 'Aún no has descargado ningún episodio.', senseConnexio: 'Sin conexión: aquí tienes lo que has descargado.' },
-            ca: { baixar: 'Baixar', baixat: 'Baixat · toca\'l per esborrar-lo', cancelaBaixada: 'Cancel·lar la baixada', esborrarBaixada: 'Vols esborrar la baixada d\'aquest episodi?', descarregats: 'DESCARREGATS', esborrarTot: 'Esborrar-ho tot', confirmaTot: 'Vols esborrar tots els episodis baixats?', nomesApp: 'Aquest podcast no es deixa baixar al navegador: només a l\'app d\'Android.', actualitzaApp: 'Per baixar aquest podcast, instal·la la darrera versió de l\'app (radio.apk).', errorBaixada: 'No s\'ha pogut baixar l\'episodi.', senseEspai: 'No queda espai per baixar l\'episodi.', lliure: '{m} lliures', senseBaixades: 'Encara no has baixat cap episodi.', senseConnexio: 'Sense connexió: aquí tens el que has baixat.' },
-            en: { baixar: 'Download', baixat: 'Downloaded · tap to delete', cancelaBaixada: 'Cancel download', esborrarBaixada: 'Delete the download of this episode?', descarregats: 'DOWNLOADS', esborrarTot: 'Delete all', confirmaTot: 'Delete all downloaded episodes?', nomesApp: 'This podcast can\'t be downloaded in the browser, only in the Android app.', actualitzaApp: 'To download this podcast, install the latest version of the app (radio.apk).', errorBaixada: 'The episode could not be downloaded.', senseEspai: 'There is no space left to download the episode.', lliure: '{m} free', senseBaixades: 'You haven\'t downloaded any episodes yet.', senseConnexio: 'Offline: here is what you have downloaded.' },
-            pt: { baixar: 'Baixar', baixat: 'Baixado · toque para apagar', cancelaBaixada: 'Cancelar o download', esborrarBaixada: 'Apagar o download deste episódio?', descarregats: 'BAIXADOS', esborrarTot: 'Apagar tudo', confirmaTot: 'Apagar todos os episódios baixados?', nomesApp: 'Este podcast não pode ser baixado no navegador, só na app de Android.', actualitzaApp: 'Para baixar este podcast, instale a versão mais recente da app (radio.apk).', errorBaixada: 'Não foi possível baixar o episódio.', senseEspai: 'Não há espaço para baixar o episódio.', lliure: '{m} livres', senseBaixades: 'Ainda não baixou nenhum episódio.', senseConnexio: 'Sem ligação: aqui está o que baixou.' },
-            fr: { baixar: 'Télécharger', baixat: 'Téléchargé · touchez pour supprimer', cancelaBaixada: 'Annuler le téléchargement', esborrarBaixada: 'Supprimer le téléchargement de cet épisode ?', descarregats: 'TÉLÉCHARGÉS', esborrarTot: 'Tout supprimer', confirmaTot: 'Supprimer tous les épisodes téléchargés ?', nomesApp: 'Ce podcast ne peut pas être téléchargé dans le navigateur, seulement dans l\'app Android.', actualitzaApp: 'Pour télécharger ce podcast, installez la dernière version de l\'app (radio.apk).', errorBaixada: 'Impossible de télécharger l\'épisode.', senseEspai: 'Plus assez d\'espace pour télécharger l\'épisode.', lliure: '{m} libres', senseBaixades: 'Vous n\'avez encore téléchargé aucun épisode.', senseConnexio: 'Hors ligne : voici ce que vous avez téléchargé.' },
-            it: { baixar: 'Scarica', baixat: 'Scaricato · tocca per eliminarlo', cancelaBaixada: 'Annulla il download', esborrarBaixada: 'Eliminare il download di questo episodio?', descarregats: 'SCARICATI', esborrarTot: 'Elimina tutto', confirmaTot: 'Eliminare tutti gli episodi scaricati?', nomesApp: 'Questo podcast non si può scaricare nel browser, solo nell\'app Android.', actualitzaApp: 'Per scaricare questo podcast, installa l\'ultima versione dell\'app (radio.apk).', errorBaixada: 'Impossibile scaricare l\'episodio.', senseEspai: 'Non c\'è spazio per scaricare l\'episodio.', lliure: '{m} liberi', senseBaixades: 'Non hai ancora scaricato nessun episodio.', senseConnexio: 'Offline: ecco cosa hai scaricato.' },
-            de: { baixar: 'Herunterladen', baixat: 'Heruntergeladen · tippen zum Löschen', cancelaBaixada: 'Download abbrechen', esborrarBaixada: 'Download dieser Folge löschen?', descarregats: 'DOWNLOADS', esborrarTot: 'Alle löschen', confirmaTot: 'Alle heruntergeladenen Folgen löschen?', nomesApp: 'Dieser Podcast lässt sich nicht im Browser herunterladen, nur in der Android-App.', actualitzaApp: 'Um diesen Podcast herunterzuladen, installiere die neueste Version der App (radio.apk).', errorBaixada: 'Die Folge konnte nicht heruntergeladen werden.', senseEspai: 'Kein Speicherplatz mehr für diese Folge.', lliure: '{m} frei', senseBaixades: 'Du hast noch keine Folge heruntergeladen.', senseConnexio: 'Offline: Hier ist, was du heruntergeladen hast.' },
-            zh: { baixar: '下载', baixat: '已下载 · 点击删除', cancelaBaixada: '取消下载', esborrarBaixada: '删除这一集的下载？', descarregats: '已下载', esborrarTot: '全部删除', confirmaTot: '删除所有已下载的节目？', nomesApp: '这个播客无法在浏览器中下载，只能在安卓应用中下载。', actualitzaApp: '要下载这个播客，请安装最新版本的应用（radio.apk）。', errorBaixada: '无法下载这一集。', senseEspai: '空间不足，无法下载这一集。', lliure: '剩余 {m}', senseBaixades: '你还没有下载任何节目。', senseConnexio: '离线：这里是你下载的内容。' },
-            ja: { baixar: 'ダウンロード', baixat: 'ダウンロード済み・タップで削除', cancelaBaixada: 'ダウンロードを中止', esborrarBaixada: 'このエピソードのダウンロードを削除しますか？', descarregats: 'ダウンロード済み', esborrarTot: 'すべて削除', confirmaTot: 'ダウンロードしたエピソードをすべて削除しますか？', nomesApp: 'このポッドキャストはブラウザではダウンロードできません。Android アプリでのみ可能です。', actualitzaApp: 'このポッドキャストをダウンロードするには、最新版のアプリ（radio.apk）をインストールしてください。', errorBaixada: 'エピソードをダウンロードできませんでした。', senseEspai: '空き容量が足りないため、ダウンロードできません。', lliure: '空き {m}', senseBaixades: 'まだエピソードをダウンロードしていません。', senseConnexio: 'オフライン：ダウンロードしたものはこちら。' },
-            ar: { baixar: 'تنزيل', baixat: 'تم التنزيل · المس للحذف', cancelaBaixada: 'إلغاء التنزيل', esborrarBaixada: 'حذف تنزيل هذه الحلقة؟', descarregats: 'التنزيلات', esborrarTot: 'حذف الكل', confirmaTot: 'حذف كل الحلقات التي تم تنزيلها؟', nomesApp: 'لا يمكن تنزيل هذا البودكاست في المتصفح، بل في تطبيق أندرويد فقط.', actualitzaApp: 'لتنزيل هذا البودكاست، ثبّت أحدث إصدار من التطبيق (radio.apk).', errorBaixada: 'تعذّر تنزيل الحلقة.', senseEspai: 'لا توجد مساحة كافية لتنزيل الحلقة.', lliure: '{m} متاحة', senseBaixades: 'لم تقم بتنزيل أي حلقة بعد.', senseConnexio: 'بدون اتصال: هذا ما قمت بتنزيله.' }
+            es: { continuaBaixada: 'Seguir descargando', baixadaAturada: 'Descarga en pausa: seguirá donde estaba cuando vuelva la conexión.', baixar: 'Descargar', baixat: 'Descargado · tócalo para borrarlo', cancelaBaixada: 'Cancelar la descarga', esborrarBaixada: '¿Borrar la descarga de este episodio?', descarregats: 'DESCARGADOS', esborrarTot: 'Borrar todo', confirmaTot: '¿Borrar todos los episodios descargados?', nomesApp: 'Este podcast no deja descargarse en el navegador: solo en la app de Android.', actualitzaApp: 'Para descargar este podcast, instala la última versión de la app (radio.apk).', errorBaixada: 'No se ha podido descargar el episodio.', senseEspai: 'No queda espacio para descargar el episodio.', lliure: '{m} libres', senseBaixades: 'Aún no has descargado ningún episodio.', senseConnexio: 'Sin conexión: aquí tienes lo que has descargado.' },
+            ca: { continuaBaixada: 'Continua baixant', baixadaAturada: 'Baixada en pausa: continuarà on era quan torni la connexió.', baixar: 'Baixar', baixat: 'Baixat · toca\'l per esborrar-lo', cancelaBaixada: 'Cancel·lar la baixada', esborrarBaixada: 'Vols esborrar la baixada d\'aquest episodi?', descarregats: 'DESCARREGATS', esborrarTot: 'Esborrar-ho tot', confirmaTot: 'Vols esborrar tots els episodis baixats?', nomesApp: 'Aquest podcast no es deixa baixar al navegador: només a l\'app d\'Android.', actualitzaApp: 'Per baixar aquest podcast, instal·la la darrera versió de l\'app (radio.apk).', errorBaixada: 'No s\'ha pogut baixar l\'episodi.', senseEspai: 'No queda espai per baixar l\'episodi.', lliure: '{m} lliures', senseBaixades: 'Encara no has baixat cap episodi.', senseConnexio: 'Sense connexió: aquí tens el que has baixat.' },
+            en: { continuaBaixada: 'Resume download', baixadaAturada: 'Download paused: it will pick up where it was when you are back online.', baixar: 'Download', baixat: 'Downloaded · tap to delete', cancelaBaixada: 'Cancel download', esborrarBaixada: 'Delete the download of this episode?', descarregats: 'DOWNLOADS', esborrarTot: 'Delete all', confirmaTot: 'Delete all downloaded episodes?', nomesApp: 'This podcast can\'t be downloaded in the browser, only in the Android app.', actualitzaApp: 'To download this podcast, install the latest version of the app (radio.apk).', errorBaixada: 'The episode could not be downloaded.', senseEspai: 'There is no space left to download the episode.', lliure: '{m} free', senseBaixades: 'You haven\'t downloaded any episodes yet.', senseConnexio: 'Offline: here is what you have downloaded.' },
+            pt: { continuaBaixada: 'Continuar o download', baixadaAturada: 'Download em pausa: vai continuar de onde estava quando a ligação voltar.', baixar: 'Baixar', baixat: 'Baixado · toque para apagar', cancelaBaixada: 'Cancelar o download', esborrarBaixada: 'Apagar o download deste episódio?', descarregats: 'BAIXADOS', esborrarTot: 'Apagar tudo', confirmaTot: 'Apagar todos os episódios baixados?', nomesApp: 'Este podcast não pode ser baixado no navegador, só na app de Android.', actualitzaApp: 'Para baixar este podcast, instale a versão mais recente da app (radio.apk).', errorBaixada: 'Não foi possível baixar o episódio.', senseEspai: 'Não há espaço para baixar o episódio.', lliure: '{m} livres', senseBaixades: 'Ainda não baixou nenhum episódio.', senseConnexio: 'Sem ligação: aqui está o que baixou.' },
+            fr: { continuaBaixada: 'Reprendre le téléchargement', baixadaAturada: 'Téléchargement en pause : il reprendra où il en était dès le retour de la connexion.', baixar: 'Télécharger', baixat: 'Téléchargé · touchez pour supprimer', cancelaBaixada: 'Annuler le téléchargement', esborrarBaixada: 'Supprimer le téléchargement de cet épisode ?', descarregats: 'TÉLÉCHARGÉS', esborrarTot: 'Tout supprimer', confirmaTot: 'Supprimer tous les épisodes téléchargés ?', nomesApp: 'Ce podcast ne peut pas être téléchargé dans le navigateur, seulement dans l\'app Android.', actualitzaApp: 'Pour télécharger ce podcast, installez la dernière version de l\'app (radio.apk).', errorBaixada: 'Impossible de télécharger l\'épisode.', senseEspai: 'Plus assez d\'espace pour télécharger l\'épisode.', lliure: '{m} libres', senseBaixades: 'Vous n\'avez encore téléchargé aucun épisode.', senseConnexio: 'Hors ligne : voici ce que vous avez téléchargé.' },
+            it: { continuaBaixada: 'Riprendi il download', baixadaAturada: 'Download in pausa: riprenderà da dov\'era quando torna la connessione.', baixar: 'Scarica', baixat: 'Scaricato · tocca per eliminarlo', cancelaBaixada: 'Annulla il download', esborrarBaixada: 'Eliminare il download di questo episodio?', descarregats: 'SCARICATI', esborrarTot: 'Elimina tutto', confirmaTot: 'Eliminare tutti gli episodi scaricati?', nomesApp: 'Questo podcast non si può scaricare nel browser, solo nell\'app Android.', actualitzaApp: 'Per scaricare questo podcast, installa l\'ultima versione dell\'app (radio.apk).', errorBaixada: 'Impossibile scaricare l\'episodio.', senseEspai: 'Non c\'è spazio per scaricare l\'episodio.', lliure: '{m} liberi', senseBaixades: 'Non hai ancora scaricato nessun episodio.', senseConnexio: 'Offline: ecco cosa hai scaricato.' },
+            de: { continuaBaixada: 'Download fortsetzen', baixadaAturada: 'Download pausiert: Er geht dort weiter, wo er war, sobald die Verbindung zurück ist.', baixar: 'Herunterladen', baixat: 'Heruntergeladen · tippen zum Löschen', cancelaBaixada: 'Download abbrechen', esborrarBaixada: 'Download dieser Folge löschen?', descarregats: 'DOWNLOADS', esborrarTot: 'Alle löschen', confirmaTot: 'Alle heruntergeladenen Folgen löschen?', nomesApp: 'Dieser Podcast lässt sich nicht im Browser herunterladen, nur in der Android-App.', actualitzaApp: 'Um diesen Podcast herunterzuladen, installiere die neueste Version der App (radio.apk).', errorBaixada: 'Die Folge konnte nicht heruntergeladen werden.', senseEspai: 'Kein Speicherplatz mehr für diese Folge.', lliure: '{m} frei', senseBaixades: 'Du hast noch keine Folge heruntergeladen.', senseConnexio: 'Offline: Hier ist, was du heruntergeladen hast.' },
+            zh: { continuaBaixada: '继续下载', baixadaAturada: '下载已暂停：恢复连接后会从中断处继续。', baixar: '下载', baixat: '已下载 · 点击删除', cancelaBaixada: '取消下载', esborrarBaixada: '删除这一集的下载？', descarregats: '已下载', esborrarTot: '全部删除', confirmaTot: '删除所有已下载的节目？', nomesApp: '这个播客无法在浏览器中下载，只能在安卓应用中下载。', actualitzaApp: '要下载这个播客，请安装最新版本的应用（radio.apk）。', errorBaixada: '无法下载这一集。', senseEspai: '空间不足，无法下载这一集。', lliure: '剩余 {m}', senseBaixades: '你还没有下载任何节目。', senseConnexio: '离线：这里是你下载的内容。' },
+            ja: { continuaBaixada: 'ダウンロードを再開', baixadaAturada: 'ダウンロードを一時停止しました。接続が戻ると続きから再開します。', baixar: 'ダウンロード', baixat: 'ダウンロード済み・タップで削除', cancelaBaixada: 'ダウンロードを中止', esborrarBaixada: 'このエピソードのダウンロードを削除しますか？', descarregats: 'ダウンロード済み', esborrarTot: 'すべて削除', confirmaTot: 'ダウンロードしたエピソードをすべて削除しますか？', nomesApp: 'このポッドキャストはブラウザではダウンロードできません。Android アプリでのみ可能です。', actualitzaApp: 'このポッドキャストをダウンロードするには、最新版のアプリ（radio.apk）をインストールしてください。', errorBaixada: 'エピソードをダウンロードできませんでした。', senseEspai: '空き容量が足りないため、ダウンロードできません。', lliure: '空き {m}', senseBaixades: 'まだエピソードをダウンロードしていません。', senseConnexio: 'オフライン：ダウンロードしたものはこちら。' },
+            ar: { continuaBaixada: 'متابعة التنزيل', baixadaAturada: 'التنزيل متوقف مؤقتًا: سيُستأنف من حيث توقف عند عودة الاتصال.', baixar: 'تنزيل', baixat: 'تم التنزيل · المس للحذف', cancelaBaixada: 'إلغاء التنزيل', esborrarBaixada: 'حذف تنزيل هذه الحلقة؟', descarregats: 'التنزيلات', esborrarTot: 'حذف الكل', confirmaTot: 'حذف كل الحلقات التي تم تنزيلها؟', nomesApp: 'لا يمكن تنزيل هذا البودكاست في المتصفح، بل في تطبيق أندرويد فقط.', actualitzaApp: 'لتنزيل هذا البودكاست، ثبّت أحدث إصدار من التطبيق (radio.apk).', errorBaixada: 'تعذّر تنزيل الحلقة.', senseEspai: 'لا توجد مساحة كافية لتنزيل الحلقة.', lliure: '{m} متاحة', senseBaixades: 'لم تقم بتنزيل أي حلقة بعد.', senseConnexio: 'بدون اتصال: هذا ما قمت بتنزيله.' }
         };
         Object.keys(BAIXADES_TEXT).forEach(k => Object.assign(i18nExtra[k], BAIXADES_TEXT[k]));
 
@@ -4792,21 +4793,22 @@
             if (P) return Baixades.creaBaixadorNatiu(P, { base: BASE_BAIX, ua: navigator.userAgent });
             if ('caches' in window && window.isSecureContext) return Baixades.creaBaixadorWeb({
                 fetch: window.fetch.bind(window), caches: window.caches, URL: window.URL, base: BASE_BAIX,
-                estimacio: navigator.storage && navigator.storage.estimate ? () => navigator.storage.estimate() : null
+                estimacio: navigator.storage && navigator.storage.estimate ? () => navigator.storage.estimate() : null,
+                panys: navigator.locks || null
             });
             return null;
         })();
 
         let baixades = [];             // { id, url, titol, podcast, podId, art, artLocal, data, dur, bytes, quan }
         try { baixades = JSON.parse(localStorage.getItem('baixades') || '[]') || []; } catch (e) {}
-        const enCursBaix = new Map();  // id → { rebut, total, fitxa, pintat }
+        const enCursBaix = new Map();  // id → { rebut, total, fitxa, pintat, aturada }; aturada: s'ha quedat a mitges i espera la xarxa
         let persistentDemanat = false, genLocal = 0;
         const desaBaixades = () => { localStorage.setItem('baixades', JSON.stringify(baixades)); avisaCotxe(); };
         const baixadaDe = url => baixades.find(b => b.url === url) || null;
         const veuBaixades = () => !!baixador && mode === 'podcasts' && (baixades.length > 0 || enCursBaix.size > 0);
 
-        // A l'app, una baixada continua encara que es recarregui la pàgina:
-        // en guardem la fitxa per saber què era quan acabi.
+        // Una baixada continua encara que es recarregui la pàgina o es talli la
+        // xarxa: en guardem la fitxa fins que acaba o es cancel·la.
         function pendentsBaix() {
             try { return JSON.parse(localStorage.getItem('baixadesEnCurs') || '{}') || {}; } catch (e) { return {}; }
         }
@@ -4825,6 +4827,7 @@
         /** ↓ per baixar; mentre baixa, l'anell amb el que porta; baixat, ✓. */
         function iconaBaixada(id) {
             const e = enCursBaix.get(id);
+            if (e && e.aturada) return Botons.ICO.play;
             if (e) {
                 const R = 9, L = 2 * Math.PI * R;
                 const p = e.total > 0 ? Math.min(1, e.rebut / e.total) : 0.25;
@@ -4834,10 +4837,10 @@
             return ICONA_BAIX.baixa('w-4 h-4 pointer-events-none');
         }
 
-        const classeBaixada = id => enCursBaix.has(id) ? ' carrega' : baixades.some(b => b.id === id) ? ' led-or encen' : '';
+        const classeBaixada = id => enCursBaix.has(id) ? (enCursBaix.get(id).aturada ? ' led-or encen' : ' carrega') : baixades.some(b => b.id === id) ? ' led-or encen' : '';
 
         function titolBotoBaix(id) {
-            if (enCursBaix.has(id)) return t().cancelaBaixada;
+            if (enCursBaix.has(id)) return enCursBaix.get(id).aturada ? t().continuaBaixada : t().cancelaBaixada;
             return baixades.some(b => b.id === id) ? t().baixat : t().baixar;
         }
 
@@ -4850,10 +4853,10 @@
             });
         }
 
-        /** Un sol botó: baixar, cancel·lar mentre baixa i, un cop baixat, esborrar amb dos tocs. */
+        /** Un sol botó: baixar, cancel·lar mentre baixa (o continuar, si s'havia tallat) i, un cop baixat, esborrar amb dos tocs. */
         function clickBaixada(pod, ep, boto) {
             const id = Baixades.idDe(ep.url);
-            if (enCursBaix.has(id)) cancelaBaixada(id);
+            if (enCursBaix.has(id)) { if (!continuaBaixada(id)) cancelaBaixada(id); }
             else if (baixades.some(b => b.id === id)) Botons.dosTocs(boto, () => esborraBaixada(id), t().esborrarBaixada);
             else baixaEpisodi(pod, ep);
         }
@@ -4867,23 +4870,41 @@
                 art: (pod && pod.art) || '', data: ep.date || '', dur: ep.dur || ''
             };
             enCursBaix.set(id, { rebut: 0, total: 0, fitxa, pintat: 0 });
-            if (baixador.natiu) desaPendent(id, fitxa);
+            desaPendent(id, fitxa);
             // Que el navegador no ho esborri quan vagi just d'espai.
             if (!baixador.natiu && !persistentDemanat && navigator.storage && navigator.storage.persist) {
                 persistentDemanat = true;
                 navigator.storage.persist().catch(() => {});
             }
+            await engegaBaixada(fitxa);
+        }
+
+        /** L'engega, o la continua on es va quedar. */
+        async function engegaBaixada(fitxa) {
+            const id = fitxa.id, e = enCursBaix.get(id);
+            if (e) e.aturada = false; else enCursBaix.set(id, { rebut: 0, total: 0, fitxa, pintat: 0 });
             pintaBotoBaixada(id);
             pintaBaixades();
             try {
                 // L'identificador queda amb l'adreça del canal; la baixada, de la viva.
-                const url = Salut.redireccio3Cat(ep.url) || ep.url;
+                const url = Salut.redireccio3Cat(fitxa.url) || fitxa.url;
                 const r = await baixador.baixa({ id, url, art: fitxa.art }, (rebut, total) => progresBaixada(id, rebut, total));
                 acabaBaixada(fitxa, r);
             } catch (e) {
                 fallaBaixada(id, e);
             }
         }
+
+        /** Continua una que s'havia tallat; cert si ho era. */
+        function continuaBaixada(id) {
+            const e = enCursBaix.get(id);
+            if (!e || !e.aturada) return false;
+            engegaBaixada(e.fitxa);
+            return true;
+        }
+        const continuaTotes = () => { if (navigator.onLine !== false) [...enCursBaix.keys()].forEach(continuaBaixada); };
+        window.addEventListener('online', continuaTotes);
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') continuaTotes(); });
 
         function progresBaixada(id, rebut, total) {
             const e = enCursBaix.get(id);
@@ -4911,12 +4932,20 @@
         }
 
         function fallaBaixada(id, e) {
-            enCursBaix.delete(id);
-            desaPendent(id, null);
+            const codi = e && e.codi, era = enCursBaix.get(id);
+            // S'ha tallat la xarxa: es queda en pausa, i continuarà on era
+            if (codi === 'xarxa' && era) {
+                era.aturada = true;
+                if (!era.avisada) toast(t().baixadaAturada, 6000);
+                era.avisada = true;
+            } else {
+                enCursBaix.delete(id);
+                // La baixa una altra pestanya: la fitxa és seva
+                if (codi !== 'ocupada') desaPendent(id, null);
+            }
             pintaBotoBaixada(id);
             pintaBaixades();
-            const codi = e && e.codi;
-            if (codi === 'cancel') return;
+            if (['cancel', 'xarxa', 'ocupada'].includes(codi)) return;
             // Amb connexió, un 'cors' és que el podcast no deixa llegir l'àudio (iVoox).
             if (codi === 'cors' && navigator.onLine !== false)
                 toast(esAppNativa() && !baixador.natiu ? t().actualitzaApp : t().nomesApp, 9000);
@@ -4931,6 +4960,8 @@
         async function esborraBaixada(id) {
             if (!baixador) return;
             try { await baixador.esborra(id); } catch (e) {}
+            enCursBaix.delete(id);
+            desaPendent(id, null);
             baixades = baixades.filter(b => b.id !== id);
             desaBaixades();
             pintaBotoBaixada(id);
@@ -4968,7 +4999,8 @@
             if (enCursBaix.size) {
                 let r = 0, tt = 0;
                 enCursBaix.forEach(e => { r += e.rebut; tt += e.total; });
-                text += tt > 0 ? ' ↓ ' + Math.floor(r / tt * 100) + '%' : ' ↓';
+                const senyal = [...enCursBaix.values()].every(e => e.aturada) ? ' ❚❚' : ' ↓';
+                text += senyal + (tt > 0 ? ' ' + Math.floor(r / tt * 100) + '%' : '');
             }
             lbl.textContent = text;
         }
@@ -4996,8 +5028,9 @@
                 </div>`;
             let h = '';
             enCursBaix.forEach((e, id) => {
-                h += fila(id, e.fitxa.titol, escapaText(e.fitxa.podcast), e.fitxa.art, false,
-                    `<span class="text-[11px] font-bold tabular-nums text-[#ffd600] shrink-0 px-1.5" data-baix-pc="${id}">${pc(e)}</span>`);
+                const paperera = `<button class="btn-led led-m led-vermell" data-esborra="${id}" title="${escapaAttr(t().esborrarBaixada)}">${ICONA_BAIX.paperera('w-4 h-4 pointer-events-none')}</button>`;
+                h += fila(id, e.fitxa.titol, escapaText(e.fitxa.podcast) + (e.aturada && e.total > 0 ? ' · ❚❚ ' + pc(e) : ''), e.fitxa.art, false,
+                    e.aturada ? Botons.html({ ico: 'play', titol: t().continuaBaixada, led: 'or', dades: { continua: id }, classe: 'led-m' }) + paperera : `<span class="text-[11px] font-bold tabular-nums text-[#ffd600] shrink-0 px-1.5" data-baix-pc="${id}">${pc(e)}</span>`);
             });
             baixades.slice().sort((a, b) => (b.quan || 0) - (a.quan || 0)).forEach(b => {
                 h += fila(b.id, b.titol, escapaText(b.podcast) + ' · ' + Baixades.mida(b.bytes, currentLang), b.art, b.artLocal,
@@ -5040,6 +5073,8 @@
         byId('baix-list').addEventListener('click', e => {
             const del = e.target.closest('[data-esborra]');
             if (del) { Botons.dosTocs(del, () => esborraBaixada(del.dataset.esborra), t().esborrarBaixada); return; }
+            const seg = e.target.closest('[data-continua]');
+            if (seg) { continuaBaixada(seg.dataset.continua); return; }
             const f = e.target.closest('[data-fila]');
             const b = f && baixades.find(x => x.id === f.dataset.fila);
             if (!b) return;   // encara baixant
@@ -5059,17 +5094,22 @@
                 // El que és al dispositiu però no a la llista (ni baixant) només ocupa lloc.
                 const meus = new Set(baixades.map(b => b.id));
                 ids.forEach(id => { if (!meus.has(id) && !pendents[id]) baixador.esborra(id).catch(() => {}); });
+                Object.keys(pendents).forEach(id => { if (meus.has(id)) { delete pendents[id]; desaPendent(id, null); } });
+                if (baixador.neteja) await baixador.neteja(new Set(Object.keys(pendents)));
             } catch (e) {}
-            if (baixador.natiu) {
-                Object.keys(pendents).forEach(id => {
-                    const fitxa = pendents[id];
-                    enCursBaix.set(id, { rebut: 0, total: 0, fitxa, pintat: 0 });
-                    baixador.segueix(id, (r, tt) => progresBaixada(id, r, tt))
-                        .then(r => acabaBaixada(fitxa, r), e => fallaBaixada(id, e));
-                });
-            } else {
-                // Al navegador, recarregar talla la baixada: no queda res a mitges.
-                localStorage.removeItem('baixadesEnCurs');
+            for (const id of Object.keys(pendents)) {
+                const fitxa = pendents[id];
+                if (enCursBaix.has(id)) continue;                    // ja l'han demanada mentre arrencava
+                const e = { rebut: 0, total: 0, fitxa, pintat: 0 };
+                enCursBaix.set(id, e);
+                // L'app potser encara la baixa; si es va tancar, o al navegador, es continua on era
+                if (baixador.natiu) baixador.segueix(id, (r, tt) => progresBaixada(id, r, tt))
+                    .then(r => acabaBaixada(fitxa, r), x => (x && x.codi === 'perduda' ? engegaBaixada(fitxa) : fallaBaixada(id, x)));
+                else {
+                    const x = await baixador.aMitges(id).catch(() => null);
+                    if (x) { e.rebut = x.bytes; e.total = x.total; }
+                    if (navigator.onLine === false) e.aturada = e.avisada = true; else engegaBaixada(fitxa);
+                }
             }
             pintaBaixades();
             refreshEpisodes();
@@ -6762,7 +6802,7 @@
         // l'APK de la darrera versió publicada a GitHub.
 
         // La darrera APK publicada (versionName d'app-android/android/app/build.gradle).
-        const APK_VERSIO = '2.1';
+        const APK_VERSIO = '2.2';
 
         /** A Android, fora de l'app, oferim l'APK; si ens han dit que ara no,
             no hi tornem fins d'aquí a un mes, o fins que n'hi hagi una de nova. */

@@ -9,10 +9,9 @@ import android.provider.Settings;
 import androidx.core.content.FileProvider;
 
 import java.io.File;
-import java.io.FileOutputStream;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
@@ -52,30 +51,26 @@ final class Actualitzacio {
         File desti = fitxer(c);
         if (desti.isFile() && System.currentTimeMillis() - desti.lastModified() < FRESCA_MS) return desti;
         File part = new File(desti.getParentFile(), "radio.apk.part");
-        HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
-        con.setInstanceFollowRedirects(true);
-        con.setConnectTimeout(15000);
-        con.setReadTimeout(30000);
-        try {
-            if (con.getResponseCode() != 200) throw new IOException("HTTP " + con.getResponseCode());
-            byte[] cap = new byte[4];
-            int n = 0;
-            try (InputStream in = con.getInputStream(); OutputStream out = new FileOutputStream(part)) {
-                byte[] buf = new byte[64 * 1024];
-                int r;
-                while ((r = in.read(buf)) > 0) {
-                    for (int i = 0; i < r && n < 4; i++) cap[n++] = buf[i];
-                    out.write(buf, 0, r);
-                }
+        // Si es talla, el que ja hi ha es queda i es continua on era
+        Represa.baixa(des -> {
+            HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
+            con.setInstanceFollowRedirects(true);
+            con.setConnectTimeout(15000);
+            con.setReadTimeout(30000);
+            con.setRequestProperty("Accept-Encoding", "identity");
+            if (des > 0) con.setRequestProperty("Range", "bytes=" + des + "-");
+            return con;
+        }, part, (rebut, total) -> {}, 4, Thread::sleep);
+        byte[] cap = new byte[4];
+        try (InputStream in = new FileInputStream(part)) {
+            if (in.read(cap) < 4 || !esApk(cap)) {
+                part.delete();
+                throw new IOException("No és una APK");
             }
-            if (!esApk(cap)) throw new IOException("No és una APK");
-            if (desti.exists() && !desti.delete()) throw new IOException("No es pot substituir");
-            if (!part.renameTo(desti)) throw new IOException("No es pot desar");
-            return desti;
-        } finally {
-            con.disconnect();
-            if (part.exists()) part.delete();
         }
+        if (desti.exists() && !desti.delete()) throw new IOException("No es pot substituir");
+        if (!part.renameTo(desti)) throw new IOException("No es pot desar");
+        return desti;
     }
 
     /** Android 8 i després: cal el permís "instal·lar apps desconegudes" per a Ràdio. */

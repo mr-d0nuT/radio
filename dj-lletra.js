@@ -17,7 +17,7 @@
         if (!r || !r.location || typeof r.Worker !== 'function' || typeof r.WebAssembly !== 'object' || !/^http/.test(r.location.protocol)) return null;
         if (r.RADIO_LLETRA !== undefined) return r.RADIO_LLETRA;
         const de = f => 'https://cdn.jsdelivr.net/npm/' + f;
-        return { lib: de('@huggingface/transformers@4.4.0/dist/transformers.min.js'), wasm: { wasm: de('onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm'), mjs: de('onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.mjs') }, model: 'onnx-community/whisper-base_timestamped', versio: '608c49e61301901684bc36cac8f74b95ff6b5a8e' };
+        return { lib: de('@huggingface/transformers@4.4.0/dist/transformers.min.js'), wasm: { wasm: de('onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm'), mjs: de('onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.mjs') }, model: 'onnx-community/whisper-base_timestamped', versio: '608c49e61301901684bc36cac8f74b95ff6b5a8e', grossos: ['onnx/encoder_model_quantized.onnx', 'onnx/decoder_model_merged_quantized.onnx'] };
     }
 
     /** Tota la cançó en mono, a 16.000 mostres per segon: la lletra no en necessita més, i ocupa sis vegades menys. */
