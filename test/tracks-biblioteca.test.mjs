@@ -1993,3 +1993,19 @@ test('en obrir una carpeta, les seves portades arriben soles: primer les que es 
     if (!p.te('data-trk-lib-play', 'carpeta:Grup Vell - Zenit.mp3')) await p.prem('data-trk-lib-toggle', 'dir:');
     assert.ok(p._html.includes('src="https://i.example/zenit.jpg"'));
 });
+
+test('si falla la lectura, no culpa els filtres i Retorn recupera la cerca', async () => {
+    const { p, motor } = await obreCerca();
+    const bo = motor.searchResults;
+    motor.searchResults = async () => { throw new Error('Connection closed'); };
+    await p.escriu('nit clara');
+    await p.retorn();
+    await pausa(6800);
+    assert.ok(p._html.includes(t.errorCerca));
+    assert.ok(!p._html.includes(t.noFilterMatches));
+    motor.searchResults = bo;
+    await p.retorn();
+    await pausa(800);
+    assert.ok(p._html.includes('Trobada') && !p._html.includes(t.errorCerca));
+    await p.escriu('');
+});

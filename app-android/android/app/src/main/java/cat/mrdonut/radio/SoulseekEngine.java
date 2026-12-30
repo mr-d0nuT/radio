@@ -502,7 +502,17 @@ final class SoulseekEngine {
             try {
                 ensureListener();
                 Socket sock = new Socket();
-                sock.connect(new InetSocketAddress(config.serverHost, config.serverPort), 15_000);
+                try {
+                    sock.connect(new InetSocketAddress(config.serverHost, config.serverPort), 15_000);
+                } catch (java.net.ConnectException | java.net.SocketTimeoutException e) {
+                    sock.close();
+                    if (myGen != connectGen.get() || !SoulseekProtocol.DEFAULT_HOST.equals(config.serverHost)
+                            || config.serverPort != SoulseekProtocol.DEFAULT_PORT) throw e;
+                    // Encara no hem enviat les credencials.
+                    sock = new Socket();
+                    try { sock.connect(new InetSocketAddress(SoulseekProtocol.DEFAULT_HOST, 2416), 15_000); }
+                    catch (IOException segon) { sock.close(); throw segon; }
+                }
                 if (myGen != connectGen.get()) {
                     try { sock.close(); } catch (IOException ignored) {}
                     future.completeExceptionally(new IOException("Superseded"));

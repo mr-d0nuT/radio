@@ -371,7 +371,7 @@
     /** Els botons de qui obre Spoty des d'un navegador, que no té motor: cap a l'app. */
     function bridgeButtons(platform) {
         const obre = { id: 'obre-mac', text: 'openMacBtn', ico: '💻', led: 'led-or encen', href: 'donutradio://obre' };
-        const mac = { id: 'baixa-mac', text: 'downloadMacBtn', ico: '⬇️', led: 'led-blau', href: 'https://github.com/mr-d0nuT/radio/releases/download/mac-v1.7/Radio-Mac.zip' };
+        const mac = { id: 'baixa-mac', text: 'downloadMacBtn', ico: '⬇️', led: 'led-blau', href: 'https://github.com/mr-d0nuT/radio/releases/download/mac-v1.8/Radio-Mac.zip' };
         const apk = { id: 'baixa-apk', text: 'downloadApkBtn', ico: '📱', led: 'led-verd', href: 'https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk' };
         return platform === 'mac' ? [obre, mac] : platform === 'android' ? [apk] : [mac, apk];
     }
@@ -464,6 +464,7 @@
             rescan: 'Reescanejar', autoFallback: 'Canviar de font automàticament si falla',
             noResults: 'Encara no hi ha resultats. Escriu una cerca a dalt.',
             searching: 'Cercant a Soulseek…',
+            errorCerca: 'No s’han pogut llegir els resultats. Torna a prémer Retorn.', senseCancons: 'No s’ha trobat cap cançó.',
             noFilterMatches: 'Cap resultat amb aquest filtre.',
             showAll: 'Mostrar tot',
             inLibrary: 'Biblioteca',
@@ -547,6 +548,7 @@
             rescan: 'Reescanear', autoFallback: 'Cambiar de peer automáticamente si falla',
             noResults: 'Aún no hay resultados. Escribe una búsqueda arriba.',
             searching: 'Buscando en Soulseek…',
+            errorCerca: 'No se han podido leer los resultados. Vuelve a pulsar Intro.', senseCancons: 'No se ha encontrado ninguna canción.',
             noFilterMatches: 'Ningún resultado con este filtro.',
             showAll: 'Mostrar todo',
             inLibrary: 'Biblioteca',
@@ -630,6 +632,7 @@
             rescan: 'Rescan', autoFallback: 'Auto-switch peer on failure',
             noResults: 'No results yet. Run a search above.',
             searching: 'Searching Soulseek…',
+            errorCerca: 'Could not read the results. Press Enter to retry.', senseCancons: 'No songs found.',
             noFilterMatches: 'No results match this filter.',
             showAll: 'Show all',
             inLibrary: 'Library',
@@ -2113,6 +2116,11 @@
                 state.engineInfo = data;
                 state.status = data.status || 'disconnected';
                 miraEntrada(data);
+                if (!native && !noEntris && !state.submittingAuth && abans !== 'disconnected' && (state.status === 'disconnected'
+                    || (state.status === 'error' && esXarxaTancada(data.lastError)))) {
+                    noHaEntrat({ message: data.lastError || 'Connection closed' });
+                }
+                if (!native && state.status === 'connected') { clearTimeout(macTimer); state.error = ''; }
                 if (state.status === 'connected' && abans !== 'connected') {
                     for (const pl of state.playlists) if (persistents.has(pl.id)) programaReintentLlista(pl, true);
                 }
@@ -2336,10 +2344,12 @@
             render();
         }
 
+        let errorCerca = false, lectura = 0;
         let grupsDe = null; // la cerca d'on surten els resultats que es veuen
         async function loadSearchResults() {
             const token = state.searchToken;
             if (!state.searchToken) return;
+            const torn = ++lectura;
             const p = new URLSearchParams({
                 format: state.filters.format,
                 freeSlotOnly: state.filters.freeSlotOnly ? '1' : '0',
@@ -2349,13 +2359,18 @@
             });
             try {
                 const data = await api('/api/search/' + state.searchToken + '?' + p.toString());
-                if (token !== state.searchToken) return;
+                if (token !== state.searchToken || torn !== lectura) return;
+                errorCerca = false;
                 // Fins que la cerca nova no troba res, es queden els d'abans: la pantalla no fa pampallugues
                 const nous = data.groups || [];
                 if (nous.length || !state.searching || grupsDe === state.searchToken) { state.searchGroups = nous; grupsDe = state.searchToken; }
                 state.totalRaw = data.totalRaw || 0;
                 render();
-            } catch {}
+            } catch {
+                if (token !== state.searchToken || torn !== lectura) return;
+                errorCerca = true;
+                render();
+            }
         }
 
         async function loadCommunity() {
@@ -3026,6 +3041,9 @@
             if (!llistes) state.llistes = [];
             const meva = ++cercaNum;
             cercada = q;
+            errorCerca = false;
+            state.searchToken = null;
+            state.totalRaw = 0;
             state.searching = true;
             state.subTab = 'search';
             render();
@@ -3041,8 +3059,11 @@
                     const tm = setTimeout(async () => {
                         if (meva !== cercaNum || state.searchToken !== myToken) return;
                         await loadSearchResults();
+                        if (meva !== cercaNum || state.searchToken !== myToken) return;
+                        const ultim = i === schedule.length - 1;
+                        if (grupsDe !== myToken && (ultim || i >= 1)) state.searchGroups = [];
                         // Si s'ha enganxat un títol amb «Remastered», «feat.» o apòstrofs corbats i Soulseek no torna res, es prova net
-                        if (!provadaAlt && i >= 1 && state.totalRaw === 0 && state.searchGroups.length === 0 && quantFalta() === 0) {
+                        if (!ultim && !errorCerca && !provadaAlt && i >= 1 && state.totalRaw === 0 && state.searchGroups.length === 0 && quantFalta() === 0) {
                             provadaAlt = true;
                             try {
                                 comptaCerca();
@@ -3051,7 +3072,7 @@
                                 myToken = state.searchToken = r2.token;
                             } catch {}
                         }
-                        if (i === schedule.length - 1) state.searching = false;
+                        if (ultim) state.searching = false;
                         render();
                     }, ms);
                     searchPollTimers.push(tm);
@@ -3059,6 +3080,8 @@
             } catch (e) {
                 if (meva !== cercaNum) return;
                 state.searching = false;
+                state.searchGroups = [];
+                errorCerca = true;
                 notify(e.message);
                 render();
             }
@@ -4484,6 +4507,7 @@
 
 
             if (state.searchGroups.length === 0) {
+                if (errorCerca && !state.searching) return html + '<p role="alert" class="py-8 text-center text-xs">' + esc(t.errorCerca) + '</p>';
                 const hasFilter = !isAllFmt || state.filters.freeSlotOnly;
                 if (state.totalRaw > 0 && hasFilter) {
                     return html + '<div class="py-8 text-center space-y-2.5">' +
@@ -4494,7 +4518,7 @@
                 if (state.searching || !state.searchToken || state.llistes.length) {
                     return html;
                 }
-                return html + '<p class="py-8 text-center text-xs text-white/45">' + esc(t.noFilterMatches) + '</p>';
+                return html + '<p class="py-8 text-center text-xs text-white/45">' + esc(t.senseCancons) + '</p>';
             }
 
             html += '<div class="trk-graella flex flex-col gap-2">';

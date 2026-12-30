@@ -462,3 +462,36 @@ test('el que arribi malament de fora no tomba el motor', async () => {
         fs.rmSync(tmp, { recursive: true, force: true });
     }
 });
+
+test('si es rebutja el port habitual, el motor entra per l’alternatiu només abans del login', { timeout: 4000 }, async t => {
+    const store = new StateStore(fs.mkdtempSync(path.join(os.tmpdir(), 'radio-ports-')));
+    Object.assign(store.data, { username: 'prova', password: 'prova', listenPort: 0 });
+    const motor = new TracksEngine(store);
+    const ports = [], connecta = net.createConnection;
+    let talla = false;
+    const servidor = net.createServer(s => s.on('error', () => {}).once('data', () => {
+        if (talla) return s.end();
+        const ok = new ByteWriter().u32(SERVER_MSG.LOGIN).u8(1).str('hola').u32(ipToU32('127.0.0.1')).build();
+        const mida = Buffer.alloc(4);
+        mida.writeUInt32LE(ok.length);
+        s.write(Buffer.concat([mida, ok]));
+    }));
+    await new Promise(r => servidor.listen(0, '127.0.0.1', r));
+    t.mock.method(net, 'createConnection', ({ port }) => {
+        ports.push(port);
+        if (!talla && port === 2242) {
+            const s = new net.Socket();
+            queueMicrotask(() => s.destroy(Object.assign(new Error('refusat'), { code: 'ECONNREFUSED' })));
+            return s;
+        }
+        return connecta({ host: '127.0.0.1', port: servidor.address().port });
+    });
+    try {
+        assert.equal((await motor.connect()).status, 'connected');
+        assert.deepEqual(ports, [2242, 2416]);
+        talla = true;
+        await assert.rejects(motor.connect(), /Connection closed/);
+        assert.deepEqual(ports, [2242, 2416, 2242]);
+        assert.equal(motor.status, 'error');
+    } finally { motor.shutdown(); servidor.close(); }
+});

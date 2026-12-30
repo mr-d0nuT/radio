@@ -241,66 +241,82 @@ export class TracksEngine extends EventEmitter {
                 reject(err);
             };
 
-            const sock = net.createConnection({ host: serverHost, port: Number(serverPort) });
-            this.serverSocket = sock;
-            sock.setTimeout(15000);
+            // Només canviem de port abans d'enviar el nom i la clau.
+            const obre = port => {
+                const sock = net.createConnection({ host: serverHost, port });
+                let iniciada = false, substituida = false;
+                this.serverSocket = sock;
+                sock.setTimeout(15000);
 
-            sock.once('timeout', () => {
-                sock.destroy();
-                fail(new Error('Connection timeout'));
-            });
+                sock.once('timeout', () => {
+                    sock.destroy(Object.assign(new Error('Connection timeout'), { code: 'ETIMEDOUT' }));
+                });
 
-            sock.once('connect', () => {
-                sock.setTimeout(0);
-                sock.write(encodeLogin(username, password));
-            });
+                sock.once('connect', () => {
+                    iniciada = true;
+                    sock.write(encodeLogin(username, password));
+                });
 
-            sock.on('data', chunk => {
-                let frames;
-                try {
-                    frames = this.serverDecoder.push(chunk);
-                } catch (err) {
-                    sock.destroy();
-                    fail(err);
-                    return;
-                }
-                for (const frame of frames) try {
-                    const msg = decodeServerMessage(frame);
-                    if (msg.type === 'LOGIN' && !settled) {
-                        settled = true;
-                        if (msg.success) {
-                            this.status = 'connected';
-                            this.serverGreeting = msg.greeting || '';
-                            this.publicIp = msg.ip || null;
-                            this._onLoggedIn();
-                            resolve(this.getStatus());
+                sock.on('data', chunk => {
+                    if (this.serverSocket !== sock) return;
+                    let frames;
+                    try {
+                        frames = this.serverDecoder.push(chunk);
+                    } catch (err) {
+                        sock.destroy();
+                        fail(err);
+                        return;
+                    }
+                    for (const frame of frames) try {
+                        const msg = decodeServerMessage(frame);
+                        if (msg.type === 'LOGIN' && !settled) {
+                            settled = true;
+                            if (msg.success) {
+                                sock.setTimeout(0);
+                                this.status = 'connected';
+                                this.serverGreeting = msg.greeting || '';
+                                this.publicIp = msg.ip || null;
+                                this._onLoggedIn();
+                                resolve(this.getStatus());
+                            } else {
+                                this.status = 'error';
+                                this.lastError = msg.reason || 'LOGIN_FAILED';
+                                this.emitState('status', this.getStatus());
+                                sock.destroy();
+                                reject(new Error(this.lastError));
+                            }
                         } else {
-                            this.status = 'error';
-                            this.lastError = msg.reason || 'LOGIN_FAILED';
-                            this.emitState('status', this.getStatus());
-                            sock.destroy();
-                            reject(new Error(this.lastError));
+                            this._handleServerMessage(msg);
                         }
-                    } else {
-                        this._handleServerMessage(msg);
+                    } catch (err) {
+                        // Un missatge que no s'entén se salta: sense això, es tancava el motor sencer
+                        if (!settled) { sock.destroy(); fail(err); return; }
                     }
-                } catch (err) {
-                    // Un missatge que no s'entén se salta: sense això, es tancava el motor sencer
-                    if (!settled) { sock.destroy(); fail(err); return; }
-                }
-            });
+                });
 
-            sock.on('error', err => fail(err));
-            sock.on('close', () => {
-                if (this.serverSocket === sock) {
-                    this.serverSocket = null;
-                    this._clearTimers();
-                    if (this.status !== 'error') {
-                        this.status = 'disconnected';
-                        this.emitState('status', this.getStatus());
+                sock.on('error', err => {
+                    if (this.serverSocket !== sock) return;
+                    if (!iniciada && !settled && serverHost === 'server.slsknet.org' && port === 2242
+                        && ['ECONNREFUSED', 'ETIMEDOUT'].includes(err.code)) { substituida = true; return obre(2416); }
+                    fail(err);
+                });
+                sock.on('close', () => {
+                    if (this.serverSocket !== sock) {
+                        if (!settled && !substituida) reject(new Error('Connection closed'));
+                        return;
                     }
-                }
-            });
+                    fail(new Error('Connection closed'));
+                    if (this.serverSocket === sock) {
+                        this.serverSocket = null;
+                        this._clearTimers();
+                        if (this.status !== 'error') {
+                            this.status = 'disconnected';
+                            this.emitState('status', this.getStatus());
+                        }
+                    }
+                });
+            };
+            obre(Number(serverPort));
         });
     }
 
