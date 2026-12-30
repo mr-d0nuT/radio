@@ -3769,7 +3769,7 @@
                     },
                     // Ha arribat la portada de la que sona: cap al disc
                     onPortada: (id, url) => {
-                        if (djUI) djUI.portada(id);
+                        if (djUI) djUI.portada(id, url);
                         const st = currentStation;
                         if (!st || st.stationuuid !== 'trk-' + id || st.favicon === url) return;
                         st.favicon = url;
@@ -3802,7 +3802,7 @@
                     taula: taulaUsb(),
                     dorm: () => { if (djCtx && djCtx.state === 'running') djCtx.suspend().catch(() => {}); },
                     mostra: () => setMode('dj'),
-                    grups: tr.perDJ.grups, llistes: tr.perDJ.llistes, recarrega: tr.perDJ.carrega, url: tr.perDJ.url, portada: tr.perDJ.portada, desperta: tr.perDJ.desperta, tancat: tr.perDJ.tancat, carpeta: carpetaMeva(), nom: tr.perDJ.nom, posaTitol: tr.perDJ.posaTitol,
+                    grups: tr.perDJ.grups, llistes: tr.perDJ.llistes, recarrega: tr.perDJ.carrega, url: tr.perDJ.url, portada: tr.perDJ.portada, imatge: tr.perDJ.imatge, mira: tr.perDJ.mira, desperta: tr.perDJ.desperta, tancat: tr.perDJ.tancat, carpeta: carpetaMeva(), nom: tr.perDJ.nom, posaTitol: tr.perDJ.posaTitol,
                     surt: () => setMode(abansDelDJ),
                     onTriades: () => avisaMusica(),
                     onTema: canco => avisaDJ(true, canco),

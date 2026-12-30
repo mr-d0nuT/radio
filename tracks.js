@@ -1333,7 +1333,7 @@
             const desa = () => { try { localStorage.setItem(LS_NETS, JSON.stringify(nets)); } catch {} };
             try {
                 for (;;) {
-                    const x = [...state.library, ...grupsCarpeta().flatMap(g => g.items)].find(y => nets[y.id] === undefined && !fallen.has(y.id));
+                    const x = laPrimera(totesHi(), y => nets[y.id] === undefined && !fallen.has(y.id));
                     if (!x || fallen.size > 5) break;
                     try {
                         const e = Noms.etiquetes(await capDe(x)), abans = nomDe(x);
@@ -1414,7 +1414,14 @@
             })().finally(() => llegint.delete(x.id)));
             return llegint.get(x.id);
         }
-        /** Totes, d'una en una i sense pressa; la que sona, primer. */
+        // Les que el DJ té ara a la vista: les seves portades van davant de tot
+        let aLaVista = [];
+        const totesHi = () => [...state.library, ...grupsCarpeta().flatMap(g => g.items)];
+        const laPrimera = (xs, falta) => {
+            for (const id of aLaVista) { const x = troba(id); if (x && falta(x)) return x; }
+            return xs.find(y => y.id === state.playingId && falta(y)) || xs.find(falta);
+        };
+        /** Totes, d'una en una i sense pressa; les que es veuen i la que sona, primer. */
         async function aprenPropies() {
             if (mirantPropies || typeof caches === 'undefined') return;
             mirantPropies = true;
@@ -1422,21 +1429,20 @@
             let noves = 0;
             try {
                 for (;;) {
-                    const xs = [...state.library, ...grupsCarpeta().flatMap(g => g.items)], falta = y => propies[y.id] !== 0 && !vistes.has(y.id) && !fallen.has(y.id);
-                    const x = xs.find(y => y.id === state.playingId && falta(y)) || xs.find(falta);
+                    const x = laPrimera(totesHi(), y => propies[y.id] !== 0 && !vistes.has(y.id) && !fallen.has(y.id));
                     if (!x || fallen.size > 5) break;
                     const era = propies[x.id];
                     try { if (await ambPropia(x)) noves++; else if (propies[x.id] !== 0) fallen.add(x.id); } catch { fallen.add(x.id); }
                     if (noves && noves % 25 === 0) { noves = 0; desaPropies(); scheduleRender(); }
                     if (era === undefined) await new Promise(ok => setTimeout(ok, 40));
                 }
-            } finally { mirantPropies = false; desaPropies(); if (noves) scheduleRender(); }
+            } finally { mirantPropies = false; desaPropies(); if (noves) scheduleRender(); omplePortades(); }
         }
 
         async function buscaPortada(id) {
             const { pl, trk } = aLaLlista(id);
             if (trk) mirades.add(id);
-            const item = state.library.find(x => x.id === id);
+            const item = troba(id);
             let url = (trk && trk.cover) || (pl && pl.type === 'album' && portadaLlista(pl)) || '';
             if (!url) {
                 const text = trk && trk.artist ? trk.artist + ' ' + trk.title : String((item && nomDe(item)) || '').replace(/^\d+[\s.-]+/, '');
@@ -1467,21 +1473,45 @@
             desaPortades();
         }
 
-        /** D'una en una i sense pressa. Si falla (sense xarxa), es torna a provar més tard. */
+        /**
+         * D'una en una i sense pressa. Si falla (sense xarxa), es torna a provar més tard.
+         * De les d'una carpeta teva, només es busquen les que no en porten cap a dins, i quan ja se sap com es diuen.
+         */
         async function omplePortades() {
             if (omplint || Date.now() < portadesNoAbans) return;
             omplint = true;
+            let noves = 0;
+            const pinta = () => { if (noves) { noves = 0; scheduleRender(); } };
             try {
                 for (;;) {
                     await new Promise(r => setTimeout(r, portadesCadaMs));
+                    const deCarpeta = new Set(grupsCarpeta().flatMap(g => g.items).map(y => y.id));
                     // Una solta no sempre diu de qui és; quan entra en una llista, es torna a mirar
-                    const falta = x => !(x.id in portades) || (!portades[x.id] && !mirades.has(x.id) && aLaLlista(x.id).trk);
-                    const x = state.library.find(y => falta(y) && y.id === state.playingId) || state.library.find(falta);
-                    if (!x) break;
+                    const falta = x => (deCarpeta.has(x.id)
+                        ? !(x.id in portades) && !vistes.has(x.id) && (propies[x.id] === 0 || !mirantPropies) && (nets[x.id] !== undefined || !mirantNoms)
+                        : !(x.id in portades) || (!portades[x.id] && !mirades.has(x.id) && aLaLlista(x.id).trk));
+                    const x = laPrimera(totesHi(), falta);
+                    if (!x) {
+                        // Encara s'estan llegint fitxers: potser ara en surt alguna que no en porta
+                        if (deCarpeta.size && (mirantPropies || mirantNoms)) { pinta(); continue; }
+                        break;
+                    }
                     await buscaPortada(x.id);
+                    if (portades[x.id] && ++noves >= 8) pinta();
                 }
             } catch { portadesNoAbans = Date.now() + 60000; }
             omplint = false;
+            pinta();
+        }
+
+        /** Les carpetes teves: quan n'hi ha una de nova, se n'aprenen els noms i les portades. Un sol cop, vingui de la Biblioteca o del DJ. */
+        let vigilada = false;
+        const aprenCarpetes = () => { aprenNoms(); aprenPropies(); if (grupsCarpeta().length) omplePortades(); };
+        function vigilaCarpetes() {
+            if (vigilada || !carpeta) return;
+            vigilada = true;
+            carpeta.escolta(() => { scheduleRender(); aprenCarpetes(); });
+            carpeta.recorda().catch(() => {});
         }
 
         /** Les de les cançons esborrades, fora; la imatge també, si no la fa servir ningú més. */
@@ -2508,6 +2538,10 @@
             tancat: () => !native && senseMotor && !state.library.length && platformOf(navigator) === 'mac',
             /** La que porta el fitxer, per ensenyar-la, i qui la demana la tanca; '' si no en porta. */
             propia: async id => (await ambPropia(troba(id)).catch(() => false) ? portadaDesada(clauPropia(id)) : ''),
+            /** La que es pot ensenyar ara mateix a la llista, sense esperar res; '' si encara no n'hi ha. */
+            imatge: portadaVista,
+            /** Les cançons que el DJ té a la vista: les seves portades es baixen abans que cap altra. */
+            mira(ids) { aLaVista = ids; vigilaCarpetes(); aprenCarpetes(); },
             /** La del fitxer; si no, la que hi ha desada, i si no, la de la xarxa. */
             async portada(id) {
                 const seva = await perDJ.propia(id);
@@ -4537,7 +4571,7 @@
         function filaCarpeta(item, t) {
             const clau = 'dirc|' + item.id, obert = state.menu === clau, pot = carpeta.pot();
             return '<div data-fila="' + esc(item.id) + '" class="bib-fila' + sonaFila(item.id) + (obert ? ' amb-menu' : '') + '">' +
-                botoPlay(item.id, { 'trk-lib-play': item.id }, t, { classe: 'led-m' }) + imatge('') + textFila(item, item.sub, clau, t) + botoMenu(clau, t) +
+                botoPlay(item.id, { 'trk-lib-play': item.id }, t, { classe: 'led-m' }) + imatge(portadaVista(item.id)) + textFila(item, item.sub, clau, t) + botoMenu(clau, t) +
                 (obert ? menu(boto({ text: t.canviaTitol, dades: { 'trk-titol': clau }, classe: 'led-m' }) + boto({ text: t.treuBib, dades: { 'trk-dir-treu-canco': item.id }, classe: 'led-m' }) +
                     (pot ? opEsborra('can:' + item.id, { 'trk-dir-del-canco': item.id }, t.esbCanco, avisEsborra(1, t, pot === 'paperera'), t) : '')) : '') +
                 arc(item.id) + '</div>';
@@ -5646,7 +5680,7 @@
         function mount(el) {
             container = el;
             escoltaMenu(el);
-            if (carpeta) { carpeta.escolta(() => { scheduleRender(); aprenNoms(); aprenPropies(); }); carpeta.recorda().catch(() => {}); }
+            vigilaCarpetes();
             escoltaArrossega(el);
             escoltaRemenar(el);
             render();

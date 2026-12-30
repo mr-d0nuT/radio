@@ -76,3 +76,28 @@ test('amb AUTO punxant, ni cercador ni llista; en treure\'l, tornen', () => {
     assert.match(css, /#dj\.punxa:not\(\.tria\):not\(\.gran\) \.dj-llista\{display:none\}/); assert.match(css, /body:has\(#dj\.punxa\) #dj-busca/);
     assert.match(dj, /autoPunxa = \(\) => Boolean\(motor && motor\.taula\.auto && motor\.sona\(\)\)/);
 });
+
+test('el botó verd diu què fa: AUTO, amb un vinil per O i el play al mig', () => {
+    const html = llegeix('dj.js').match(/const htmlComenca[\s\S]*?<\/button>/)[0];
+    assert.equal([...html.matchAll(/<span>([A-Z])<\/span>/g)].map(m => m[1]).join(''), 'AUT'); assert.match(html, /<em><i><\/i><s>\$\{Botons\.ICO\.play\}<\/s>/);
+});
+
+test('la portada que arriba es posa a la seva fila, sense tornar a pintar la llista, i les que es veuen van primer', () => {
+    const dj = llegeix('dj.js'), index = llegeix('index.html');
+    assert.match(index, /imatge: tr\.perDJ\.imatge, mira: tr\.perDJ\.mira/);
+    assert.match(index, /onPortada: \(id, url\) => \{\s*if \(djUI\) djUI\.portada\(id, url\)/);
+    assert.match(dj, /const u = imatge\(x\.id\)/, 'les de carpeta també en duen');
+    const arriba = dj.match(/portada\(id, url[\s\S]*?\n            \},/)[0];
+    assert.ok(!arriba.includes('llistaBruta')); assert.match(arriba, /posaImatge/);
+});
+
+test('el cercador és a la franja del mig, sobre la mescla, i el botó d\'AUTO només surt quan hi ha alguna cosa triada', () => {
+    const dj = llegeix('dj.js'), css = llegeix('dj-aspecte.js');
+    assert.match(css, /#dj\.hw\.amb-busca\{grid-template:"panta" var\(--hp,92px\) "busca" 40px "taula"/);
+    assert.match(dj, /aqui && alMig \? aqui : dalt/, 'la capçalera, només si al mig no hi cap');
+    assert.match(dj, /posaClasse\(comenca, 'res', !n\)/); assert.match(dj, /\.dj-comenca:is\(\.hidden,\.res\)\{display:none\}/);
+});
+
+test('el camp de cerca canvia de lloc: ningú no el busca dins de la llista, que en obrir una carpeta ja no hi és', () => {
+    assert.equal(llegeix('dj.js').split("querySelector('.dj-cerca input')").length - 1, 1, 'només en muntar-la');
+});

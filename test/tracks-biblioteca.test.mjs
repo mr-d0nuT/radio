@@ -1970,3 +1970,26 @@ test('baixar una llista va reintentant les que fallen o no hi eren fins a tenir 
         clearInterval(timerRonda);
     }
 });
+
+test('en obrir una carpeta, les seves portades arriben soles: primer les que es veuen, i també sense haver entrat mai a la Biblioteca', async () => {
+    const T = carpetaChrome('Trance', ['Banda Blava - Mar Endins.mp3', 'Cor del Poble - Himne.mp3', 'Grup Vell - Zenit.mp3']), { carpeta } = ambCarpetes(() => T.arrel);
+    const demanades = [], arriben = [];
+    const demanaDeezer = async cami => {
+        const q = decodeURIComponent(cami.split('q=')[1]); demanades.push(q);
+        return { data: [pista('Zenit', 'Grup Vell', 'https://i.example/zenit.jpg'), pista('Himne', 'Cor del Poble', 'https://i.example/himne.jpg'), pista('Mar Endins', 'Banda Blava', 'https://i.example/mar.jpg')].filter(x => q.includes(x.title)) };
+    };
+    globalThis.window = {};
+    // Només el DJ: la pestanya de la Biblioteca no s'ha obert, i per això no hi ha cap `mount`
+    const ui = Tracks.createUI({ carpeta, demanaDeezer, demanaItunes: async () => ({ results: [] }), portadesCadaMs: 5, onPortada: (id, url) => arriben.push([id, url]), getLang: () => 'ca', toast() {} });
+    const { k } = await carpeta.tria(); await carpeta.posa(k);
+    ui.perDJ.mira(['carpeta:Grup Vell - Zenit.mp3']);
+    await pausa(400);
+    assert.match(demanades[0], /Zenit/, 'la que es veu, primer');
+    assert.equal(demanades.length, 3, 'i cadascuna, un sol cop');
+    assert.deepEqual(arriben.map(x => x[1]).sort(), ['https://i.example/himne.jpg', 'https://i.example/mar.jpg', 'https://i.example/zenit.jpg']);
+    assert.equal(ui.perDJ.imatge('carpeta:Cor del Poble - Himne.mp3'), 'https://i.example/himne.jpg');
+    // I a la Biblioteca, a la fila de cada una
+    const { p } = await obre({ cancons: [], llistes: [], carpeta, demanaDeezer });
+    if (!p.te('data-trk-lib-play', 'carpeta:Grup Vell - Zenit.mp3')) await p.prem('data-trk-lib-toggle', 'dir:');
+    assert.ok(p._html.includes('src="https://i.example/zenit.jpg"'));
+});

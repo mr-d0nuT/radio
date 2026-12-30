@@ -44,6 +44,9 @@
 #dj.porta:is(.tria,.gran) .dj-llista{opacity:0;transform:scale(.92);pointer-events:none;transition:opacity .16s,transform .16s}
 #dj.tria:not(.gran) .dj-nansa{display:block}#dj.tria:not(.gran) .dj-fila :is([data-dj-posa],.dj-llapis){display:none}
 #dj.tria:not(.gran) .dj-tanca{margin-left:auto}
+#dj.tria.busca-dins:not(.gran) .dj-llista{padding-top:51px}
+/* A la mida de la mescla, el botó d'AUTO fa tota la segona ratlla que els altres li deixen */
+@media not all and (orientation:landscape) and (max-height:560px){#dj.tria:not(.gran) .dj-cerca .dj-tria{display:contents}#dj.tria:not(.gran) .dj-diu{flex:1 1 calc(100% - 134px)}#dj.tria:not(.gran) .dj-comenca{flex:1 1 118px;order:2}#dj.tria:not(.gran) .dj-tanca{order:3}#dj.tria:not(.gran) .prisma{order:-1;flex-basis:100%}}
 @media (orientation:landscape) and (max-height:560px){#dj.tria:not(.gran) .dj-cerca .prisma{flex:1 1 130px;margin:4px;order:-3}#dj.tria:not(.gran) .dj-cerca .dj-gran{order:-2}#dj.tria:not(.gran) .dj-tanca{order:-1;margin:0}#dj.tria:not(.gran) .dj-tria{flex-basis:100%}#dj.tria:not(.gran) :is(.dj-carpeta,.dj-mes){display:none}#dj.tria:not(.gran) .dj-cerca .prisma input{height:30px}}
 #dj.tria:not(.gran) .dj-files{grid-template-columns:minmax(0,1fr)}
 #dj.punxa:not(.tria):not(.gran) .dj-llista{display:none}#dj.punxa .dj-obre{display:inline-flex!important}
@@ -68,7 +71,7 @@ body.al-dj #dj-busca{display:block;flex:1 1 0;min-width:0;max-width:470px;align-
 .dj-busca .prisma input::placeholder{color:rgba(255,255,255,.6)}
 .dj-busca .prisma:not(:focus-within),.dj-busca .prisma:not(:focus-within) *,.dj-busca .prisma:not(:focus-within) ::before,.dj-busca .prisma:not(:focus-within) ::after{animation:none}
 .dj-busca .prisma:not(:focus-within) .prisma-aura{opacity:.5}.dj-busca .prisma:not(:focus-within) .prisma-aura.dos{opacity:.25}
-body:has(#dj.punxa) #dj-busca,#dj.punxa .dj-busca,#dj.punxa .dj-lupa{visibility:hidden}
+body:has(#dj.punxa) #dj-busca,#dj.punxa .dj-busca,#dj.punxa .dj-lupa,#dj.porta.tria .dj-busca,#dj.gran .dj-busca{visibility:hidden}
 #dj .dj-lupa{display:none}`;
 
     /**
