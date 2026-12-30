@@ -125,6 +125,9 @@ export class TracksEngine extends EventEmitter {
         this.listenPort = 0;
         this.pingTimer = null;
         this.wishlistTimer = null;
+        this.haEntrat = false;               // ha estat mai a dins: si no, una baixada que falla no espera res
+        this.darrerServidor = 0;             // quan ha dit alguna cosa el servidor
+        this.comprova = null;                // s'està mirant si el servidor encara hi és
 
         this.tokenCounter = Math.floor(Math.random() * 0x0fffffff) + 1000;
         this.peerAddrs = new Map();          // username -> { ip, port, ts }
@@ -259,6 +262,7 @@ export class TracksEngine extends EventEmitter {
 
                 sock.on('data', chunk => {
                     if (this.serverSocket !== sock) return;
+                    this.darrerServidor = Date.now();
                     let frames;
                     try {
                         frames = this.serverDecoder.push(chunk);
@@ -313,6 +317,7 @@ export class TracksEngine extends EventEmitter {
                             this.status = 'disconnected';
                             this.emitState('status', this.getStatus());
                         }
+                        this._aparca();
                     }
                 });
             };
@@ -342,6 +347,7 @@ export class TracksEngine extends EventEmitter {
         this.pendingPierce.clear();
         this.status = 'disconnected';
         this.emitState('status', this.getStatus());
+        this._aparca();
     }
 
     shutdown() {
@@ -379,7 +385,66 @@ export class TracksEngine extends EventEmitter {
 
         this.pingTimer = setInterval(() => this._sendServer(encodePing()), 60_000);
         this.wishlistTimer = setInterval(() => this._runWishlistTick(), 12 * 60_000);
+        this.haEntrat = true;
         this.emitState('status', this.getStatus());
+        this._continuaBaixades();
+    }
+
+    // ---------- Quan Soulseek es talla ----------
+    // Sense servidor no s'arriba a ningú: si cada baixada ho anés provant, gastaria totes les fonts i acabaria fallada.
+    // S'esperen, amb el tros que ja tenen, i en tornar a entrar continuen soles. Les que ja reben el fitxer ni se n'adonen:
+    // van d'usuari a usuari.
+
+    _deixaEnEspera(dl) {
+        this._closeDownloadHandles(dl);
+        dl.torn++;
+        dl.espera = true;
+        this._setDownloadState(dl, 'queued', { reason: '', queuePlace: 0, speed: 0 });
+    }
+
+    _aparca() {
+        if (!this.haEntrat) return;
+        for (const dl of this.downloads.values()) {
+            if (!dl.espera && !dl.url && (dl.state === 'connecting' || dl.state === 'queued')) this._deixaEnEspera(dl);
+        }
+    }
+
+    _continuaBaixades() {
+        let i = 0;
+        for (const dl of this.downloads.values()) {
+            if (!dl.espera) continue;
+            const t = setTimeout(() => {           // d'una en una, que no surtin totes de cop
+                if (!dl.espera || dl.state !== 'queued' || !this.isConnected()) return;
+                dl.samePeerRetries = 0;
+                this._kickDownload(dl);
+            }, 200 * i++);
+            if (t.unref) t.unref();
+        }
+    }
+
+    /** És culpa de la connexió? No ho és si l'altre ha dit que no, si el disc no pot o si la web contesta un error. */
+    _potSerXarxa(reason) {
+        return !this._isShareBlockReason(reason) && !/ENOSPC|EDQUOT|EACCES|EPERM|EROFS|ENOENT|HTTP \d|too small|blocked|not\s*shared|denied|^queue/i.test(reason);
+    }
+
+    /**
+     * Si la xarxa cau sense avisar, el servidor sembla que hi sigui. Quan fa estona que calla i una baixada falla, se li pregunta
+     * alguna cosa que sempre contesta; si no diu res, la connexió és morta i es tanca.
+     */
+    _servidorViu() {
+        if (!this.isConnected()) return Promise.resolve(false);
+        if (Date.now() - this.darrerServidor < (this.silenciMs || 10_000)) return Promise.resolve(true);
+        if (!this.comprova) {
+            const sock = this.serverSocket, abans = this.darrerServidor;
+            this._sendServer(encodeGetPeerAddress(this.store.data.username));
+            this.comprova = new Promise(ok => setTimeout(() => {
+                this.comprova = null;
+                const viu = this.serverSocket === sock && this.darrerServidor > abans;
+                if (!viu && this.serverSocket === sock) sock.destroy();
+                ok(viu);
+            }, this.respostaMs || 6000));
+        }
+        return this.comprova;
     }
 
     // ---------- Server Messages ----------
@@ -1172,6 +1237,9 @@ export class TracksEngine extends EventEmitter {
             fallbacks: enrichedFallbacks,
             createdAt: Date.now(),
             updatedAt: Date.now(),
+            espera: false,      // Soulseek s'ha tallat: continuarà quan hi torni
+            torn: 0,            // cada intent és un torn: el que digui un de vell no compta
+            base: 0,            // el que ja tenia en començar l'intent
             _queuedSince: 0,
             _lastBytes: 0,
             _lastTs: Date.now(),
@@ -1204,6 +1272,7 @@ export class TracksEngine extends EventEmitter {
             state: dl.state,
             queuePlace: dl.queuePlace,
             reason: dl.reason,
+            espera: Boolean(dl.espera),
             fallbackCount: Math.max(0, dl.fallbacks.length - dl.triedKeys.size),
             streamUrl: `/api/stream/${dl.id}`,
             createdAt: dl.createdAt,
@@ -1221,6 +1290,7 @@ export class TracksEngine extends EventEmitter {
         const dl = this.downloads.get(id);
         if (!dl) return null;
         dl.state = 'cancelled';
+        dl.espera = false;
         dl.updatedAt = Date.now();
         this._closeDownloadHandles(dl);
         this.emitState('download', this.publicDownload(dl));
@@ -1270,7 +1340,7 @@ export class TracksEngine extends EventEmitter {
         dl._queueTimer = setTimeout(() => {
             dl._queueTimer = null;
             if (dl.state === 'cancelled' || dl.state === 'completed' || dl.state === 'failed') return;
-            if (dl.username !== startUser || dl.filename !== startFile || dl.downloaded > 0) return;
+            if (dl.username !== startUser || dl.filename !== startFile || dl.downloaded > dl.base) return;
             if (dl.state === 'connecting') {
                 this._handleDownloadFailure(dl, 'Peer stalled at 0% (timeout)');
             }
@@ -1279,7 +1349,7 @@ export class TracksEngine extends EventEmitter {
     }
 
     _onDownloadQueued(dl, place = 0, reason = 'Queued') {
-        if (!dl || dl.state === 'cancelled' || dl.state === 'completed' || dl.downloaded > 0) return;
+        if (!dl || dl.state === 'cancelled' || dl.state === 'completed' || dl.espera || dl.downloaded > dl.base) return;
         if (place > 0) dl.queuePlace = place;
         if (!dl._queuedSince) dl._queuedSince = Date.now();
         const key = `${dl.username}\0${dl.filename}`;
@@ -1293,7 +1363,8 @@ export class TracksEngine extends EventEmitter {
         this._setDownloadState(dl, 'queued', { reason, queuePlace: dl.queuePlace });
 
         // 1. If we landed in a non-trivial queue (place > 2) and have an untried fallback with a free slot or shorter queue, switch immediately!
-        const untried = this._untriedFallbacks(dl);
+        // Amb un bon tros ja baixat, val més esperar aquest: una altra font el tornaria a començar
+        const untried = dl.base > 0 ? [] : this._untriedFallbacks(dl);
         if (dl.queuePlace > 2 && untried.some(f => f.slotFree || (Number(f.queueLen) || 0) + 2 < dl.queuePlace)) {
             this._handleDownloadFailure(dl, `Queued #${dl.queuePlace}`);
             return;
@@ -1308,7 +1379,7 @@ export class TracksEngine extends EventEmitter {
             const probeMs = this.queueProbeMs || 15_000;
             dl._queueTimer = setTimeout(() => {
                 dl._queueTimer = null;
-                if (dl.state !== 'queued' || dl.downloaded > 0 || dl.username !== startUser || dl.filename !== startFile) return;
+                if (dl.state !== 'queued' || dl.downloaded > dl.base || dl.username !== startUser || dl.filename !== startFile) return;
                 if (this._untriedFallbacks(dl).length > 0) {
                     this._handleDownloadFailure(dl, dl.queuePlace ? `Queued #${dl.queuePlace}` : 'Queued');
                 } else {
@@ -1332,7 +1403,7 @@ export class TracksEngine extends EventEmitter {
         if (!dl._queuedSince) dl._queuedSince = Date.now();
 
         dl._queuePollTimer = setInterval(async () => {
-            if (dl.state !== 'queued' || dl.downloaded > 0 || dl.username !== startUser || dl.filename !== startFile) {
+            if (dl.state !== 'queued' || dl.downloaded > dl.base || dl.username !== startUser || dl.filename !== startFile) {
                 this._clearQueueTimers(dl);
                 return;
             }
@@ -1359,24 +1430,28 @@ export class TracksEngine extends EventEmitter {
 
     async _kickDownload(dl) {
         if (dl.state === 'cancelled' || dl.state === 'completed') return;
+        const torn = ++dl.torn;
+        dl.espera = false;
+        dl.base = dl.downloaded;
         dl._queuedSince = 0;
         const directUrl = dl.url || this.httpUrlsByKey.get(`${dl.username}\0${dl.filename}`) || '';
         if (directUrl || String(dl.username || '').startsWith('@')) {
             dl.url = directUrl;
             return this._kickHttpDownload(dl);
         }
+        if (this.haEntrat && !this.isConnected()) return this._deixaEnEspera(dl);
         this._setDownloadState(dl, 'connecting', { reason: '' });
         this._armConnectingWatchdog(dl);
         try {
             const sock = await this.ensurePeerConnection(dl.username);
-            if (dl.state === 'cancelled') return;
+            if (dl.state === 'cancelled' || dl.torn !== torn) return;
             sock.write(encodeQueueUpload(dl.filename));
             const token = this.nextToken();
             dl.transferToken = token;
             this.downloadsByToken.set(token, dl.id);
             sock.write(encodeTransferRequest(TRANSFER_DIR.DOWNLOAD, token, dl.filename));
         } catch (err) {
-            this._handleDownloadFailure(dl, err.message || 'Peer unreachable');
+            if (dl.torn === torn) this._handleDownloadFailure(dl, err.message || 'Peer unreachable');
         }
     }
 
@@ -1492,6 +1567,7 @@ export class TracksEngine extends EventEmitter {
     }
 
     async _openDownloadStream(dl, token) {
+        const torn = dl.torn;
         let sock;
         try {
             const addr = await this.getPeerAddress(dl.username, 5000);
@@ -1514,10 +1590,11 @@ export class TracksEngine extends EventEmitter {
                     this._sendServer(encodeConnectToPeer(token, dl.username, 'F'));
                 });
             } catch (err) {
-                this._handleDownloadFailure(dl, err.message || 'Could not open file transfer');
+                if (dl.torn === torn) this._handleDownloadFailure(dl, err.message || 'Could not open file transfer');
                 return;
             }
         }
+        if (dl.torn !== torn) { sock.destroy(); return; }
         this._receiveFileOnSocket(dl, sock, token);
     }
 
@@ -1552,6 +1629,7 @@ export class TracksEngine extends EventEmitter {
     _receiveFileOnSocket(dl, sock, token, leadingData = null, skipTicket = false) {
         if (dl.state === 'cancelled') { sock.destroy(); return; }
         this._clearQueueTimers(dl);
+        dl.espera = false;
         dl._sock = sock;
         if (!skipTicket) sock.write(encodeTransferTicket(token));
         const resumeOffset = fs.existsSync(dl.localPath) ? fs.statSync(dl.localPath).size : 0;
@@ -1666,7 +1744,24 @@ export class TracksEngine extends EventEmitter {
     }
 
     _handleDownloadFailure(dl, reason) {
-        if (!dl || dl.state === 'cancelled' || dl.state === 'completed') return;
+        if (!dl || dl.state === 'cancelled' || dl.state === 'completed' || dl.espera) return;
+        if (this.haEntrat && this._potSerXarxa(String(reason || ''))) {
+            if (!this.isConnected()) return this._deixaEnEspera(dl);
+            if (Date.now() - this.darrerServidor >= (this.silenciMs || 10_000)) {
+                const torn = dl.torn;
+                this._closeDownloadHandles(dl);
+                this._servidorViu().then(viu => {
+                    if (dl.torn !== torn || dl.state === 'cancelled') return;
+                    if (viu) this._haFallat(dl, reason);
+                    else this._deixaEnEspera(dl);
+                });
+                return;
+            }
+        }
+        this._haFallat(dl, reason);
+    }
+
+    _haFallat(dl, reason) {
         // Always close any lingering transfer socket/file stream before retrying or switching peer
         this._closeDownloadHandles(dl);
         const rStr = String(reason || '');
