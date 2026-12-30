@@ -190,25 +190,47 @@
     }
 
     /**
+     * Quin és el millor tros d'una cançó que només sonarà `quant` segons: el que va més ple i el que es repeteix, que és el que
+     * tothom en recorda. Torna una funció: entrant-hi per un cop, quant s'hi perd respecte del millor lloc, 0…
+     */
+    function perdut(x, quant) {
+        const m = mira(x), dalt = mitjana(m.ple, m.i0, m.fi) || 1, blocs = [], cares = [];
+        for (let c = m.i0; c + 16 <= m.fi; c += 16) {
+            const o = [];
+            for (let k = c; k < c + 16; k++) o.push(m.ple(k) / dalt, m.mel(k), m.veu(k), .5 * m.bombo(k));
+            const mu = o.reduce((a, b) => a + b, 0) / o.length, n = Math.sqrt(o.reduce((a, b) => a + (b - mu) ** 2, 0)) || 1;
+            blocs.push(2 * Math.min(1.2, mitjana(m.ple, c, c + 16) / dalt)); cares.push(o.map(v => (v - mu) / n));
+        }
+        // Els dos trossos de més enllà que més s'hi assemblen
+        cares.forEach((a, i) => { const [p = 0, q = p] = cares.map((b, j) => (Math.abs(i - j) < 4 ? -1 : a.reduce((t, v, k) => t + v * b[k], 0))).sort((p, q) => q - p); blocs[i] += p + q; });
+        const L = Math.max(1, Math.round(quant * x.bpm / 960)), val = i => blocs.slice(i, i + L).reduce((a, b) => a + b, 0) / Math.max(1, Math.min(L, blocs.length - i));
+        let cim = 0;
+        for (let i = 0; i + L <= blocs.length; i++) cim = Math.max(cim, val(i));
+        return cop => { const i = Math.round((cop - m.i0) / 16); return i < blocs.length ? Math.max(0, cim - val(i)) : cim; };
+    }
+
+    /**
      * Els punts que un DJ duria marcats, en cops. `curta`: no sonarà sencera, i es pot triar un tros sense pous; si és un número, els segons que ha de sonar. null, si no n'hi ha cap de bo.
      * gota: on cau amb tot i segueix plena, i `v`, com de bé (0…1); ganxo: una frase curta que es reconeix, per tastar-la
      * abans d'hora { cop, llarg }; frase: algú cantant amb poca cosa a sota, la frase sencera { cop, llarg }; crit: dos cops que es
      * reconeixen sols, una veu que ho diu tot en aquells dos cops o una nota, per llançar-los { cop, llarg }; bombo: el cop més net, per picar-lo.
      */
     function cues(x, curta = false) {
-        const quant = curta === true ? ESTADA[1][0] : curta, fs = frases(x), pous = curta ? forats(x) : [], m = mira(x), lluny = Math.min(m.fi - 32, m.i0 + Math.max(96, (m.fi - m.i0) * (curta ? .6 : .45))), dalt = mitjana(m.ple, m.i0, m.fi) || 1;
+        const quant = curta === true ? ESTADA[1][0] : curta, fs = frases(x), pous = curta ? forats(x) : [], m = mira(x), fins = q => Math.min(m.fi - 32, m.i0 + Math.max(96, (m.fi - m.i0) * q)), lluny = fins(curta ? .6 : .45), dalt = mitjana(m.ple, m.i0, m.fi) || 1;
         const gotes = [];
         let gota = null, ganxo = null, frase = null, crit = null, bombo = null, net = 9;
         // Caure a mitja frase, no: només si acaba de començar, que llavors se la pot sentir des del principi (cuida, a dj-frases.js)
         const enmig = (fs, c) => { const f = fs[quina(fs, c)]; return f && c - f.cop > 4 ? tall(fs, c) : .4 * tall(fs, c); };
         const millor = (a, b) => (!a || b.v > a.v ? b : a);
-        for (let c = m.i0; c <= lluny; c++) if (m.pos(c) % 16 === 0) {
+        // Sonant-ne només un tros, ha de ser dels bons: a la que se'n perd prou, val més caure més endavant. Si ja ho és, no es toca
+        const tria = Boolean(quant) && quant < LLOC, perd = tria ? perdut(x, quant) : () => 0, val = g => g.v - 6 * Math.max(0, perd(g.cop) - .25);
+        for (let c = m.i0; c <= (tria ? fins(.9) : lluny); c++) if (m.pos(c) % 16 === 0) {
             const b = mitjana(m.bombo, c, c + 16), p = mitjana(m.ple, c, c + 16), puja = Math.max(0, b - mitjana(m.bombo, c - 8, c));
-            if (b > .6 && plena(m, c) >= PLENA) gotes.push({ cop: c, v: Math.min(1, .35 * b + .25 * Math.min(1, p / dalt) + .25 * puja + (m.pos(c) === 0 ? .15 : 0)) - .0012 * (c - m.i0) - .8 * pesaPou(pous, c) - (curta ? .02 * falta(x, c, quant) + .016 * Math.min(40, buits(x, pous, c, quant)) : 0) - .3 * enmig(fs, c) });
+            if (b > .6 && plena(m, c) >= PLENA) gotes.push({ cop: c, v: Math.min(1, .35 * b + .25 * Math.min(1, p / dalt) + .25 * puja + (m.pos(c) === 0 ? .15 : 0)) - .0012 * (c - m.i0) - .8 * pesaPou(pous, c) - (curta ? (tria ? .06 : .02) * falta(x, c, quant) + .016 * Math.min(40, buits(x, pous, c, quant)) : 0) - .3 * enmig(fs, c) });
         }
-        for (const g of gotes) gota = millor(gota, g);
+        for (const g of gotes) if (!gota || val(g) > val(gota)) gota = g;
         // Per si la millor no lliga amb la que sona: les que li van al darrere, de més bona a menys
-        const altres = gota ? gotes.filter(g => Math.abs(g.cop - gota.cop) >= 16 && g.v > gota.v - .35).sort((a, b) => b.v - a.v).slice(0, 4) : [];
+        const altres = gota ? gotes.filter(g => Math.abs(g.cop - gota.cop) >= 16 && val(g) > val(gota) - .35).sort((a, b) => val(b) - val(a)).slice(0, 4) : [];
         // Es tasta el que ve just després de la gota: que en sentir-la sencera es reconegui
         const des = gota ? gota.cop : m.i0;
         for (let c = Math.max(m.i0, des - 16); c <= Math.min(m.fi - 8, des + 48); c++) if (m.pos(c) % 8 === 0) {

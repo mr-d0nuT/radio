@@ -664,3 +664,18 @@ test('cada intensitat deixa sonar els temes el seu temps: precís, més de tres 
     assert.ok(desDOn(C, 0, ESTADA[0][0]) === 0 && marques({ ...C, memo: {} }, ESTADA[2][0]).gota.cop >= 0);
     const D = { ...C, memo: {} }; assert.ok(marques(D, 88) === marques(D, 88) && marques(D, 88) !== marques(D, 185));
 });
+
+test('sonant-ne només un tros, el DJ busca el millor, no el primer; si el primer ja és dels bons, no es mou', () => {
+    const FESTIVAL = ESTADA[2][0], seg = (x, c) => (c - mira(x).i0) * 60 / x.bpm;
+    // Tot comença a mig gas, i el que tothom en recorda ve passada la meitat
+    const tard = plat([[32, 1, .3], [160, 1, .55], [16, 0, .3], [256, 1, 1], [32, 1, .3]], 128), g = cues(tard, FESTIVAL).gota.cop;
+    assert.ok(g >= 192 && g <= 224, `cau al cop ${g}, on ja va plena`);
+    const surt = sortida(tard, g, ESTADA[2]); assert.ok(seg(tard, surt.fins) - seg(tard, g) >= FESTIVAL - 1, 'i hi té temps de sonar');
+    // Amb una primera part que ja és prou plena per caure-hi: FESTIVAL se'n va a la bona, i PRECÍS, que la deixa sonar sencera, comença pel principi
+    const dues = plat([[32, 1, .3], [160, 1, .75], [16, 0, .3], [256, 1, 1], [32, 1, .3]], 128);
+    assert.deepEqual([cues(dues, ESTADA[0][0]).gota.cop, cues(dues, FESTIVAL).gota.cop], [32, 208]);
+    // Igual de plena tota l'estona: la primera gota ja és bona
+    const igual = plat([[32, 1, .4], [512, 1, 1], [32, 1, .4]], 128); assert.equal(cues(igual, FESTIVAL).gota.cop, 32);
+    // I mai tan tard que no li quedi estona
+    const final = plat([[32, 1, .4], [320, 1, .7], [96, 1, 1]], 128), f = cues(final, FESTIVAL).gota.cop; assert.ok(falta(final, f, FESTIVAL) <= 10, `cop ${f}`);
+});
