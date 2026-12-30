@@ -80,6 +80,11 @@
 .dj-tria-veu button{min-height:76px;padding:12px;border-radius:14px;border:2px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;font:inherit;cursor:pointer;display:grid;gap:3px;align-content:center}
 .dj-tria-veu button b{font-size:16px}.dj-tria-veu button small{font-size:12.5px;opacity:.75}
 .dj-tria-veu button:is(.ara,:hover,:focus-visible){border-color:rgb(255,92,205);background:rgba(255,92,205,.16);outline:none}
+.dj-baixada{position:absolute;left:50%;top:1px;transform:translateX(-50%);z-index:14;display:flex;align-items:center;gap:5px;height:16px;padding:0 8px 0 3px;white-space:nowrap;border-radius:99px;pointer-events:none;background:rgba(8,9,14,.86);box-shadow:0 0 0 1px rgba(255,255,255,.12);color:rgba(255,255,255,.72);font:600 10px/1 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-variant-numeric:tabular-nums;opacity:0;transition:opacity .5s}
+.dj-baixada.hi{opacity:1}
+.dj-baixada i{display:grid;place-items:center;width:11px;height:11px;border-radius:50%;background:conic-gradient(rgb(255,92,205) calc(var(--p,0) * 1%),rgba(255,255,255,.2) 0)}
+.dj-baixada i::before{content:'';width:6px;height:6px;border-radius:50%;background:#0b0c12}
+.dj-baixada.fet i::before{background:none}
 @media (prefers-reduced-motion:reduce){.dj-vers,.dj-vers.fora{transform:translateY(-50%)}}`;
 
     /** La targeta que ho pregunta. `ara`: true, false o null si no s'ha triat mai. `tria(si)` quan es prem un dels dos; fora dels botons, es queda com estava. */
@@ -107,6 +112,29 @@
             else if (q.key === 'Tab') { q.preventDefault(); botons[doc.activeElement === botons[0] ? 1 : 0].focus(); }
         });
         botons[ara ? 1 : 0].focus();
+    }
+
+    /**
+     * Quant falta per baixar qui escolta: una anella i un número, en un racó de la taula, sense tocar res. `on()`: la taula, que canvia
+     * amb cada pell. `pinta(n)`: de 0 a 99; 100, ja hi és, i se'n va al cap d'un moment; null, s'ha quedat a mitges.
+     */
+    function creaBaixada(doc, on, nom) {
+        let el = null, rellotge = null, ara = null;
+        function pinta(n) {
+            ara = n;
+            root.clearTimeout(rellotge);
+            const taula = on();
+            if (n === null) { if (el) el.classList.remove('hi'); return; }
+            if (!taula) return;
+            if (!el) { el = doc.createElement('div'); el.className = 'dj-baixada'; el.dir = 'auto'; el.append(doc.createElement('i'), doc.createElement('span')); el.setAttribute('role', 'progressbar'); el.setAttribute('aria-valuemin', '0'); el.setAttribute('aria-valuemax', '100'); }
+            if (el.parentNode !== taula) taula.append(el);
+            el.setAttribute('aria-label', nom()); el.setAttribute('aria-valuenow', String(n));
+            el.children[1].textContent = nom() + ' · ' + n + ' %';
+            el.style.setProperty('--p', String(n)); el.classList.toggle('fet', n === 100); el.classList.add('hi');
+            if (n === 100) rellotge = root.setTimeout(() => pinta(null), 2500);
+        }
+        /** La taula s'ha tornat a muntar: que hi segueixi sent. */
+        return { pinta, torna: () => { if (ara !== null) pinta(ara); } };
     }
 
     /** `colors`: el de cada plat; `evita()`: el rectangle, a la pantalla, de la peça que no s'ha de tapar. Torna { el, pinta(vers | null) }, amb vers = { clau, d, frase, s }. */
@@ -146,7 +174,7 @@
         };
     }
 
-    const api = { frases, araDiu, quinPlat, onVa, creaPantalla, pregunta, TRIA, ESTIL };
+    const api = { frases, araDiu, quinPlat, onVa, creaPantalla, creaBaixada, pregunta, TRIA, ESTIL };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJKaraoke = api;
 })(typeof window !== 'undefined' ? window : globalThis);

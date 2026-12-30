@@ -557,9 +557,11 @@ ${ESTIL_AUTO}.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-hei
             obrer: () => new root.Worker('dj-lletra-obrer.js'),
             ocupat: () => Boolean((motor && motor.mesclant()) || orella.falten()),
             escrita: async (c, d) => { const r = await escrites.porta(nom(c), d.durada, d.paraules); return r === null ? null : (paraules, s) => Boolean(r) && r.com === 'sentida' && Lletres.hiEs(r.frases, paraules, s); },
+            onBaixa: n => baixada.pinta(n),
             onCanvi: () => { plaFet = null; clearTimeout(rellotgeLletra); rellotgeLletra = setTimeout(assaja, 3000); },
         });
         let rellotgeLletra = null;
+        const baixada = Karaoke.creaBaixada(document, () => el && el.querySelector('#dj'), () => textosVeu().boto);
         // Amb reconeixement de veu o sense: és qui la fa servir qui ho tria. Mentre no digui que sí, no es baixa res
         let veuTriada = null;
         if (sensePantalla) veuTriada = false;             // al cotxe, el mòbil ja té prou feina
@@ -569,7 +571,7 @@ ${ESTIL_AUTO}.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-hei
             veuTriada = si;
             try { root.localStorage.setItem('radioDJveu', si ? '1' : '0'); } catch {}
             if (si) { escoltaLletra(); return; }
-            lletres.demana([]);
+            lletres.atura();
             // El que s'havia baixat, fora: que l'aparell recuperi el lloc
             if (root.caches) root.caches.delete('transformers-cache').catch(() => {});
         }
@@ -579,6 +581,7 @@ ${ESTIL_AUTO}.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-hei
             if (!veuTriada) return;
             const xarxa = root.navigator && navigator.connection;
             if (xarxa && (xarxa.saveData || xarxa.type === 'cellular')) return;
+            lletres.prepara();
             const posades = ambLletra && motor ? [0, 1].map(d => motor.plats[d].canco).filter(Boolean) : [], unica = xs => [...new Map(xs.map(c => [c.id, c])).values()];
             lletres.demana(unica([...posades, ...(triades.size ? perTriar().filter(c => triades.has(c.id)) : motor && motor.taula.auto ? ordreSessio(true).slice(0, 20) : [])]));
         }
@@ -1557,6 +1560,7 @@ ${ESTIL_AUTO}.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-hei
             camp.addEventListener('input', cercaAra);
             camp.addEventListener('keydown', e => { if (e.key === 'Enter') camp.blur(); else if (e.key === 'Escape') { vullComandaments(); camp.blur(); } });
             punxava = autoPunxa(); perObrir = true;
+            baixada.torna();
             posaClasse(el.querySelector('#dj'), 'punxa', punxava);
             el.querySelector('.dj-nova').addEventListener('submit', e => { e.preventDefault(); creaNova(); });
             for (const d of [0, 1]) { peca(d, '.dj-disc').classList.add('buit'); estatPlats[d] = {}; }
