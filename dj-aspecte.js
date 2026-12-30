@@ -574,6 +574,8 @@ ${Object.entries({ vinil: 43.2, inpulse: 38.7, negre: 41.5, negre2: 41.6, alu: 4
   #dj.hw.amb-mesa{grid-template-columns:92px minmax(0,1fr)!important}
   #dj.hw .dj-barra,#dj.hw.amb-mesa .dj-barra{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr);gap:5px}#dj.hw.amb-mesa .dj-barra{grid-template-columns:1fr 1fr}
   #dj.hw .dj-barra::after{display:none}
+  #dj.hw.amb-lupa{grid-template-columns:92px minmax(0,1fr)!important}#dj.hw.amb-lupa .dj-barra{grid-template-columns:1fr 1fr}
+  #dj.hw.amb-lupa .dj-lupa{display:inline-flex}#dj.hw.amb-lupa:not(.amb-mesa) .dj-lupa{grid-column:1/-1}
   #dj.hw .dj-barra .btn-led{width:100%;height:100%;min-width:0;min-height:0;padding:0;margin:0;font-size:10px;letter-spacing:0}
 }
 @media (orientation:landscape) and (max-height:560px){
@@ -584,6 +586,8 @@ ${Object.entries({ vinil: 43.2, inpulse: 38.7, negre: 41.5, negre2: 41.6, alu: 4
 }
 @media (orientation:portrait) and (max-width:699px){
   #dj.hw{grid-template:"panta" 112px "taula" minmax(0,1fr)/minmax(0,1fr)}#dj.hw.amb-mesa{grid-template:"barra" 32px "panta" 112px "taula" minmax(0,1fr)/minmax(0,1fr)}
+  #dj.hw.amb-busca{grid-template:"panta" 112px "busca" 38px "taula" minmax(0,1fr)/minmax(0,1fr)}#dj.hw.amb-busca.amb-mesa{grid-template:"barra" 32px "panta" 112px "busca" 38px "taula" minmax(0,1fr)/minmax(0,1fr)}
+  #dj.hw.amb-busca .dj-busca{display:block;grid-area:busca;min-width:0}#dj.hw.amb-busca .dj-busca .prisma{margin:0 5px}
   .hw-pantalla{grid-template:"ia ra" 24px "ona ona" minmax(0,1fr) "ib rb" 24px/minmax(0,1fr) auto;gap:2px 6px;padding:4px 6px}
   .hw-info{margin:0}.hw-info .dj-nom{display:flex;gap:7px;align-items:baseline}.hw-info .dj-nom b{flex:0 1 auto}.hw-info .dj-nom small{flex:1 0 auto}.hw-info .dj-nom small.ve{flex:1 1 auto;min-width:46%}
   .hw-esp{height:20px!important;width:44px!important}.hw-info .dj-nom b{font-size:12.5px;letter-spacing:-.01em}#dj.hw .dj-bpm{display:flex;gap:5px;align-items:baseline;min-width:0}

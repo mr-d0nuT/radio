@@ -21,6 +21,7 @@
     const Lletra = root.DJLletra || (typeof require !== 'undefined' ? require('./dj-lletra.js') : null);
     const Karaoke = root.DJKaraoke || (typeof require !== 'undefined' ? require('./dj-karaoke.js') : null);
     const Lletres = root.DJLletres || (typeof require !== 'undefined' ? require('./dj-lletres.js') : null);
+    const Porta = root.DJPorta || (typeof require !== 'undefined' ? require('./dj-porta.js') : null);
     const Cabina = root.DJCabina || (typeof require !== 'undefined' ? require('./dj-cabina.js') : null);
     const Midi = root.DJMidi || (typeof require !== 'undefined' ? require('./dj-midi.js') : null);
     const Motor = root.DJMotor || (typeof require !== 'undefined' ? require('./dj-motor.js') : null);
@@ -172,6 +173,7 @@
             ${taula ? '' : boto({ ico: 'canta', titol: 'Lyrics', led: 'rosa', dades: { 'dj-lletra': '1' }, classe: 'led-m dj-canta' })}
             ${boto({ text: 'S2', titol: 'Traktor Kontrol S2 MK3', led: 'blau', dades: { 'dj-mesa': '1' }, classe: 'led-m dj-mesa' })}
             ${boto({ ico: 'taula', titol: '', led: 'blau', dades: { 'dj-taules': '1' }, classe: 'led-m dj-skin' })}
+            ${taula ? boto({ ico: 'lupa', titol: '', led: 'or', dades: { 'dj-lupa': '1' }, classe: 'led-m dj-lupa' }) : ''}
         </div>`;
     /**
      * Comença: el botó que ho engega tot, fet amb les peces del play gran del reproductor (index.html, .btn-3d), en llarg i amb
@@ -199,6 +201,7 @@
         return `<div id="dj" class="hw" dir="ltr">
         ${htmlBarra(true)}
         <div class="hw-pantalla">${info(0)}<div class="hw-ona">${tot(0)}<div class="dj-ones"><canvas></canvas></div>${tot(1)}</div>${info(1)}</div>
+        <div class="dj-busca"></div>
         <div class="hw-lloc">${Skins.htmlTaula(t)}</div>
         ${htmlLlista()}
     </div>`;
@@ -877,9 +880,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         function mouLlista(que, v) {
             if (!el) return;
             const oberta = el.querySelector('.dj-llista').offsetWidth > 0;
-            if (que === 'obre') {                         // si ja s'hi veu, a sota de la taula, la fa gran
-                const tria = el.querySelector('#dj').classList.contains('tria');
-                if (oberta && !tria) el.querySelector('.dj-gran').click(); else obreLlista(!tria);
+            if (que === 'obre') {
+                obreLlista(!el.querySelector('#dj').classList.contains('tria'));
                 return;
             }
             if (que === 'posa' && oberta && vista[marcada]) { entra(marcada, v); return; }
@@ -972,7 +974,50 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         const totes = (d, s) => el.querySelectorAll(`[data-plat="${d}"] ${s}`);
         /** El plat que està lliure: buit i aturat, o si més no aturat. */
         const lliure = () => { const buit = d => !motor || !motor.plats[d].canco, para = d => !motor || !motor.estat(d).toca; return [0, 1].find(d => buit(d) && para(d)) ?? [0, 1].find(para) ?? 0; };
-        function obreLlista(si, d = -1) { acabaTitol(true); desti = d; const x = el && el.querySelector('#dj'); if (!x) return; x.style.setProperty('--tria', `var(--${LLETRA[Math.max(0, d)]})`); x.classList.toggle('tria', si); if (motor) motor.plats.forEach((p, i) => { p.tria = si && i === d; }); if (si) pintaLlista(); }
+        /** La llista, sobre la mescla. `cercant`: l'ha obert el cercador; llavors, en tancar-la, el que s'hi havia escrit se'n va. */
+        function obreLlista(si, d = -1, cercant = false) {
+            acabaTitol(true); desti = d;
+            const x = el && el.querySelector('#dj');
+            if (!x) return;
+            x.style.setProperty('--tria', `var(--${LLETRA[Math.max(0, d)]})`);
+            if (si) { perCerca = cercant; llocLlista(); }
+            else { x.classList.remove('gran'); posaClasse(el.querySelector('.dj-gran'), 'encen', false); if (perCerca) { perCerca = false; cerca = camp.value = ''; llistaBruta = true; } }
+            x.classList.toggle('tria', si);
+            if (motor) motor.plats.forEach((p, i) => { p.tria = si && i === d; });
+            if (si) pintaLlista();
+        }
+
+        let camp = null, perCerca = false, porta = null, punxava = false;
+        const mescla = () => el.querySelector('.hw-tros.mescla,.dj-mescla');
+        /** AUTO punxa sol: ni cercador ni llista, si no es demanen. */
+        const autoPunxa = () => Boolean(motor && motor.taula.auto && motor.sona());
+        function llocLlista() {
+            const dj = el.querySelector('#dj'), a = dj.getBoundingClientRect(), b = mescla().getBoundingClientRect(), v = root.visualViewport;
+            const q = Porta.lloc({ x: b.left - a.left, y: b.top - a.top, w: b.width, h: b.height }, a.width, a.height, v ? v.offsetTop + v.height - a.top : a.height);
+            for (const [k, n] of [['--lx', q.x], ['--ly', q.y], ['--lw', q.w], ['--lh', q.h]]) dj.style.setProperty(k, n + 'px');
+        }
+        /** El cercador, sempre a la vista: a dalt, al costat del menú; si no hi cap, sota la pantalla; i si no, a la llista. */
+        function llocCerca() {
+            const caixa = camp.closest('.prisma'), dalt = document.getElementById('dj-busca'), aqui = el.querySelector('.dj-busca'), dj = el.querySelector('#dj');
+            if (document.activeElement === camp) return;         // canviar-lo de lloc li faria perdre el teclat
+            const fixa = dj.matches('.amb-llista,.costat') || (!hw() && root.innerWidth >= 700 && root.innerHeight >= 700);
+            const mobil = root.innerWidth < 700 && root.innerHeight > root.innerWidth;
+            const lloc = fixa ? null : dalt && dalt.offsetWidth >= 240 ? dalt : aqui && mobil ? aqui : null;
+            const on = lloc || el.querySelector('.dj-cerca');
+            if (caixa.parentElement !== on) { if (lloc) on.appendChild(caixa); else el.querySelector('.dj-tria').after(caixa); }
+            const fila = lloc === aqui && Boolean(aqui) && !autoPunxa(), canvia = fila !== dj.classList.contains('amb-busca');
+            posaClasse(dj, 'amb-busca', fila); posaClasse(dj, 'amb-lupa', !lloc && !fixa);
+            return canvia;
+        }
+        function cercaAra() {
+            cerca = camp.value;
+            const x = el.querySelector('#dj'), fora = !camp.closest('.dj-llista');
+            if (fora && cerca.trim() && !x.classList.contains('tria')) obreLlista(true, -1, true);
+            else if (fora && !cerca.trim() && perCerca) obreLlista(false);
+            else pintaLlista();
+            const files = el.querySelector('.dj-files');
+            if (files) files.scrollTop = 0;
+        }
 
         // ---------------------------------------------------------- pintar
         const FLETXA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg>';
@@ -991,7 +1036,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             return `<div class="dj-fila${posades.has(c.id) ? ' posada' : ''}${si && !num ? ' triada' : ''}${i === marcada ? ' ara' : ''}" data-i="${i}"${mou ? ` data-trk-mou="${esc(c.id)}"` : ''}>${num ? `<em>${num}</em>` : htmlMarca({ 'dj-marca': i }, si ? 1 : 0, 1)}${c.portada ? `<img src="${esc(c.portada)}" alt="" loading="lazy">` : `<s style="background:${Caratula.mini(c.titol, c.sub)}"></s>`}${edita
                 ? `<div><input class="dj-titol" type="text" maxlength="200" autocomplete="off" enterkeyhint="done" value="${esc(titolObert.nom)}" aria-label="${esc(x.titolNou)}"></div>`
                 : `<div data-dj-tria="${i}"><b>${esc(c.titol)}</b><small>${dades(c)}</small></div>${x ? boto({ ico: 'llapis', titol: x.titol, dades: { 'dj-nom': i }, classe: 'led-m dj-llapis' }) : ''}`}`
-                + [0, 1].map(d => boto({ text: 'AB'[d], titol: t().plat + 'AB'[d], led: d ? 'taronja' : 'blau', dades: { 'dj-posa': d, i }, classe: 'led-m', inactiu: Boolean(motor && motor.estat(d).toca) })).join('') + '</div>';
+                + [0, 1].map(d => boto({ text: 'AB'[d], titol: t().plat + 'AB'[d], led: d ? 'taronja' : 'blau', dades: { 'dj-posa': d, i }, classe: 'led-m', inactiu: Boolean(motor && motor.estat(d).toca) })).join('') + '<i class="dj-nansa"></i></div>';
         }
 
         const mes = n => (n > 0 ? `<div class="dj-avis">${esc(t().mes.replace('{n}', n))}</div>` : '');
@@ -1013,10 +1058,10 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         const trobades = s => (!cerca.trim() || filtra([{ titol: s.nom, sub: '' }], cerca).length ? s.items : filtra(s.items, cerca));
 
         function pintaLlista(obreCamp = false) {
-            if ((llistes && llistes.movent()) || (titolObert && !obreCamp)) { llistaBruta = true; return; }      // s'està arrossegant una cançó, o canviant-ne el títol
+            if ((llistes && llistes.movent()) || (porta && porta.movent()) || (titolObert && !obreCamp)) { llistaBruta = true; return; }      // s'està arrossegant una cançó, o canviant-ne el títol
             llistaBruta = false; catalegFet = null;
             const files = el.querySelector('.dj-files'), c = cataleg();
-            el.querySelector('.dj-cerca input').placeholder = t().cerca;
+            camp.placeholder = t().cerca;
             el.querySelector('.dj-carpeta').hidden = !carpeta;
             el.querySelector('.dj-mes').hidden = !llistes;
             vista = [];
@@ -1129,6 +1174,12 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             }
             const auto = el.querySelector('.dj-auto');
             if (auto) posaClasse(auto, 'encen', !motor || motor.taula.auto);
+            if (autoPunxa() !== punxava) {                // AUTO: la taula neta. En treure'l, tornen el cercador i la llista
+                punxava = !punxava;
+                posaClasse(el.querySelector('#dj'), 'punxa', punxava);
+                if (punxava && !(porta && porta.movent())) { camp.blur(); obreLlista(false); }
+                encaixaTaula();
+            }
             const canta = el.querySelector('.dj-canta');
             if (canta) posaClasse(canta, 'encen', ambLletra);
             const comenca = el.querySelector('.dj-comenca'), sona = Boolean(motor && motor.sona());
@@ -1362,19 +1413,25 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
 
         /** La taula, a tota l'amplada. Si a sota hi cap la llista, hi és sempre; si no, s'obre a sobre. */
         function encaixaTaula() {
+            encaixaPeces();
+            if (camp && el.querySelector('#dj').offsetWidth && llocCerca()) encaixaPeces();
+            if (camp && el.querySelector('#dj.tria')) llocLlista();
+        }
+        function encaixaPeces() {
             const dj = el && el.querySelector('#dj.hw');
             if (!dj || !dj.offsetWidth) return;
+            const sol = autoPunxa();
             const W = dj.clientWidth - 16, H = dj.clientHeight, dret = W < H, mobil = !dret && root.innerHeight <= 560, t = Skins.taulaDe(skin);
             let ambLlista = false;
             if (!mobil && !(dret && W < 684)) {
                 const hp = Math.round(lim(H * .16, 92, 158)), barra = dj.querySelector('.dj-barra'), lliure = H - hp - 40 - (barra.offsetHeight && barra.offsetWidth > 200 ? 38 : 0), vol = W / Skins.proporcio(t);
-                ambLlista = !dret && lliure - vol > 120;
+                ambLlista = !sol && !dret && lliure - vol > 120;
                 dj.style.setProperty('--hp', hp + 'px'); dj.style.setProperty('--ht', Math.round(vol) + 'px');
             } else dj.style.removeProperty('--hp');
             dj.classList.toggle('amb-llista', ambLlista);
             const lloc = dj.querySelector('.hw-lloc');
             Skins.recolloca(lloc.firstElementChild, t, lloc.clientWidth, lloc.clientHeight);
-            const { raco } = Skins.encaixa(lloc.firstElementChild, lloc.clientWidth, lloc.clientHeight, dret, 290);
+            const { raco } = Skins.encaixa(lloc.firstElementChild, lloc.clientWidth, lloc.clientHeight, dret, sol ? 0 : 290);
             Skins.rotula(lloc.firstElementChild);
             dj.classList.toggle('costat', Boolean(raco));
             if (raco) { dj.style.setProperty('--rw', raco.w + 'px'); dj.style.setProperty('--rh', raco.h + 'px'); }
@@ -1400,9 +1457,15 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             if (hw()) { const x = Skins.taulaDe(skin); Aspecte.materials(); el.innerHTML = htmlHW(x); caresDe(el); } else el.innerHTML = html();
             ve = null;
             if (!hw()) el.insertAdjacentHTML('beforeend', Cabina.html()); else paraulesDosi();
-            const camp = el.querySelector('.dj-cerca input');
+            const dalt = document.getElementById('dj-busca');
+            if (dalt) dalt.textContent = '';              // el d'una altra taula
+            camp = el.querySelector('.dj-cerca input');
             camp.value = cerca;
-            camp.addEventListener('input', e => { cerca = e.target.value; pintaLlista(); });
+            camp.addEventListener('input', cercaAra);
+            camp.addEventListener('focus', () => { if (cerca.trim() && !el.querySelector('#dj').classList.contains('tria')) cercaAra(); });
+            camp.addEventListener('keydown', e => { if (e.key === 'Enter') camp.blur(); else if (e.key === 'Escape') { obreLlista(false); camp.blur(); } });
+            punxava = autoPunxa();
+            posaClasse(el.querySelector('#dj'), 'punxa', punxava);
             el.querySelector('.dj-nova').addEventListener('submit', e => { e.preventDefault(); creaNova(); });
             for (const d of [0, 1]) { peca(d, '.dj-disc').classList.add('buit'); estatPlats[d] = {}; }
             const n = x => (x === undefined ? null : Number(x));
@@ -1753,13 +1816,14 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             if (tecla) { const d = tecla.dataset.d === undefined ? null : Number(tecla.dataset.d); premHW(tecla, d, true); premHW(tecla, d, false); return; }
             const c = e.target.closest('[data-cab]');
             if (c) { canviaDosi(); return; }
-            const b = e.target.closest('[data-dj-fes],[data-dj-lletra],[data-dj-posa],[data-dj-tria],[data-dj-obre],[data-dj-llista],[data-dj-tanca],[data-dj-surt],[data-dj-mesa],[data-dj-invers],[data-dj-copia],[data-dj-taules],[data-dj-carpeta],[data-dj-nom],[data-dj-nova],[data-dj-crea],[data-dj-desperta],[data-dj-marca],[data-dj-seccio],[data-dj-plega],[data-dj-ordre],[data-dj-comenca],[data-dj-gran],.dj-tots,.dj-disc.buit');
+            const b = e.target.closest('[data-dj-fes],[data-dj-lletra],[data-dj-posa],[data-dj-tria],[data-dj-obre],[data-dj-llista],[data-dj-lupa],[data-dj-tanca],[data-dj-surt],[data-dj-mesa],[data-dj-invers],[data-dj-copia],[data-dj-taules],[data-dj-carpeta],[data-dj-nom],[data-dj-nova],[data-dj-crea],[data-dj-desperta],[data-dj-marca],[data-dj-seccio],[data-dj-plega],[data-dj-ordre],[data-dj-comenca],[data-dj-gran],.dj-tots,.dj-disc.buit');
             if (!b || b.disabled) return;
             const x = b.dataset;
             if (x.llarg) { delete x.llarg; return; }      // ha estat un toc llarg: ja s'ha esborrat
             if (x.djSurt) surt();
             else if (x.djLletra) canviaLletra();
             else if (x.djLlista) obreLlista(!el.querySelector('#dj').classList.contains('tria'));
+            else if (x.djLupa) { if (el.querySelector('#dj.tria')) obreLlista(false); else { obreLlista(true, -1, true); camp.focus(); } }
             else if (x.djTanca) obreLlista(false);
             else if (x.djTaules) obreTaules();
             else if (x.djCarpeta) obreCarpeta(x.djCarpeta);
@@ -1801,7 +1865,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         function mount(on) {
             if (el !== on) {
                 el = on;
-                if (!document.getElementById('dj-estil')) { const s = document.createElement('style'); s.id = 'dj-estil'; s.textContent = ESTIL + Aspecte.ESTIL + Cabina.ESTIL + Karaoke.ESTIL; document.head.appendChild(s); }
+                if (!document.getElementById('dj-estil')) { const s = document.createElement('style'); s.id = 'dj-estil'; s.textContent = ESTIL + Aspecte.ESTIL + Cabina.ESTIL + Karaoke.ESTIL + Porta.ESTIL; document.head.appendChild(s); }
                 el.addEventListener('pointerdown', baixa);
                 el.addEventListener('pointermove', mou);
                 for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(k, puja);
@@ -1811,7 +1875,17 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                 el.addEventListener('keydown', e => { if (e.target.matches('.dj-titol') && !e.isComposing && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); acabaTitol(e.key === 'Enter'); } });
                 el.addEventListener('wheel', rodeta, { passive: false });
                 el.addEventListener('contextmenu', e => { if (!e.target.closest('input')) e.preventDefault(); });
+                const caixa = () => el.querySelector('.dj-files').getBoundingClientRect();
+                porta = Porta.creaPorta(el, {
+                    canco: f => { const c = vista[f.dataset.i]; return c && !c.cap ? c : null; }, colors: COLORS, ocupat: () => Boolean(llistes && llistes.movent()),
+                    plats: () => [0, 1].map(d => ({ r: el.querySelector(`:is(.hw-tros.plat,.dj-plat)[data-plat="${d}"]`).getBoundingClientRect(), disc: peca(d, '.dj-disc').getBoundingClientRect(), no: Boolean(motor && motor.estat(d).toca) })),
+                    agafa: () => { if (document.activeElement === camp) camp.blur(); el.querySelector('#dj').classList.add('porta'); },
+                    deixa: (d, c) => { el.querySelector('#dj').classList.remove('porta'); llistaBruta = true; if (d >= 0) posa(d, c).catch(() => {}); },
+                });
+                if (root.visualViewport) root.visualViewport.addEventListener('resize', () => { if (camp && el.querySelector('#dj.tria')) llocLlista(); });
                 if (llistes) llistes.arrossega(el, {
+                    // Canviant-la de lloc, si surt de la llista és que va cap a un plat
+                    surt: (fila, x, y) => { const r = caixa(); return (x < r.left || x > r.right || y < r.top || y > r.bottom) && porta.comenca(fila, x, y); },
                     corre: () => el.querySelector('.dj-files'), ample: 660,
                     obre: id => { const k = clauOberta(id || 'soltes'); if (id) obertes.add(k); else obertes.delete(k); pintaLlista(); },
                     pinta: () => { canviaCataleg(); pintaLlista(); },
@@ -1836,7 +1910,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             if (!el) return;
             const x = t(), titol = (s, v) => el.querySelectorAll(s).forEach(b => { b.title = v; b.setAttribute('aria-label', v); });
             el.querySelectorAll('.dj-posa').forEach(p => { p.textContent = x.posa; });
-            titol('.dj-surt', x.surt); titol('.dj-tanca', x.surt); titol('.dj-obre', x.cancons); titol('.dj-gran', x.cancons); titol('.dj-skin', x.taules); titol('.dj-carpeta', x.carpeta); titol('.dj-auto', x.auto);
+            titol('.dj-surt', x.surt); titol('.dj-tanca', x.surt); titol('.dj-obre', x.cancons); titol('.dj-lupa', x.cerca); camp.setAttribute('aria-label', x.cerca); titol('.dj-gran', x.cancons); titol('.dj-skin', x.taules); titol('.dj-carpeta', x.carpeta); titol('.dj-auto', x.auto);
             titol('.dj-magic', x.magic); titol('.dj-bpm', x.tap); titol('.dj-punt', x.treu);
             if (llistes) { const y = llistes.textos(), camp = el.querySelector('.dj-nova input'); titol('.dj-mes', y.nova); camp.placeholder = y.nom; camp.setAttribute('aria-label', y.nom); const b = el.querySelector('[data-dj-crea]'); b.textContent = y.crea; b.setAttribute('aria-label', y.crea); }
             if (paraulesDosi()) { el.querySelector('.hw-cos')._mesurat = false; encaixaTaula(); }
@@ -1852,7 +1926,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             /** Triar taula: el botó és a la capçalera de l'app. */
             taules: () => { if (el) obreTaules(); }, nomTaules: () => t().taules,
             /** S'ha canviat de pestanya. */
-            fora() { deixaPads(); tancaTaules(); revisaSo(); },
+            fora() { if (porta) porta.atura(); deixaPads(); tancaTaules(); revisaSo(); },
             /** Ha arribat la portada d'una cançó que ja era al plat. */
             /** S'ha canviat el títol d'una cançó, aquí o a la Biblioteca: també a la que hi ha en un plat. */
             canviaNom(id, nou) { if (motor) for (const p of motor.plats) if (p.canco && p.canco.id === id) p.canco.titol = nou; canviaCataleg(); brut = true; if (el && motor) [0, 1].forEach(d => { const c = motor.plats[d].canco; if (c && c.id === id) peca(d, '.dj-nom b').textContent = nou; }); },

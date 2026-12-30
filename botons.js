@@ -16,6 +16,7 @@
     const ICO = {
         play: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><path d="M9.4 6.6 18 12l-8.6 5.4z"/></svg>',
         pausa: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.6" y="5" width="4" height="14" rx="1.7"/><rect x="13.4" y="5" width="4" height="14" rx="1.7"/></svg>',
+        lupa: linia('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', 2.4),
         gira: linia('<path d="M12 3a9 9 0 1 0 9 9"/>', 2.5, ' class="gira-ico"'),
         fet: linia('<path d="M5 13l4 4L19 7"/>', 2.6),
         barreja: linia('<path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>', 2.2),

@@ -3390,9 +3390,9 @@
 
         /**
          * `corre()`: el que fa córrer; `obre(id)`: desplega una llista ('' són les soltes) i la repinta;
-         * `pinta()`: després de moure'n una. Sense res, la Biblioteca de Spoty; també la fa servir la del DJ.
+         * `surt(fila, x, y)`: si torna cert, se l'ha quedat un altre (el DJ, cap a un plat); `pinta()`: després de moure'n una. Sense res, la Biblioteca de Spoty; també la fa servir la del DJ.
          */
-        function escoltaArrossega(el, { corre: caixaQueCorre = () => el, ample = 700, obre = id => { obreSeccio(id || SOLTES, true); render(); }, pinta = () => {} } = {}) {
+        function escoltaArrossega(el, { corre: caixaQueCorre = () => el, ample = 700, surt = null, obre = id => { obreSeccio(id || SOLTES, true); render(); }, pinta = () => {} } = {}) {
             if (!el.addEventListener || el.__mou) return;
             el.__mou = true;
             let espera = null, x0 = 0, y0 = 0, x = 0, y = 0, acabada = false, bucle = 0;
@@ -3518,7 +3518,7 @@
             }
             function segueix(ev, px, py) {
                 x = px; y = py;
-                if (mou) { if (ev.cancelable) ev.preventDefault(); return; }
+                if (mou) { if (ev.cancelable) ev.preventDefault(); if (surt && surt(mou.fila, x, y)) deixaAnar(false); return; }
                 if (espera && Math.hypot(px - x0, py - y0) > TREMOLOR) deixaEsperar();
             }
 

@@ -60,8 +60,8 @@ test('a la taula: els pads ensenyen el que fa AUTO, i la mà hi pot tocar igual'
 });
 
 test('cada mòdul del DJ declara els altres que fa servir: a node no es nota, al navegador no arrenca', () => {
-    const NOMS = ['Ritme', 'Veu', 'Generes', 'Moments', 'Mostres', 'Gestos', 'Frases', 'Estructura', 'Patrons', 'Pastis', 'Rutines', 'Assaig', 'Sessio', 'Skins', 'Aspecte', 'Cabina', 'Mesa', 'Motor', 'Botons'], falten = [];
-    for (const f of ['dj', 'dj-ritme', 'dj-veu', 'dj-sessio', 'dj-generes', 'dj-frases', 'dj-estructura', 'dj-patrons', 'dj-pastis', 'dj-mostres', 'dj-gestos', 'dj-moments', 'dj-rutines', 'dj-assaig', 'dj-obrer', 'dj-motor', 'dj-skins', 'dj-aspecte', 'dj-cabina', 'mesa']) {
+    const NOMS = ['Ritme', 'Veu', 'Generes', 'Moments', 'Mostres', 'Gestos', 'Frases', 'Estructura', 'Patrons', 'Pastis', 'Rutines', 'Assaig', 'Sessio', 'Skins', 'Porta', 'Aspecte', 'Cabina', 'Mesa', 'Motor', 'Botons'], falten = [];
+    for (const f of ['dj', 'dj-ritme', 'dj-veu', 'dj-sessio', 'dj-generes', 'dj-frases', 'dj-estructura', 'dj-patrons', 'dj-pastis', 'dj-mostres', 'dj-gestos', 'dj-moments', 'dj-rutines', 'dj-assaig', 'dj-obrer', 'dj-motor', 'dj-skins', 'dj-porta', 'dj-aspecte', 'dj-cabina', 'mesa']) {
         const s = readFileSync(new URL('../' + f + '.js', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
         for (const n of NOMS) if (new RegExp(`(?<![\\w.$'])${n}\\.[a-zA-Z]`).test(s) && !new RegExp(`(const|let|var|,) *${n}\\b *=|{[^}]*\\b${n}\\b[^}]*} *=`).test(s)) falten.push(f + ': ' + n);
     }

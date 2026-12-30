@@ -1,0 +1,78 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+const req = createRequire(import.meta.url);
+const { gest, platSota, lloc, creaPorta } = req('../dj-porta.js');
+const llegeix = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+
+test('de costat se l\'emporta; amunt i avall, la llista corre; per la portada o amb el ratolí, sempre se l\'emporta', () => {
+    assert.equal(gest(4, 4, false), null); assert.equal(gest(14, 3, false), 'porta'); assert.equal(gest(-14, 3, false), 'porta');
+    assert.equal(gest(3, 14, false), 'corre'); assert.equal(gest(3, -14, true), 'porta'); assert.equal(gest(2, 2, true), null);
+});
+
+test('la cançó cau al plat que té a sota, o just al costat; més lluny, enlloc', () => {
+    const plats = [{ left: 0, right: 400, top: 200, bottom: 800 }, { left: 800, right: 1200, top: 200, bottom: 800 }];
+    assert.equal(platSota(plats, 100, 500), 0); assert.equal(platSota(plats, 1000, 500), 1); assert.equal(platSota(plats, 600, 500), -1);
+    assert.equal(platSota(plats, 780, 500), 1); assert.equal(platSota(plats, 1000, 180), 1); assert.equal(platSota(plats, 1000, 100), -1);
+});
+
+test('la llista ocupa el lloc de la mescla; si és petita creix, i amb el teclat a sobre puja, sempre dins de la pantalla', () => {
+    assert.deepEqual(lloc({ x: 480, y: 130, w: 320, h: 600 }, 1280, 740), { x: 480, y: 130, w: 320, h: 600 });
+    const petita = lloc({ x: 330, y: 80, w: 220, h: 270 }, 880, 350);
+    assert.ok(petita.w >= 290 && petita.h >= 330 && petita.x + petita.w / 2 === 440 && petita.y >= 0 && petita.y + petita.h <= 350);
+    const teclat = lloc({ x: 6, y: 560, w: 400, h: 260 }, 412, 820, 480);
+    assert.ok(teclat.y >= 0 && teclat.y + teclat.h <= 480, JSON.stringify(teclat));
+    for (const m of [{ x: 0, y: 0, w: 50, h: 50 }, { x: 390, y: 790, w: 20, h: 20 }]) { const q = lloc(m, 412, 820); assert.ok(q.x >= 0 && q.y >= 0 && q.x + q.w <= 412 && q.y + q.h <= 820); }
+});
+
+/** Una pàgina de mentida: prou per agafar una fila i deixar-la. */
+function escena({ mou = false, no = [false, false] } = {}) {
+    const oients = {}, fet = [], rellotges = [];
+    const node = () => { const n = { style: { setProperty() {} }, dataset: {}, fills: [], classList: { add() {}, toggle() {} }, appendChild(x) { n.fills.push(x); }, remove() { n.tret = true; }, querySelector: () => node() }; return n; };
+    const nous = [], doc = { createElement: () => { const n = node(); nous.push(n); return n; }, body: node() };
+    const win = { navigator: {}, setTimeout: (f, ms) => rellotges.push({ f, ms }), clearTimeout: i => { if (rellotges[i - 1]) rellotges[i - 1].f = () => {}; }, addEventListener: (k, f) => { (oients[k] = oients[k] || []).push(f); } };
+    const el = { addEventListener: (k, f) => { (oients[k] = oients[k] || []).push(f); } };
+    const fila = { dataset: mou ? { trkMou: 'x' } : {}, querySelector: () => null };
+    const R = (left, top, w, h) => ({ left, top, width: w, height: h, right: left + w, bottom: top + h });
+    const porta = creaPorta(el, { doc, win, canco: () => ({ id: 'x', titol: 'Una' }), colors: [[1, 1, 1], [2, 2, 2]],
+        plats: () => [{ r: R(0, 0, 300, 600), disc: R(10, 10, 200, 200), no: no[0] }, { r: R(700, 0, 300, 600), disc: R(710, 10, 200, 200), no: no[1] }],
+        agafa: c => fet.push('agafa ' + c.id), deixa: (d, c) => fet.push('deixa ' + d + ' ' + c.id) });
+    const fa = (k, x, y, sobre = '') => { const t = { identifier: 3, clientX: x, clientY: y }, e = { cancelable: true, aturat: false, preventDefault() { e.aturat = true; }, changedTouches: [t], target: { closest: s => (s === '.dj-fila' ? fila : sobre && s.includes(sobre) ? {} : null) } }; oients[k].forEach(f => f(e)); return e; };
+    return { porta, fa, fet, nous, rellotges, fila };
+}
+
+test('arrossegada fins a un plat, hi va; en agafar-la tornen els mandos, i no queda res pel mig', () => {
+    const { porta, fa, fet, nous } = escena();
+    fa('touchstart', 500, 300); assert.equal(fa('touchmove', 520, 302).aturat, true); assert.deepEqual(fet, ['agafa x']); assert.equal(porta.movent(), true);
+    fa('touchmove', 850, 300); fa('touchend', 850, 300);
+    assert.deepEqual(fet, ['agafa x', 'deixa 1 x']); assert.equal(porta.movent(), false);
+    assert.ok(nous.filter(n => /dj-zona/.test(n.className)).every(n => n.tret));
+});
+
+test('deixada enlloc, o si el telèfon talla el gest, no va a cap plat', () => {
+    for (const fi of ['touchend', 'touchcancel']) {
+        const { fa, fet } = escena();
+        fa('touchstart', 500, 300); fa('touchmove', 520, 300); if (fi === 'touchcancel') fa('touchmove', 100, 300);
+        fa(fi, 0, 0); assert.deepEqual(fet, ['agafa x', 'deixa -1 x']);
+    }
+});
+
+test('fent córrer la llista o tocant un botó no s\'agafa res; mantenint-la premuda, sí', () => {
+    let e = escena(); e.fa('touchstart', 500, 300); assert.equal(e.fa('touchmove', 501, 330).aturat, false); e.fa('touchmove', 700, 330); e.fa('touchend', 700, 330); assert.deepEqual(e.fet, []);
+    e = escena(); e.fa('touchstart', 500, 300, 'button'); e.fa('touchmove', 700, 300); assert.deepEqual(e.fet, []);
+    e = escena(); e.fa('touchstart', 500, 300); e.rellotges[0].f(); assert.deepEqual(e.fet, ['agafa x']);
+    // Les que es poden canviar de lloc ja tenen la seva premuda llarga
+    e = escena({ mou: true }); e.fa('touchstart', 500, 300); e.rellotges[0].f(); assert.deepEqual(e.fet, []);
+});
+
+test('la pàgina té el lloc del cercador i carrega el mòdul, també sense xarxa', () => {
+    const html = llegeix('index.html');
+    assert.match(html, /<div id="dj-busca"/); assert.ok(html.indexOf('dj-porta.js') < html.indexOf('src="dj.js"')); assert.match(llegeix('sw.js'), /dj-porta\.js/);
+});
+
+test('amb AUTO punxant, ni cercador ni llista; en treure\'l, tornen', () => {
+    const css = req('../dj-porta.js').ESTIL, dj = llegeix('dj.js');
+    assert.match(css, /#dj\.punxa:not\(\.tria\):not\(\.gran\) \.dj-llista\{display:none\}/); assert.match(css, /body:has\(#dj\.punxa\) #dj-busca/);
+    assert.match(dj, /autoPunxa = \(\) => Boolean\(motor && motor\.taula\.auto && motor\.sona\(\)\)/);
+});
