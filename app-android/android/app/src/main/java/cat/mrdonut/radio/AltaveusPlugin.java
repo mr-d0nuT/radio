@@ -310,7 +310,7 @@ public class AltaveusPlugin extends Plugin {
         // que qualsevol app podria falsificar, sinó per aquí dins.
         ReproService.posaEstatWeb(new ReproService.EstatWeb(call.getString("titol", ""), call.getString("subtitol", ""),
             call.getString("logo", ""), call.getString("canco", ""), sona, call.getBoolean("remot", false),
-            emissoraDe(call.getObject("emissora"))));
+            emissoraDe(call.getObject("emissora")), call.getBoolean("dj", false)));
         Intent i = new Intent(getContext(), ReproService.class).setAction(ReproService.ACCIO_WEB);
         try {
             if (!serveiViu) {
@@ -379,7 +379,7 @@ public class AltaveusPlugin extends Plugin {
     /**
      * La web passa al cotxe les seves llistes: { preferides, emissores, regio,
      * podcasts, baixats }, cadascuna opcional, d'elements com els fa
-     * emissoraCotxe (altaveus.js); regio és el país de la graella. Es desen:
+     * emissoraCotxe (altaveus.js), i `musica`, que va a part: { cancons, llistes }; regio és el país de la graella. Es desen:
      * el cotxe les té encara que la web no s'obri.
      */
     @PluginMethod
@@ -391,15 +391,18 @@ public class AltaveusPlugin extends Plugin {
         final String regio = d.optString("regio", null);
         final List<Emissora> pods = llistaDe(d.optJSONArray("podcasts"));
         final List<Emissora> baix = llistaDe(d.optJSONArray("baixats"));
+        final Musica mus = musicaDe(d.optJSONObject("musica"));
         CatalegDesat.canvia(getContext(), c -> {
-            boolean canvi = false;
+            boolean canvi = mus != null && c.posaMusica(mus);
             if (pref != null) canvi |= c.posaPreferides(pref);
             if (totes != null) canvi |= c.posaEmissores(totes, regio);
             if (pods != null) canvi |= c.posaPodcasts(pods);
             if (baix != null) canvi |= c.posaBaixats(baix);
             return canvi;
         });
-        call.resolve();
+        JSObject r = new JSObject();
+        r.put("musica", true);                 // aquesta app en sap: que la pàgina l'enviï
+        call.resolve(r);
     }
 
     /** El cor tocat al cotxe amb la web tancada: { afegir: [...], treure: [...] }. Després, ja no hi és. */
@@ -426,6 +429,22 @@ public class AltaveusPlugin extends Plugin {
             if (e != null) out.add(e);
         }
         return out;
+    }
+
+    /** La Biblioteca de Spotyseek: les cançons un sol cop, i de cada llista { id, nom, logo, ids }. */
+    private static Musica musicaDe(org.json.JSONObject o) {
+        if (o == null) return null;
+        List<Musica.Llista> ll = new java.util.ArrayList<>();
+        org.json.JSONArray a = o.optJSONArray("llistes");
+        for (int i = 0; a != null && i < a.length(); i++) {
+            org.json.JSONObject l = a.optJSONObject(i);
+            org.json.JSONArray x = l == null ? null : l.optJSONArray("ids");
+            if (x == null) continue;
+            List<String> ids = new java.util.ArrayList<>();
+            for (int k = 0; k < x.length(); k++) ids.add(x.optString(k, ""));
+            ll.add(new Musica.Llista(l.optString("id", ""), l.optString("nom", ""), l.optString("logo", ""), ids));
+        }
+        return new Musica(llistaDe(o.optJSONArray("cancons")), ll);
     }
 
     static Emissora emissoraDe(org.json.JSONObject o) {

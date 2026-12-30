@@ -37,7 +37,7 @@
     function creaEstat(ls, clau = 'radioDJcabina') {
         let dosi = 1;
         try { const x = JSON.parse(ls.getItem(clau)) || {}; if ([0, 1, 2].includes(x.dosi)) dosi = x.dosi; } catch {}
-        return { get dosi() { return dosi; }, canviaDosi() { dosi = (dosi + 1) % 3; try { ls.setItem(clau, JSON.stringify({ dosi })); } catch {} } };
+        return { get dosi() { return dosi; }, canviaDosi(a = (dosi + 1) % 3) { dosi = a; try { ls.setItem(clau, JSON.stringify({ dosi })); } catch {} } };
     }
 
     const html = () => `<div class="dj-cabina">${Botons.html({ text: '—', led: 'or', dades: { cab: 'dosi' }, classe: 'led-m cab-dosi' })}<div class="cab-ve" dir="auto"><b></b><small></small><i></i></div></div>`;

@@ -3747,6 +3747,7 @@
                         return true;
                     },
                     onPreferides: () => updateFavIcons(),
+                    onBiblioteca: () => avisaMusica(),
                     // S'ha canviat el títol d'una cançó: també al reproductor i als plats
                     onNom: (id, nom) => {
                         if (djUI) djUI.canviaNom(id, nom);
@@ -3801,6 +3802,7 @@
                     mostra: () => setMode('dj'),
                     grups: tr.perDJ.grups, llistes: tr.perDJ.llistes, recarrega: tr.perDJ.carrega, url: tr.perDJ.url, portada: tr.perDJ.portada, desperta: tr.perDJ.desperta, tancat: tr.perDJ.tancat, carpeta: carpetaMeva(), nom: tr.perDJ.nom, posaTitol: tr.perDJ.posaTitol,
                     surt: () => setMode(abansDelDJ),
+                    onTriades: () => avisaMusica(),
                     onTema: canco => avisaDJ(true, canco),
                     onSona: sona => { avisaDJ(sona); byId('mode-dj').classList.toggle('sona', sona); if (mode === 'dj') pintaModeActual(); if (sona) aturaTot(); },
                     lang: () => currentLang,
@@ -6806,7 +6808,7 @@
         // l'APK de la darrera versió publicada a GitHub.
 
         // La darrera APK publicada (versionName d'app-android/android/app/build.gradle).
-        const APK_VERSIO = '2.2';
+        const APK_VERSIO = '2.3';
 
         /** A Android, fora de l'app, oferim l'APK; si ens han dit que ara no,
             no hi tornem fins d'aquí a un mes, o fins que n'hi hagi una de nova. */
@@ -7051,7 +7053,7 @@
                 if (notifDJ) {
                     if (!notifDJ.sona && !notificacioViva) return;
                     notificacioViva = true;
-                    P.notificacio(Altaveus.dadesNotificacioDJ(notifDJ)).catch(() => {});
+                    P.notificacio({ ...Altaveus.dadesNotificacioDJ(notifDJ), dj: true }).catch(() => {});
                     return;
                 }
                 const dades = Altaveus.dadesNotificacio({
@@ -7061,7 +7063,9 @@
                 if (!dades || (!dades.sona && !notificacioViva)) return;
                 // Per al cotxe: què sona (les recents) i, si se sap, la cançó.
                 const b = baixadaDe(currentStation.url_resolved);
-                dades.emissora = Altaveus.emissoraCotxe(currentStation, streamCandidates(currentStation), b ? b.id : '');
+                // Una cançó només la sap fer sonar l'app que ja té Spotyseek al cotxe (la 2.3).
+                dades.emissora = esCanco(currentStation) && !cotxeMusica ? null
+                    : Altaveus.emissoraCotxe(currentStation, streamCandidates(currentStation), b ? b.id : '');
                 dades.canco = cancoActual ? cancoActual.text : '';
                 notificacioViva = true;
                 P.notificacio(dades).catch(() => {});
@@ -7112,7 +7116,8 @@
         // cotxe()), i ho desa per quan la web no hi sigui. Si s'hi toca el cor
         // amb la web tancada, ens ho guarda i ho apliquem en tornar.
 
-        let cotxeTimer = 0, cotxePendentsLlegits = false;
+        let cotxeTimer = 0, cotxePendentsLlegits = false, cotxeCors = null;
+        let cotxeMusica = false, musicaTimer = 0, musicaDita = '';
 
         function avisaCotxe() {
             clearTimeout(cotxeTimer);
@@ -7128,6 +7133,7 @@
                 try {
                     const p = await P.cotxePendents();
                     if (p && ((p.afegir || []).length || (p.treure || []).length)) {
+                        cotxeCors = p;
                         favorites = Altaveus.aplicaPendentsCotxe(favorites, p, MAX_FAVS);
                         localStorage.setItem('radioFavs', JSON.stringify(favorites));
                         pintaPreferides();
@@ -7137,7 +7143,7 @@
             const mapa = (l, f) => (l || []).map(f).filter(Boolean);
             const perCotxe = s => Altaveus.emissoraCotxe(s, streamCandidates(s));
             const baixadaId = x => { const b = x && x.episodi ? baixadaDe(x.url) : null; return b ? b.id : ''; };
-            await P.cotxe({
+            const r = await P.cotxe({
                 preferides: mapa(favorites, s => Altaveus.emissoraCotxe(s, streamCandidates(s))),
                 // Sense graella carregada (o en mode podcasts), el cotxe es queda la d'abans.
                 emissores: allStations.length ? mapa(allStations.slice(0, 200), perCotxe) : undefined,
@@ -7146,6 +7152,43 @@
                 podcasts: Altaveus.podcastsCotxe({ preferits: favPods, cataleg: await podcastsPerCotxe(), baixadaId }),
                 baixats: mapa(baixades, b => Altaveus.baixadaCotxe(b))
             });
+            if (r && r.musica && !cotxeMusica) { cotxeMusica = true; comencaMusica(); }
+        }
+
+        // Spotyseek i el DJ al cotxe: la Biblioteca hi va a part, que és llarga
+        // i canvia poc. Les cançons ja són al telèfon: el cotxe les fa sonar
+        // d'allà, encara que la web no hi sigui.
+
+        async function comencaMusica() {
+            const ui = ensureTracksUI();
+            if (!ui) return;
+            const c = carpetaMeva();
+            if (c) { c.escolta(avisaMusica); c.recorda().catch(() => {}); }
+            await ui.perDJ.carrega();
+            // Els cors tocats al cotxe amb la web tancada
+            const cors = cotxeCors || {};
+            cotxeCors = null;
+            for (const [xs, si] of [[cors.treure, false], [cors.afegir, true]]) for (const x of xs || [])
+                if (x.tipus === 's' && ui.esPreferida(x.id) !== si) ui.commutaPreferida({ stationuuid: 'trk-' + x.id, name: x.nom });
+            avisaMusica();
+        }
+
+        /** Com a molt cada tres segons: mentre es baixen cançons, la Biblioteca canvia sense parar. */
+        function avisaMusica() {
+            if (cotxeMusica && !musicaTimer) musicaTimer = setTimeout(() => { musicaTimer = 0; enviaMusica().catch(() => {}); }, 3000);
+        }
+
+        async function enviaMusica() {
+            const tr = tracksUI && tracksUI.perDJ;
+            // Una Biblioteca que no s'ha pogut llegir no és una de buida
+            if (!tr || !tr.llesta()) return;
+            let marcades = [];
+            try { marcades = JSON.parse(localStorage.getItem('radioDJtria')) || []; } catch (e) {}
+            const musica = Altaveus.musicaCotxe({ grups: tr.grups(), carpetes: tr.carpetes(), marcades, url: tr.url });
+            const text = JSON.stringify(musica);
+            if (text === musicaDita) return;
+            await pluginNatiu().cotxe({ musica });
+            musicaDita = text;
         }
 
         // Els podcasts del cotxe: els de la pestanya si ja hi són; si no, els
@@ -7170,6 +7213,7 @@
 
         /** El cor del cotxe: com el de la llista, però sempre sobre les emissores (no els podcasts). */
         function commutaPreferidaCotxe(d) {
+            if (d && d.tipus === 's') { const ui = ensureTracksUI(); if (ui) ui.commutaPreferida({ stationuuid: 'trk-' + d.id, name: d.nom }); return; }
             const st = Altaveus.estacioDeCotxe(d, favorites);
             if (!st || st.episodi || esCanco(st)) return;
             const i = favorites.findIndex(s => s.stationuuid === st.stationuuid);

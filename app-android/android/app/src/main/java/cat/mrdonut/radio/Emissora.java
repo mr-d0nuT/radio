@@ -6,8 +6,8 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * El que el cotxe pot mostrar: una emissora, un episodi de podcast o un canal
- * de podcast (que no sona: s'obre i hi ha els episodis). Sense Android, per
+ * El que el cotxe pot mostrar: una emissora, un episodi de podcast, una cançó
+ * de Spotyseek o un canal de podcast (que no sona: s'obre i hi ha els episodis). Sense Android, per
  * poder-ho provar a l'ordinador.
  */
 final class Emissora {
@@ -15,6 +15,8 @@ final class Emissora {
     static final char EMISSORA = 'e';
     static final char EPISODI = 'p';
     static final char CANAL = 'c';
+    /** De la Biblioteca o d'una carpeta del telèfon: sona del fitxer (Cancons), mai d'internet. */
+    static final char CANCO = 's';
 
     final char tipus;
     final String id, nom, logo, subtitol;
@@ -30,7 +32,7 @@ final class Emissora {
     }
 
     Emissora(char tipus, String id, String nom, String logo, String subtitol, String url, String baixada, List<String> fonts) {
-        this.tipus = tipus == EPISODI || tipus == CANAL ? tipus : EMISSORA;
+        this.tipus = tipus == EPISODI || tipus == CANAL || tipus == CANCO ? tipus : EMISSORA;
         this.id = text(id);
         this.nom = text(nom);
         this.logo = text(logo);
@@ -49,6 +51,15 @@ final class Emissora {
 
     boolean esEpisodi() {
         return tipus == EPISODI;
+    }
+
+    boolean esCanco() {
+        return tipus == CANCO;
+    }
+
+    /** S'hi pot avançar i anar enrere: té principi i final. */
+    boolean teFinal() {
+        return esEpisodi() || esCanco();
     }
 
     /** Té on anar a buscar el so (o els episodis, si és un canal). */
@@ -98,7 +109,7 @@ final class Emissora {
         return out;
     }
 
-    private static String escapa(String s) {
+    static String escapa(String s) {
         StringBuilder sb = new StringBuilder(s.length());
         for (int i = 0; i < s.length(); i++) {
             char ch = s.charAt(i);
@@ -111,7 +122,7 @@ final class Emissora {
         return sb.toString();
     }
 
-    private static String desescapa(String s) {
+    static String desescapa(String s) {
         StringBuilder sb = new StringBuilder(s.length());
         for (int i = 0; i < s.length(); i++) {
             char ch = s.charAt(i);

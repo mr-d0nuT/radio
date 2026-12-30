@@ -12,8 +12,8 @@ import java.util.Set;
 /**
  * Tot el que el cotxe pot navegar: preferides, recents, la graella
  * d'emissores, les emissores de cada país (com les banderes de l'app), els
- * podcasts (amb els episodis de cada canal), els episodis baixats i el
- * resultat de la darrera cerca.
+ * podcasts (amb els episodis de cada canal), els episodis baixats, la música de
+ * Spotyseek (Musica) i el resultat de la darrera cerca.
  *
  * Els ids del cotxe són "llista/id": així se sap de quina llista surt el que
  * sona, i el següent i l'anterior s'hi queden dins. Sense Android, per poder-ho
@@ -27,6 +27,12 @@ final class Cataleg {
     static final String PODCASTS = "pod";
     static final String BAIXATS = "baix";
     static final String CERCA = "cerca";
+    /** La pestanya de Spotyseek; les seves llistes són "mus:<id>". */
+    static final String MUSICA = "musica";
+    /** La pestanya del DJ. El que s'hi toca és "dj/<què>" (Musica.quePunxa). */
+    static final String DJ = "dj";
+    private static final String LLISTA_MUSICA = "mus:";
+    private static final String DARRER = "darrer";
     private static final String CANAL = "canal:";
     private static final String PAIS = "pais:";
     /** De quin país és la graella que ens ha passat la web. */
@@ -49,6 +55,9 @@ final class Cataleg {
     /** Les emissores dels altres països (per codi): també només a la memòria. */
     private final Map<String, List<Emissora>> paisos = new HashMap<>();
     private String regioWeb = null;
+    /** El darrer que s'ha fet sonar aquí, sigui el que sigui: és el que torna amb un play. */
+    private String darrer = null;
+    private Musica musica = new Musica();
     /** El cor tocat al cotxe, per quan torni la web. */
     private final List<Emissora> afegir = new ArrayList<>(), treure = new ArrayList<>();
 
@@ -67,6 +76,9 @@ final class Cataleg {
                 if (REGIO.equals(llista)) {
                     String r = tros.toString().trim();
                     regioWeb = Paisos.conegut(r) ? r : null;
+                } else if (DARRER.equals(llista)) {
+                    darrer = tros.toString().trim();
+                    if (darrer.isEmpty()) darrer = null;
                 } else if (llista != null) {
                     List<Emissora> l = Emissora.descodifica(tros.toString());
                     if (AFEGIR.equals(llista)) afegir.addAll(l);
@@ -88,6 +100,7 @@ final class Cataleg {
         sb.append('#').append(AFEGIR).append('\n').append(Emissora.codifica(afegir));
         sb.append('#').append(TREURE).append('\n').append(Emissora.codifica(treure));
         if (regioWeb != null) sb.append('#').append(REGIO).append('\n').append(regioWeb).append('\n');
+        if (darrer != null) sb.append('#').append(DARRER).append('\n').append(darrer).append('\n');
         return sb.toString();
     }
 
@@ -169,7 +182,8 @@ final class Cataleg {
 
     /** Ha sonat (aquí o a la web): al davant de les recents. Diu si ha canviat res. */
     boolean haSonat(Emissora e) {
-        if (e == null || !e.valida() || e.esCanal()) return false;
+        // Les cançons no: són a la seva pestanya, i de seguida taparien les emissores
+        if (e == null || !e.valida() || e.esCanal() || e.esCanco()) return false;
         List<Emissora> r = llistes.get(RECENTS);
         if (!r.isEmpty() && r.get(0).equals(e)) return false;
         List<Emissora> nova = new ArrayList<>();
@@ -177,6 +191,40 @@ final class Cataleg {
         for (Emissora x : r) if (!x.id.equals(e.id)) nova.add(x);
         llistes.put(RECENTS, neta(nova, MAX_RECENTS));
         return true;
+    }
+
+    // ---------- La música de Spotyseek ----------
+
+    Musica musica() {
+        return musica;
+    }
+
+    /** Diu si ha canviat res. Es desa a part (CatalegDesat): és llarga i canvia poc. */
+    boolean posaMusica(Musica m) {
+        if (m == null || m.equals(musica)) return false;
+        musica = m;
+        return true;
+    }
+
+    /** El que s'ha engegat ara mateix. Diu si ha canviat. */
+    boolean posaDarrer(String idMedia) {
+        if (idMedia == null || idMedia.indexOf('\n') >= 0 || idMedia.equals(darrer)) return false;
+        darrer = idMedia;
+        return true;
+    }
+
+    static boolean esDJ(String idMedia) {
+        return idMedia != null && idMedia.startsWith(DJ + "/");
+    }
+
+    static String llistaDeMusica(String id) {
+        return LLISTA_MUSICA + id.replace("%", "%25").replace("/", "%2F");
+    }
+
+    /** La llista de Spotyseek d'una carpeta del cotxe, o null si no n'és cap. */
+    static String musicaDeLlista(String llista) {
+        if (llista == null || !llista.startsWith(LLISTA_MUSICA) || llista.indexOf('/') >= 0) return null;
+        return llista.substring(LLISTA_MUSICA.length()).replace("%2F", "/").replace("%25", "%");
     }
 
     // ---------- Ids del cotxe ----------
@@ -229,6 +277,8 @@ final class Cataleg {
             List<Emissora> l = episodis.get(canalDeLlista(llista));
             return l == null ? null : new ArrayList<>(l);
         }
+        String mus = musicaDeLlista(llista);
+        if (mus != null) return musica.cancons(mus);
         String pais = paisDeLlista(llista);
         if (pais != null) {
             // El de l'app és la seva graella (amb les pròpies); els altres, els baixats.
@@ -257,19 +307,30 @@ final class Cataleg {
         if (e != null) return e;
         for (List<Emissora> l : episodis.values()) if ((e = busca(l, p[1])) != null) return e;
         for (List<Emissora> l : paisos.values()) if ((e = busca(l, p[1])) != null) return e;
-        return null;
+        return musica.canco(p[1]);
     }
 
     private String llistaPerDefecte() {
         return llistes.get(PREFERIDES).isEmpty() ? RECENTS : PREFERIDES;
     }
 
+    /** Una llista tal com sona: la música, barrejada si hi ha llavor. */
+    List<Emissora> enOrdre(String llista, long llavor) {
+        List<Emissora> l = llista(llista);
+        return l != null && llavor != 0 && musicaDeLlista(llista) != null ? Musica.barreja(l, llavor) : l;
+    }
+
     /** L'id de la que ve `delta` llocs més enllà, dins la mateixa llista i donant la volta. */
     String veina(String idMedia, int delta) {
+        return veina(idMedia, delta, 0);
+    }
+
+    /** El mateix, amb la música barrejada: cada `llavor` és un ordre, sempre el mateix. 0: en ordre. */
+    String veina(String idMedia, int delta, long llavor) {
         String[] p = parteix(idMedia);
         String nomLlista = p != null && llista(p[0]) != null ? p[0] : llistaPerDefecte();
         List<Emissora> l = new ArrayList<>();
-        for (Emissora e : llista(nomLlista)) if (!e.esCanal()) l.add(e);
+        for (Emissora e : enOrdre(nomLlista, llavor)) if (!e.esCanal()) l.add(e);
         if (l.isEmpty()) return null;
         int i = -1;
         if (p != null && p[0].equals(nomLlista)) {
@@ -282,6 +343,7 @@ final class Cataleg {
 
     /** Què fer sonar amb un play sense res triat: la darrera que va sonar, o la primera preferida. */
     String perReprendre() {
+        if (darrer != null && (esDJ(darrer) ? musica.esPotPunxar() : troba(darrer) != null)) return darrer;
         List<Emissora> r = llistes.get(RECENTS);
         if (!r.isEmpty()) return idMedia(RECENTS, r.get(0).id);
         List<Emissora> p = llistes.get(PREFERIDES);
@@ -312,6 +374,14 @@ final class Cataleg {
                 if (out.size() >= MAX_CERCA) return out;
             }
         }
+        // I la música: «posa <llista>» comença per la primera; després, cada cançó pel nom o per qui la canta
+        for (Musica.Llista l : musica.llistes()) {
+            if (clau(l.nom).equals(q) && !l.ids.isEmpty()) out.add(0, idMedia(llistaDeMusica(l.id), l.ids.get(0)));
+        }
+        for (Emissora e : musica.cancons(Musica.TOTES)) {
+            if (out.size() >= MAX_CERCA) break;
+            if (clau(e.subtitol + e.nom).contains(q) || clau(e.nom + e.subtitol).contains(q)) out.add(idMedia(llistaDeMusica(Musica.TOTES), e.id));
+        }
         return out;
     }
 
@@ -333,18 +403,29 @@ final class Cataleg {
             Emissora e = busca(l, id);
             if (e != null) return e;
         }
-        return null;
+        return musica.perId(id);
     }
 
     // ---------- El cor ----------
 
     boolean esPreferida(String id) {
-        return busca(llistes.get(PREFERIDES), id) != null;
+        return musica.esPreferida(id) || busca(llistes.get(PREFERIDES), id) != null;
     }
 
     /** 1 si ara és preferida, -1 si s'ha tret, 0 si no s'ha pogut (no és emissora, o no hi cap). */
     int commutaPreferida(Emissora e) {
-        if (e == null || !e.valida() || e.tipus != Emissora.EMISSORA) return 0;
+        if (e == null || !e.valida()) return 0;
+        if (e.esCanco()) {
+            // Les cançons tenen les seves preferides, sense límit
+            if (!Musica.potSerPreferida(e.id)) return 0;
+            treuId(afegir, e.id);
+            treuId(treure, e.id);
+            boolean ara = !musica.esPreferida(e.id);
+            musica = musica.ambPreferida(e.id, ara);
+            (ara ? afegir : treure).add(e);
+            return ara ? 1 : -1;
+        }
+        if (e.tipus != Emissora.EMISSORA) return 0;
         List<Emissora> p = new ArrayList<>(llistes.get(PREFERIDES));
         treuId(afegir, e.id);
         treuId(treure, e.id);

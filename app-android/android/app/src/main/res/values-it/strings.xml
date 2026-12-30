@@ -20,4 +20,15 @@
     <string name="cotxe_dormir_min">Spegni: %1$d min</string>
     <string name="cotxe_enrere">Indietro 15 s</string>
     <string name="cotxe_endavant">Avanti 30 s</string>
+    <string name="cotxe_radio">Radio</string>
+    <string name="cotxe_totes">Tutti i brani</string>
+    <string name="cotxe_tot_barrejat">Tutto in ordine casuale</string>
+    <string name="cotxe_marcades">Quelli scelti per il DJ</string>
+    <string name="cotxe_n_cancons">%1$d brani</string>
+    <string name="cotxe_barreja">Casuale</string>
+    <string name="cotxe_en_ordre">In ordine</string>
+    <string name="cotxe_preparant">Preparo il mix…</string>
+    <string name="cotxe_precis">PRECISO</string>
+    <string name="cotxe_club">CLUB</string>
+    <string name="cotxe_festival">FESTIVAL</string>
 </resources>

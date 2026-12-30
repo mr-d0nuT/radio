@@ -68,7 +68,8 @@ function pagina() {
   assert.ok(i > 0 && f > i);
   const oients = {}, enviades = [], fets = [], P = { notificacio: async d => { enviades.push(d); }, addListener: (k, g) => { oients[k] = g; } };
   const p = new Function('pluginNatiu', 'window', 'Altaveus', 't', 'baixadaDe', 'streamCandidates', 'togglePlay', 'playNext', 'playPrev', 'djUI', 'avisaCotxe', 'setTimeout', 'clearTimeout',
-    `let currentStation = { name: 'Ràdio X', country: 'Spain', favicon: '' }, desti = null, cancoActual = null, favorites = [];
+    `let currentStation = { name: 'Ràdio X', country: 'Spain', favicon: '' }, desti = null, cancoActual = null, favorites = [], cotxeMusica = false;
+     const esCanco = () => false;
      ${html.slice(i, f)}
      return { avisaNatiu, avisaDJ, escoltaNatiu };`)(
     () => P, { Altaveus: true }, { ...require('../altaveus.js'), emissoraCotxe: () => ({ id: 'x' }) }, () => textos, () => null, () => [],
@@ -83,6 +84,7 @@ test('comença el DJ i la ràdio calla: el mòbil segueix veient que sona, i qu�
   p.avisaDJ(true, { titol: 'Un', sub: 'Algú' });
   p.avisaNatiu(false);                      // la ràdio, que s'atura perquè sona el DJ
   assert.deepEqual([p.enviades.at(-1).titol, p.enviades.at(-1).sona, p.enviades.at(-1).emissora], ['Un', true, null]);
+  assert.equal(p.enviades.at(-1).dj, true);   // al cotxe, el seu DJ en pot agafar el relleu
   p.avisaDJ(true, { titol: 'Dos', sub: '' });
   assert.equal(p.enviades.at(-1).titol, 'Dos');
   p.boto('pausa'); p.boto('seguent');

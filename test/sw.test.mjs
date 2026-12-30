@@ -223,3 +223,13 @@ test('con cobertura que no llega a responder, se abre con lo guardado en vez de 
   assert.equal(await (await limit(peticio(sw, ABAST, { mode: 'navigate' }).resposta)).text(), 'pàgina');
   assert.equal(await (await limit(peticio(sw, ABAST + 'tracks.js').resposta)).text(), 'tracks');
 });
+
+test('la página del DJ del coche no ocupa el sitio de la de la app, y también se abre sin conexión', async () => {
+  const sw = carrega({ respostes: { [ABAST]: 'app', [ABAST + 'cotxe.html']: 'cotxe' } });
+  await peticio(sw, ABAST, { mode: 'navigate' }).resposta;
+  await peticio(sw, ABAST + 'cotxe.html', { mode: 'navigate' }).resposta;
+  await new Promise(res => setTimeout(res, 0));
+  sw.enLinia = false;
+  assert.equal(await (await peticio(sw, ABAST, { mode: 'navigate' }).resposta).text(), 'app');
+  assert.equal(await (await peticio(sw, ABAST + 'cotxe.html', { mode: 'navigate' }).resposta).text(), 'cotxe');
+});

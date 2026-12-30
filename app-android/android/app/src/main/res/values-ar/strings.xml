@@ -20,4 +20,15 @@
     <string name="cotxe_dormir_min">إيقاف: %1$d دقيقة</string>
     <string name="cotxe_enrere">رجوع 15 ث</string>
     <string name="cotxe_endavant">تقدّم 30 ث</string>
+    <string name="cotxe_radio">الراديو</string>
+    <string name="cotxe_totes">كل الأغاني</string>
+    <string name="cotxe_tot_barrejat">تشغيل عشوائي للكل</string>
+    <string name="cotxe_marcades">ما اخترته للـ DJ</string>
+    <string name="cotxe_n_cancons">%1$d أغنية</string>
+    <string name="cotxe_barreja">عشوائي</string>
+    <string name="cotxe_en_ordre">بالترتيب</string>
+    <string name="cotxe_preparant">يجري تجهيز المزج…</string>
+    <string name="cotxe_precis">دقيق</string>
+    <string name="cotxe_club">نادٍ</string>
+    <string name="cotxe_festival">مهرجان</string>
 </resources>

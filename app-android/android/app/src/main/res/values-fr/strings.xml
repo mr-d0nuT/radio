@@ -20,4 +20,15 @@
     <string name="cotxe_dormir_min">Arrêt : %1$d min</string>
     <string name="cotxe_enrere">Reculer de 15 s</string>
     <string name="cotxe_endavant">Avancer de 30 s</string>
+    <string name="cotxe_radio">Radio</string>
+    <string name="cotxe_totes">Tous les titres</string>
+    <string name="cotxe_tot_barrejat">Tout en aléatoire</string>
+    <string name="cotxe_marcades">Ceux que j\'ai choisis pour le DJ</string>
+    <string name="cotxe_n_cancons">%1$d titres</string>
+    <string name="cotxe_barreja">Aléatoire</string>
+    <string name="cotxe_en_ordre">Dans l\'ordre</string>
+    <string name="cotxe_preparant">Préparation du mix…</string>
+    <string name="cotxe_precis">PRÉCIS</string>
+    <string name="cotxe_club">CLUB</string>
+    <string name="cotxe_festival">FESTIVAL</string>
 </resources>

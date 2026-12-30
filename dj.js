@@ -437,7 +437,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
      * `ctx()`: l'AudioContext. `grups()`: [{ id, nom, items: [{ id, titol, sub }] }].
      * `url(id)`, `portada(id)`: d'on surten la cançó i la imatge. `onSona(bool)`: comença o para. `onTema(canco)`: la que mana ara, quan canvia.
      */
-    function createUI({ ctx, grups: biblioteca, llistes = null, nom = c => c.titol, posaTitol = null, desperta = null, tancat = () => false, carpeta = null, recarrega = async () => {}, url, portada = async () => '', surt = () => {}, onTema = () => {}, onSona = () => {}, lang = () => 'ca', toast = () => {}, memoria, taula = null, dorm = () => {}, mostra = () => {} }) {
+    function createUI({ ctx, grups: biblioteca, llistes = null, nom = c => c.titol, posaTitol = null, desperta = null, tancat = () => false, carpeta = null, recarrega = async () => {}, url, portada = async () => '', surt = () => {}, onTema = () => {}, onSona = () => {}, lang = () => 'ca', toast = () => {}, memoria, taula = null, dorm = () => {}, mostra = () => {}, onTriades = () => {}, sensePantalla = false }) {
         const t = () => TEXTOS[lang()] || TEXTOS.en;
         const mem = memoria || creaMemoria(root.localStorage);
         const posades = new Set();
@@ -491,7 +491,8 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
         let rellotgeLletra = null;
         // Amb reconeixement de veu o sense: és qui la fa servir qui ho tria. Mentre no digui que sí, no es baixa res
         let veuTriada = null;
-        try { veuTriada = { 1: true, 0: false }[root.localStorage.getItem('radioDJveu')] ?? null; } catch {}
+        if (sensePantalla) veuTriada = false;             // al cotxe, el mòbil ja té prou feina
+        else try { veuTriada = { 1: true, 0: false }[root.localStorage.getItem('radioDJveu')] ?? null; } catch {}
         const potSentir = Boolean(Lletra.onEs(root)), textosVeu = () => Karaoke.TRIA[lang()] || Karaoke.TRIA.en;
         function triaVeu(si) {
             veuTriada = si;
@@ -691,6 +692,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             for (const c of items) if (si) triades.add(c.id); else triades.delete(c.id);
             estilFet = null;
             desaConjunt('radioDJtria', triades);
+            onTriades();
             // La que AUTO havia deixat a punt, si ja no hi és, que deixi lloc a una de les triades
             treuPosadaSola(new Set(perTriar().map(c => c.id)));
             orella.perdona();
@@ -1830,6 +1832,24 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             portada(id) { if (el && motor) [0, 1].forEach(d => { const c = motor.plats[d].canco; if (c && c.id === id) pintaPortada(d, c); }); llistaBruta = true; },
             sona: () => sonava,
             calla() { if (motor && sonava) motor.fes('calla'); },
+            /**
+             * Sense pantalla (cotxe.js): AUTO, amb aquestes cançons i prou; cap, amb tota la Biblioteca. El que hi ha
+             * marcat al mòbil no es toca. Si ja punxava, hi va amb una mescla.
+             */
+            async punxa(ids, dosi) {
+                triades.clear();
+                for (const id of ids) triades.add(id);
+                posades.clear(); estilFet = plaFet = null;
+                canviaCataleg();
+                if ([0, 1, 2].includes(dosi)) cab.canviaDosi(dosi);
+                treuPosadaSola(new Set(perTriar().map(c => c.id)));
+                orella.perdona(); escolta(0);
+                const m = faMotor();
+                await m.engega();
+                m.fes('auto', true);
+                if (m.sona()) m.fes('seguent');
+            },
+            dosi: () => cab.dosi, posaDosi(a) { if (![0, 1, 2].includes(a)) return; cab.canviaDosi(a); plaFet = null; assaja(); brut = true; },
             /** La porta de la mesa: les mateixes ordres que la pantalla. */
             fes: (ordre, v) => faMotor().fes(ordre, v),
             motor: () => motor,

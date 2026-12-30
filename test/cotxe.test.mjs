@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 // i el que sona, perquè el cotxe ho pugui mostrar i fer sonar encara que la
 // web no hi sigui. I el que es fa al cotxe torna cap a la web.
 const require = createRequire(import.meta.url);
-const { emissoraCotxe, podcastCotxe, podcastsCotxe, baixadaCotxe, estacioDeCotxe, aplicaPendentsCotxe } = require('../altaveus.js');
+const { emissoraCotxe, podcastCotxe, podcastsCotxe, baixadaCotxe, estacioDeCotxe, aplicaPendentsCotxe, cancoCotxe, musicaCotxe } = require('../altaveus.js');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
 const SANT_BOI = {
@@ -156,7 +156,7 @@ test('la página avisa al coche y escucha lo que se hace en él', () => {
   assert.match(html, /P\.cotxePendents\(\)/);
   assert.match(html, /aplicaPendentsCotxe\(/);
   // Lo que suena viaja con la notificación (para las recientes), con la canción.
-  assert.match(html, /dades\.emissora = Altaveus\.emissoraCotxe\(currentStation, streamCandidates\(currentStation\)/);
+  assert.match(html, /dades\.emissora = [^;]*Altaveus\.emissoraCotxe\(currentStation, streamCandidates\(currentStation\)/);
   assert.match(html, /dades\.canco = cancoActual \? cancoActual\.text : ''/);
   // Lo que elige el coche suena en la web; el corazón del coche, también.
   assert.match(html, /P\.addListener\('mediaTria'/);
@@ -176,4 +176,46 @@ test('la página dice al coche de qué país es la lista de emisoras', () => {
   assert.match(html, /function paint\(list, region\) \{[^}]*regioEmissores = region;/);
   assert.equal((html.match(/paint\(prepare\([^;]*, region\), region\)/g) || []).length, 3);
   assert.match(html, /regio: allStations\.length \? regioEmissores : undefined/);
+});
+
+// ---------- Spotyseek i el DJ al cotxe ----------
+
+const TRK = id => 'https://radio/__tracks__/' + id;
+
+test('una canción que suena llega al coche como canción, no como episodio', () => {
+  const st = { stationuuid: 'trk-00000000000000aa', name: 'Els Provadors - Primera (Club Mix)', url_resolved: TRK('00000000000000aa'), favicon: 'blob:x', country: '', episodi: true };
+  assert.deepEqual(emissoraCotxe(st), {
+    tipus: 's', id: '00000000000000aa', nom: 'Primera (Club Mix)', subtitol: 'Els Provadors', logo: '', url: TRK('00000000000000aa'), baixada: '', fonts: []
+  });
+  assert.equal(cancoCotxe({ id: 'a', titol: 'Sense artista', url: TRK('a') }).nom, 'Sense artista');
+  assert.equal(cancoCotxe({ id: 'a', titol: 'x', url: 'blob:x' }), null);
+});
+
+test('la Biblioteca va al coche con cada canción una sola vez y las listas por ids', () => {
+  const c = (id, titol, portada = '') => ({ id, titol, portada });
+  const m = musicaCotxe({
+    grups: [
+      { id: 'totes', nom: '', items: [c('a', 'U - Ona'), c('b', 'Dos')] },
+      { id: 'preferides', nom: '', items: [c('b', 'Dos')] },
+      { id: 'pl1', nom: 'Festa', portada: 'https://x/p.jpg', items: [c('b', 'Dos'), c('a', 'U - Ona')] },
+      { id: 'pl2', nom: 'Buida', items: [] },
+    ],
+    carpetes: [{ arrel: 'dir:', nom: 'Casa', items: [{ id: 'carpeta:x.mp3', titol: 'De casa', url: 'https://radio/__carpeta__/?t=1&d=2' }] }],
+    marcades: ['a', 'ja-no-hi-es'], url: TRK,
+  });
+  assert.deepEqual(m.cancons.map(x => [x.id, x.nom, x.subtitol, x.url]), [
+    ['a', 'Ona', 'U', TRK('a')], ['b', 'Dos', '', TRK('b')], ['carpeta:x.mp3', 'De casa', '', 'https://radio/__carpeta__/?t=1&d=2']]);
+  assert.deepEqual(m.llistes, [
+    { id: 'preferides', nom: '', logo: '', ids: ['b'] }, { id: 'pl1', nom: 'Festa', logo: 'https://x/p.jpg', ids: ['b', 'a'] },
+    { id: 'dir:', nom: 'Casa', logo: '', ids: ['carpeta:x.mp3'] }, { id: 'marcades', nom: '', logo: '', ids: ['a'] }]);
+});
+
+test('un corazón tocado a una canción en el coche no acaba entre las emisoras', () => {
+  assert.deepEqual(aplicaPendentsCotxe([], { afegir: [{ tipus: 's', id: 'a', nom: 'A', url: TRK('a') }], treure: [] }, 10), []);
+});
+
+test('la app solo recibe la Biblioteca si dice que la entiende y si se ha podido leer', () => {
+  assert.match(html, /if \(r && r\.musica && !cotxeMusica\)/);
+  assert.match(html, /!tr\.llesta\(\)/);
+  assert.match(html, /esCanco\(currentStation\) && !cotxeMusica \? null/);
 });

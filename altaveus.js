@@ -484,7 +484,7 @@
     // L'app passa al cotxe les preferides, la graella, els podcasts i els
     // baixats (connector, cotxe()), i el que sona amb la notificació. Tot amb
     // la mateixa forma: { tipus, id, nom, logo, subtitol, url, baixada, fonts }
-    // (tipus: 'e' emissora, 'p' episodi, 'c' canal de podcast).
+    // (tipus: 'e' emissora, 'p' episodi, 'c' canal de podcast, 's' cançó de Spotyseek).
 
     const esHttp = u => typeof u === 'string' && /^https?:\/\/./i.test(u);
     const idEpisodi = url => 'ep-' + String(url || '').slice(-40);
@@ -493,12 +493,38 @@
     /** Una emissora (o un episodi que sona) per al cotxe; null si no pot sonar. */
     function emissoraCotxe(estacio, fonts, baixada) {
         if (!estacio || !estacio.stationuuid || !esHttp(estacio.url_resolved)) return null;
+        if (deSpotyseek(estacio)) return cancoCotxe({ id: String(estacio.stationuuid).slice(4), titol: estacio.name, portada: estacio.favicon, url: estacio.url_resolved });
         const f = (fonts || [estacio.url_resolved]).filter((u, i, a) => esHttp(u) && a.indexOf(u) === i);
         return {
             tipus: estacio.episodi ? 'p' : 'e', id: String(estacio.stationuuid), nom: estacio.name || '',
             logo: estacio.favicon || '', subtitol: estacio.country || '', url: estacio.url_resolved,
             baixada: nomBaixada(baixada), fonts: f.length ? f : [estacio.url_resolved]
         };
+    }
+
+    const deSpotyseek = st => String((st && st.stationuuid) || '').startsWith('trk-');
+
+    /** Una cançó de la Biblioteca. «Artista - Títol» va en dues ratlles, que és com ho ensenya el cotxe. */
+    function cancoCotxe({ id, titol, portada, url }) {
+        if (!id || !esHttp(url)) return null;
+        const t = String(titol || ''), i = t.indexOf(' - ');
+        return { tipus: 's', id: String(id), nom: i > 0 ? t.slice(i + 3) : t, subtitol: i > 0 ? t.slice(0, i) : '',
+                 logo: esHttp(portada) ? portada : '', url, baixada: '', fonts: [] };
+    }
+
+    /**
+     * La Biblioteca per al cotxe, amb els mateixos grups que el DJ (tracks.js, perDJ.grups). Les cançons hi van
+     * un sol cop i les llistes només en diuen els ids. `marcades`: les que s'han triat per al DJ.
+     */
+    function musicaCotxe({ grups = [], carpetes = [], marcades = [], url = () => '' } = {}) {
+        const cancons = new Map(), llistes = [];
+        const posa = c => { const x = cancons.has(c.id) || cancons.size >= 2000 ? null : cancoCotxe({ ...c, url: c.url || url(c.id) }); if (x) cancons.set(c.id, x); };
+        for (const g of [...grups, ...carpetes]) g.items.forEach(posa);
+        const llista = (id, nom, ids, logo = '') => { const hi = ids.filter(x => cancons.has(x)); if (hi.length) llistes.push({ id, nom, logo: esHttp(logo) ? logo : '', ids: hi }); };
+        for (const g of grups) if (g.id !== 'totes') llista(g.id, g.nom || '', g.items.map(c => c.id), g.portada);
+        for (const g of carpetes) llista(g.arrel, g.nom || '', g.items.map(c => c.id));
+        llista('marcades', '', marcades);
+        return { cancons: [...cancons.values()], llistes };
     }
 
     /** Una preferida de podcasts: un canal (que s'obre al cotxe) o un episodi solt. */
@@ -554,6 +580,7 @@
             if (i > -1) llista.splice(i, 1);
         });
         (pendents.afegir || []).forEach(a => {
+            if (a && a.tipus === 's') return;             // les cançons tenen les seves preferides
             const st = estacioDeCotxe(a, []);
             if (!st || llista.length >= max || llista.some(s => s && s.stationuuid === st.stationuuid)) return;
             llista.push(st);
@@ -564,7 +591,7 @@
     const Altaveus = {
         crea, AltaveuError, decideixEstat, potReenganxar, selectorPerNavegador,
         dadesNotificacio, dadesNotificacioDJ, volumPerTecla, accioBotoMedia, accioBotoDJ,
-        emissoraCotxe, podcastCotxe, podcastsCotxe, baixadaCotxe, estacioDeCotxe, aplicaPendentsCotxe,
+        emissoraCotxe, cancoCotxe, musicaCotxe, podcastCotxe, podcastsCotxe, baixadaCotxe, estacioDeCotxe, aplicaPendentsCotxe,
         parseDescripcio, parseTopologia, variantsUri, didl, escapaXml, desescapa, hmsASegons, segonsAHms
     };
 

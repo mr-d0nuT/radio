@@ -20,4 +20,15 @@
     <string name="cotxe_dormir_min">%1$d 分钟后停止</string>
     <string name="cotxe_enrere">后退 15 秒</string>
     <string name="cotxe_endavant">前进 30 秒</string>
+    <string name="cotxe_radio">电台</string>
+    <string name="cotxe_totes">全部歌曲</string>
+    <string name="cotxe_tot_barrejat">全部随机播放</string>
+    <string name="cotxe_marcades">我为 DJ 选的歌</string>
+    <string name="cotxe_n_cancons">%1$d 首歌</string>
+    <string name="cotxe_barreja">随机播放</string>
+    <string name="cotxe_en_ordre">按顺序播放</string>
+    <string name="cotxe_preparant">正在准备混音…</string>
+    <string name="cotxe_precis">精准</string>
+    <string name="cotxe_club">俱乐部</string>
+    <string name="cotxe_festival">音乐节</string>
 </resources>

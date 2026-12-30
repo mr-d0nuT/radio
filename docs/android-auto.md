@@ -1,23 +1,34 @@
-# La radio en Android Auto (app 1.2)
+# Ràdio en Android Auto (app 2.3)
 
 ## Qué hay en la pantalla del coche
 
-- **Cuatro pestañas**: Preferidas, Recientes, Emisoras (la parrilla que tenías cargada en la app, hasta 200) y Podcasts (podcasts y episodios preferidos, más una carpeta «Descargados» si tienes episodios bajados).
+- **Cuatro pestañas** (Android Auto no enseña más):
+  - **Radio**: tus preferidas a la vista y, encima, las carpetas Recientes y Emisoras (por países).
+  - **Podcasts**: los preferidos, los de la app y la carpeta «Descargados».
+  - **Spotyseek**: «Todo mezclado», tus favoritas, todas las canciones, cada lista y las carpetas del teléfono que hayas añadido.
+  - **DJ**: con qué quieres que pinche: lo que marcaste en el DJ del móvil, toda la biblioteca, las favoritas o una lista. Un toque y empieza.
+
+  Spotyseek y DJ salen cuando hay canciones en el teléfono. Para el DJ hacen falta dos como mínimo.
 - **Un podcast se abre** y muestra sus últimos 50 episodios: el móvil lee el canal RSS directamente.
 - **Controles**: play/pausa, siguiente y anterior (dentro de la lista de donde sale lo que suena), y la cola con esa lista.
-- **Corazón**: añade o quita la emisora que suena de las preferidas. Si la web está cerrada, se apunta y la web lo aplica al abrirse.
+- **Corazón**: añade o quita de las preferidas la emisora o la canción que suena (las canciones de una carpeta del teléfono no tienen corazón, igual que en la app). Si la web está cerrada, se apunta y la web lo aplica al abrirse.
 - **Temporizador para dormir**: cada toque cambia entre 15, 30, 60 y 90 minutos y apagado.
 - **Episodios**: barra de progreso, −15 s y +30 s. Se acuerda de por dónde ibas, y los descargados suenan desde el móvil.
-- **Búsqueda**: la lupa y la voz («Pon Catalunya Ràdio en Ràdio») buscan en lo que tienes y en Radio Browser.
+- **Canciones**: barra de progreso, siguiente y anterior dentro de la lista, y un botón para mezclar el orden. Al acabar una, viene la siguiente.
+- **DJ**: «siguiente» mezcla ya la canción que viene. Otro botón cambia la intensidad (PRECISO, CLUB, FESTIVAL). Bajo el título se lee qué canción viene o con qué técnica está mezclando.
+- **Voz para el DJ**: «Pon DJ en Ràdio», «DJ festival» o «DJ» y el nombre de una lista.
+- **Búsqueda**: la lupa y la voz («Pon Catalunya Ràdio en Ràdio») buscan en lo que tienes, canciones incluidas, y en Radio Browser.
 - **Metadatos**: el nombre de la emisora y, si la web conoce la canción, la canción debajo.
 - **Carátula**: el logo de cada emisora dentro de un disco de vinilo, como el de la app, pero quieto: en el coche no se puede animar nada. Si la emisora no tiene logo, el disco lleva su inicial sobre el amarillo de la app. Este disco también sale en el reproductor de la pantalla de bloqueo del móvil.
 
-### Quién hace sonar la radio
+### Quién hace sonar cada cosa
 
-- **Con la app abierta**, aunque esté en segundo plano: suena la web, igual que ahora.
-- **Con la app cerrada**: suena el reproductor propio de la app, sin la web.
+Lo que se elige en el coche lo hace sonar siempre la app, no la página: por cable, Android Auto no se lleva el sonido de la página (`QuiSona.java`).
 
-Nunca suenan las dos a la vez. Si después le das al play en la app, la web toma el relevo.
+- **Emisoras, episodios y canciones**: el reproductor propio (`ReproNatiu.java`). Las canciones se leen del teléfono y no gastan datos. Funcionan con la app cerrada.
+- **DJ**: el motor es el mismo de la app, dentro de una página sin pantalla (`cotxe.html`, `cotxe.js`) que abre el servicio. El sonido llega a trozos a la app y sale por un `AudioTrack` (`DJCotxe.java`). También funciona con la app cerrada.
+
+Nunca suenan dos cosas a la vez. Si después le das al play en la app, la app toma el relevo.
 
 ### Lo que Android Auto no permite
 
@@ -25,6 +36,8 @@ Google no deja que una app de música dibuje su propia pantalla en el coche. Por
 
 - el ecualizador, las visualizaciones y el disco que gira;
 - elegir altavoces (Sonos, Chromecast);
+- los platos del DJ y sus mandos;
+- buscar y descargar canciones en Spotyseek: en el coche solo está lo que ya tienes guardado;
 - añadir emisoras propias;
 - la búsqueda de podcasts nuevos.
 
@@ -32,8 +45,8 @@ Con la app cerrada, el reproductor propio no sabe la canción que suena. La canc
 
 ## 1. Instalar
 
-1. **Publicar la web** (push de `altaveus-wifi:main`). La app carga la web de Pages, y es la web la que pasa las preferidas, la parrilla y los podcasts al coche. Sin la web nueva, el coche solo tiene la búsqueda.
-2. **El APK** está en `app-android/android/app/build/outputs/apk/debug/app-debug.apk` (versión 1.2). Puedes instalarlo con el release `app-v1.2` o directamente por cable:
+1. **Publicar la web** (push de `HEAD:main`) antes que el APK. La app carga la web de Pages, y es ella la que pasa las listas al coche.
+2. **El APK** está en `app-android/android/app/build/outputs/apk/debug/app-debug.apk`. Puedes instalarlo desde el release o directamente por cable:
 
    ```bash
    /opt/homebrew/share/android-commandlinetools/platform-tools/adb install -r app-android/android/app/build/outputs/apk/debug/app-debug.apk
@@ -82,7 +95,7 @@ El DHU es un «coche» de Google que se abre en una ventana del Mac.
 
 **Con la app cerrada** (quítala de recientes):
 
-1. Abre Ràdio en el coche. Salen las cuatro pestañas, y Preferidas tiene tus emisoras, cada una con su logo dentro de un disco.
+1. Abre Ràdio en el coche. Salen las cuatro pestañas, y Radio tiene tus emisoras, cada una con su logo dentro de un disco.
 2. Toca una emisora. Suena, y en pantalla salen el nombre y el disco con el logo.
 3. Prueba pausa y play, siguiente y anterior. Las dos últimas recorren la misma pestaña.
 4. Toca el corazón y quita la emisora de preferidas. Al abrir la app en el móvil, ya no es preferida.
@@ -96,3 +109,13 @@ El DHU es un «coche» de Google que se abre en una ventana del Mac.
 9. El coche muestra lo que suena en la app, con la canción si la sabe. Pausa, siguiente y anterior mandan sobre la app.
 10. Elige otra emisora en el coche: cambia también en la app.
 11. Toca el corazón en el coche: cambia también en la app.
+
+**Spotyseek y DJ**, con la app cerrada:
+
+12. En Spotyseek, abre una lista y toca una canción. Suena con su portada, la barra avanza y, al acabar, viene la siguiente.
+13. Toca «Todo mezclado» y pulsa siguiente y anterior: anterior vuelve a la que sonaba.
+14. En DJ, toca una lista. En unos segundos suena, y el sonido sale por el coche, no por el móvil.
+15. Pulsa siguiente: mezcla la que viene. Cambia la intensidad. Pausa y play.
+16. Bloquea el móvil y deja que pinche 10 minutos: no se tiene que cortar.
+17. Con el DJ sonando, elige una emisora: el DJ calla. Y al revés.
+18. Recibe una llamada: calla y vuelve solo al colgar.

@@ -10,7 +10,7 @@
 const MEMORIA = 'radio-app-1';
 const CLOSCA = [
     './', './index.html', './estils.js', './salut.js', './escolta.js', './directe.js', './represa.js', './baixades.js', './visuals.js', './sincro.js',
-    './altaveus.js', './antena.js', './mpg123.js', './botons.js', './noms.js', './dj-ritme.js', './dj-sessio.js', './dj-veu.js', './dj-generes.js', './dj-frases.js', './dj-estructura.js', './dj-patrons.js', './dj-pastis.js', './dj-mostres.js', './dj-gestos.js', './dj-midi.js', './dj-caratula.js', './dj-paraules.js', './dj-lletra.js', './dj-lletra-obrer.js', './dj-karaoke.js', './dj-lletres.js', './dj-moments.js', './dj-cabina.js', './dj-rutines.js', './dj-assaig.js', './dj-obrer.js', './dj-motor.js', './dj-skins.js', './dj-aspecte.js', './mesa.js', './carpeta.js', './dj.js', './llista-fitxer.js', './tracks.js', './manifest.json', './donut.png',
+    './altaveus.js', './antena.js', './mpg123.js', './botons.js', './noms.js', './dj-ritme.js', './dj-sessio.js', './dj-veu.js', './dj-generes.js', './dj-frases.js', './dj-estructura.js', './dj-patrons.js', './dj-pastis.js', './dj-mostres.js', './dj-gestos.js', './dj-midi.js', './dj-caratula.js', './dj-paraules.js', './dj-lletra.js', './dj-lletra-obrer.js', './dj-karaoke.js', './dj-lletres.js', './dj-moments.js', './dj-cabina.js', './dj-rutines.js', './dj-assaig.js', './dj-obrer.js', './dj-motor.js', './dj-skins.js', './dj-aspecte.js', './mesa.js', './carpeta.js', './dj.js', './cotxe.html', './cotxe.js', './llista-fitxer.js', './tracks.js', './manifest.json', './donut.png',
     './icon-32.png', './icon-180.png', './icon-512.png'
 ];
 // Com les demana el navegador: https://cdn.tailwindcss.com hi arriba com a …com/.
@@ -23,9 +23,10 @@ const senseCerca = u => { const x = new URL(u); return x.origin + x.pathname; };
 /** 'pagina', 'closca' o null (no és cosa nostra). */
 function quina(req) {
     if (req.method !== 'GET') return null;
-    if (req.mode === 'navigate') return req.url.startsWith(abast()) ? 'pagina' : null;
-    if (CDN.includes(req.url)) return 'closca';
     const u = senseCerca(req.url);
+    // La del DJ del cotxe és una altra pàgina: desada com la de l'app, l'app s'obriria en blanc
+    if (req.mode === 'navigate' && u !== absoluta('./cotxe.html')) return req.url.startsWith(abast()) ? 'pagina' : null;
+    if (CDN.includes(req.url)) return 'closca';
     return CLOSCA.some(c => absoluta(c) === u) ? 'closca' : null;
 }
 

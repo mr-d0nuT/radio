@@ -20,4 +20,15 @@
     <string name="cotxe_dormir_min">%1$d 分後に停止</string>
     <string name="cotxe_enrere">15 秒戻る</string>
     <string name="cotxe_endavant">30 秒進む</string>
+    <string name="cotxe_radio">ラジオ</string>
+    <string name="cotxe_totes">すべての曲</string>
+    <string name="cotxe_tot_barrejat">全曲シャッフル</string>
+    <string name="cotxe_marcades">DJ用に選んだ曲</string>
+    <string name="cotxe_n_cancons">%1$d曲</string>
+    <string name="cotxe_barreja">シャッフル</string>
+    <string name="cotxe_en_ordre">順番に再生</string>
+    <string name="cotxe_preparant">ミックスを準備中…</string>
+    <string name="cotxe_precis">正確</string>
+    <string name="cotxe_club">クラブ</string>
+    <string name="cotxe_festival">フェス</string>
 </resources>

@@ -1,5 +1,6 @@
 package cat.mrdonut.radio;
 
+import android.content.Context;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
@@ -74,23 +75,29 @@ final class ClientRadio extends BridgeWebViewClient {
     }
 
     /** La resposta per a un episodi baixat, o null si la petició no és d'això. */
-    static WebResourceResponse respon(Bridge bridge, WebResourceRequest req) {
+    private static WebResourceResponse respon(Bridge bridge, WebResourceRequest req) {
+        String servidor = bridge.getServerUrl();
+        return respon(bridge.getContext(), servidor != null ? Uri.parse(servidor).getHost() : bridge.getHost(), req);
+    }
+
+    /** El mateix sense Capacitor, per a la pàgina del DJ del cotxe (DJCotxe). `propi`: el servidor de la pàgina. */
+    static WebResourceResponse respon(Context ctx, String propi, WebResourceRequest req) {
         Uri u = req.getUrl();
         String cami = u.getPath();
         if (cami == null || !"GET".equals(req.getMethod()) || req.isForMainFrame()) return null;
         int it = cami.indexOf(RUTA_TRACKS);
-        if (it >= 0 && deLaPagina(bridge, u)) {
-            return responTrack(bridge, req, cami.substring(it + RUTA_TRACKS.length()));
+        if (it >= 0 && deLaPagina(propi, u)) {
+            return responTrack(ctx, req, cami.substring(it + RUTA_TRACKS.length()));
         }
-        if (cami.endsWith(RUTA_CARPETA) && deLaPagina(bridge, u)) return responCarpeta(bridge, req, u);
+        if (cami.endsWith(RUTA_CARPETA) && deLaPagina(propi, u)) return responCarpeta(ctx, req, u);
         int i = cami.indexOf(RUTA);
-        if (i < 0 || !deLaPagina(bridge, u)) return null;
+        if (i < 0 || !deLaPagina(propi, u)) return null;
         String nom = cami.substring(i + RUTA.length());
         String id = nom.endsWith(".img") ? nom.substring(0, nom.length() - 4) : nom;
         Map<String, String> h = new HashMap<>();
         h.put("Cache-Control", "no-store");
         h.put("Accept-Ranges", "bytes");
-        File f = new File(BaixadesPlugin.carpeta(bridge.getContext()), nom);
+        File f = new File(BaixadesPlugin.carpeta(ctx), nom);
         if (!Baixada.idValid(id) || !f.isFile()) return buida(404, "Not Found", h);
         try {
             long total = f.length();
@@ -117,15 +124,15 @@ final class ClientRadio extends BridgeWebViewClient {
     }
 
     /** Serveix un track de Soulseek (TracksPlugin), amb streaming en viu mentre es baixa o Range quan ja ha acabat. */
-    private static WebResourceResponse responTrack(Bridge bridge, WebResourceRequest req, String id) {
+    private static WebResourceResponse responTrack(Context ctx, WebResourceRequest req, String id) {
         Map<String, String> h = new HashMap<>();
         h.put("Cache-Control", "no-store");
         if (!Baixada.idValid(id)) return buida(404, "Not Found", h);
 
         SoulseekEngine.DownloadEntry dl = TracksPlugin.findDownload(id);
-        SoulseekEngine.LibraryItem lib = dl == null ? TracksPlugin.findLibraryItem(id) : null;
-        String mime = dl != null ? dl.mime : (lib != null ? lib.mime : "audio/mpeg");
-        File f = dl != null ? dl.localFile : (lib != null ? new File(lib.localPath) : null);
+        String[] lib = dl == null ? Cancons.fitxer(ctx, id) : null;
+        String mime = dl != null ? dl.mime : (lib != null ? lib[1] : "audio/mpeg");
+        File f = dl != null ? dl.localFile : (lib != null ? new File(lib[0]) : null);
 
         if (dl != null && dl.isActive() && f != null && f.isFile() && f.length() > 0) {
             h.put("Accept-Ranges", "none");
@@ -160,17 +167,17 @@ final class ClientRadio extends BridgeWebViewClient {
     }
 
     /** Una cançó d'una carpeta del telèfon (CarpetaPlugin): només de les que s'han triat. */
-    private static WebResourceResponse responCarpeta(Bridge bridge, WebResourceRequest req, Uri u) {
+    private static WebResourceResponse responCarpeta(Context ctx, WebResourceRequest req, Uri u) {
         Map<String, String> h = new HashMap<>();
         h.put("Cache-Control", "no-store");
-        Uri arbre = CarpetaPlugin.seva(bridge.getContext(), u.getQueryParameter("t"));
+        Uri arbre = CarpetaPlugin.seva(ctx, u.getQueryParameter("t"));
         String doc = u.getQueryParameter("d");
         if (arbre == null || doc == null) return buida(404, "Not Found", h);
         try {
             Uri document = DocumentsContract.buildDocumentUriUsingTree(arbre, doc);
-            String mime = bridge.getContext().getContentResolver().getType(document);
+            String mime = ctx.getContentResolver().getType(document);
             if (mime == null || !mime.startsWith("audio/")) mime = "audio/mpeg";    // la WebView se'l mira igualment
-            ParcelFileDescriptor fd = CarpetaPlugin.obre(bridge.getContext(), document);
+            ParcelFileDescriptor fd = CarpetaPlugin.obre(ctx, document);
             if (fd == null) return buida(404, "Not Found", h);
             long total = fd.getStatSize();
             InputStream in = new ParcelFileDescriptor.AutoCloseInputStream(fd);
@@ -196,12 +203,8 @@ final class ClientRadio extends BridgeWebViewClient {
     }
 
     /** Del mateix servidor que la pàgina (GitHub Pages, o el Mac a les proves). */
-    private static boolean deLaPagina(Bridge bridge, Uri u) {
-        String host = u.getHost();
-        if (host == null) return false;
-        String servidor = bridge.getServerUrl();
-        String propi = servidor != null ? Uri.parse(servidor).getHost() : bridge.getHost();
-        return host.equalsIgnoreCase(propi);
+    private static boolean deLaPagina(String propi, Uri u) {
+        return u.getHost() != null && u.getHost().equalsIgnoreCase(propi);
     }
 
     private static String capcalera(WebResourceRequest req, String nom) {

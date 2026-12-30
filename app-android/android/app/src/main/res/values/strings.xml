@@ -24,4 +24,17 @@
     <string name="cotxe_dormir_min">Sleep: %1$d min</string>
     <string name="cotxe_enrere">Back 15 s</string>
     <string name="cotxe_endavant">Forward 30 s</string>
+    <string name="cotxe_spotyseek" translatable="false">Spotyseek</string>
+    <string name="cotxe_dj" translatable="false">DJ</string>
+    <string name="cotxe_radio">Radio</string>
+    <string name="cotxe_totes">All songs</string>
+    <string name="cotxe_tot_barrejat">Shuffle everything</string>
+    <string name="cotxe_marcades">What I picked for the DJ</string>
+    <string name="cotxe_n_cancons">%1$d songs</string>
+    <string name="cotxe_barreja">Shuffle</string>
+    <string name="cotxe_en_ordre">Play in order</string>
+    <string name="cotxe_preparant">Getting the mix ready…</string>
+    <string name="cotxe_precis">PRECISE</string>
+    <string name="cotxe_club">CLUB</string>
+    <string name="cotxe_festival">FESTIVAL</string>
 </resources>

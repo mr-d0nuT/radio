@@ -56,7 +56,8 @@ import java.util.concurrent.Executors;
  * Mentre sona a la web, el servei en primer pla manté viu el WebView amb el
  * mòbil bloquejat i en mostra l'estat; els botons van cap a la web
  * ("mediaBoto"). Al cotxe, a més, es poden navegar les preferides, les
- * recents, la graella, els podcasts i els baixats (Cataleg), i triar-ne una:
+ * recents, la graella, els podcasts, els baixats i la música de Spotyseek
+ * (Cataleg), triar-ne una, o que ho punxi tot el DJ (DJCotxe):
  * si la web és viva, la fa sonar ella ("mediaTria"); si no, sona aquí mateix
  * amb ReproNatiu. QuiSona decideix qui mana; mai sonen tots dos.
  */
@@ -69,6 +70,12 @@ public class ReproService extends MediaBrowserServiceCompat {
     private static final String ARREL_RECENT = "arrelRecent";
     private static final String ACCIO_COR = "cor";
     private static final String ACCIO_DORMIR = "dormir";
+    private static final String ACCIO_BARREJA = "barreja";
+    private static final String ACCIO_DOSI = "dosi";
+    /** El primer que hi ha a Spotyseek: totes, a l'atzar. */
+    private static final String TOT_BARREJAT = "barrejat/tot";
+    /** Una cua de centenars de cançons es faria sencera a cada canvi: les que té al voltant. */
+    private static final int MAX_CUA = 60;
     private static final String ACCIO_ENRERE = "enrere";
     private static final String ACCIO_ENDAVANT = "endavant";
 
@@ -88,16 +95,18 @@ public class ReproService extends MediaBrowserServiceCompat {
     /** El que diu la web, de la manera més segura: el servei és públic (el cotxe s'hi connecta). */
     static final class EstatWeb {
         final String titol, subtitol, logo, canco;
-        final boolean sona, remot;
+        /** `dj`: el que sona són els plats del mòbil. */
+        final boolean sona, remot, dj;
         final Emissora emissora;
 
-        EstatWeb(String titol, String subtitol, String logo, String canco, boolean sona, boolean remot, Emissora emissora) {
+        EstatWeb(String titol, String subtitol, String logo, String canco, boolean sona, boolean remot, Emissora emissora, boolean dj) {
             this.titol = text(titol);
             this.subtitol = text(subtitol);
             this.logo = text(logo);
             this.canco = text(canco);
             this.sona = sona;
             this.remot = remot;
+            this.dj = dj;
             this.emissora = emissora != null && emissora.valida() ? emissora : null;
         }
     }
@@ -108,7 +117,15 @@ public class ReproService extends MediaBrowserServiceCompat {
     private final Handler principal = new Handler(Looper.getMainLooper());
     private final ExecutorService imatges = Executors.newSingleThreadExecutor();
     private final ExecutorService xarxa = Executors.newSingleThreadExecutor();
-    private final Runnable tancaPerPausa = this::tanca;
+    private DJCotxe dj;
+    private Musica musicaVista = null;
+    /** Les cançons, barrejades: cada llavor és un ordre. 0: tal com són a la llista. */
+    private long llavor = 0;
+    private final Runnable tancaPerPausa = () -> {
+        // Lligat al cotxe, el servei no es tancaria: que la pàgina del DJ no s'hi quedi oberta
+        if (dj.actiu()) dj.atura();
+        tanca();
+    };
     private final Runnable adormit = () -> {
         minutsDormir = 0;
         boto("pausa");
@@ -117,6 +134,17 @@ public class ReproService extends MediaBrowserServiceCompat {
     private final CatalegDesat.Escolta canviCataleg = () -> {
         for (String l : new String[] { Cataleg.PREFERIDES, Cataleg.RECENTS, Cataleg.EMISSORES, Cataleg.PODCASTS, Cataleg.BAIXATS }) {
             notifyChildrenChanged(l);
+        }
+        Musica m = CatalegDesat.llegeix(this, Cataleg::musica);
+        if (m != musicaVista) {
+            // Amb la primera cançó surten les pestanyes de Spotyseek i del DJ
+            if (musicaVista == null || m.buida() != musicaVista.buida() || m.esPotPunxar() != musicaVista.esPotPunxar()) notifyChildrenChanged(ARREL);
+            musicaVista = m;
+            notifyChildrenChanged(Cataleg.MUSICA);
+            notifyChildrenChanged(Cataleg.DJ);
+            notifyChildrenChanged(Cataleg.llistaDeMusica(Musica.TOTES));
+            notifyChildrenChanged(Cataleg.llistaDeMusica(Musica.PREFERIDES));
+            for (Musica.Llista l : m.llistes()) notifyChildrenChanged(Cataleg.llistaDeMusica(l.id));
         }
         // La carpeta del país de l'app és la graella de la web.
         String regio = CatalegDesat.llegeix(this, Cataleg::regioWeb);
@@ -177,7 +205,19 @@ public class ReproService extends MediaBrowserServiceCompat {
         sessio.setCallback(new Ordres());
         sessio.setSessionActivity(obreApp());
         setSessionToken(sessio.getSessionToken());
-        natiu = new ReproNatiu(this, this::mostra);
+        natiu = new ReproNatiu(this, new ReproNatiu.Escolta() {
+            @Override
+            public void canvi() {
+                mostra();
+            }
+
+            @Override
+            public void acabada() {
+                boto("seguent", true);
+            }
+        });
+        dj = new DJCotxe(this, this::mostra);
+        musicaVista = CatalegDesat.llegeix(this, Cataleg::musica);
         // Sense res sonant, el play del cotxe ja ha de funcionar.
         sessio.setPlaybackState(estatBuit());
         sessio.setActive(true);
@@ -198,10 +238,14 @@ public class ReproService extends MediaBrowserServiceCompat {
             web = w;
             // La web torna a sonar: el reproductor d'aquí li deixa el lloc.
             if (w.sona && natiu.teEmissora()) natiu.atura();
-            if (w.sona && w.emissora != null) CatalegDesat.canvia(this, c -> c.haSonat(w.emissora));
+            if (w.sona && dj.actiu()) dj.atura();
+            if (w.sona && w.emissora != null) CatalegDesat.canvia(this, c -> {
+                boolean nova = c.haSonat(w.emissora);
+                return c.posaDarrer(Cataleg.idMedia(w.emissora.esCanco() ? Cataleg.llistaDeMusica(Musica.TOTES) : Cataleg.RECENTS, w.emissora.id)) | nova;
+            });
         }
         mostra();
-        if (!natiu.teEmissora() && web == null) {
+        if (!natiu.teEmissora() && !dj.actiu() && web == null) {
             // Ens han arrencat en primer pla i ja no hi ha res: Android vol veure
             // igualment la notificació un instant, o tomba l'app.
             try {
@@ -230,6 +274,7 @@ public class ReproService extends MediaBrowserServiceCompat {
         CatalegDesat.deixa(canviCataleg);
         principal.removeCallbacksAndMessages(null);
         natiu.allibera();
+        dj.allibera();
         // Si mai va arribar a primer pla, la notificació la vam posar a mà: fora.
         ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(ID_NOTIFICACIO);
         allibera();
@@ -268,20 +313,30 @@ public class ReproService extends MediaBrowserServiceCompat {
     public void onLoadChildren(@NonNull String pare, @NonNull Result<List<MediaItem>> result) {
         if (ARREL.equals(pare)) {
             List<MediaItem> l = new ArrayList<>();
-            l.add(carpeta(Cataleg.PREFERIDES, R.string.cotxe_preferides, "ic_cor_ple", GRAELLA));
-            l.add(carpeta(Cataleg.RECENTS, R.string.cotxe_recents, "ic_rellotge", GRAELLA));
-            // Les emissores, per països: una bandera per país, com a l'app.
-            l.add(carpeta(Cataleg.EMISSORES, R.string.cotxe_emissores, "ic_stat_radio", GRAELLA, GRAELLA));
+            // Android Auto no ensenya més de quatre pestanyes: la ràdio és tota en una, amb les preferides a la vista.
+            Musica m = CatalegDesat.llegeix(this, Cataleg::musica);
+            l.add(carpeta(Cataleg.PREFERIDES, R.string.cotxe_radio, "ic_stat_radio", GRAELLA));
             l.add(carpeta(Cataleg.PODCASTS, R.string.cotxe_podcasts, "ic_podcast", LLISTA));
+            if (!m.buida()) l.add(carpeta(Cataleg.MUSICA, R.string.cotxe_spotyseek, "ic_musica", LLISTA));
+            if (m.esPotPunxar()) l.add(carpeta(Cataleg.DJ, R.string.cotxe_dj, "ic_dj", LLISTA));
             result.sendResult(l);
             return;
         }
         if (ARREL_RECENT.equals(pare)) {
             List<MediaItem> l = new ArrayList<>();
             String id = CatalegDesat.llegeix(this, Cataleg::perReprendre);
-            Emissora e = id == null ? null : troba(id);
+            Emissora e = id == null || Cataleg.esDJ(id) ? null : troba(id);
             if (e != null) l.add(element(id, e));
+            else if (Cataleg.esDJ(id)) l.add(sona(id, getString(R.string.cotxe_dj), "", icona("ic_dj")));
             result.sendResult(l);
+            return;
+        }
+        if (Cataleg.MUSICA.equals(pare)) {
+            result.sendResult(spotyseek());
+            return;
+        }
+        if (Cataleg.DJ.equals(pare)) {
+            result.sendResult(quePunxar());
             return;
         }
         if (Cataleg.EMISSORES.equals(pare)) {
@@ -303,11 +358,65 @@ public class ReproService extends MediaBrowserServiceCompat {
             return;
         }
         List<MediaItem> l = new ArrayList<>();
+        if (Cataleg.PREFERIDES.equals(pare)) {
+            l.add(carpeta(Cataleg.RECENTS, R.string.cotxe_recents, "ic_rellotge", GRAELLA));
+            // Les emissores, per països: una bandera per país, com a l'app.
+            l.add(carpeta(Cataleg.EMISSORES, R.string.cotxe_emissores, "ic_stat_radio", GRAELLA, GRAELLA));
+        }
         if (Cataleg.PODCASTS.equals(pare) && !CatalegDesat.llegeix(this, c -> c.llista(Cataleg.BAIXATS)).isEmpty()) {
             l.add(carpeta(Cataleg.BAIXATS, R.string.cotxe_baixats, "ic_baixat", LLISTA));
         }
         l.addAll(elements(pare));
         result.sendResult(l);
+    }
+
+    /** La Biblioteca: tot barrejat, les preferides, totes, i cada llista. */
+    private List<MediaItem> spotyseek() {
+        Musica m = CatalegDesat.llegeix(this, Cataleg::musica);
+        List<MediaItem> out = new ArrayList<>();
+        out.add(sona(TOT_BARREJAT, getString(R.string.cotxe_tot_barrejat), quantes(m.cancons(Musica.TOTES).size()), icona("ic_barreja")));
+        int pref = m.cancons(Musica.PREFERIDES).size();
+        if (pref > 0) out.add(llistaMusica(Musica.PREFERIDES, getString(R.string.cotxe_preferides), pref, icona("ic_cor_ple")));
+        out.add(llistaMusica(Musica.TOTES, getString(R.string.cotxe_totes), m.cancons(Musica.TOTES).size(), icona("ic_musica")));
+        for (Musica.Llista l : m.llistes()) {
+            if (!Musica.PREFERIDES.equals(l.id)) out.add(llistaMusica(l.id, l.nom, l.ids.size(), LogosProvider.uri(Musica.caratula(l))));
+        }
+        return out;
+    }
+
+    private MediaItem llistaMusica(String id, String nom, int n, Uri icona) {
+        Bundle estil = new Bundle();
+        estil.putInt(ESTIL_ELEMENTS, LLISTA);
+        return new MediaItem(new MediaDescriptionCompat.Builder().setMediaId(Cataleg.llistaDeMusica(id)).setTitle(nom)
+            .setSubtitle(quantes(n)).setIconUri(icona).setExtras(estil).build(), MediaItem.FLAG_BROWSABLE);
+    }
+
+    /** Amb què pot punxar el DJ: tocar-ho ja el posa en marxa. */
+    private List<MediaItem> quePunxar() {
+        List<MediaItem> out = new ArrayList<>();
+        for (Musica.Llista l : CatalegDesat.llegeix(this, Cataleg::musica).perPunxar()) {
+            Uri ico = Musica.MARCADES.equals(l.id) || Musica.TOTES.equals(l.id) ? icona("ic_dj")
+                : Musica.PREFERIDES.equals(l.id) ? icona("ic_cor_ple") : LogosProvider.uri(Musica.caratula(l));
+            out.add(sona(Cataleg.idMedia(Cataleg.DJ, l.id), nomPunxa(l), quantes(l.ids.size()), ico));
+        }
+        return out;
+    }
+
+    private String nomPunxa(Musica.Llista l) {
+        return Musica.MARCADES.equals(l.id) ? getString(R.string.cotxe_marcades) : Musica.TOTES.equals(l.id) ? getString(R.string.cotxe_totes)
+            : Musica.PREFERIDES.equals(l.id) ? getString(R.string.cotxe_preferides) : l.nom;
+    }
+
+    private String quantes(int n) {
+        return getString(R.string.cotxe_n_cancons, n);
+    }
+
+    private Uri icona(String nom) {
+        return Uri.parse("android.resource://" + getPackageName() + "/drawable/" + nom);
+    }
+
+    private static MediaItem sona(String id, String titol, String subtitol, Uri icona) {
+        return new MediaItem(new MediaDescriptionCompat.Builder().setMediaId(id).setTitle(titol).setSubtitle(subtitol).setIconUri(icona).build(), MediaItem.FLAG_PLAYABLE);
     }
 
     private List<MediaItem> elements(String llista) {
@@ -362,7 +471,7 @@ public class ReproService extends MediaBrowserServiceCompat {
         MediaDescriptionCompat d = new MediaDescriptionCompat.Builder()
             .setMediaId(id)
             .setTitle(getString(titol))
-            .setIconUri(Uri.parse("android.resource://" + getPackageName() + "/drawable/" + icona))
+            .setIconUri(icona(icona))
             .setExtras(estil)
             .build();
         return new MediaItem(d, MediaItem.FLAG_BROWSABLE);
@@ -546,6 +655,11 @@ public class ReproService extends MediaBrowserServiceCompat {
             // "Posa Catalunya Ràdio a Ràdio": el que hi ha al mòbil primer; si no, Radio Browser.
             String q = text(consulta).trim();
             boolean cotxe = ordreDelCotxe();
+            String[] punxa = CatalegDesat.llegeix(ReproService.this, c -> c.musica().veuDJ(q));
+            if (punxa != null) {
+                punxa(punxa[0], punxa[1].isEmpty() ? -1 : Integer.parseInt(punxa[1]));
+                return;
+            }
             List<String> aqui = CatalegDesat.llegeix(ReproService.this, c -> c.cercaLlista(q));
             if (!aqui.isEmpty() || q.isEmpty()) {
                 String id = aqui.isEmpty() ? CatalegDesat.llegeix(ReproService.this, Cataleg::perReprendre) : aqui.get(0);
@@ -572,6 +686,8 @@ public class ReproService extends MediaBrowserServiceCompat {
         public void onCustomAction(String accio, Bundle extres) {
             if (ACCIO_COR.equals(accio)) commutaCor();
             else if (ACCIO_DORMIR.equals(accio)) commutaDormir();
+            else if (ACCIO_DOSI.equals(accio)) dj.canviaDosi();
+            else if (ACCIO_BARREJA.equals(accio)) commutaBarreja();
             else if (ACCIO_ENRERE.equals(accio)) natiu.salta(natiu.posicio() - 15000);
             else if (ACCIO_ENDAVANT.equals(accio)) natiu.salta(natiu.posicio() + 30000);
         }
@@ -585,6 +701,15 @@ public class ReproService extends MediaBrowserServiceCompat {
     /** Play, pausa, següent o anterior: a qui mana ara (QuiSona). */
     void boto(String accio, boolean alCotxe) {
         if (accio == null) return;
+        // Els plats del mòbil, i ara el cotxe: segueix el DJ d'aquí, que és el que s'hi sent
+        boolean delsPlats = web != null && web.dj && !natiu.teEmissora() && !dj.actiu() && alCotxe;
+        if (dj.actiu() || (delsPlats && !"pausa".equals(accio))) {
+            if (!dj.actiu()) punxa("", -1);
+            else if ("play".equals(accio)) { arrencaNatiu(); dj.play(); }
+            else if ("pausa".equals(accio)) dj.pausa();
+            else if ("seguent".equals(accio)) dj.mescla();
+            return;
+        }
         QuiSona.Qui qui = QuiSona.perBoto(natiu.teEmissora(), AltaveusPlugin.webViva(), web != null, alCotxe);
         if (qui == QuiSona.Qui.WEB) {
             AltaveusPlugin.emetBoto(accio);
@@ -613,7 +738,7 @@ public class ReproService extends MediaBrowserServiceCompat {
             case "seguent":
             case "anterior": {
                 String base = natiu.idMedia() != null ? natiu.idMedia() : idDeLaWeb;
-                String id = CatalegDesat.llegeix(this, c -> c.veina(base, "seguent".equals(accio) ? 1 : -1));
+                String id = CatalegDesat.llegeix(this, c -> c.veina(base, "seguent".equals(accio) ? 1 : -1, llavor));
                 if (id != null) tria(id, alCotxe);
                 break;
             }
@@ -624,6 +749,17 @@ public class ReproService extends MediaBrowserServiceCompat {
 
     /** Han triat una emissora o un episodi del cotxe. */
     void tria(String idMedia, boolean alCotxe) {
+        if (Cataleg.esDJ(idMedia)) {
+            punxa(idMedia.substring(Cataleg.DJ.length() + 1), -1);
+            return;
+        }
+        if (TOT_BARREJAT.equals(idMedia)) {
+            llavor = SystemClock.elapsedRealtime() | 1;
+            String llista = Cataleg.llistaDeMusica(Musica.TOTES);
+            List<Emissora> l = CatalegDesat.llegeix(this, c -> c.enOrdre(llista, llavor));
+            if (!l.isEmpty()) fesSonar(Cataleg.idMedia(llista, l.get(0).id), l.get(0), alCotxe);
+            return;
+        }
         Emissora e = troba(idMedia);
         if (e == null) {
             // Un episodi d'un canal que encara no s'ha llegit (el procés era mort).
@@ -639,7 +775,8 @@ public class ReproService extends MediaBrowserServiceCompat {
 
     private void fesSonar(String idMedia, Emissora e, boolean alCotxe) {
         if (e.esCanal() || destruit) return;
-        if (QuiSona.perTria(natiu.teEmissora(), AltaveusPlugin.webEntenCotxe(), alCotxe) == QuiSona.Qui.WEB) {
+        // Les cançons, sempre aquí: són al telèfon, i així la llista segueix sola
+        if (!e.esCanco() && !dj.actiu() && QuiSona.perTria(natiu.teEmissora(), AltaveusPlugin.webEntenCotxe(), alCotxe) == QuiSona.Qui.WEB) {
             AltaveusPlugin.emetTria(e);
             return;
         }
@@ -647,7 +784,29 @@ public class ReproService extends MediaBrowserServiceCompat {
         if (web != null && web.sona && AltaveusPlugin.webViva()) AltaveusPlugin.emetBoto("pausa");
         arrencaNatiu();
         natiu.toca(idMedia, e);
-        CatalegDesat.canvia(this, c -> c.haSonat(e));
+        dj.atura();
+        CatalegDesat.canvia(this, c -> {
+            boolean nova = c.haSonat(e);
+            return c.posaDarrer(idMedia) | nova;
+        });
+    }
+
+    /** El DJ, amb una de les llistes de quePunxar(). `dosi`: la intensitat, o -1 per deixar la que hi havia. */
+    private void punxa(String que, int dosi) {
+        if (destruit) return;
+        Musica m = CatalegDesat.llegeix(this, Cataleg::musica);
+        String llista = m.quePunxa(que);
+        if (llista == null) return;
+        if (web != null && web.sona && AltaveusPlugin.webViva()) AltaveusPlugin.emetBoto("pausa");
+        arrencaNatiu();
+        dj.comenca(llista, dosi, m.cancons(llista));
+        if (natiu.teEmissora()) natiu.atura();
+        CatalegDesat.canvia(this, c -> c.posaDarrer(Cataleg.idMedia(Cataleg.DJ, llista)));
+    }
+
+    private void commutaBarreja() {
+        llavor = llavor == 0 ? SystemClock.elapsedRealtime() | 1 : 0;
+        mostra();
     }
 
     /**
@@ -683,13 +842,18 @@ public class ReproService extends MediaBrowserServiceCompat {
 
     /** El que es veu ara: el reproductor d'aquí si té emissora; si no, la web. */
     private Emissora actual() {
+        if (dj.actiu()) return CatalegDesat.llegeix(this, c -> c.musica().canco(dj.canco()));
         if (natiu.teEmissora()) return natiu.emissora();
         return web != null ? web.emissora : null;
     }
 
+    private static boolean teCor(Emissora e) {
+        return e.tipus == Emissora.EMISSORA || (e.esCanco() && Musica.potSerPreferida(e.id));
+    }
+
     private void commutaCor() {
         Emissora e = actual();
-        if (e == null || e.tipus != Emissora.EMISSORA) return;
+        if (e == null || !teCor(e)) return;
         if (AltaveusPlugin.webEntenCotxe()) {
             // La web la marca i ens torna la llista nova (connector, cotxe()).
             AltaveusPlugin.emetPreferida(e);
@@ -726,9 +890,9 @@ public class ReproService extends MediaBrowserServiceCompat {
 
     private void mostra() {
         if (destruit) return;
-        boolean manaNatiu = natiu.teEmissora();
+        boolean punxa = dj.actiu(), manaNatiu = !punxa && natiu.teEmissora();
         EstatWeb w = web;
-        if (!manaNatiu && w == null) {
+        if (!punxa && !manaNatiu && w == null) {
             buida();
             return;
         }
@@ -737,12 +901,21 @@ public class ReproService extends MediaBrowserServiceCompat {
         boolean sona, remot = false;
         int estat;
         String idActual = null;
-        boolean episodiNatiu = manaNatiu && e.esEpisodi();
-        if (manaNatiu) {
+        boolean ambFinal = manaNatiu && e.teFinal();
+        if (punxa) {
+            titol = e == null ? getString(R.string.cotxe_dj) : e.nom;
+            subtitol = dj.fallada() ? getString(R.string.cotxe_no_sona)
+                : dj.preparant() ? getString(R.string.cotxe_preparant) : dj.linia().isEmpty() && e != null ? e.subtitol : dj.linia();
+            logo = logoDe(e);
+            sona = dj.vol();
+            estat = dj.fallada() ? PlaybackStateCompat.STATE_ERROR : dj.preparant() ? PlaybackStateCompat.STATE_BUFFERING
+                : dj.vol() ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED;
+            idActual = Cataleg.idMedia(Cataleg.DJ, dj.llista());
+        } else if (manaNatiu) {
             titol = e.nom;
             subtitol = natiu.fallada() ? getString(R.string.cotxe_no_sona)
                 : natiu.carregant() ? getString(R.string.cotxe_connectant) : e.subtitol;
-            logo = e.logo;
+            logo = logoDe(e);
             sona = natiu.sona() || natiu.carregant();
             estat = natiu.carregant() ? PlaybackStateCompat.STATE_BUFFERING
                 : natiu.sona() ? PlaybackStateCompat.STATE_PLAYING
@@ -764,8 +937,8 @@ public class ReproService extends MediaBrowserServiceCompat {
         }
 
         PlaybackStateCompat.Builder pb = new PlaybackStateCompat.Builder()
-            .setActions(ACCIONS | (episodiNatiu ? PlaybackStateCompat.ACTION_SEEK_TO : 0));
-        if (episodiNatiu) {
+            .setActions((punxa ? ACCIONS & ~PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS : ACCIONS) | (ambFinal ? PlaybackStateCompat.ACTION_SEEK_TO : 0));
+        if (ambFinal) {
             pb.setState(estat, natiu.posicio(), natiu.sona() ? 1f : 0f, SystemClock.elapsedRealtime());
         } else {
             pb.setState(estat, PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, sona ? 1f : 0f);
@@ -773,12 +946,20 @@ public class ReproService extends MediaBrowserServiceCompat {
         if (estat == PlaybackStateCompat.STATE_ERROR) {
             pb.setErrorMessage(PlaybackStateCompat.ERROR_CODE_UNKNOWN_ERROR, getString(R.string.cotxe_no_sona));
         }
-        if (e != null && e.tipus == Emissora.EMISSORA) {
+        if (punxa && dj.dosi() >= 0) {
+            int[] noms = { R.string.cotxe_precis, R.string.cotxe_club, R.string.cotxe_festival };
+            int[] icones = { R.drawable.ic_dosi_1, R.drawable.ic_dosi_2, R.drawable.ic_dosi_3 };
+            pb.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(ACCIO_DOSI, getString(noms[dj.dosi()]), icones[dj.dosi()]).build());
+        }
+        if (e != null && teCor(e)) {
             boolean fav = CatalegDesat.llegeix(this, c -> c.esPreferida(e.id));
             pb.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(ACCIO_COR,
                 getString(fav ? R.string.cotxe_cor_treu : R.string.cotxe_cor_posa), fav ? R.drawable.ic_cor_ple : R.drawable.ic_cor).build());
         }
-        if (episodiNatiu) {
+        if (manaNatiu && e.esCanco()) {
+            pb.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(ACCIO_BARREJA, getString(llavor == 0 ? R.string.cotxe_barreja : R.string.cotxe_en_ordre),
+                llavor == 0 ? R.drawable.ic_barreja : R.drawable.ic_barreja_posada).build());
+        } else if (ambFinal) {
             pb.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(ACCIO_ENRERE, getString(R.string.cotxe_enrere), R.drawable.ic_enrere).build());
             pb.addCustomAction(new PlaybackStateCompat.CustomAction.Builder(ACCIO_ENDAVANT, getString(R.string.cotxe_endavant), R.drawable.ic_endavant).build());
         }
@@ -793,7 +974,7 @@ public class ReproService extends MediaBrowserServiceCompat {
 
         Bitmap art = logo.equals(logoCarregat) ? bitmap : null;
         // Al cotxe i a la pantalla de bloqueig, el logo dins del disc de l'app.
-        boolean esperaLogo = logo.startsWith("http") && !logo.equals(logoCarregat);
+        boolean esperaLogo = esImatge(logo) && !logo.equals(logoCarregat);
         Bitmap caratula = caratula(art, e != null ? e.nom : titol, esperaLogo);
         MediaMetadataCompat.Builder md = new MediaMetadataCompat.Builder()
             .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, idActual == null ? "" : idActual)
@@ -807,7 +988,7 @@ public class ReproService extends MediaBrowserServiceCompat {
             md.putString(MediaMetadataCompat.METADATA_KEY_ALBUM_ART_URI, logoUri.toString());
         }
         if (caratula != null) md.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, caratula);
-        if (episodiNatiu && natiu.durada() > 0) md.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, natiu.durada());
+        if (ambFinal && natiu.durada() > 0) md.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, natiu.durada());
         sessio.setMetadata(md.build());
 
         NotificationCompat.Builder n = new NotificationCompat.Builder(this, CANAL)
@@ -854,12 +1035,23 @@ public class ReproService extends MediaBrowserServiceCompat {
         carregaLogo();
     }
 
+    /** D'una cançó, la portada que pinta LogosProvider (la del fitxer, o la de la xarxa); de la resta, el logo. */
+    private static String logoDe(Emissora e) {
+        if (e == null) return "";
+        return e.esCanco() ? String.valueOf(LogosProvider.uri(e)) : e.logo;
+    }
+
+    private static boolean esImatge(String url) {
+        return url.startsWith("http") || url.startsWith("content:");
+    }
+
     /** El disc de la caràtula, pintat un sol cop per logo i nom. Mentre el logo baixa, res. */
     private Bitmap caratula(Bitmap art, String nom, boolean esperaLogo) {
         if (art == null && esperaLogo) return null;
         String clau = System.identityHashCode(art) + "|" + nom;
         if (!clau.equals(clauCaratula)) {
-            caratulaFeta = PintaDisc.pinta(art, nom, 320);
+            // La d'una cançó ja ve feta de LogosProvider
+            caratulaFeta = art != null && logo.startsWith("content:") ? art : PintaDisc.pinta(art, nom, 320);
             clauCaratula = clau;
         }
         return caratulaFeta;
@@ -878,21 +1070,30 @@ public class ReproService extends MediaBrowserServiceCompat {
     private void posaCua(String idActual) {
         int barra = idActual == null ? -1 : idActual.indexOf('/');
         List<String> ids = new ArrayList<>();
-        List<MediaSessionCompat.QueueItem> items = new ArrayList<>();
+        List<Emissora> seves = new ArrayList<>();
         if (barra > 0) {
             String llista = idActual.substring(0, barra);
-            List<Emissora> l = CatalegDesat.llegeix(this, c -> c.llista(llista));
+            List<Emissora> l = CatalegDesat.llegeix(this, c -> c.enOrdre(llista, llavor));
             if (l != null) {
                 for (Emissora e : l) {
                     if (e.esCanal()) continue;
-                    String id = Cataleg.idMedia(llista, e.id);
-                    items.add(new MediaSessionCompat.QueueItem(element(id, e).getDescription(), ids.size()));
-                    ids.add(id);
+                    seves.add(e);
+                    ids.add(Cataleg.idMedia(llista, e.id));
                 }
+            }
+            if (Cataleg.musicaDeLlista(llista) != null && ids.size() > MAX_CUA) {
+                // Mentre la que sona hi sigui, la cua no es mou: només es torna a fer quan se'n surt
+                if (cua.size() == MAX_CUA && cua.indexOf(idActual) >= 0 && ids.containsAll(cua)
+                    && ids.indexOf(cua.get(MAX_CUA - 1)) - ids.indexOf(cua.get(0)) == MAX_CUA - 1) return;
+                int des = Math.max(0, Math.min(ids.indexOf(idActual), ids.size() - MAX_CUA));
+                ids = new ArrayList<>(ids.subList(des, des + MAX_CUA));
+                seves = seves.subList(des, des + MAX_CUA);
             }
         }
         if (ids.equals(cua)) return;
         cua = ids;
+        List<MediaSessionCompat.QueueItem> items = new ArrayList<>();
+        for (int i = 0; i < ids.size(); i++) items.add(new MediaSessionCompat.QueueItem(element(ids.get(i), seves.get(i)).getDescription(), i));
         sessio.setQueue(items.isEmpty() ? null : items);
     }
 
@@ -903,10 +1104,10 @@ public class ReproService extends MediaBrowserServiceCompat {
 
     private void carregaLogo() {
         final String url = logo;
-        if (url.isEmpty() || url.equals(logoCarregat) || url.equals(logoDemanat) || !url.startsWith("http")) return;
+        if (url.isEmpty() || url.equals(logoCarregat) || url.equals(logoDemanat) || !esImatge(url)) return;
         logoDemanat = url;
         imatges.execute(() -> {
-            Bitmap b = baixaImatge(url);
+            Bitmap b = url.startsWith("content:") ? obreImatge(Uri.parse(url)) : baixaImatge(url);
             principal.post(() -> {
                 // El logotip pot arribar quan el servei ja s'ha tancat.
                 if (destruit || !url.equals(logo)) return;
@@ -915,6 +1116,16 @@ public class ReproService extends MediaBrowserServiceCompat {
                 if (b != null) mostra();
             });
         });
+    }
+
+    private Bitmap obreImatge(Uri u) {
+        try (InputStream in = getContentResolver().openInputStream(u)) {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inSampleSize = 2;                        // de 512 a 256: és per a la notificació i el bloqueig
+            return BitmapFactory.decodeStream(in, null, o);
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
     }
 
     private static Bitmap baixaImatge(String url) {
@@ -955,8 +1166,9 @@ public class ReproService extends MediaBrowserServiceCompat {
             if (TANCA.equals(accio)) {
                 AltaveusPlugin.emetBoto("pausa");
                 if (s != null) {
-                    s.natiu.atura();
                     s.web = null;
+                    s.natiu.atura();
+                    s.dj.atura();
                     s.buida();
                 } else {
                     context.stopService(new Intent(context, ReproService.class));

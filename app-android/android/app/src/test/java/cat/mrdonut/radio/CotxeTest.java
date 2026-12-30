@@ -497,4 +497,169 @@ public class CotxeTest {
         assertEquals("/json/stations/search?name=r%C3%A0dio+sant+boi&limit=25&hidebroken=true&order=clickcount&reverse=true",
             RadioBrowser.rutaCerca("ràdio sant boi"));
     }
+
+    // ---------- La música de Spotyseek ----------
+
+    private static final String A = "00000000000000aa", B = "00000000000000bb", D = "00000000000000dd";
+
+    private static Emissora canco(String id, String nom, String qui) {
+        return new Emissora(Emissora.CANCO, id, nom, "", qui, "https://radio/__tracks__/" + id, "", null);
+    }
+
+    private static Musica.Llista ll(String id, String nom, String... ids) {
+        return new Musica.Llista(id, nom, "", Arrays.asList(ids));
+    }
+
+    private static Cataleg ambMusica() {
+        Cataleg c = new Cataleg();
+        c.posaMusica(new Musica(llista(canco(A, "Primera", "Els Provadors"), canco(B, "Segona", "Núvol"), canco(D, "Tercera", "Núvol"),
+            canco("carpeta:Casa/x.mp3", "De carpeta", "Ningú")),
+            Arrays.asList(ll(Musica.PREFERIDES, "", B), ll("pl/1", "Festa d'estiu", D, A), ll("buida", "Buida", "no-hi-es"), ll(Musica.MARCADES, "", A, D))));
+        return c;
+    }
+
+    @Test
+    public void lesLlistesDeSpotyseekAlCotxe() {
+        Cataleg c = ambMusica();
+        List<Musica.Llista> l = c.musica().llistes();
+        // Sense les buides ni les marcades del DJ, que no són cap llista
+        assertEquals(2, l.size());
+        assertEquals("pl/1", l.get(1).id);
+        String id = Cataleg.llistaDeMusica("pl/1");
+        assertTrue(id.indexOf('/') < 0);
+        assertEquals("pl/1", Cataleg.musicaDeLlista(id));
+        assertEquals("Tercera", c.llista(id).get(0).nom);
+        assertEquals("Primera", c.troba(Cataleg.idMedia(id, A)).nom);
+        assertEquals(4, c.llista(Cataleg.llistaDeMusica(Musica.TOTES)).size());
+        // Un id amb barres, com els de les carpetes del telèfon
+        assertEquals("De carpeta", c.troba(Cataleg.idMedia(Cataleg.llistaDeMusica(Musica.TOTES), "carpeta:Casa/x.mp3")).nom);
+    }
+
+    @Test
+    public void enAcabarUnaCancoVeLaSeguentDeLaLlista() {
+        Cataleg c = ambMusica();
+        String l = Cataleg.llistaDeMusica("pl/1");
+        assertEquals(l + "/" + A, c.veina(l + "/" + D, 1));
+        assertEquals(l + "/" + D, c.veina(l + "/" + A, 1));
+        assertEquals(l + "/" + D, c.veina(l + "/" + A, -1));
+    }
+
+    @Test
+    public void barrejadesSonenTotesUnCopIElMateixCamiDeTornada() {
+        Cataleg c = ambMusica();
+        String l = Cataleg.llistaDeMusica(Musica.TOTES);
+        java.util.Set<String> vistes = new java.util.HashSet<>();
+        String id = l + "/" + A;
+        for (int i = 0; i < 4; i++) {
+            vistes.add(id);
+            String altra = c.veina(id, 1, 77);
+            assertEquals(id, c.veina(altra, -1, 77));
+            id = altra;
+        }
+        assertEquals(4, vistes.size());
+        // Les emissores no es barregen mai
+        c.posaPreferides(llista(em("a", "A"), em("b", "B"), em("c", "C")));
+        assertEquals(Cataleg.PREFERIDES + "/b", c.veina(Cataleg.PREFERIDES + "/a", 1, 77));
+    }
+
+    @Test
+    public void unaCancoNoVaARecentsPeroEsRepren() {
+        Cataleg c = ambMusica();
+        c.haSonat(em("a", "A"));
+        assertFalse(c.haSonat(canco(A, "Primera", "")));
+        assertEquals("a", c.recents().get(0).id);
+        String id = Cataleg.llistaDeMusica("pl/1") + "/" + A;
+        assertTrue(c.posaDarrer(id));
+        assertFalse(c.posaDarrer(id));
+        assertEquals(id, c.perReprendre());
+        // Desat i tornat a obrir: la música va a part
+        Cataleg d = new Cataleg(c.codifica());
+        assertEquals(Cataleg.RECENTS + "/a", d.perReprendre());
+        d.posaMusica(c.musica());
+        assertEquals(id, d.perReprendre());
+        c.posaDarrer("dj/totes");
+        assertEquals("dj/totes", c.perReprendre());
+    }
+
+    @Test
+    public void laMusicaEsDesaIEsRecupera() {
+        Musica m = new Musica(llista(canco(A, "Tab\tdins\n#i coixinet", "Q\\"), canco("carpeta:a\tb.mp3", "#Coixinet", "")),
+            Arrays.asList(ll("x\ty", "#Nom\nestrany", "carpeta:a\tb.mp3", A)));
+        assertEquals(m, Musica.descodifica(m.codifica()));
+        assertTrue(Musica.descodifica("").buida());
+        assertTrue(Musica.descodifica("#brossa\nmés brossa").buida());
+    }
+
+    @Test
+    public void elCorDUnaCancoVaALesSevesPreferides() {
+        Cataleg c = ambMusica();
+        assertTrue(c.esPreferida(B));
+        assertEquals(1, c.commutaPreferida(c.musica().canco(A)));
+        assertEquals(Arrays.asList("Primera", "Segona"), Arrays.asList(c.musica().cancons(Musica.PREFERIDES).get(0).nom, c.musica().cancons(Musica.PREFERIDES).get(1).nom));
+        assertTrue(c.preferides().isEmpty());
+        assertEquals(-1, c.commutaPreferida(c.musica().canco(B)));
+        // Les de carpeta, no: a l'app tampoc
+        assertEquals(0, c.commutaPreferida(c.musica().canco("carpeta:Casa/x.mp3")));
+        Cataleg.Pendents p = c.prenPendents();
+        assertEquals(A, p.afegir.get(0).id);
+        assertEquals(B, p.treure.get(0).id);
+        assertEquals(Emissora.CANCO, p.afegir.get(0).tipus);
+    }
+
+    @Test
+    public void laVeuTambeTrobaCanconsILlistes() {
+        Cataleg c = ambMusica();
+        assertEquals(Cataleg.llistaDeMusica("pl/1") + "/" + D, c.cerca("festa d'estiu"));
+        assertEquals(Cataleg.llistaDeMusica(Musica.TOTES) + "/" + B, c.cerca("nuvol segona"));
+        assertEquals(2, c.cercaLlista("núvol").size());
+    }
+
+    // ---------- El DJ ----------
+
+    @Test
+    public void ambQuePotPunxarElDJ() {
+        Musica m = ambMusica().musica();
+        List<String> ids = new ArrayList<>();
+        for (Musica.Llista l : m.perPunxar()) ids.add(l.id);
+        // Les preferides en tenen una de sola: no n'hi ha prou per mesclar
+        assertEquals(Arrays.asList(Musica.MARCADES, Musica.TOTES, "pl/1"), ids);
+        assertEquals("pl/1", m.quePunxa("pl/1"));
+        assertEquals(Musica.MARCADES, m.quePunxa("ja-no-hi-es"));
+        Musica una = new Musica(llista(canco(A, "Sola", "")), null);
+        assertFalse(una.esPotPunxar());
+        assertNull(una.quePunxa(Musica.TOTES));
+    }
+
+    @Test
+    public void posaElDJDeVivaVeu() {
+        Musica m = ambMusica().musica();
+        assertEquals(Arrays.asList(Musica.MARCADES, ""), Arrays.asList(m.veuDJ("DJ")));
+        assertEquals(Arrays.asList(Musica.MARCADES, "2"), Arrays.asList(m.veuDJ("dj festival")));
+        assertEquals(Arrays.asList(Musica.MARCADES, "0"), Arrays.asList(m.veuDJ("DJ precís")));
+        assertEquals(Arrays.asList("pl/1", ""), Arrays.asList(m.veuDJ("dj festa d'estiu")));
+        assertNull(m.veuDJ("dj radio fm"));
+        assertNull(m.veuDJ("djembe"));
+        assertNull(new Musica().veuDJ("DJ"));
+    }
+
+    @Test
+    public void laPortadaDUnaLlistaEsTrobaPelSeuId() {
+        Cataleg c = ambMusica();
+        Emissora e = Musica.caratula(c.musica().llistes().get(1));
+        assertTrue(e.valida());
+        assertEquals("Festa d'estiu", c.perId(e.id).nom);
+    }
+
+    @Test
+    public void laCuaDelCotxeEsEstereo() {
+        CuaAudio c = new CuaAudio(4, 2);
+        byte[] b = new byte[8 * 4];
+        for (int i = 0; i < 8; i++) { b[i * 4] = (byte) (i + 1); b[i * 4 + 2] = (byte) (101 + i); }
+        c.posa(b, 0);
+        assertEquals(8, c.dins());
+        short[] s = new short[4];
+        c.treu(s);
+        assertEquals(1, s[0]);
+        assertEquals(101, s[1]);
+    }
 }

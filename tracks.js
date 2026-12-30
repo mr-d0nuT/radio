@@ -1128,7 +1128,7 @@
 
     // ---------- Browser UI Controller ----------
 
-    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, onPreferides = () => {}, onPortada = () => {}, onPropia = () => {}, onNom = () => {}, demanaDeezer = deezerAillat, demanaItunes = itunesCors, tornaEnMs = 5000, portadesCadaMs = 400, cercaCadaMs = 2400, pollCercaMs = 1100, cuaCanviMs = 35000, reintentLlistaMs = 22000, carpeta = null, desaFitxer = null, getLang, toast }) {
+    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, onPreferides = () => {}, onBiblioteca = () => {}, onPortada = () => {}, onPropia = () => {}, onNom = () => {}, demanaDeezer = deezerAillat, demanaItunes = itunesCors, tornaEnMs = 5000, portadesCadaMs = 400, cercaCadaMs = 2400, pollCercaMs = 1100, cuaCanviMs = 35000, reintentLlistaMs = 22000, carpeta = null, desaFitxer = null, getLang, toast }) {
         const native = getNativePlugin();
         const LS_KEY = 'radioTracksConn';
         const LS_PL_KEY = 'radioTracksPlaylist';
@@ -2149,14 +2149,16 @@
             }, 600);
         }
 
+        let desadesLlegides = false;
         let senseMotor = false;   // al Mac: l'app Ràdio és tancada
         /** Sense res més que el dispositiu: ni xarxa, ni compte, ni la resta de dades. */
         async function carregaDesades() {
             try {
                 state.library = (await api('/api/library')).items || [];
-                senseMotor = false;
+                senseMotor = false; desadesLlegides = true;
                 syncPlaylistWithLibrary();
                 aprenNoms(); aprenPropies();
+                onBiblioteca();
             } catch (e) { senseMotor = isEngineUnreachableError(e.message); }
         }
 
@@ -2477,6 +2479,10 @@
             },
             /** El títol d'una cançó, i canviar-lo: el mateix a tot arreu. */
             nom: x => nomDe(x), posaTitol,
+            /** La Biblioteca s'ha pogut llegir, encara que sigui buida. */
+            llesta: () => desadesLlegides,
+            /** Les carpetes del telèfon, amb els títols posats en net. */
+            carpetes: () => grupsCarpeta().map(g => ({ ...g, items: g.items.map(x => ({ ...x, titol: nomDe(x) })) })),
             /** Les llistes es fan i s'omplen també des del DJ: són les mateixes que les de la Biblioteca. */
             llistes: {
                 textos: () => { const t = lang(); return { nova: t.novaLlista, nom: t.novaNom, crea: t.novaCrea, buida: t.novaBuida, treu: t.libTreu, titol: t.canviaTitol, titolNou: t.titolNou }; },
@@ -4974,6 +4980,7 @@
         }
 
         function render() {
+            onBiblioteca();
             if (!container) return;
             if (mou) { pintaDespres = true; return; }
             const t = lang();

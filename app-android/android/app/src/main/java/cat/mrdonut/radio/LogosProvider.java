@@ -5,6 +5,7 @@ import android.content.ContentValues;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 
@@ -95,12 +96,17 @@ public class LogosProvider extends ContentProvider {
 
     private void pintaDisc(Emissora e, File disc) {
         Bitmap logo = null;
+        if (e.esCanco() && (logo = delFitxer(e)) != null) {
+            desa(quadrada(logo), disc);
+            return;
+        }
         if (Emissora.esHttp(e.logo)) {
             File cru = new File(carpeta(), nomDe(e.logo));
             if (!cru.isFile() || System.currentTimeMillis() - cru.lastModified() > VIDA_MS) baixa(e.logo, cru);
             if (cru.isFile()) logo = llegeixImatge(cru);
         }
-        Bitmap b = PintaDisc.pinta(logo, e.nom, COSTAT);
+        // Una portada es veu sencera, com a l'app; el disc és per als logos i per al que no té res
+        Bitmap b = e.esCanco() && logo != null ? quadrada(logo) : PintaDisc.pinta(logo, e.nom, COSTAT);
         File tmp = new File(disc.getPath() + ".part");
         try (FileOutputStream out = new FileOutputStream(tmp)) {
             b.compress(Bitmap.CompressFormat.PNG, 100, out);
@@ -114,6 +120,34 @@ public class LogosProvider extends ContentProvider {
         }
         // Tenia logo però no ha baixat (sense xarxa?): aquest disc de la inicial, només una estona.
         if (Emissora.esHttp(e.logo) && logo == null) disc.setLastModified(System.currentTimeMillis() - VIDA_MS + REINTENT_MS);
+    }
+
+    /** La portada que porta escrita el fitxer de la cançó, o null. */
+    private Bitmap delFitxer(Emissora e) {
+        MediaMetadataRetriever m = new MediaMetadataRetriever();
+        try (ParcelFileDescriptor f = Cancons.obre(getContext(), e)) {
+            m.setDataSource(f.getFileDescriptor());
+            byte[] b = m.getEmbeddedPicture();
+            if (b == null) return null;
+            BitmapFactory.Options mida = new BitmapFactory.Options();
+            mida.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(b, 0, b.length, mida);
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inSampleSize = 1;
+            while (Math.max(mida.outWidth, mida.outHeight) / (o.inSampleSize * 2) >= COSTAT) o.inSampleSize *= 2;
+            return BitmapFactory.decodeByteArray(b, 0, b.length, o);
+        } catch (Exception | OutOfMemoryError ex) {
+            return null;
+        } finally {
+            try { m.release(); } catch (Exception ex) { /* ja ho era */ }
+        }
+    }
+
+    /** El tros quadrat del mig, a la mida del cotxe. */
+    static Bitmap quadrada(Bitmap b) {
+        int m = Math.min(b.getWidth(), b.getHeight());
+        Bitmap q = Bitmap.createBitmap(b, (b.getWidth() - m) / 2, (b.getHeight() - m) / 2, m, m);
+        return m > COSTAT ? Bitmap.createScaledBitmap(q, COSTAT, COSTAT, true) : q;
     }
 
     /** El logo, reduït a la mida del disc. */
