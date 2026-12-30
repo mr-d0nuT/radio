@@ -72,7 +72,19 @@
         if (!p) return null;
         const x = diu(t, p), com = p.rutina ? t.rutines[p.rutina] || p.rutina : t.espera, n = p.rutina && !p.ara ? p.compassos : 0;
         const quan = p.ara && !estret ? t.ara + ' · ' : n > 0 ? (estret ? n + ' ▸ ' : `${t.en} ${n} ${t[n === 1 ? 'compas' : 'compassos']} · `) : '';
-        return { text: quan + com, titol: `${t.ve}: ${x.b}. ${x.small}`, ara: Boolean(p.ara) };
+        return { text: quan + com, titol: `${t.ve}: ${x.b}. ${x.small}`, ara: Boolean(p.ara), ...(p.ara && { gran: com }) };
+    }
+
+    /** Quants «em» fa la ratlla més llarga d'un text en negreta si es parteix tan igualat com es pot en una, dues i tres ratlles. */
+    function mides(text) {
+        const ample = s => [...s].reduce((n, c) => n + (/[\u2e80-\uffef]/.test(c) ? 1.04 : /[A-ZÀ-Þ]/.test(c) ? .74 : /[mwMW]/.test(c) ? .92 : c === ' ' ? .25 : /[iljtfrI'’íì]/.test(c) ? .38 : .6), 0);
+        const oriental = /[\u2e80-\uffef]/.test(text), trossos = oriental ? [...text] : text.split(' '), junta = xs => ample(xs.join(oriental ? '' : ' '));
+        const millor = (xs, n) => {
+            let m = junta(xs);
+            if (n > 1) for (let i = 1; i < xs.length; i++) m = Math.min(m, Math.max(junta(xs.slice(0, i)), millor(xs.slice(i), n - 1)));
+            return m;
+        };
+        return [1, 2, 3].map(n => millor(trossos, n));
     }
 
     /**
@@ -86,7 +98,7 @@
         return { text: String(n), fase: n > 8 ? 'lluny' : n > 4 ? 'prop' : n > 1 ? 'ja' : 'ultim', cops: Math.ceil(p.cops) };
     }
 
-    const api = { TEXTOS, RUTINES, DOSIS, creaEstat, html, ESTIL, diu, curt, compte };
+    const api = { TEXTOS, RUTINES, DOSIS, creaEstat, html, ESTIL, diu, curt, mides, compte };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJCabina = api;
 })(typeof window !== 'undefined' ? window : globalThis);

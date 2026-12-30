@@ -41,6 +41,7 @@ test('a la pantalla d\'una taula, el que ve hi cap en una ratlla: quan, i com', 
     assert.equal(C.curt(t, p, true).text, '12 ▸ redoble');
     assert.equal(C.curt(t, { ...p, compassos: 0 }, true).text, 'redoble');
     assert.deepEqual([C.curt(t, { ...p, ara: true }).text, C.curt(t, { ...p, ara: true }).ara], ['Mesclant · redoble', true]);
+    assert.equal(C.curt(t, { ...p, ara: true }).gran, 'redoble', 'mientras mezcla, el nombre va en grande');
     assert.equal(C.curt(t, { a: 'Tema' }).text, t.espera);
 });
 
@@ -53,4 +54,13 @@ test('el compte enrere d\'AUTO: compassos fins a l\'últim, que va a cops; despr
     assert.equal(q(12, true).text, '3', 'si la mescla ja ha començat, compta fins que l\'altra cau');
     assert.deepEqual([q(0, true).text, q(-9, true).fase], ['MIX', 'mix']);
     assert.equal(q(0), null, 'el moment ha passat i no mescla: no diu res');
+});
+
+test('el nombre de la mezcla en grande: cuánto mide la línea más larga en una, dos y tres líneas', () => {
+    const [u, dos, tres] = C.mides('silenci i caiguda');
+    assert.ok(u > dos && dos >= tres, [u, dos, tres].join());
+    assert.equal(dos, C.mides('silenci i')[0], 'se parte por donde queda más igualada');
+    assert.deepEqual(C.mides('redoble'), Array(3).fill(C.mides('redoble')[0]), 'una palabra no se parte');
+    assert.ok(C.mides('旋律漂浮在新节奏上')[1] < 6, 'en chino se parte por cualquier letra');
+    for (const l in C.TEXTOS) for (const x of Object.values(C.TEXTOS[l].rutines)) assert.ok(C.mides(x).every(v => v > 0 && Number.isFinite(v)), l + ': ' + x);
 });

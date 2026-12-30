@@ -185,7 +185,7 @@
 
     /** Amb una taula de debò: a dalt, la pantalla amb les ones; a sota, la taula sencera. */
     function htmlHW(t) {
-        const info = d => `<div class="hw-info" data-plat="${d}">${t.sensePlat ? `<div class="dj-disc hw-mini" data-dj-disc="${d}"><div class="dj-vinil"><img alt="" hidden><b></b></div><span class="dj-posa"></span></div>` : ''}<button type="button" class="dj-nom" data-dj-obre="${d}"><b></b><small></small></button></div>
+        const info = d => `<div class="hw-info" data-plat="${d}">${t.sensePlat ? `<div class="dj-disc hw-mini" data-dj-disc="${d}"><div class="dj-vinil"><img alt="" hidden><b></b></div><span class="dj-posa"></span></div>` : ''}<button type="button" class="dj-nom" data-dj-obre="${d}"><b></b><small></small><span class="hw-mescla" aria-hidden="true"><b></b></span></button></div>
             <div class="hw-ritme" data-plat="${d}"><canvas class="hw-esp"></canvas><button type="button" class="dj-bpm" data-dj-fes="${LLETRA[d]}.tap"><b>–</b><small></small></button></div>`;
         const tot = d => `<div data-plat="${d}"><div class="dj-tot" data-dj-tot="${d}"><canvas></canvas><i></i></div></div>`;
         return `<div id="dj" class="hw" dir="ltr">
@@ -1210,6 +1210,19 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, mig, w, 1);
         }
 
+        /** Mentre es mescla, com es fa ocupa el lloc del títol: gran, verd i bategant amb el bombo. */
+        function pintaMescla(d, text) {
+            const m = peca(d, '.hw-mescla'), b = m.firstChild;
+            if ((m._text || '') !== text) {
+                m._text = text;
+                posaClasse(m.closest('.hw-info'), 'mescla', Boolean(text));
+                if (text) { b.textContent = text; Cabina.mides(text).forEach((v, i) => m.style.setProperty('--l' + (i + 1), v.toFixed(2))); }
+            }
+            if (!text) return;
+            const q = [d, 1 - d].find(x => motor.estat(x).toca && motor.plats[x].bpm), v = q === undefined ? '1' : Math.pow(1 - (motor.cop(q) % 1 + 1) % 1, 2).toFixed(2);
+            if (m._cop !== v) { m._cop = v; b.style.setProperty('--cop', v); }
+        }
+
         let signe = '';
         function pintaTot() {
             if (brut || performance.now() - segonCabina > 250) pintaCabina();
@@ -1223,7 +1236,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                     s += '|' + ara.toFixed(4) + (e.bucle ? e.bucle.temps : '') + e.vel + (p.canco || {}).id + p.cue + motor.punts(d) + p.bpm;
                     const n = e.toca ? motor.nivell(d) : 0, canal = el.querySelector(`[data-ctl="${LLETRA[d]}.vol"]`);
                     if (hw()) agulles[d] = Math.max(n, agulles[d] - .03); else canal.style.setProperty('--n', n.toFixed(2));
-                    if (!p.ondes) continue;
+                    if (!p.ondes) { if (hw()) pintaMescla(d, ''); continue; }
                     const gir = `rotate(${(ara / VOLTA * 360 % 360).toFixed(2)}deg)`, anell = hw() && peca(d, '.hw-anell');
                     peca(d, '.dj-vinil').style.transform = gir;
                     if (anell) anell.style.transform = gir;
@@ -1231,7 +1244,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
                     agulla.style.opacity = 1; agulla.style.transform = `translateX(${(ara / p.durada * 100).toFixed(2)}%)`;
                     const seu = ve && ve.d === d ? ve : null, text = seu ? seu.text : temps(ara) + '  −' + temps((p.durada - ara) / (e.vel || 1)) + (p.canco.sub && !(hw() && root.innerWidth < 1000) ? ' · ' + p.canco.sub : ''), small = peca(d, '.dj-nom small');
                     if (small.textContent !== text) { small.textContent = text; small.title = seu ? seu.titol : ''; }
-                    if (hw()) { posaClasse(small, 've', Boolean(seu)); posaClasse(small, 'ara', Boolean(seu && seu.ara)); }
+                    if (hw()) { posaClasse(small, 've', Boolean(seu)); posaClasse(small, 'ara', Boolean(seu && seu.ara)); pintaMescla(d, seu && seu.gran || ''); }
                 }
                 if (s !== signe) {
                     if (signe.split('|')[0] !== s.split('|')[0]) { midaOnes = null; [0, 1].forEach(pintaSencera); }
