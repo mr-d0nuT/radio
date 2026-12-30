@@ -171,7 +171,13 @@
             ${boto({ text: 'S2', titol: 'Traktor Kontrol S2 MK3', led: 'blau', dades: { 'dj-mesa': '1' }, classe: 'led-m dj-mesa' })}
             ${boto({ ico: 'taula', titol: '', led: 'blau', dades: { 'dj-taules': '1' }, classe: 'led-m dj-skin' })}
         </div>`;
-    const htmlLlista = () => `<div class="dj-llista"><div class="dj-cerca"><div class="dj-tria">${boto({ ico: 'fet', titol: '', led: 'verd', classe: 'led-m dj-marca dj-tots' })}<div class="dj-diu"><b></b><small></small><i></i></div>${boto({ text: '—', titol: '', led: 'blau', dades: { 'dj-ordre': '1' }, classe: 'led-m dj-ordre' })}${boto({ text: '—', titol: '', led: 'verd', dades: { 'dj-comenca': '1' }, classe: 'led-m dj-comenca' })}</div><div class="prisma"><span class="prisma-aura"></span><span class="prisma-aura dos"></span><span class="prisma-llum"></span><label class="prisma-cos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label></div>${boto({ ico: 'carpeta', titol: '', led: 'or', dades: { 'dj-carpeta': 'tria' }, classe: 'led-m dj-carpeta' })}${boto({ ico: 'mes', titol: '', led: 'verd', dades: { 'dj-nova': '1' }, classe: 'led-m dj-mes' })}${boto({ text: '⤢', titol: '', led: 'blau', dades: { 'dj-gran': '1' }, classe: 'led-m dj-gran' })}${boto({ ico: 'creu', titol: '', dades: { 'dj-tanca': '1' }, classe: 'led-m dj-tanca' })}</div><form class="dj-nova" hidden><input type="text" maxlength="120" autocomplete="off" enterkeyhint="done">${boto({ text: '—', titol: '', led: 'verd', dades: { 'dj-crea': '1' }, classe: 'led-m' })}</form><div class="dj-files"></div></div>
+    /**
+     * Comença: el botó que ho engega tot, fet amb les peces del play gran del reproductor (index.html, .btn-3d), en llarg i amb
+     * un equalitzador a dins. Sense text: el play ja ho diu. Només s'hi mou transform i opacity, i quan ja sona s'amaga: mentre es mescla no gasta res.
+     */
+    const htmlComenca = () => `<button type="button" data-dj-comenca="1" class="btn-led btn-3d led-text led-verd btn-so-play dj-comenca"><i class="so-anell"></i><i class="so-cos"></i>`
+        + `<i class="dj-eq">${Array.from({ length: 11 }, (_, i) => `<u style="--i:${i * 7 % 11}"></u>`).join('')}</i><i class="so-vidre"></i><s>${Botons.ICO.play}</s></button>`;
+    const htmlLlista = () => `<div class="dj-llista"><div class="dj-cerca"><div class="dj-tria">${boto({ ico: 'fet', titol: '', led: 'verd', classe: 'led-m dj-marca dj-tots' })}<div class="dj-diu"><b></b><small></small><i></i></div>${boto({ text: '—', titol: '', led: 'blau', dades: { 'dj-ordre': '1' }, classe: 'led-m dj-ordre' })}${htmlComenca()}</div><div class="prisma"><span class="prisma-aura"></span><span class="prisma-aura dos"></span><span class="prisma-llum"></span><label class="prisma-cos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label></div>${boto({ ico: 'carpeta', titol: '', led: 'or', dades: { 'dj-carpeta': 'tria' }, classe: 'led-m dj-carpeta' })}${boto({ ico: 'mes', titol: '', led: 'verd', dades: { 'dj-nova': '1' }, classe: 'led-m dj-mes' })}${boto({ text: '⤢', titol: '', led: 'blau', dades: { 'dj-gran': '1' }, classe: 'led-m dj-gran' })}${boto({ ico: 'creu', titol: '', dades: { 'dj-tanca': '1' }, classe: 'led-m dj-tanca' })}</div><form class="dj-nova" hidden><input type="text" maxlength="120" autocomplete="off" enterkeyhint="done">${boto({ text: '—', titol: '', led: 'verd', dades: { 'dj-crea': '1' }, classe: 'led-m' })}</form><div class="dj-files"></div></div>
         <div class="dj-fitxa" hidden></div>`;
 
     const html = () => `<div id="dj" dir="ltr">
@@ -312,6 +318,21 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
 #dj .dj-marca svg{opacity:.18}#dj .dj-marca.encen svg{opacity:1}
 #dj .dj-marca.mig:not(.encen){box-shadow:inset 0 0 0 1.5px rgba(74,222,128,.75)}#dj .dj-marca.mig:not(.encen) svg{opacity:.7;color:#4ade80}
 #dj .dj-gran{display:none}#dj .dj-tria .led-text{flex:none}#dj .dj-comenca.hidden{display:none}
+#dj .dj-ordre{height:38px;padding:0 14px;font-size:13px;border-radius:12px}
+#dj .dj-comenca{--r:13px;width:74px;height:38px;padding:0;color:#fff}
+.dj-comenca .so-anell::before{inset:auto;left:50%;top:50%;width:112%;aspect-ratio:1;margin:-56% 0 0 -56%}
+.dj-comenca .so-vidre{left:4%;right:4%;top:11%;height:36%;opacity:.75}
+.dj-comenca>s{position:relative;z-index:1;display:grid;place-items:center;width:26px;height:26px;flex:none;border-radius:50%;text-decoration:none;color:rgb(4,96,42);background:radial-gradient(circle at 38% 28%,#fff,rgb(214,255,228) 62%,rgb(150,255,190));box-shadow:0 0 9px rgba(var(--clar),.95),0 1px 2px rgba(0,0,0,.55)}
+.dj-comenca>s svg{width:18px;height:18px}
+.dj-eq{position:absolute;inset:5px 7px 4.5px;display:flex;align-items:flex-end;gap:2px;overflow:hidden;border-radius:7px;pointer-events:none;opacity:.6}
+.dj-eq u{flex:1;height:100%;border-radius:2px 2px 0 0;background:linear-gradient(0deg,rgb(var(--clar)),rgba(var(--led),.35));transform:scaleY(.2);transform-origin:50% 100%;animation:djEq .92s ease-in-out calc(var(--i)*-.137s) infinite alternate}
+@keyframes djEq{0%{transform:scaleY(.14)}45%{transform:scaleY(.5)}70%{transform:scaleY(.3)}100%{transform:scaleY(.95)}}
+#dj .dj-comenca:not(:disabled):not(.carrega)::after{animation:ledRespira var(--batec) ease-in-out infinite}
+.dj-comenca.carrega{--volta:.9s;--batec:.7s}.dj-comenca.carrega .dj-eq{opacity:.9}.dj-comenca.carrega .dj-eq u{animation-duration:.34s}
+.dj-comenca:active>*{transition:transform .16s cubic-bezier(.34,1.56,.64,1)}.dj-comenca:active>s{transform:scale(.93)}
+.dj-comenca:disabled :is(i,u),.dj-comenca:disabled i::before,.dj-comenca:disabled i::after{animation:none}
+@media (hover:hover){.dj-comenca:not(:disabled):hover{--volta:2.2s}.dj-comenca:not(:disabled):hover .dj-eq{opacity:.85}}
+@media (prefers-reduced-motion:reduce){.dj-eq u{animation:none;transform:scaleY(calc(.25 + var(--i)*.06))}}
 .dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-height:42px;padding:3px 8px 3px 5px;border-radius:10px;background:linear-gradient(90deg,rgba(var(--a),.2),rgba(255,255,255,.05));border:1px solid rgba(var(--a),.28)}
 .dj-sec{min-width:0;border-radius:11px}.dj-sec.obert{grid-column:1/-1}
 .dj-dins{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:4px 8px;margin-top:4px}
@@ -1021,7 +1042,7 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             diu.children[1].textContent = falten ? t().escolta.replace('{n}', Math.max(1, Math.min(n, llest + 1))).replace('{m}', n) : n ? t().apunt : tot ? t().senseTriar : '';
             diu.style.setProperty('--fet', n ? Math.max(0, llest / n) : 0); posaClasse(diu, 'escolta', Boolean(falten));
             ordre.textContent = t().ordre; ordre.title = t().ordreTitol; ordre.setAttribute('aria-label', t().ordreTitol); posaClasse(ordre, 'encen', veuOrdre); ordre.disabled = !tot;
-            comenca.textContent = '▶ ' + t().comenca; comenca.title = t().auto; comenca.setAttribute('aria-label', t().comenca); comenca.disabled = !tot;
+            comenca.title = t().comenca; comenca.setAttribute('aria-label', t().comenca); comenca.disabled = !tot;
             tots.title = t().tot; tots.setAttribute('aria-label', t().tot);
         }
         /** Tot el que es veu ara (cercant, el que s'ha trobat), sense repetir. */
@@ -1106,7 +1127,9 @@ box-shadow:inset 0 0 0 1.5px rgb(var(--led)),inset 0 0 0 2.5px rgba(0,0,0,.5),in
             if (auto) posaClasse(auto, 'encen', !motor || motor.taula.auto);
             const canta = el.querySelector('.dj-canta');
             if (canta) posaClasse(canta, 'encen', ambLletra);
-            posaClasse(el.querySelector('.dj-comenca'), 'hidden', Boolean(motor && motor.sona()));
+            const comenca = el.querySelector('.dj-comenca'), sona = Boolean(motor && motor.sona());
+            posaClasse(comenca, 'hidden', sona);
+            posaClasse(comenca, 'carrega', Boolean(motor && !sona && motor.taula.auto && motor.plats.some(p => p.carregant)));
             pintaAra(Boolean(motor && motor.mesclant()));
             if (!motor) return;
             for (const d of [0, 1]) {
