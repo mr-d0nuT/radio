@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { StateStore } from '../tracks-engine/state.mjs';
-import { creaMuda } from '../tracks-engine/muda.mjs';
+import { execFileSync } from 'node:child_process';
+import { creaMuda, TAULER } from '../tracks-engine/muda.mjs';
 import { createTracksServer } from '../tracks-engine/server.mjs';
 
 delete process.env.TRACKS_DOWNLOAD_DIR;
@@ -162,4 +163,13 @@ test('el servidor: només des del mateix ordinador, amb el token, i mai diu la w
   await crida('/api/muda', { method: 'POST', body: cos });
   let r; for (let i = 0; i < 100; i++) { r = await (await crida('/api/muda')).json(); if (r.estat === 'fet') break; await dorm(10); }
   assert.equal(r.estat, 'fet'); assert.equal(cops, 1, 'un sol tauler'); bones(c, nova);
+});
+
+test('el tauler de debò: amb «Moure-la aquí» torna la carpeta, i si es deixa córrer, res', { skip: process.platform !== 'darwin' }, () => {
+  // El mateix guió, sense obrir la finestra: macOS dona la resposta del tauler com a text («1»), com qualsevol enter llarg
+  const dir = fs.realpathSync(os.tmpdir());
+  const prem = n => { assert.ok(TAULER.includes('p.runModal'));
+    return execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', TAULER.replace('p.runModal', `$(${n}).integerValue`).replace('p.URL.path', 'p.directoryURL.path').replace('app.activateIgnoringOtherApps(true);', ''), 'Tria', 'Aquí', dir], { encoding: 'utf8' }).trim(); };
+  assert.equal(prem(1), dir);
+  assert.equal(prem(0), '');
 });
