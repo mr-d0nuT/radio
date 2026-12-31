@@ -89,6 +89,42 @@
         return ext + ' · ' + (item.vbr ? '~' : '') + item.bitrate + ' kbps';
     }
 
+    /** Un usuari de Soulseek; les fonts obertes porten una @ al davant. */
+    const esSoulseek = x => Boolean(x && x.username && !/^@/.test(x.username));
+    /** Dels resultats d'una cerca, els de Soulseek: és d'on es baixarà, i d'on es poden mirar les carpetes. */
+    const nomesSoulseek = grups => (grups || []).map(g => {
+        const peers = (g.peers && g.peers.length ? g.peers : [g.best]).filter(esSoulseek);
+        return peers.length ? { ...g, best: esSoulseek(g.best) ? g.best : peers[0], peers, peerCount: peers.length } : null;
+    }).filter(Boolean);
+    const ES_SO = /\.(mp3|flac|m4a|aac|ogg|oga|opus|wav|aiff?|ape|wma|alac)$/i;
+    /** La carpeta d'un camí de Soulseek: `@@abc\\Música\\Tema.mp3` → `@@abc\\Música`. */
+    const carpetaDe = cami => String(cami || '').split('\\').slice(0, -1).join('\\');
+    /**
+     * Les carpetes que comparteix algú, que arriben totes seguides, com un arbre: camí → { cami, nom, dins, fitxers, total }.
+     * `total` compta les cançons de dins de tot, i les carpetes que no en tenen cap no hi surten. L'arrel és ''.
+     */
+    function arbreCarpetes(dirs) {
+        const arbre = new Map([['', { cami: '', nom: '', dins: [], fitxers: [], total: 0 }]]);
+        const posa = cami => {
+            if (!arbre.has(cami)) {
+                const node = { cami, nom: cami.split('\\').pop(), dins: [], fitxers: [], total: 0 };
+                arbre.set(cami, node);
+                posa(carpetaDe(cami)).dins.push(node);
+            }
+            return arbre.get(cami);
+        };
+        for (const d of dirs || []) {
+            const cami = String(d.name || '').replace(/\\+$/, ''), sons = (d.files || []).filter(f => ES_SO.test(f.filename || ''));
+            if (!sons.length) continue;
+            const node = posa(cami);
+            node.fitxers.push(...sons);
+            for (let c = cami; ; c = carpetaDe(c)) { arbre.get(c).total += sons.length; if (!c) break; }
+        }
+        const perNom = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+        for (const n of arbre.values()) { n.dins.sort((a, b) => perNom(a.nom, b.nom)); n.fitxers.sort((a, b) => perNom(a.filename, b.filename)); }
+        return arbre;
+    }
+
     /**
      * Llistes de Deezer: és pública, però només la dona com a programa (JSONP). Es fa córrer
      * dins d'un marc aïllat, sense origen: no pot tocar ni la pàgina ni el que hi ha desat.
@@ -428,7 +464,7 @@
             subFavs: 'Preferides', noFavs: 'Encara no tens res amb el cor. Fes sonar una cançó i toca el cor de baix, o el d\'una cançó o llista de la Biblioteca.', favCancons: 'Cançons preferides', favTreu: 'Treure de preferides', favPosa: 'Afegir a preferides', favObre: 'Veure-la a la Biblioteca',
             subLibrary: 'Biblioteca', subCommunity: 'Comunitat', subSettings: 'Ajustos',
             all: 'Tot', lossless: 'FLAC', freeSlot: 'Slot lliure', peers: 'fonts',
-            play: 'Reproduir', grab: 'Baixar', grabAlbum: 'Baixar àlbum', browse: 'Explorar',
+            play: 'Reproduir', grab: 'Baixar', veureCarpeta: 'Obrir la carpeta de {u}', baixaCarpeta: 'Baixar la carpeta', carregaCarpetes: 'Obrint les carpetes de {u}…', senseCarpetes: 'Aquest usuari no comparteix cap cançó.', errCarpetes: 'Ara no s\'arriba a {u}: potser ha tancat Soulseek o en comparteix moltes.', reprova: 'Torna-ho a provar', tornaCerca: 'Tornar a la cerca', senseCua: 'Sense cua', ambCua: 'Cua: {n}', ambCua0: 'Cua', nCanc: '{n} cançons', nCanc1: '1 cançó', mesCancons: 'Mostrar-ne més · {n}', jaHiSon: 'Aquesta carpeta ja la tens sencera.',
             cancel: 'Cancel·lar', del: 'Esborrar', treu: 'Eliminar', connect: 'Connectar', disconnect: 'Desconnectar',
             save: 'Desar', connected: 'Connectat', connecting: 'Connectant…', offline: 'Desconnectat', entrant: 'Entrant com a {u}…', entrantLent: 'No hi ha manera de connectar encara. Ho torno a provar sol.', altreCompte: 'Fer servir un altre compte',
             engineOffline: 'Connecta el teu motor Tracks (Soulseek P2P) per cercar, baixar i reproduir música amb equalitzador i altaveus de casa.',
@@ -518,7 +554,7 @@
             subFavs: 'Favoritas', noFavs: 'Aún no tienes nada con el corazón. Pon una canción y toca el corazón de abajo, o el de una canción o lista de la Biblioteca.', favCancons: 'Canciones favoritas', favTreu: 'Quitar de favoritas', favPosa: 'Añadir a favoritas', favObre: 'Ver en la Biblioteca',
             subLibrary: 'Biblioteca', subCommunity: 'Comunidad', subSettings: 'Ajustes',
             all: 'Todo', lossless: 'FLAC', freeSlot: 'Slot libre', peers: 'fuentes',
-            play: 'Reproducir', grab: 'Bajar', grabAlbum: 'Bajar álbum', browse: 'Explorar',
+            play: 'Reproducir', grab: 'Bajar', veureCarpeta: 'Abrir la carpeta de {u}', baixaCarpeta: 'Bajar la carpeta', carregaCarpetes: 'Abriendo las carpetas de {u}…', senseCarpetes: 'Este usuario no comparte ninguna canción.', errCarpetes: 'Ahora no se llega a {u}: quizá ha cerrado Soulseek o comparte muchísimas.', reprova: 'Volver a intentarlo', tornaCerca: 'Volver a la búsqueda', senseCua: 'Sin cola', ambCua: 'Cola: {n}', ambCua0: 'Cola', nCanc: '{n} canciones', nCanc1: '1 canción', mesCancons: 'Mostrar más · {n}', jaHiSon: 'Esta carpeta ya la tienes entera.',
             cancel: 'Cancelar', del: 'Borrar', treu: 'Eliminar', connect: 'Conectar', disconnect: 'Desconectar',
             save: 'Guardar', connected: 'Conectado', connecting: 'Conectando…', offline: 'Desconectado', entrant: 'Entrando como {u}…', entrantLent: 'Aún no se puede conectar. Lo sigo intentando solo.', altreCompte: 'Usar otra cuenta',
             engineOffline: 'Conecta tu motor Tracks (Soulseek P2P) para buscar, descargar y reproducir música con ecualizador y altavoces de casa.',
@@ -608,7 +644,7 @@
             subFavs: 'Favourites', noFavs: 'Nothing here yet. Play a song and tap the heart below, or the one on a song or list in your Library.', favCancons: 'Favourite songs', favTreu: 'Remove from favourites', favPosa: 'Add to favourites', favObre: 'See it in Library',
             subLibrary: 'Library', subCommunity: 'Community', subSettings: 'Settings',
             all: 'All', lossless: 'FLAC', freeSlot: 'Free slot', peers: 'peers',
-            play: 'Play', grab: 'Grab', grabAlbum: 'Grab album', browse: 'Browse',
+            play: 'Play', grab: 'Grab', veureCarpeta: 'Open {u}’s folder', baixaCarpeta: 'Download folder', carregaCarpetes: 'Opening {u}’s folders…', senseCarpetes: 'This user shares no songs.', errCarpetes: '{u} cannot be reached now: they may have closed Soulseek, or share a huge amount.', reprova: 'Try again', tornaCerca: 'Back to search', senseCua: 'No queue', ambCua: 'Queue: {n}', ambCua0: 'Queue', nCanc: '{n} songs', nCanc1: '1 song', mesCancons: 'Show more · {n}', jaHiSon: 'You already have this whole folder.',
             cancel: 'Cancel', del: 'Delete', treu: 'Remove', connect: 'Connect', disconnect: 'Disconnect',
             save: 'Save', connected: 'Connected', connecting: 'Connecting…', offline: 'Offline', entrant: 'Signing in as {u}…', entrantLent: 'Cannot connect yet. Still trying on its own.', altreCompte: 'Use another account',
             engineOffline: 'Connect your Tracks Engine (Soulseek P2P) to search, download and stream music with the equalizer and house speakers.',
@@ -1834,7 +1870,7 @@
         function pacedSearch(query, jaCancelada = null) {
             const job = slskSearchChain.then(async () => {
                 if (jaCancelada && jaCancelada()) return null;
-                const wait = Math.max(0, cercaCadaMs - (Date.now() - lastSlskSearchAt), quantFalta());
+                const wait = Math.max(0, cercaCadaMs - (Date.now() - lastSlskSearchAt), quantFalta(TOPALL_LLISTES));
                 if (wait > 0) await new Promise(r => setTimeout(r, wait));
                 if (jaCancelada && jaCancelada()) return null;
                 lastSlskSearchAt = Date.now();
@@ -2432,9 +2468,9 @@
                 if (token !== state.searchToken || torn !== lectura) return;
                 errorCerca = false;
                 // Fins que la cerca nova no troba res, es queden els d'abans: la pantalla no fa pampallugues
-                const nous = data.groups || [];
+                const nous = nomesSoulseek(data.groups), filtrat = state.filters.format !== 'all' || state.filters.freeSlotOnly || state.filters.minBitrate || state.filters.maxBitrate;
                 if (nous.length || !state.searching || grupsDe === state.searchToken) { state.searchGroups = nous; grupsDe = state.searchToken; }
-                state.totalRaw = data.totalRaw || 0;
+                state.totalRaw = nous.length || filtrat ? data.totalRaw || 0 : 0;
                 render();
             } catch {
                 if (token !== state.searchToken || torn !== lectura) return;
@@ -2876,12 +2912,13 @@
         // Soulseek bloqueja una estona qui fa massa cerques seguides. Escrivint, se'n fa una
         // quan hi ha una pausa, i mai més de TOPALL cada FINESTRA; amb Retorn, sempre.
         const PAUSA = 650, TOPALL = 28, FINESTRA = 220_000;
+        const TOPALL_LLISTES = 21;            // les llistes que es baixen no se les gasten totes: si no, el que s'escriu s'hauria d'esperar minuts
         const MOSTRA = 4;                     // cançons d'una llista que s'ensenyen abans d'afegir-la
         let fetes = [], cercaTimer = null, cercaNum = 0, cercada = '';
         const comptaCerca = () => { fetes = [...fetes.filter(q => Date.now() - q < FINESTRA), Date.now()]; };
-        const quantFalta = () => {
+        const quantFalta = (topall = TOPALL) => {
             const vives = fetes.filter(q => Date.now() - q < FINESTRA);
-            return vives.length < TOPALL ? 0 : vives[vives.length - TOPALL] + FINESTRA - Date.now();
+            return vives.length < topall ? 0 : vives[vives.length - topall] + FINESTRA - Date.now();
         };
         const cercant = () => Boolean(state.searching || cercaTimer || (state.enllac && state.enllac.carrega));
         const aturaPausa = () => { clearTimeout(cercaTimer); cercaTimer = null; };
@@ -2933,7 +2970,7 @@
             render();
         }
 
-        /** Cançons a Soulseek i fonts obertes i, alhora, àlbums i llistes de Deezer i Apple Music. */
+        /** Cançons a Soulseek i, alhora, àlbums i llistes de Deezer i Apple Music. */
         function cercaTot(q) {
             const cancons = runSearch(q, { llistes: true });
             cercaLlistes(q, cercaNum);
@@ -3252,7 +3289,7 @@
             }
         }
 
-        async function grabTrack(best, fallbacks = [], autoPlay = false, priorTried = null) {
+        async function grabTrack(best, fallbacks = [], autoPlay = false, priorTried = null, callat = false) {
             if (!best) return;
             // Instant 0.01s playback if this exact track is already in the local library!
             if (autoPlay) {
@@ -3294,29 +3331,57 @@
                         armAutoPlayWatchdog(dl);
                         notify('⏳ ' + (dl.title || 'track') + '…');
                     }
-                } else {
+                } else if (!callat) {
                     notify('↓ ' + (dl.title || 'track'));
                 }
                 render();
+                return true;
             } catch (e) {
-                notify(e.message);
+                if (!callat) notify(e.message);
             }
         }
 
-        async function openBrowse(username) {
+        // ---------- Les carpetes d'un usuari de Soulseek ----------
+        const compartides = new Map(); // usuari -> l'arbre del que comparteix: entrar i sortir-ne no ho torna a demanar
+        const MOSTRA_CARPETA = 200;
+        /** Si fa fer cua o no, segons l'última cerca on ha sortit; si no hi és, no se sap. */
+        const cuaDe = username => state.searchGroups.flatMap(g => [g.best, ...(g.peers || [])]).find(p => p.username === username) || null;
+        /** Obre el que comparteix algú, a la carpeta `cami` (o la més propera que hi hagi). `marca`: la cançó d'on es ve. */
+        async function openBrowse(username, cami = '', marca = '') {
+            const br = state.browse = { username, cami, marca, arbre: compartides.get(username) || null, error: false, mostra: MOSTRA_CARPETA, cua: cuaDe(username) };
             state.subTab = 'browse';
-            state.browse = { username, loading: true, dirs: [], info: null, error: '' };
+            const situa = () => { while (br.cami && !br.arbre.has(br.cami)) br.cami = carpetaDe(br.cami); };
+            if (br.arbre) situa();
             render();
+            if (container.scrollTo) container.scrollTo({ top: 0 });
+            if (br.arbre) return;
             try {
-                const [br, info] = await Promise.all([
-                    api('/api/browse/' + encodeURIComponent(username)),
-                    api('/api/user/' + encodeURIComponent(username) + '/info').catch(() => null),
-                ]);
-                state.browse = { username, loading: false, dirs: br.dirs || [], info, error: '' };
-            } catch (e) {
-                state.browse = { username, loading: false, dirs: [], info: null, error: e.message };
-            }
+                br.arbre = arbreCarpetes((await api('/api/browse/' + encodeURIComponent(username))).dirs);
+                compartides.delete(username);
+                compartides.set(username, br.arbre);
+                if (compartides.size > 6) compartides.delete(compartides.keys().next().value);
+                situa();
+            } catch { br.error = true; }
+            if (state.browse === br) render();
+        }
+        function vesACarpeta(cami) {
+            if (!state.browse) return;
+            Object.assign(state.browse, { cami, mostra: MOSTRA_CARPETA });
             render();
+            if (container.scrollTo) container.scrollTo({ top: 0 });
+        }
+        const nodeObert = () => { const br = state.browse; return (br && br.arbre && br.arbre.get(br.cami)) || null; };
+        const fitxerDe = (f, node) => ({ ...f, username: state.browse.username, filename: (node.cami ? node.cami + '\\' : '') + f.filename, title: f.filename.replace(/\.[a-z0-9]{2,5}$/i, '') });
+        const baixadaDe = x => state.downloads.find(d => d.username === x.username && d.filename === x.filename && d.state !== 'failed' && d.state !== 'cancelled');
+        /** Les cançons de la carpeta oberta (les de dins, no) que encara no es tenen ni es baixen. */
+        async function baixaCarpeta() {
+            const node = nodeObert();
+            if (!node) return;
+            const xs = node.fitxers.map(f => fitxerDe(f, node)).filter(x => !findLibraryMatchForFile(state.library, x) && !baixadaDe(x));
+            if (!xs.length) return notify(lang().jaHiSon);
+            let fets = 0;
+            for (const x of xs) if (await grabTrack(x, [], false, null, true)) fets++;
+            notify(fets ? '↓ ' + quants('nCanc', fets, lang()) : '⚠ ' + lang().errCarpetes.replace('{u}', xs[0].username));
         }
 
         // ---------- Rendering ----------
@@ -4638,6 +4703,14 @@
                 '</div>';
         }
 
+        /** Verd: qui la té l'envia ara mateix. Taronja: cal fer cua. */
+        const esLliure = x => Boolean(x.slotFree) && !(x.queueLen > 0);
+        const colorCua = x => (esLliure(x) ? 'lliure' : 'amb-cua');
+        const textCua = (x, t) => '<span class="text-cua">' + esc(esLliure(x) ? t.senseCua : x.queueLen > 0 ? t.ambCua.replace('{n}', x.queueLen) : t.ambCua0) + '</span>';
+        /** Obre la carpeta d'on surt una cançó; les fonts obertes no en tenen. */
+        const botoCarpetaDe = (x, t) => (esSoulseek(x)
+            ? boto({ led: 'or', ico: 'carpeta', titol: t.veureCarpeta.replace('{u}', x.username), dades: { 'trk-browse': [x.username, x.filename].map(encodeURIComponent).join('|') }, classe: 'led-m' }) : '');
+
         function renderSearch(t) {
             if (state.status !== 'connected') {
                 if (potEntrarSol() || (native && !state.config && !state.error)) return renderEntrant(t);
@@ -4691,14 +4764,13 @@
                         '<button type="button" data-trk-clear-filter="1" class="btn-led led-text led-or encen">' + esc(t.showAll) + '</button>' +
                         '</div>';
                 }
-                if (state.searching || !state.searchToken || state.llistes.length) {
+                if (state.searching || !state.searchToken) {
                     return html;
                 }
                 return html + '<p class="py-8 text-center text-xs text-white/45">' + esc(t.senseCancons) + '</p>';
             }
 
             html += '<div class="trk-graella flex flex-col gap-2">';
-            let n = 0;
             for (const g of state.searchGroups) {
                 const b = g.best;
                 const expanded = state.expandedGroups.has(g.key);
@@ -4714,14 +4786,13 @@
 
                 // El títol, sencer i a tot l'ample; els botons, al costat de les dades
                 const toca = 'data-trk-play-grab="' + esc(g.key) + '"';
-                html += '<div data-fila="' + esc(g.key) + '" style="--h:' + (n++ * 23) % 360 + '" class="fila-cerca rounded-lg pl-3.5 pr-2.5 py-1.5 leading-tight transition-colors border ' +
-                    (isActivePlay ? 'bg-[#ffd600]/10 border-[#ffd600]/50' : 'bg-white/[0.04] border-white/10 hover:border-white/25') + '">' +
+                html += '<div data-fila="' + esc(g.key) + '" class="fila-cerca ' + colorCua(b) + (isActivePlay ? ' sonant' : '') + ' rounded-lg pl-3.5 pr-2.5 py-1.5 leading-tight transition-colors border">' +
                     '<div ' + toca + ' class="cursor-pointer text-[13px] font-semibold text-white break-words">' +
                     (isPlayingRow ? '<span class="text-[#ffd600] text-xs">♪</span> ' : '') + esc(g.title) + '</div>' +
                     '<div class="flex items-center gap-2 mt-0.5">' +
                     '<div ' + toca + ' class="min-w-0 flex-1 cursor-pointer text-[10.5px] text-white/45">' +
                     '<div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">' +
-                    etiquetaCanco(b) +
+                    etiqueta('Soulseek', 150) + etiquetaCanco(b) +
                     '<span>' + esc(fmtSize(b.size)) + '</span>' +
                     (g.duration ? '<span>' + esc(fmtDur(g.duration)) + '</span>' : '') +
                     (b.avgSpeed ? '<span>' + esc(fmtSpeed(b.avgSpeed)) + '</span>' : '') +
@@ -4731,9 +4802,9 @@
                     (unplayable ? '<span class="text-rose-300">' + esc(t.unplayableFmt) + '</span>' : '') +
                     (g.peerCount > 1 ? '<button type="button" data-trk-expand="' + esc(g.key) + '" class="btn-led led-text led-xs">+' + (g.peerCount - 1) + ' ' + esc(t.peers) + '</button>' : '') +
                     '</div>' +
-                    '<div class="truncate"><span class="' + (b.slotFree ? 'text-emerald-400' : 'text-white/35') + '">' + (b.slotFree ? '● ' : '○ ') + esc(b.username) + '</span>' +
+                    '<div class="truncate">' + textCua(b, t) + ' · ' + esc(b.username) +
                     (g.album ? ' · ' + esc(g.album) : '') + '</div></div>' +
-                    '<div class="flex items-center gap-1.5 shrink-0">' +
+                    '<div class="flex items-center gap-1.5 shrink-0">' + botoCarpetaDe(b, t) +
                     (libHit
                         ? boto({ led: 'verd', ico: 'fet', titol: t.inLibrary, classe: 'encen led-m', inactiu: true })
                         : isDownloading
@@ -4746,11 +4817,11 @@
                 if (expanded) {
                     html += '<div class="mt-2 pt-2 border-t border-white/10 flex flex-col gap-1">';
                     for (const p of g.peers.slice(0, 12)) {
-                        html += '<div class="flex items-center justify-between text-[11px] text-white/65 py-1 px-2 rounded-lg bg-black/25 gap-2">' +
-                            '<div class="truncate flex-1"><span class="' + (p.slotFree ? 'text-emerald-400' : 'text-white/40') + '">' + esc(p.username) + '</span> · ' +
-                            esc(etiquetaSo(p)) + (p.playable === false ? ' ⚠' : '') + ' · ' + esc(fmtSize(p.size)) + (p.queueLen ? ' · q:' + p.queueLen : '') + '</div>' +
+                        html += '<div class="' + colorCua(p) + ' flex items-center justify-between text-[11px] text-white/65 py-1 px-2 rounded-lg bg-black/25 gap-2">' +
+                            '<div class="truncate flex-1">' + textCua(p, t) + ' · ' + esc(p.username) + ' · ' +
+                            esc(etiquetaSo(p)) + (p.playable === false ? ' ⚠' : '') + ' · ' + esc(fmtSize(p.size)) + '</div>' +
                             '<div class="flex items-center gap-1.5 shrink-0">' +
-                            (!String(p.username || '').startsWith('@') ? '<button type="button" data-trk-browse="' + esc(p.username) + '" title="' + esc(t.browse) + '" class="btn-led led-m">📁</button>' : '') +
+                            botoCarpetaDe(p, t) +
                             boto({ led: 'blau', ico: 'baixa', titol: t.grab, dades: { 'trk-grab-peer': g.key + '|' + p.username }, classe: 'led-m' }) +
                             boto({ cristall: true, ico: 'play', titol: t.play, dades: { 'trk-play-peer': g.key + '|' + p.username }, classe: 'led-m' }) +
                             '</div></div>';
@@ -5059,31 +5130,36 @@
         function renderBrowse(t) {
             const br = state.browse;
             if (!br) return '';
-            let html = '<div class="flex items-center gap-2 mb-3">' +
-                '<button data-trk-tab="search" class="btn-led led-text led-m">←</button>' +
-                '<div class="text-sm font-bold text-white truncate">' + esc(br.username) + '</div></div>';
-            if (br.info) {
-                html += '<div class="rounded-xl bg-white/5 border border-white/10 p-3 mb-3 text-xs text-white/60">' +
-                    (br.info.description ? '<div class="text-white/80 mb-1">' + esc(br.info.description) + '</div>' : '') +
-                    '<div>Uploads: ' + br.info.totalUploads + ' · Queue: ' + br.info.queueSize + (br.info.slotsFull ? ' · Full' : ' · Free slot') + '</div></div>';
-            }
-            if (br.loading) return html + '<p class="text-xs text-white/50 py-6 text-center">Loading shares…</p>';
-            if (br.error) return html + '<p class="text-xs text-rose-400 py-4">' + esc(br.error) + '</p>';
-            if (!br.dirs.length) return html + '<p class="text-xs text-white/40 py-6 text-center">Empty share list.</p>';
-            return html + '<div class="trk-graella flex flex-col gap-2">' + br.dirs.slice(0, 80).map((d, di) =>
-                '<div class="rounded-xl bg-white/[0.04] border border-white/10 p-3">' +
-                '<div class="flex items-center justify-between gap-2 mb-2">' +
-                '<div class="text-xs font-semibold text-[#ffd600] truncate">' + esc(d.name) + '</div>' +
-                '<button data-trk-grab-dir="' + di + '" class="btn-led led-text led-xs led-blau">' + esc(t.grabAlbum) + '</button>' +
-                '</div>' +
-                '<div class="flex flex-col gap-1">' + (d.files || []).slice(0, 40).map((f, fi) =>
-                    '<div class="flex items-center justify-between text-[11px] text-white/70 py-1 px-2 rounded bg-black/25">' +
-                    '<span class="truncate flex-1">' + esc(f.filename) + '</span>' +
-                    '<span class="text-white/40 mx-2 shrink-0">' + esc(fmtSize(f.size)) + '</span>' +
-                    '<button data-trk-grab-file="' + di + ':' + fi + '" class="btn-led led-text led-xs led-blau">' + esc(t.grab) + '</button>' +
-                    '</div>'
-                ).join('') + '</div></div>'
-            ).join('') + '</div>';
+            const node = nodeObert(), trams = br.cami ? br.cami.split('\\') : [], posa = x => esc(x.replace('{u}', br.username));
+            // El camí, amb cada carpeta per tornar-hi; «@@abc» és com Soulseek amaga l'arrel, i no diu res
+            const passos = [[br.username, ''], ...trams.map((x, i) => [x, trams.slice(0, i + 1).join('\\')]).filter(([x]) => !/^@@/.test(x))];
+            let html = '<div data-fila="carpetes-cap" class="flex items-center gap-2 mt-2 mb-3">' +
+                boto({ text: '←', titol: t.tornaCerca, dades: { 'trk-tab': 'search' }, classe: 'led-m' }) +
+                '<nav class="cami min-w-0 flex-1">' + etiqueta('Soulseek', 150) + passos.map(([nom, cami], i) => (i ? '<i>›</i>' : '') +
+                    (i === passos.length - 1 ? '<b>' + esc(nom) + '</b>' : '<button type="button" data-trk-ves="' + esc(cami) + '">' + esc(nom) + '</button>')).join('') + '</nav>' +
+                (node && node.fitxers.length > 1 ? boto({ led: 'blau', ico: 'baixa', titol: t.baixaCarpeta + ' · ' + quants('nCanc', node.fitxers.length, t), dades: { 'trk-grab-dir': '1' }, classe: 'led-m' }) : '') + '</div>';
+            if (br.error) return html + '<div class="py-8 text-center space-y-3"><p role="alert" class="text-xs text-white/70">' + posa(t.errCarpetes) + '</p>' +
+                boto({ led: 'or', text: t.reprova, dades: { 'trk-browse': encodeURIComponent(br.username) + '|' + encodeURIComponent(br.marca || (br.cami ? br.cami + '\\' : '')) }, classe: 'encen' }) + '</div>';
+            if (!node) return html + '<div role="status" class="text-center text-xs font-semibold text-white/80">' + ones('corre') + posa(t.carregaCarpetes) + '</div>';
+            if (!node.total) return html + '<p class="text-xs text-white/50 py-8 text-center">' + esc(t.senseCarpetes) + '</p>';
+            // Les carpetes que només en tenen una altra a dins s'obren d'un cop
+            const salta = n => { while (!n.fitxers.length && n.dins.length === 1) n = n.dins[0]; return n; };
+            html += '<div class="trk-graella flex flex-col gap-2">' + node.dins.map(d => '<button type="button" data-fila="d:' + esc(d.cami) + '" data-trk-ves="' + esc(salta(d).cami) + '" class="fila-carpeta">' +
+                Botons.ICO.carpeta + '<b>' + esc(/^@@/.test(d.nom) ? salta(d).nom : d.nom) + '</b><small>' + esc(quants('nCanc', d.total, t)) + '</small></button>').join('');
+            node.fitxers.slice(0, br.mostra).forEach((f, i) => {
+                const x = fitxerDe(f, node), libHit = findLibraryMatchForFile(state.library, x), dl = baixadaDe(x), va = Boolean(dl && dl.state !== 'completed'), id = (libHit && libHit.id) || (dl && dl.id);
+                const sona = Boolean(id && (state.playingId === id || pendingAutoPlay.has(id)));
+                html += '<div data-fila="f:' + esc(x.filename) + '" class="fila-cerca ' + (br.cua ? colorCua(br.cua) : '') + (sona || x.filename === br.marca ? ' sonant' : '') + ' rounded-lg pl-3.5 pr-2.5 py-1.5 leading-tight border">' +
+                    '<div data-trk-play-file="' + i + '" class="cursor-pointer text-[13px] font-semibold text-white break-words">' + esc(x.title) + '</div>' +
+                    '<div class="flex items-center gap-2 mt-0.5"><div class="min-w-0 flex-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-white/45">' + (br.cua ? textCua(br.cua, t) : '') + etiquetaCanco(x) + '<span>' + esc(fmtSize(x.size)) + '</span>' +
+                    (x.duration ? '<span>' + esc(fmtDur(x.duration)) + '</span>' : '') + (va ? '<span data-dl-meta="' + esc(dl.id) + '" class="text-sky-300 font-semibold">' + (dl.state === 'downloading' ? Math.round((dl.progress || 0) * 100) + '%' : esc(t[dl.state] || dl.state)) + '</span>' : '') + '</div>' +
+                    '<div class="flex items-center gap-1.5 shrink-0">' + (libHit ? boto({ led: 'verd', ico: 'fet', titol: t.inLibrary, classe: 'encen led-m', inactiu: true })
+                        : va ? boto({ led: 'blau', ico: 'gira', titol: t.cancel, dades: { 'trk-cancel': dl.id }, classe: 'encen carrega led-m' })
+                            : boto({ led: 'blau', ico: 'baixa', titol: t.grab, dades: { 'trk-grab-file': i }, classe: 'led-m' })) +
+                    botoPlay(id, { 'trk-play-file': i }, t, { espera: Boolean(dl && pendingAutoPlay.has(dl.id)), classe: 'led-m' }) + '</div></div></div>';
+            });
+            const queden = node.fitxers.length - br.mostra;
+            return html + '</div>' + (queden > 0 ? '<div class="flex justify-center mt-3">' + boto({ text: t.mesCancons.replace('{n}', queden), dades: { 'trk-mes-fitxers': '1' } }) + '</div>' : '');
         }
 
         function renderCommunity(t) {
@@ -5122,7 +5198,7 @@
                 '<div class="space-y-1">' + state.friends.map(f =>
                     '<div class="flex items-center justify-between text-[11px] text-white/75">' +
                     '<span>' + (f.status === 2 ? '🟢' : f.status === 1 ? '🟡' : '⚪') + ' ' + esc(f.username) + '</span>' +
-                    '<div class="flex gap-2"><button data-trk-browse="' + esc(f.username) + '" class="btn-led led-text led-xs">' + esc(t.browse) + '</button>' +
+                    '<div class="flex gap-2"><button data-trk-browse="' + esc(encodeURIComponent(f.username)) + '" class="btn-led led-text led-xs">' + esc(t.veureCarpeta.replace('{u}', f.username)) + '</button>' +
                     '<button data-trk-friend-del="' + esc(f.username) + '" class="btn-led led-text led-xs led-vermell">×</button></div></div>'
                 ).join('') + '</div></div>' +
                 '</div></div>';
@@ -5238,14 +5314,14 @@
             (!totes && cancons.length > MOSTRA ? '<li class="text-white/50">' + esc(t.enllacMes.replace('{n}', cancons.length - MOSTRA)) + '</li>' : '') + '</ol>' +
             '<button type="button"' + dades + ' class="mt-3 w-full h-11 btn-led led-text led-verd encen">' + esc(t.enllacAfegeix) + '</button>';
 
-        const POQUES = 2;                     // àlbums i llistes que es veuen abans de demanar-los tots
+        const POQUES = 2;                     // àlbums i llistes que es veuen abans de demanar-los tots; si hi ha cançons, cap: van primer
         function renderLlistes(t) {
             if (!state.llistes.length || state.enllac) return '';
             const grups = [['a', 'album', t.mesAlbums], ['l', 'playlist', t.mesLlistes]].map(([g, type, mes]) => {
-                const totes = state.llistes.filter(x => x.type === type), surten = state.totesLlistes.includes(g) ? totes : totes.slice(0, POQUES);
-                return { g, mes, surten, queden: totes.length - surten.length };
+                const totes = state.llistes.filter(x => x.type === type), surten = state.totesLlistes.includes(g) ? totes : totes.filter((x, i) => x.clau === state.llistaOberta || (i < POQUES && !state.searchGroups.length));
+                return { g, mes, surten, tots: totes.length, queden: totes.length - surten.length };
             });
-            const botons = grups.filter(x => x.queden).map(x => '<button type="button" data-trk-llistes-totes="' + x.g + '" class="btn-led led-text led-xs">+' + x.queden + ' ' + esc(x.mes) + '</button>').join('');
+            const botons = grups.filter(x => x.queden).map(x => '<button type="button" data-trk-llistes-totes="' + x.g + '" class="btn-led led-text led-xs">' + (x.queden < x.tots ? '+' : '') + x.queden + ' ' + esc(x.mes) + '</button>').join('');
             return '<div data-fila="cerca-llistes" class="flex flex-col gap-2 mb-3">' + grups.flatMap(x => x.surten).map(x => {
                 const oberta = state.llistaOberta === x.clau, album = x.type === 'album';
                 return '<div data-fila="dz' + x.clau + '" style="--h:' + (album ? 330 : 270) + '" class="' + (oberta ? 'targeta-enllac' : 'llista-trobada') + '">' +
@@ -5661,7 +5737,11 @@
                 };
             });
             container.querySelectorAll('[data-trk-browse]').forEach(btn => {
-                btn.onclick = () => openBrowse(btn.dataset.trkBrowse);
+                btn.onclick = ev => {
+                    if (ev && ev.stopPropagation) ev.stopPropagation();
+                    const [usuari, fitxer = ''] = btn.dataset.trkBrowse.split('|').map(decodeURIComponent);
+                    return openBrowse(usuari, carpetaDe(fitxer), fitxer);
+                };
             });
             container.querySelectorAll('[data-trk-stream]').forEach(btn => {
                 btn.onclick = () => {
@@ -5819,21 +5899,12 @@
             };
             clic('data-trk-lib-treu-list', id => treuLlista(id, false));
             clic('data-trk-lib-del-list', id => { if (armat.toca('llista:' + id)) return treuLlista(id, true); });
-            container.querySelectorAll('[data-trk-grab-file]').forEach(btn => {
-                btn.onclick = () => {
-                    const [di, fi] = btn.dataset.trkGrabFile.split(':').map(Number);
-                    const dir = state.browse && state.browse.dirs[di];
-                    const f = dir && dir.files[fi];
-                    if (f) grabTrack({ username: state.browse.username, filename: dir.name + '\\' + f.filename, size: f.size });
-                };
-            });
-            container.querySelectorAll('[data-trk-grab-dir]').forEach(btn => {
-                btn.onclick = () => {
-                    const dir = state.browse && state.browse.dirs[Number(btn.dataset.trkGrabDir)];
-                    if (!dir) return;
-                    (dir.files || []).forEach(f => grabTrack({ username: state.browse.username, filename: dir.name + '\\' + f.filename, size: f.size }));
-                };
-            });
+            const fitxerObert = i => { const node = nodeObert(), f = node && node.fitxers[Number(i)]; return f && fitxerDe(f, node); };
+            clic('data-trk-grab-file', i => grabTrack(fitxerObert(i)));
+            clic('data-trk-play-file', i => grabTrack(fitxerObert(i), [], true));
+            clic('data-trk-grab-dir', baixaCarpeta);
+            clic('data-trk-ves', vesACarpeta);
+            clic('data-trk-mes-fitxers', () => { state.browse.mostra += MOSTRA_CARPETA; render(); });
 
             // Community forms
             const rj = container.querySelector('#trk-room-join');
@@ -6040,6 +6111,8 @@
         fmtDur,
         formatBadge,
         etiquetaSo,
+        nomesSoulseek,
+        arbreCarpetes,
         triaPortada,
         triaPortadaItunes,
         triaAlbumsItunes,

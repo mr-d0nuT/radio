@@ -873,7 +873,7 @@ test('el botó de descarregar desapareix en prémer-lo, només en aquella llista
 });
 
 test('es pot demanar més d\'una llista: baixen alhora, per torns, i amb el mateix límit que una de sola', async () => {
-    const deu = (id, nom) => llista(id, nom, Array.from({ length: 8 }, (_, i) => ({ title: nom + ' ' + 'abcdefgh'[i].repeat(4), artist: 'Ningú' })));
+    const deu = (id, nom) => llista(id, nom, Array.from({ length: 7 }, (_, i) => ({ title: nom + ' ' + 'abcdefg'[i].repeat(4), artist: 'Ningú' })));
     const { p, motor } = await obre({ cancons: [], llistes: [deu('pl1', 'Estiu'), deu('pl2', 'Hivern'), deu('pl3', 'Tardor')], cercaCadaMs: 1, pollCercaMs: 2, reintentLlistaMs: 60000 });
     const buscades = [], ordre = [], vives = new Map(); let n = 0, maxim = 0;
     motor.search = async ({ query }) => ({ token: buscades.push(query) });
@@ -887,8 +887,8 @@ test('es pot demanar més d\'una llista: baixen alhora, per torns, i amb el mate
     for (const id of ['pl1', 'pl2', 'pl3']) p.prem('data-trk-pl-all', id);
     await espera();
     assert.deepEqual(['pl1', 'pl2', 'pl3'].map(id => p.te('data-trk-pl-all', id)).map(Boolean), [false, false, false], 'totes tres ho diuen');
-    for (let i = 0; i < 400 && ordre.length < 24; i++) await new Promise(r => setTimeout(r, 25));
-    assert.equal(ordre.length, 24, 'i baixen senceres');
+    for (let i = 0; i < 400 && ordre.length < 21; i++) await new Promise(r => setTimeout(r, 25));
+    assert.equal(ordre.length, 21, 'i baixen senceres');
     assert.equal(new Set(ordre.slice(0, 9)).size, 3, 'sense esperar que acabi la primera: ' + ordre.join(' '));
     assert.ok(maxim <= 5, 'alhora n\'hi havia ' + maxim);
 });
@@ -1025,6 +1025,73 @@ test('escriure sense parar no fa que Soulseek ens bloquegi: hi ha un topall de c
     assert.equal(cerques.length, 28, 's\'espera');
     await p.retorn();
     assert.equal(cerques.at(-1), 'una altra cosa', 'però si es demana, es fa');
+});
+
+// ---------- Soulseek: només les seves, i les carpetes de qui les comparteix ----------
+const ARREL = '@@abc\\Música', CASA = [
+    { name: ARREL + '\\Trance\\Mar', files: [{ filename: '02 - Gel.mp3', size: 9e6, bitrate: 320, duration: 200 }, { filename: '10 - Zero <b>.flac', size: 3e7 }, { filename: '1 - Trobada.mp3', size: 5e6, bitrate: 320 }, { filename: 'portada.jpg', size: 9 }] },
+    { name: ARREL + '\\Trance', files: [] }, { name: ARREL + '\\Rock', files: [{ filename: 'Pedra.mp3', size: 5e6 }] }, { name: ARREL + '\\Fotos', files: [{ filename: 'a.jpg', size: 1 }] },
+];
+const browseDe = (u, f = '') => encodeURIComponent(u) + '|' + encodeURIComponent(f);
+
+test('arbreCarpetes: les carpetes de dins, en ordre, amb quantes cançons hi ha, i sense les que no en tenen', () => {
+    const x = Tracks.arbreCarpetes(CASA), m = x.get(ARREL);
+    assert.deepEqual([m.total, m.dins.map(d => [d.nom, d.total])], [4, [['Rock', 1], ['Trance', 3]]]);
+    assert.deepEqual(x.get(ARREL + '\\Trance\\Mar').fitxers.map(f => f.filename), ['1 - Trobada.mp3', '02 - Gel.mp3', '10 - Zero <b>.flac']);
+    assert.equal(x.get('').total, 4); assert.ok(!x.has(ARREL + '\\Fotos'));
+    assert.equal(Tracks.arbreCarpetes([]).get('').total, 0);
+});
+
+test('les cançons que es busquen són de Soulseek, i ho diuen; les d\'altres fonts no hi surten', async () => {
+    const { p, motor } = await obreCerca(), so = (username, title) => ({ username, title, filename: ARREL + '\\' + title + '.mp3', size: 5e6, bitrate: 320, slotFree: true });
+    const altra = so('@archive.org', 'Aliena'), seva = so('veí & co', 'Barrejada');
+    motor.searchResults = async () => ({ totalRaw: 3, groups: [{ key: 'g1', title: 'Aliena', peers: [altra], peerCount: 1, best: altra }, { key: 'g2', title: 'Barrejada', peers: [altra, seva], peerCount: 2, best: altra }] });
+    const baixades = []; motor.enqueueDownload = async x => { baixades.push(x); return { id: 'n1', ...x, state: 'queued', progress: 0 }; };
+    await p.escriu('barrejada'); await p.retorn(); await pausa(700);
+    assert.ok(p._html.includes('Barrejada') && !p._html.includes('Aliena') && !p._html.includes('archive.org'));
+    assert.match(p._html, /class="etiqueta"[^>]*>Soulseek</);
+    assert.ok(p.te('data-trk-browse', browseDe('veí & co', seva.filename)));
+    assert.match(p._html, /class="fila-cerca lliure /, 'verda: sense cua'); assert.ok(p._html.includes(t.senseCua));
+    Object.assign(seva, { slotFree: false, queueLen: 12 }); await p.retorn(); await pausa(700);
+    assert.match(p._html, /class="fila-cerca amb-cua /, 'taronja: amb cua'); assert.ok(p._html.includes(t.ambCua.replace('{n}', 12)));
+    await p.prem('data-trk-grab', 'g2');
+    assert.equal(baixades[0].username, 'veí & co');
+});
+
+test('des d\'una cançó s\'obre la carpeta de l\'usuari, s\'hi navega i se\'n baixa', async () => {
+    const { p, motor } = await obreCerca(), baixades = []; let vegades = 0, tancat = true;
+    const b = { username: 'veina', title: 'Trobada', filename: CASA[0].name + '\\1 - Trobada.mp3', size: 5e6, bitrate: 320, slotFree: true };
+    motor.searchResults = async () => ({ totalRaw: 1, groups: [{ key: 'g1', title: 'Trobada', peers: [b], peerCount: 1, best: b }] });
+    motor.browse = async ({ username }) => { vegades++; if (tancat) throw new Error('Browse timeout'); return { username, dirs: CASA }; };
+    motor.enqueueDownload = async x => { baixades.push(x.filename); return { id: 'n' + baixades.length, ...x, state: 'downloading', progress: 0 }; };
+    await p.escriu('trobada'); await p.retorn(); await pausa(700);
+    const des = browseDe('veina', b.filename);
+    await p.prem('data-trk-browse', des);
+    assert.ok(p._html.includes(Tracks.esc(t.errCarpetes.replace('{u}', 'veina'))), 'si no s\'hi arriba, ho diu'); tancat = false;
+    await p.prem('data-trk-browse', des);
+    assert.ok(p._html.includes('<b>Mar</b>') && !p._html.includes('@@abc</') && p._html.includes('02 - Gel') && !p._html.includes('portada'), 'a la carpeta d\'on és la cançó');
+    await p.prem('data-trk-grab-file', '1');
+    assert.deepEqual(baixades, [CASA[0].name + '\\02 - Gel.mp3']);
+    await p.prem('data-trk-grab-dir', '1'); await espera();
+    assert.equal(baixades.length, 3, 'la carpeta, sense repetir la que ja es baixa');
+    await p.prem('data-trk-ves', ARREL);
+    assert.ok(p.te('data-trk-ves', ARREL + '\\Rock') && !p._html.includes('Fotos'));
+    await p.prem('data-trk-ves', ARREL + '\\Trance\\Mar');          // Trance només té aquesta: hi va de dret
+    assert.ok(p._html.includes('10 - Zero &lt;b&gt;'));
+    await p.prem('data-trk-tab', 'search');
+    assert.ok(p._html.includes('Trobada') && p.te('data-trk-browse', des), 'i la cerca hi continua sent');
+    await p.prem('data-trk-browse', des);
+    assert.equal(vegades, 2, 'el que ja s\'ha vist no es torna a demanar');
+});
+
+test('amb llistes baixant, el que s\'escriu es busca de seguida', async () => {
+    const { p, motor } = await obre({ cancons: [], cercaCadaMs: 0, pollCercaMs: 1, reintentLlistaMs: 60000, llistes: [llista('pl1', 'Llarga', Array.from({ length: 40 }, (_, i) => ({ title: 'Tema ' + 'abcdefghijklmnopqrstuvwxyz'[i % 26].repeat(3 + (i > 25)), artist: 'Ningú' })))] });
+    const cerques = []; motor.search = async ({ query }) => ({ token: cerques.push(query) }); motor.searchResults = async () => ({ groups: [], totalRaw: 0 });
+    p.prem('data-trk-pl-all', 'pl1');
+    for (let i = 0, n = -1; i < 40 && n !== cerques.length; i++) { n = cerques.length; await pausa(250); }
+    const gastades = cerques.length; assert.ok(gastades >= 15 && gastades <= 21, 'la llista n\'ha fet ' + gastades);
+    await p.prem('data-trk-tab', 'search'); await p.escriu('la meva'); await pausa(800);
+    assert.ok(cerques.includes('la meva'));
 });
 
 test('un enllaç de llista ensenya què hi ha, i només s\'afegeix si es tria', async () => {
@@ -1202,6 +1269,15 @@ test('cada resultat diu de quin tipus és', () => {
     assert.equal(Tracks.etiquetaSo({ ext: 'mp3', bitrate: 320 }), 'MP3 · 320 kbps');
     assert.equal(Tracks.etiquetaSo({ filename: 'a\\b.m4a', bitrate: 256, vbr: true }), 'M4A · ~256 kbps');
     assert.equal(Tracks.etiquetaSo({ filename: 'sense' }), 'AUDIO');
+});
+
+test('si hi ha cançons van primer: els àlbums i les llistes esperen darrere d\'un botó', async () => {
+    await ambDeezer([dz(3, 'Marea', 40), dz(4, 'Marea Viva', 20)]);
+    const { p } = await obreCerca();
+    await p.escriu('marea'); await p.retorn(); await pausa(700);
+    assert.ok(p._html.includes('Trobada') && !p._html.includes('data-trk-llista="') && p._html.includes('>2 ' + t.mesLlistes + '<'));
+    await p.prem('data-trk-llistes-totes', 'l');
+    assert.ok(p.te('data-trk-llista', 'l3') && p.te('data-trk-llista', 'l4'));
 });
 
 test('els àlbums es busquen pel títol o per l\'artista, sense senzills, i s\'afegeixen', async () => {
