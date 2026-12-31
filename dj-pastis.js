@@ -182,8 +182,15 @@
             if (seu === null || canten(S.bombo, seu - T, seu) < .6) { T = 32; seu = tallDe(S, { des, ara, viu, abans: T, bombo: 3 }); }
             if (seu === null) return null;
             // La base d'A amb la melodia de B. Si A també en porta (cantar també ho és), i la de B ja és de camí, no n'hi ha cap que
-            // faci de base: juntes es trepitgen, i callar-ne una amb el filtre apaga la pista just abans de caure. Que ho faci una altra
-            if (Math.max(canten(S.mel, seu - 32, seu), canten(S.veu, seu - 32, seu)) > .45 && !capaDe(E, C, meu, T, k).volta && canten(E.mel, meu - 32 * k, meu) > .45) return null;
+            // faci de base: juntes es trepitgen, i callar-ne una amb el filtre apaga la pista just abans de caure. Se surt per una altra
+            // frase on A sí que en faci; i si no n'hi ha cap, que ho faci una altra rutina
+            if (!capaDe(E, C, meu, T, k).volta && canten(E.mel, meu - 32 * k, meu) > .45) {
+                const canta = s => Math.max(canten(S.mel, s - 32, s), canten(S.veu, s - 32, s)) > .45, vetats = new Set(S.vetats);
+                while (seu !== null && (canta(seu) || canten(S.bombo, seu - T, seu) < .6 || canten(S.bombo, seu - 16, seu) < .6)) {
+                    vetats.add(seu); seu = ara ? null : tallDe({ ...S, vetats }, { des, viu, abans: T, bombo: 3 });
+                }
+                if (seu === null) return null;
+            }
             const base = canten(S.bombo, seu - T, seu), capa = capaDe(E, C, meu, T, k), CA = cues(de), o = escriu(), { linia, mou, posa, fa } = o;
             if (base < .6 || canten(S.bombo, seu - 16, seu) < .6) return null;       // la base és d'A, i fins a l'últim cop
             // Qui té la melodia, i qui només el ritme. Si no lliguen, d'A no en queden mitjos
