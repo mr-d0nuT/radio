@@ -18,6 +18,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import org.junit.After;
 import org.junit.Before;
@@ -31,7 +32,8 @@ public class ContinuaTest {
     private ServerSocket srv, vei;
     private final List<Socket> servidor = new CopyOnWriteArrayList<>(), veins = new CopyOnWriteArrayList<>();
     private final List<Long> offsets = new CopyOnWriteArrayList<>();
-    private volatile int para = SO.length, demanades;
+    private volatile int para = SO.length;
+    private final AtomicInteger demanades = new AtomicInteger(), connexions = new AtomicInteger();
     private volatile boolean callat;
     private File dir;
     private SoulseekEngine m;
@@ -95,13 +97,14 @@ public class ContinuaTest {
             if (para > de) out.write(SO, (int) de, para - (int) de);
             return;                                    // i es queda oberta
         }
+        connexions.incrementAndGet();
         List<byte[]> trames = dec.push(null, 0);
         while (true) {
             for (byte[] f : trames) {
                 SoulseekProtocol.ByteReader p = new SoulseekProtocol.ByteReader(f);
                 if (p.i32() != SoulseekProtocol.P_TRANSFER_REQUEST) continue;
                 p.i32();
-                demanades++;
+                demanades.incrementAndGet();
                 if (!callat) out.write(new SoulseekProtocol.ByteWriter().u32(p.i32()).bool(true).u64(SO.length).frame32(SoulseekProtocol.P_TRANSFER_REPLY));
             }
             int n = in.read(buf);
@@ -155,8 +158,7 @@ public class ContinuaTest {
         fins("el primer tros", () -> d.downloaded == 25_000);
         talla(servidor);
         talla(veins);
-        fins("s'espera", () -> d.espera);
-        assertEquals("queued", d.state);
+        fins("s'espera", () -> d.espera && "queued".equals(d.state));
         assertEquals(25_000, d.localFile.length());
         Thread.sleep(300);
         assertTrue(d.espera);
@@ -170,7 +172,7 @@ public class ContinuaTest {
     public void lesQueFeienCuaILesNovesTambeILaCancelladaNo() throws Exception {
         callat = true;
         SoulseekEngine.DownloadEntry a = demana("A"), b = demana("B"), c = demana("C");
-        fins("demanades", () -> demanades >= 3);
+        fins("demanades", () -> demanades.get() >= 3);
         talla(servidor);
         fins("totes esperen", () -> a.espera && b.espera && c.espera);
         SoulseekEngine.DownloadEntry d = demana("D");
@@ -180,6 +182,15 @@ public class ContinuaTest {
         m.connect().get(5, TimeUnit.SECONDS);
         for (SoulseekEngine.DownloadEntry x : Arrays.asList(a, c, d)) sencera(x);
         assertEquals("cancelled", b.state);
+    }
+
+    /** Una carpeta sencera es demana de cop: totes les cançons van per la mateixa connexió, i no se'n perd cap. */
+    @Test
+    public void moltesDeCopALaMateixaPersonaVanPerUnaSolaConnexio() throws Exception {
+        callat = true;
+        for (int i = 0; i < 12; i++) demana("X" + i);
+        fins("demanades: " + demanades, () -> demanades.get() >= 12);
+        assertEquals(1, connexions.get());
     }
 
     @Test

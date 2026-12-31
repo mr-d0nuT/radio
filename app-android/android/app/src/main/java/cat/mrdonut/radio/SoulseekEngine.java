@@ -651,6 +651,7 @@ final class SoulseekEngine {
     }
 
     private void aparca() {
+        obrint.clear();                              // les que s'obrien ja no arribaran: en tornar, de noves
         if (!haEntrat) return;
         for (DownloadEntry dl : downloads.values()) {
             if (!dl.espera && dl.url.isEmpty() && ("connecting".equals(dl.state) || "queued".equals(dl.state))) deixaEnEspera(dl);
@@ -953,7 +954,12 @@ final class SoulseekEngine {
         }
     }
 
+    /** Les connexions que s'estan obrint. Una per usuari: amb dues alhora, la segona tancava la primera i el que s'hi havia demanat es perdia. */
+    private final ConcurrentHashMap<String, CompletableFuture<Socket>> obrint = new ConcurrentHashMap<>();
+
     private CompletableFuture<Socket> ensurePeerSocket(String username) {
+        CompletableFuture<Socket> ja = obrint.get(username);
+        if (ja != null) return ja;
         Socket existing = peerSockets.get(username);
         boolean dormia;
         synchronized (adormits) { dormia = existing != null && adormits.remove(existing) != null; }
@@ -965,33 +971,53 @@ final class SoulseekEngine {
             failed.completeExceptionally(new IOException("Not connected to Soulseek"));
             return failed;
         }
-        return CompletableFuture.supplyAsync(() -> {
-            if (dormia && desperta(username, existing)) return existing;
-            try {
-                PeerAddress addr = getPeerAddress(username).get(6, TimeUnit.SECONDS);
-                if (addr.port > 0 && !"0.0.0.0".equals(addr.ip)) {
-                    Socket s = connectDirect(addr.ip, addr.port, "P", 5_000);
-                    peerSockets.put(username, s);
-                    pool.execute(() -> readPeerLoop(username, s, new byte[0]));
-                    return s;
-                }
-            } catch (Exception ignored) {}
+        CompletableFuture<Socket> nova = new CompletableFuture<>();
+        ja = obrint.putIfAbsent(username, nova);
+        if (ja != null) return ja;
+        try {
+            pool.execute(() -> {
+                Socket s = null;
+                Throwable error = null;
+                try {
+                    Socket oberta = peerSockets.get(username);       // una altra s'ha acabat d'obrir ara mateix
+                    if (dormia && desperta(username, existing)) s = existing;
+                    else s = oberta != null && oberta != existing && !oberta.isClosed() ? oberta : obrePeer(username);
+                } catch (Throwable e) { error = e; }
+                obrint.remove(username, nova);
+                if (error == null) nova.complete(s); else nova.completeExceptionally(error);
+            });
+        } catch (java.util.concurrent.RejectedExecutionException tancant) {
+            obrint.remove(username, nova);
+            nova.completeExceptionally(tancant);
+        }
+        return nova;
+    }
 
-            // Indirect fallback (PierceFirewall)
-            int token = nextToken();
-            CompletableFuture<Socket> pierce = new CompletableFuture<>();
-            pendingPierce.put(token, pierce);
-            sendServer(SoulseekProtocol.encodeConnectToPeer(token, username, "P"));
-            try {
-                Socket s = pierce.get(10, TimeUnit.SECONDS);
+    private Socket obrePeer(String username) {
+        try {
+            PeerAddress addr = getPeerAddress(username).get(6, TimeUnit.SECONDS);
+            if (addr.port > 0 && !"0.0.0.0".equals(addr.ip)) {
+                Socket s = connectDirect(addr.ip, addr.port, "P", 5_000);
                 peerSockets.put(username, s);
                 pool.execute(() -> readPeerLoop(username, s, new byte[0]));
                 return s;
-            } catch (Exception e) {
-                pendingPierce.remove(token);
-                throw new RuntimeException("Could not connect to peer " + username, e);
             }
-        }, pool);
+        } catch (Exception ignored) {}
+
+        // Indirect fallback (PierceFirewall)
+        int token = nextToken();
+        CompletableFuture<Socket> pierce = new CompletableFuture<>();
+        pendingPierce.put(token, pierce);
+        sendServer(SoulseekProtocol.encodeConnectToPeer(token, username, "P"));
+        try {
+            Socket s = pierce.get(10, TimeUnit.SECONDS);
+            peerSockets.put(username, s);
+            pool.execute(() -> readPeerLoop(username, s, new byte[0]));
+            return s;
+        } catch (Exception e) {
+            pendingPierce.remove(token);
+            throw new RuntimeException("Could not connect to peer " + username, e);
+        }
     }
 
     /** Si d'aquest usuari s'espera res: una cançó, les seves carpetes o la seva fitxa. */

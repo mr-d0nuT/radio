@@ -14,7 +14,7 @@ async function fins(f, que, ms = 6000) { const t = Date.now(); while (!f()) { if
 
 /** Un Soulseek de mentida: un servidor que es pot tallar o deixar mut, i un usuari que envia el fitxer fins a `x.para`. */
 async function xarxa(t, opcions = {}) {
-    const x = { obert: true, mut: false, para: Infinity, offsets: [], demanats: [], servidor: new Set(), veins: new Set(), ...opcions };
+    const x = { obert: true, mut: false, para: Infinity, offsets: [], demanats: [], connexions: 0, servidor: new Set(), veins: new Set(), ...opcions };
     const apunta = (conjunt, s) => { conjunt.add(s); s.on('error', () => {}); s.on('close', () => conjunt.delete(s)); };
     const vei = net.createServer(sock => {
         apunta(x.veins, sock);
@@ -23,6 +23,7 @@ async function xarxa(t, opcions = {}) {
             if (!tipus) {
                 const f = dec.popOne(c); if (!f) return;
                 tipus = decodePeerInit(f).connType;
+                if (tipus === 'P') x.connexions++;
                 c = dec.buffer; dec.buffer = Buffer.alloc(0);
                 if (tipus === 'F') {
                     let b = Buffer.from(c), fet = false; sock.removeAllListeners('data');
@@ -119,4 +120,12 @@ test('dos talls seguits, i un error que no és de la xarxa', async t => {
     x.e.retryDownload(altra.id); assert.equal(altra.espera, true, 'tornar-ho a provar sense Soulseek també s\'espera');
     altra.espera = false; altra.state = 'downloading'; x.e._handleDownloadFailure(altra, 'ENOSPC: no space left on device');
     assert.equal(altra.state, 'failed');
+});
+
+// Una carpeta sencera es demana de cop. Cada cançó obria la seva connexió, i la nova tancava l'anterior amb el que s'hi havia demanat.
+test('moltes de cop a la mateixa persona van per una sola connexió, i no se\'n perd cap', async t => {
+    const x = await xarxa(t, { callat: true }), noms = Array.from({ length: 12 }, (_, i) => 'Pista ' + i);
+    noms.forEach(n => x.demana(n));
+    await fins(() => new Set(x.demanats).size === x.e.downloads.size, 'demanades: ' + x.demanats.length, 3000);
+    assert.equal(x.connexions, 1);
 });
