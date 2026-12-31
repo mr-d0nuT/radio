@@ -353,6 +353,19 @@
         .fila-carpeta svg { width: 20px; height: 20px; flex: none; }
         .fila-carpeta b { flex: 1; min-width: 0; font-size: 13px; color: #fff; overflow-wrap: anywhere; }
         .fila-carpeta small { flex: none; font-size: 10.5px; color: rgba(255, 255, 255, .5); }
+        /* Els blocs de la cerca: discos i llistes, carpetes i cançons */
+        .bloc-cerca { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 42px; margin: 4px 0 8px; padding: 6px 12px; border-radius: 12px; text-align: left; color: #fff;
+            background: linear-gradient(90deg, hsl(var(--h) 100% 60% / .22), rgba(255, 255, 255, .04)); border: 1px solid hsl(var(--h) 100% 70% / .32); }
+        .bloc-cerca:is(:hover, :focus-visible) { border-color: hsl(var(--h) 100% 74% / .7); }
+        .bloc-cerca > svg { width: 18px; height: 18px; flex: none; color: hsl(var(--h) 100% 76%); }
+        .bloc-cerca b { font-size: 13px; font-weight: 800; }
+        .bloc-cerca small { font-size: 11px; font-weight: 700; color: rgba(255, 255, 255, .55); }
+        .bloc-cerca .mostra { display: flex; margin-left: auto; }
+        .bloc-cerca .mostra img { width: 26px; height: 26px; border-radius: 7px; object-fit: cover; box-shadow: 0 0 0 2px #1b1526; }
+        .bloc-cerca .mostra img + img { margin-left: -8px; }
+        .bloc-cerca .fletxa { flex: none; margin-left: auto; font-style: normal; color: rgba(255, 255, 255, .6); transition: transform .2s; }
+        .bloc-cerca .mostra + .fletxa { margin-left: 2px; }
+        .bloc-cerca[aria-expanded="true"] .fletxa { transform: rotate(90deg); }
         .cami { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 13px; color: #fff; }
         .cami i { font-style: normal; color: rgba(255, 255, 255, .35); }
         .cami :is(b, button) { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
@@ -498,6 +511,7 @@
         .btn-led.led-text.led-m { padding: 0 10px; font-size: 11px; }
         .btn-led.led-text.led-xs { padding: 0 8px; font-size: 10px; }
         .btn-led.led-xs svg { width: 11px; height: 11px; }
+        .btn-led .compta { margin-left: 5px; font-variant-numeric: tabular-nums; }
 
         /* La llum */
         .btn-led::before {
@@ -6915,7 +6929,7 @@
         // On GitHub serveix sempre la darrera APK publicada.
         const APK_URL = 'https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk';
         // La darrera app per a Mac (CFBundleShortVersionString de mac/Info.plist).
-        const MAC_VERSIO = '1.11';
+        const MAC_VERSIO = '1.12';
         const MAC_URL = 'https://github.com/mr-d0nuT/radio/releases/download/mac-v' + MAC_VERSIO + '/Radio-Mac.zip';
 
         /** Quina app per a Mac és aquesta: '1.2'; '' si és de les que encara no ho sabien dir (1.0 i 1.1); null si no ho és. */
