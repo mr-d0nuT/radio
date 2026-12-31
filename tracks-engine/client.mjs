@@ -134,6 +134,7 @@ export class TracksEngine extends EventEmitter {
         this.peerAddrs = new Map();          // username -> { ip, port, ts }
         this.pendingAddr = new Map();        // username -> [{ resolve, reject, timer }]
         this.peerSockets = new Map();        // username -> net.Socket ('P')
+        this.obrint = new Map();             // username -> la connexió 'P' que s'hi està obrint
         this.pendingPierce = new Map();      // token -> { username, connType, resolve, reject, timer }
         this.pendingConnects = new Map();    // username -> [{ resolve, reject, timer }]
 
@@ -342,6 +343,7 @@ export class TracksEngine extends EventEmitter {
             try { s.destroy(); } catch {}
         }
         this.peerSockets.clear();
+        this.obrint.clear();
         for (const [, waiter] of this.pendingPierce) {
             clearTimeout(waiter.timer);
             waiter.reject(new Error('Disconnected'));
@@ -405,6 +407,7 @@ export class TracksEngine extends EventEmitter {
     }
 
     _aparca() {
+        this.obrint.clear();                 // les que s'obrien ja no arribaran: en tornar, de noves
         if (!this.haEntrat) return;
         for (const dl of this.downloads.values()) {
             if (!dl.espera && !dl.url && (dl.state === 'connecting' || dl.state === 'queued')) this._deixaEnEspera(dl);
@@ -716,7 +719,15 @@ export class TracksEngine extends EventEmitter {
         if (!this.isConnected()) {
             throw new Error('Not connected to Soulseek server');
         }
+        // Una per usuari: amb dues alhora, la segona tancava la primera i el que s'hi havia demanat es perdia
+        const ja = this.obrint.get(username);
+        if (ja) return ja;
+        const nova = this._obrePeer(username, timeoutMs).finally(() => { if (this.obrint.get(username) === nova) this.obrint.delete(username); });
+        this.obrint.set(username, nova);
+        return nova;
+    }
 
+    async _obrePeer(username, timeoutMs) {
         // Try direct TCP first using server-provided address
         try {
             const addr = await this.getPeerAddress(username, 5000);
