@@ -134,9 +134,11 @@
 
     /**
      * Quants segons sona un tema quan AUTO punxa, de quan ja se'n pot sortir al màxim: precís, el deixa explicar sencer; club, en
-     * passa el millor; festival, d'una gota a la següent. Aquell primer número és el `quant` de tot el que ve.
+     * passa el millor; festival, d'una gota a la següent. Aquell primer número és el `quant` de tot el que ve. Els dos
+     * de després, fins on se'n pot allunyar, abans o més tard, per sortir-ne on s'acaba una part forta (`sortida`): mana la música.
+     * Festival no en té: mesurat, li surten més redobles i pitjors mescles.
      */
-    const ESTADA = [[185, 225], [130, 170], [88, 118]];
+    const ESTADA = [[185, 225, 166, 300], [130, 170, 117, 221], [88, 118]];
     /** Per sonar més que això no es deixa mai un lloc bo per entrar-hi: se'n surt més tard, i prou. */
     const LLOC = 150;
     /** Fins on dura el cos d'una cançó, en cops: la cua no compta. */
@@ -145,14 +147,17 @@
     const falta = (x, cop, quant = ESTADA[1][0]) => { const m = mira(x), queda = c => (cosFins(m) - c) * 60 / x.bpm; return Math.max(0, Math.min(quant, LLOC, queda(m.i0)) - queda(cop)); };
     /**
      * Entre quins cops s'ha de deixar una cançó que ha entrat al cop `entrat`: { des, fins }. Ningú no s'espera al final:
-     * se'n surt on s'acaba una part forta, la primera que hi hagi dins de l'estada; si no n'hi ha cap, on vagi millor. Una que no
+     * se'n surt on s'acaba una part forta, la primera que hi hagi dins de l'estada; si no n'hi ha cap, la que en quedi més a
+     * prop, abans o després, que val més uns segons de més o de menys que tallar-la pel mig; i si tampoc, on vagi millor. Una que no
      * dura prou per a tota l'estada té més lloc on triar: val més sortir-ne abans i bé que apurar-la.
      */
-    function sortida(x, entrat, [min, max], vel = 1) {
+    function sortida(x, entrat, [min, max, aviat = min, tard = max], vel = 1) {
         const m = mira(x), s = x.bpm * vel / 60, topall = cosFins(m);
         const fins = Math.min(Math.max(entrat, m.i0) + max * s, topall), demana = Math.max(entrat, m.i0) + min * s, des = Math.min(demana, Math.max(entrat + 32, demana > topall ? fins - .25 * Math.max(0, fins - entrat) : fins - 64));
-        const f = trossos(x).filter(t => t.tipus === 'pista' && t.llarg >= 32).map(t => t.cop + t.llarg).find(c => c >= des && c <= fins);
-        return f === undefined ? { des, fins } : { des: Math.max(des, f - 32), fins: Math.min(Math.max(f, des + 32), f + 32) };
+        const acaben = trossos(x).filter(t => t.tipus === 'pista' && t.llarg >= 32).map(t => t.cop + t.llarg), lluny = c => Math.max(des - c, c - fins);
+        const inici = Math.max(entrat, m.i0), f = acaben.find(c => c >= des && c <= fins)
+            ?? acaben.filter(c => c >= inici + aviat * s && c <= Math.min(topall, inici + tard * s)).sort((a, b) => lluny(a) - lluny(b))[0];
+        return f === undefined ? { des, fins } : f < des || f > fins ? { des: f - 32, fins: f } : { des: Math.max(des, f - 32), fins: Math.min(Math.max(f, des + 32), f + 32) };
     }
 
     /**

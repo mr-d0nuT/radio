@@ -298,6 +298,13 @@
      * Les carpetes d'on surten les cançons trobades, si en duen tres o més. Primer, les que es diuen com
      * el que s'ha buscat; després, sense cua, més plenes i sense pèrdua.
      */
+    /** El nom d'una carpeta de Soulseek. «CD 2» tot sol no diu de quin disc és. */
+    function nomCarpeta(cami) {
+        const nom = String(cami || '').split('\\').filter(y => y && !/^@@/.test(y)).slice(-2);
+        const surt = nom.length > 1 && /^(cd|dis[ck]o?|vol(umen?)?)[\s._-]*\d+$/i.test(nom[1]) ? nom.join(' › ') : nom.at(-1) || '';
+        return (/\s/.test(surt) ? surt : surt.replace(/_+/g, ' ')).trim();
+    }
+
     function triaCarpetes(grups, query) {
         const ps = paraulesDe(query), m = new Map();
         for (const g of grups || []) for (const p of g.peers || [g.best]) {
@@ -309,9 +316,7 @@
         }
         return [...m.values()].filter(x => x.fitxers.length >= 3).map(x => {
             const trams = x.cami.split('\\').filter(y => y && !/^@@/.test(y)), nom = trams.slice(-2), text = paraulesDe(nom.join(' '));
-            // «CD 2» tot sol no diu de quin disc és
-            const titol = nom.length > 1 && /^(cd|dis[ck]o?|vol(umen?)?)[\s._-]*\d+$/i.test(nom[1]) ? nom.join(' › ') : nom.at(-1) || x.cami;
-            return { ...x, titol, punts: ps.filter(p => text.includes(p)).length, lliure: Boolean(x.mostra.slotFree) && !(x.mostra.queueLen > 0) };
+            return { ...x, titol: nomCarpeta(x.cami) || x.cami, punts: ps.filter(p => text.includes(p)).length, lliure: Boolean(x.mostra.slotFree) && !(x.mostra.queueLen > 0) };
         }).sort((a, b) => b.punts - a.punts || b.lliure - a.lliure || Math.min(b.fitxers.length, 10) - Math.min(a.fitxers.length, 10)
             || Boolean(b.mostra.lossless) - Boolean(a.mostra.lossless) || (b.mostra.avgSpeed || 0) - (a.mostra.avgSpeed || 0));
     }
@@ -477,6 +482,7 @@
             triaMarca: 'Marcar o desmarcar', triaSencera: 'Afegir-la sencera · {n}', triaUnes: 'Afegir {n} cançons', triaDesa: 'Desar · {n}', triaEdita: 'Triar què se\'n veu', carpetaPosada: 'Carpeta afegida a la Biblioteca', carpetaCap: 'Buida: s\'hi ha tret tot. Amb el llapis tornes a triar què se\'n veu.',
             opcions: 'Més opcions', opTreu: 'Treure o esborrar', canviaTitol: 'Canviar el títol', titolNou: 'Títol de la cançó', treuDeLlista: 'Treure de la llista', treuLlista: 'Treure la llista, sense esborrar res', treuBib: 'Treure de la Biblioteca, sense esborrar res', treta: 'Fora de la Biblioteca. El fitxer és on era.',
             baixTreu: 'Treure només de Descàrregues', baixTot: 'Esborrar també de la Biblioteca i del disc · {n}',
+            esbSoltes: 'Esborrar les {n} cançons soltes', esbSoltes1: 'Esborrar la cançó solta', esbCors: 'N\'hi ha {n} amb ♥.',
             esbCanco: 'Esborrar el fitxer', esbLlista: 'Esborrar la llista i {n} fitxers', esbCarpeta: 'Esborrar-ne {n} fitxers', esbAvis: 'S\'esborraran {n} fitxers d\'aquest dispositiu, i no es podran recuperar.', esbAvis1: 'El fitxer s\'esborrarà d\'aquest dispositiu, i no es podrà recuperar.', esbPaperera: 'Aniran a la Paperera {n} fitxers.', esbPaperera1: 'El fitxer anirà a la Paperera.',
             copiaUrl: 'Copiar la URL al porta-retalls', copiaCsv: 'Exportar la llista en CSV', csvFet: 'Llista exportada', csvNo: 'No s\'ha pogut desar el fitxer.', csvApp: 'Per desar fitxers cal l\'app 1.8: actualitza-la.', canviaLlista: 'Canviar el nom i la imatge',
             muda: 'Moure la Biblioteca a una altra carpeta', mudaAra: 'Ara és a {on}', mudaVa: 'Movent la Biblioteca a «{on}»', mudaFet: 'La Biblioteca ara és a «{on}».', mudaQueden: 'A «{de}» hi queden {n} arxius que no eren de la Biblioteca.', mudaMateixa: 'La Biblioteca ja és en aquesta carpeta.', mudaNo: 'En aquesta carpeta no s\'hi pot posar la Biblioteca. Tria\'n una altra.', mudaEspai: 'No hi cap: calen {cal} i n\'hi ha {hiHa} de lliures. No s\'ha mogut res.', mudaMig: '{n} cançons no s\'han pogut moure. Continuen on eren i sonen igual: torna-hi quan vulguis.', mudaError: 'No s\'ha pogut obrir el selector de carpetes.',
@@ -567,6 +573,7 @@
             triaMarca: 'Marcar o desmarcar', triaSencera: 'Añadirla entera · {n}', triaUnes: 'Añadir {n} canciones', triaDesa: 'Guardar · {n}', triaEdita: 'Elegir qué se ve', carpetaPosada: 'Carpeta añadida a la Biblioteca', carpetaCap: 'Vacía: se ha quitado todo. Con el lápiz vuelves a elegir qué se ve.',
             opcions: 'Más opciones', opTreu: 'Quitar o borrar', canviaTitol: 'Cambiar el título', titolNou: 'Título de la canción', treuDeLlista: 'Quitar de la lista', treuLlista: 'Quitar la lista, sin borrar nada', treuBib: 'Quitar de la Biblioteca, sin borrar nada', treta: 'Fuera de la Biblioteca. El archivo sigue donde estaba.',
             baixTreu: 'Quitar solo de Descargas', baixTot: 'Borrar también de la Biblioteca y del disco · {n}',
+            esbSoltes: 'Borrar las {n} canciones sueltas', esbSoltes1: 'Borrar la canción suelta', esbCors: 'Hay {n} con ♥.',
             esbCanco: 'Borrar el archivo', esbLlista: 'Borrar la lista y {n} archivos', esbCarpeta: 'Borrar sus {n} archivos', esbAvis: 'Se borrarán {n} archivos de este dispositivo, y no se podrán recuperar.', esbAvis1: 'El archivo se borrará de este dispositivo, y no se podrá recuperar.', esbPaperera: 'Irán a la Papelera {n} archivos.', esbPaperera1: 'El archivo irá a la Papelera.',
             copiaUrl: 'Copiar la URL al portapapeles', copiaCsv: 'Exportar la lista en CSV', csvFet: 'Lista exportada', csvNo: 'No se ha podido guardar el archivo.', csvApp: 'Para guardar archivos hace falta la app 1.8: actualízala.', canviaLlista: 'Cambiar el nombre y la imagen',
             muda: 'Mover la Biblioteca a otra carpeta', mudaAra: 'Ahora está en {on}', mudaVa: 'Moviendo la Biblioteca a «{on}»', mudaFet: 'La Biblioteca ahora está en «{on}».', mudaQueden: 'En «{de}» quedan {n} archivos que no eran de la Biblioteca.', mudaMateixa: 'La Biblioteca ya está en esta carpeta.', mudaNo: 'En esta carpeta no se puede poner la Biblioteca. Elige otra.', mudaEspai: 'No cabe: hacen falta {cal} y hay {hiHa} libres. No se ha movido nada.', mudaMig: '{n} canciones no se han podido mover. Siguen donde estaban y suenan igual: repítelo cuando quieras.', mudaError: 'No se ha podido abrir el selector de carpetas.',
@@ -657,6 +664,7 @@
             triaMarca: 'Select or deselect', triaSencera: 'Add the whole folder · {n}', triaUnes: 'Add {n} songs', triaDesa: 'Save · {n}', triaEdita: 'Choose what is shown', carpetaPosada: 'Folder added to the Library', carpetaCap: 'Empty: everything was removed. Use the pencil to choose what is shown again.',
             opcions: 'More options', opTreu: 'Remove or delete', canviaTitol: 'Change the title', titolNou: 'Song title', treuDeLlista: 'Remove from the playlist', treuLlista: 'Remove the playlist, delete nothing', treuBib: 'Remove from the Library, delete nothing', treta: 'Out of the Library. The file is still where it was.',
             baixTreu: 'Remove from Downloads only', baixTot: 'Also delete from Library and disk · {n}',
+            esbSoltes: 'Delete all {n} other songs', esbSoltes1: 'Delete the other song', esbCors: '{n} of them have a ♥.',
             esbCanco: 'Delete the file', esbLlista: 'Delete the playlist and {n} files', esbCarpeta: 'Delete its {n} files', esbAvis: '{n} files will be deleted from this device and cannot be recovered.', esbAvis1: 'The file will be deleted from this device and cannot be recovered.', esbPaperera: '{n} files will go to the Trash.', esbPaperera1: 'The file will go to the Trash.',
             copiaUrl: 'Copy the URL to the clipboard', copiaCsv: 'Export the playlist as CSV', csvFet: 'Playlist exported', csvNo: 'The file could not be saved.', csvApp: 'Saving files needs app 1.8: please update it.', canviaLlista: 'Change the name and the picture',
             muda: 'Move the Library to another folder', mudaAra: 'Now in {on}', mudaVa: 'Moving the Library to “{on}”', mudaFet: 'The Library is now in “{on}”.', mudaQueden: '{n} files that were not in the Library stay in “{de}”.', mudaMateixa: 'The Library is already in this folder.', mudaNo: 'The Library cannot go in this folder. Choose another one.', mudaEspai: 'Not enough room: {cal} needed, {hiHa} free. Nothing has been moved.', mudaMig: '{n} songs could not be moved. They stay where they were and still play: try again whenever you like.', mudaError: 'The folder picker could not be opened.',
@@ -1327,6 +1335,7 @@
                 cover: p.cover || '',
                 cover0: p.cover0 || '',
                 nom0: p.nom0 || '',       // com es deia en importar-la
+                origen: p.origen || undefined, // la carpeta de Soulseek d'on ve
                 url: /^https:\/\//.test(p.url || '') ? p.url : '',
                 type: p.type || 'playlist',
                 fav: Boolean(p.fav),
@@ -1363,9 +1372,10 @@
             nom0: pl.nom0 || undefined,
             url: pl.url || undefined,
             type: pl.type,
+            origen: pl.origen || undefined,
             fav: pl.fav || undefined,
             expanded: Boolean(pl.expanded),
-            tracks: pl.tracks.map(t => ({ title: t.title, artist: t.artist, duration: t.duration, durationMs: t.durationMs, query: t.query, cover: t.cover || undefined, dlId: (!(enCurs && baixant(t.dlId)) && t.dlId) || undefined })),
+            tracks: pl.tracks.map(t => ({ title: t.title, artist: t.artist, duration: t.duration, durationMs: t.durationMs, query: t.query, cover: t.cover || undefined, fitxer: t.fitxer || undefined, dlId: (!(enCurs && baixant(t.dlId)) && t.dlId) || undefined })),
         }));
         const baixant = id => state.downloads.some(d => d.id === id && d.state !== 'completed');
 
@@ -1742,7 +1752,7 @@
                 if (!pl || !Array.isArray(pl.tracks)) continue;
                 for (const trk of pl.tracks) {
                     if (trk.status === 'playing' || trk.status === 'searching' || trk.status === 'downloading') continue;
-                    const hit = state.library.find(x => x.id === trk.dlId) || findLibraryMatch(state.library, trk);
+                    const hit = state.library.find(x => x.id === trk.dlId) || (trk.fitxer ? state.library.find(x => x.filename === trk.fitxer) : findLibraryMatch(state.library, trk));
                     if (hit) {
                         trk.dlId = hit.id;
                         trk.trackUuid = 'trk-' + hit.id;
@@ -2299,7 +2309,7 @@
                                 }
                                 marcaPeerFallit(data.username, esBloqueig);
                             }
-                            if (data.state === 'failed' && !trk._resolving && (trk.reSearches || 0) < 2) {
+                            if (data.state === 'failed' && !pl.origen && !trk._resolving && (trk.reSearches || 0) < 2) {
                                 trk.dlId = null;
                                 oblida(data.id); // la que ha fallat ja no compta: se'n busca una altra
                                 trk.reSearches = (trk.reSearches || 0) + 1;
@@ -3470,7 +3480,7 @@
             if (xs.length > MOLTES && !armat.toca('carpeta:' + k)) {
                 return notify(t.carpetaGran.replace('{n}', quants('nCanc', xs.length, t)).replace('{mida}', fmtSize(xs.reduce((n, x) => n + (Number(x.size) || 0), 0))));
             }
-            return baixaFitxers(xs);
+            return baixaFitxers(xs, node, usuari);
         }
         /** El botó que la baixa, amb quantes en té així que se sap. `minim`: les que ja se n'han vist. */
         function botoBaixaCarpeta(x, t, minim = 0) {
@@ -3509,13 +3519,84 @@
         /** Les cançons de la carpeta oberta (les de dins, no) que encara no es tenen ni es baixen. */
         async function baixaCarpeta() {
             const node = nodeObert();
-            return node && baixaFitxers(quinesFalten(node, state.browse.username));
+            return node && baixaFitxers(quinesFalten(node, state.browse.username), node, state.browse.username);
         }
-        const quinesFalten = (node, usuari) => node.fitxers.map(f => fitxerDe(f, node, usuari)).filter(x => !findLibraryMatchForFile(state.library, x) && !baixadaDe(x));
-        async function baixaFitxers(xs) {
-            if (!xs.length) return notify(lang().jaHiSon);
+        const nomFitxer = s => String(s || '').split(/[\\/]/).pop().toLowerCase();
+        /** La cançó de la Biblioteca que és aquest fitxer. De «01 - Intro.mp3» n'hi ha a molts discos: si ve d'un altre lloc, ha de pesar igual. */
+        const jaHiEs = x => state.library.find(y => y.username === x.username && y.filename === x.filename)
+            || state.library.find(y => y.size && y.size === x.size && nomFitxer(y.filename) === nomFitxer(x.filename));
+        const quinesFalten = (node, usuari) => node.fitxers.map(f => fitxerDe(f, node, usuari)).filter(x => !jaHiEs(x) && !baixadaDe(x));
+        /**
+         * La carpeta, com una llista: agrupada a Descàrregues, a la Biblioteca i al disc. Les cançons que ja es tenien
+         * també hi són. `origen` diu d'on ve: les que fallin es tornen a demanar allà, i no una altra versió a un altre lloc.
+         */
+        function llistaDeCarpeta(node, usuari) {
+            const origen = usuari + '|' + node.cami, nom = nomCarpeta(node.cami) || usuari, de = /^(?!(?:va|v\.a\.?|vari\S*|\d+) - )(.{2,60}?) - /i.exec(nom);
+            let pl = state.playlists.find(x => x.origen === origen);
+            if (!pl) {
+                for (const p of state.playlists) p.expanded = false;
+                pl = { id: 'pl-' + Date.now(), name: nom, cover: '', url: '', type: 'propia', origen, expanded: true, tracks: [] };
+                state.playlists.unshift(pl);
+            }
+            for (const f of node.fitxers) {
+                const x = fitxerDe(f, node, usuari);
+                if (pl.tracks.some(y => y.fitxer === x.filename)) continue;
+                const trams = Noms.estandard({ nom: x.title, album: nom }).split(' - '), artist = trams.length > 1 ? trams.shift() : de ? de[1] : '', title = trams.join(' - ');
+                pl.tracks.push({ artist, title, duration: x.duration || 0, query: (artist || nom) + ' ' + title, fitxer: x.filename, status: 'pending', dlId: null, trackUuid: null, progress: 0, speed: 0, badge: '' });
+            }
+            return pl;
+        }
+        /** Lliga cada cançó de la llista amb el fitxer que ja es té o la baixada que li toca. */
+        function lligaCarpeta(pl, xs) {
+            for (const x of xs) {
+                const trk = pl.tracks.find(y => y.fitxer === x.filename), hi = trk && jaHiEs(x), dl = trk && !hi && baixadaDe(x), va = hi || dl;
+                if (!va || trk.status === 'playing' || trk.status === 'cancelled') continue;
+                Object.assign(trk, { dlId: va.id, trackUuid: 'trk-' + va.id, badge: formatBadge(x), speed: 0 },
+                    hi || dl.state === 'completed' ? { status: 'ready', progress: 1 } : { status: 'downloading', progress: dl.progress || 0 });
+            }
+        }
+        /** Torna a demanar al mateix usuari les cançons que falten. Fals, si ja no les hi té. */
+        async function tornaCarpeta(pl, falten, viva) {
+            const i = pl.origen.indexOf('|'), usuari = pl.origen.slice(0, i), node = await demanaCarpeta(usuari, pl.origen.slice(i + 1));
+            const seves = new Map((node && node.fitxers || []).map(f => fitxerDe(f, node, usuari)).map(x => [x.filename, x]));
             let fets = 0;
-            for (const x of xs) if (await grabTrack(x, [], false, null, true)) fets++;
+            for (const trk of falten) {
+                const x = seves.get(trk.fitxer);
+                if (!viva()) return true;
+                if (!x || !pl.tracks.includes(trk) || trk.status === 'cancelled' || enMarxa(trk) || esDesada(trk)) continue;
+                if (!jaHiEs(x) && !baixadaDe(x)) {
+                    deixa(trk);
+                    trk.dlId = null;
+                    if (!await grabTrack(x, [], false, null, true)) continue;
+                }
+                lligaCarpeta(pl, [x]);
+                fets++;
+            }
+            savePlaylistLocal();
+            return fets > 0;
+        }
+        async function baixaFitxers(xs, node, usuari) {
+            const pl = node.fitxers.length > 1 ? llistaDeCarpeta(node, usuari) : null, totes = node.fitxers.map(f => fitxerDe(f, node, usuari));
+            if (pl) {
+                recupera(pl);
+                lligaCarpeta(pl, totes);
+                savePlaylistLocal();
+                render();
+            }
+            if (!xs.length) return notify(lang().jaHiSon);
+            if (pl) { pl._rondes = 0; persistents.add(pl.id); desaBaixant(pl.id); demanades.add(pl.id); }
+            let fets = 0;
+            for (const x of xs) {
+                const trk = pl && pl.tracks.find(y => y.fitxer === x.filename);
+                // Mentre es demanaven s'ha pogut treure la llista, o cancel·lar-ne alguna
+                if (pl && (!state.playlists.includes(pl) || !trk || trk.status === 'cancelled')) continue;
+                if (!await grabTrack(x, [], false, null, true)) continue;
+                fets++;
+                if (!pl) continue;
+                if (state.playlists.includes(pl) && trk.status !== 'cancelled') lligaCarpeta(pl, [x]);
+                else { const dl = baixadaDe(x); if (dl) oblida(dl.id); }
+            }
+            if (pl) { savePlaylistLocal(); programaReintentLlista(pl); render(); }
             notify(fets ? '↓ ' + quants('nCanc', fets, lang()) : '⚠ ' + lang().errCarpetes.replace('{u}', xs[0].username));
         }
 
@@ -3809,7 +3890,7 @@
                 q.cursor = abans;
             }
             if (pl.tracks.every(x => esDesada(x) || x.status === 'cancelled')) aturaPersistencia(pl.id);
-            if (!pl.tracks.length && pl.type !== 'propia') return removePlaylist(pl.id);
+            if (!pl.tracks.length && (pl.type !== 'propia' || pl.origen)) return removePlaylist(pl.id);
             savePlaylistLocal();
             render();
         }
@@ -4129,7 +4210,7 @@
                     if (esDesada(trk) || enMarxa(trk)) continue;
                     if (x[pl.id].includes(clauCanco(trk))) { trk.status = 'cancelled'; continue; }
                     // El motor pot haver continuat baixant-la amb la pàgina tancada
-                    const dl = vives.find(d => d.id === trk.dlId) || findLibraryMatch(vives, trk);
+                    const dl = vives.find(d => d.id === trk.dlId) || (trk.fitxer ? vives.find(d => d.filename === trk.fitxer) : findLibraryMatch(vives, trk));
                     if (dl) Object.assign(trk, { dlId: dl.id, status: 'downloading', progress: dl.progress || 0 });
                 }
                 programaReintentLlista(pl, true);
@@ -4245,7 +4326,7 @@
          * si no apareix ningú millor.
          */
         function armaMilloraCua(pl, trk, dlId, multiplicador = 1) {
-            if (!pl || !trk || !dlId || cuaTimers.has(trk) || cercantMillora.has(trk)) return;
+            if (!pl || pl.origen || !trk || !dlId || cuaTimers.has(trk) || cercantMillora.has(trk)) return;
             const esperaMs = Math.max(20, cuaCanviMs * multiplicador);
             const tm = setTimeout(async () => {
                 cuaTimers.delete(trk);
@@ -4437,6 +4518,12 @@
             const runId = state.queue.runId;
             render();
             if (!esReintent) notify(lang().spDownloadingAll);
+            // La d'una carpeta es torna a demanar allà mateix; si a la tercera no ha pogut ser, es busca com qualsevol altra
+            if (pl.origen && (pl._rondes || 0) < 3 && await tornaCarpeta(pl, falten, viva)) {
+                if (viva()) state.bulk.delete(pl.id);
+                programaReintentLlista(pl);
+                return render();
+            }
 
             const MAX_ACTIVES = 4, MAX_EN_VOL = 10;
             const esperaLloc = async () => {
@@ -5195,6 +5282,12 @@
                 (seves ? opEsborra('llista:' + pl.id, { 'trk-lib-del-list': pl.id }, quants('esbLlista', seves, t), avisEsborra(seves, t) + (queda ? ' ' + queda : ''), t) : queda ? '<p>' + esc(queda) + '</p>' : ''));
         }
 
+        /** Totes les soltes de cop, fitxers inclosos. Si n'hi ha amb ♥, es diu abans. */
+        function menuSoltes(loose, t) {
+            const cors = loose.filter(x => esPreferida(x.id)).length;
+            return menu(opEsborra('soltes', { 'trk-del-soltes': '1' }, quants('esbSoltes', loose.length, t), avisEsborra(loose.length, t) + (cors ? ' ' + t.esbCors.replace('{n}', cors) : ''), t));
+        }
+
         /**
          * Eliminar una llista de Descàrregues: només el que hi faltava, i les baixades es queden a la Biblioteca, o tot, fitxers
          * inclosos. Les que també són en una altra llista no s'esborren mai.
@@ -5307,7 +5400,10 @@
                 const ara = looseShown.find(x => x.id === state.playingId || x.id === state.pausedId) || looseShown[0];
                 html += '<div data-fila="soltes" data-trk-cau="" class="bib-sec soltes' + (obertes ? ' oberta' : '') + (looseShown.length ? '' : ' buida') + '">' +
                     (sola ? '' : capSeccio({ id: SOLTES, nom: t.libLoose, ico: '♪', obert: obertes, sota: esc(looseShown.length ? quants('enllacN', looseShown.length, t) : t.libTreu),
-                        davant: ara ? botoPlay(ara.id, { 'trk-lib-play': ara.id }, t, { classe: 'led-m' }) + botoAuto('soltes', idsDe(loose), t) : '' })) +
+                        davant: ara ? botoPlay(ara.id, { 'trk-lib-play': ara.id }, t, { classe: 'led-m' }) + botoAuto('soltes', idsDe(loose), t) : '',
+                        // Cercant només se'n veuen unes quantes, i el botó va per totes
+                        darrere: ara && !state.libFilter.trim() ? botoMenu('soltes', t, 'paperera', quants('esbSoltes', loose.length, t)) : '',
+                        menu: ara && !state.libFilter.trim() && state.menu === 'soltes' ? menuSoltes(loose, t) : '' })) +
                     (obertes ? '<div data-trk-mou-pl="" class="bib-dins">' + looseShown.map(x => filaCanco(x, t)).join('') + '</div>' : '') + '</div>';
             }
             return html + dirs.map(s => targetaCarpeta(s, t)).join('') + '</div>';
@@ -5600,7 +5696,7 @@
                             '<div class="text-white font-medium truncate">' + esc(tr.title) + '</div>' +
                             '<div class="text-[10.5px] text-white/45 flex items-center gap-x-1 [&>*]:shrink-0">' +
                             '<span class="truncate !shrink min-w-0">' + esc(tr.artist) + '</span>' +
-                            (tr.duration ? '<span>· ' + esc(fmtDur(tr.duration)) + '</span>' : '') +
+                            (tr.duration ? '<span>' + (tr.artist ? '· ' : '') + esc(fmtDur(tr.duration)) + '</span>' : '') +
                             (tr.badge ? '<span class="px-1 rounded bg-white/10 text-[9.5px] font-bold text-white/75">' + esc(tr.badge) + '</span>' : '') +
                             nota + '</div></div>' +
                             (isCurr || enMarxa(tr) ? boto({ led: 'ambre', text: t.cancel, dades: { 'trk-sp-cancel': pl.id + ':' + i }, classe: 'led-xs' })
@@ -6125,6 +6221,14 @@
                 // Si alguna no s'ha pogut esborrar, la llista es queda amb ella
                 if (!state.library.some(x => seves.includes(x.id))) removePlaylist(plId);
             };
+            clic('data-trk-del-soltes', async () => {
+                if (!armat.toca('soltes')) return;
+                state.menu = '';
+                const soltes = () => groupLibrary(state.library, state.playlists).loose.map(x => x.id), eren = new Set(soltes());
+                // En un altre navegador poden haver entrat en una llista: llavors ja no ho són
+                await comparteix(true);
+                return deleteFromLibrary(soltes().filter(id => eren.has(id)));
+            });
             clic('data-trk-lib-treu-list', id => treuLlista(id, false));
             clic('data-trk-lib-del-list', id => { if (armat.toca('llista:' + id)) return treuLlista(id, true); });
             const fitxerObert = i => { const node = nodeObert(), f = node && node.fitxers[Number(i)]; return f && fitxerDe(f, node); };
@@ -6343,6 +6447,7 @@
         nomesSoulseek,
         arbreCarpetes,
         triaCarpetes,
+        nomCarpeta,
         buscaDisc,
         triaPortada,
         triaPortadaItunes,

@@ -649,6 +649,20 @@ test('cap cançó no s\'espera al final: se\'n surt on s\'acaba una part forta, 
     assert.ok(c.des >= 32 && c.fins <= 256 - 24, JSON.stringify(c));
 });
 
+test('precís i club, sense mínim ni màxim rígids: si la part forta s\'acaba una mica abans o després, mana la música', () => {
+    const s = c => c * 60 / 128;
+    // Una part forta que s'acaba al cop `c`, i l'altra molt lluny
+    const surt = (c, dosi) => { const w = sortida(plat([[c, 1, 1], [32, 0, .4], [900, 1, 1]], 128), 0, ESTADA[dosi]); return [w.des, w.fins]; };
+    for (const [dosi, cops] of [[0, [384, 576]], [1, [256, 416]]]) for (const c of cops) {
+        const [min, max] = ESTADA[dosi]; assert.ok(s(c) < min || s(c) > max, 'fora del temps del mode');
+        assert.deepEqual(surt(c, dosi), [c - 32, c], `${dosi}: s'acaba als ${s(c)} s`);
+    }
+    // Massa aviat o massa tard, no: el mode s'ha de notar. I festival, sempre dins del seu temps
+    for (const [dosi, c] of [[0, 256], [0, 704], [1, 192], [1, 512], [2, 160], [2, 288]]) { const [min, max] = ESTADA[dosi], [x, z] = surt(c, dosi); assert.ok(s(x) >= min - 1 && s(z) <= max + 1, `${dosi}: ${s(x)} ${s(z)}`); }
+    // I si n'hi ha una dins del temps del mode, aquella, encara que n'hi hagi una altra a tocar
+    const w = sortida(plat([[384, 1, 1], [16, 0, .4], [48, 1, 1], [32, 0, .4], [900, 1, 1]], 128), 0, ESTADA[0]); assert.ok(w.des <= 448 && w.fins >= 448, JSON.stringify(w));
+});
+
 test('cada intensitat deixa sonar els temes el seu temps: precís, més de tres minuts; club, entre dos i tres; festival, menys de dos', () => {
     const { prepara: escriu } = req('../dj-rutines.js'), s = c => c * 60 / 128;
     assert.ok(ESTADA[0][0] >= 180 && ESTADA[1][0] >= 120 && ESTADA[1][1] <= 180 && ESTADA[2][0] >= 75 && ESTADA[2][1] <= 120, JSON.stringify(ESTADA));
