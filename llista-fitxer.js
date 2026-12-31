@@ -247,7 +247,52 @@
         return { name, cover: capcalera ? capcalera.src : '', url: seva ? 'https://www.beatport.com/' + seva : '', tracks };
     }
 
-    const api = { llegeix, text, escriu, beatport, eines: { net, pla, desescapaXml, segons, tema } };
+    /** Dades públiques de la pàgina, sense executar-ne els scripts. Només les pistes de la llista demanada. */
+    function paginaBeatport(html, url) {
+        const s = String(html || ''), id = /\/(\d+)\/?$/.exec(url)?.[1];
+        const complet = (x, total) => {
+            const n = Number(total) || Number(/\btop[- ]?(\d+)\b/i.exec(url)?.[1]);
+            return x && x.tracks.length && (!n || n === x.tracks.length) && x.tracks.every(t => t.artist);
+        };
+        const imatge = x => {
+            const u = String(x?.uri || x?.dynamic_uri || x || '').replace(/\/image_size\/(?:\d+|\{w\})x(?:\d+|\{h\})\//, '/image_size/500x500/');
+            return /^https:\/\/geo-media\.beatport\.com\/image_size\/500x500\/[\w.-]+$/.test(u) ? u : '';
+        };
+        const dades = /<script\b[^>]*\bid=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i.exec(s);
+        if (dades && id) {
+            let pp;
+            try { pp = JSON.parse(dades[1]).props.pageProps; } catch {}
+            const qs = pp?.dehydratedState?.queries;
+            if (Array.isArray(qs)) {
+                const cap = [pp.chart, pp.playlist, ...qs.map(q => q?.state?.data)].find(d => d?.name && String(d.id) === id);
+                const q = qs.find(q => {
+                    const clau = JSON.stringify(q?.queryKey || []);
+                    return /chart|playlist/i.test(clau) && /track/i.test(clau) && new RegExp('\\b' + id + '\\b').test(clau);
+                });
+                const grup = cap?.tracks?.length && typeof cap.tracks[0] === 'object' ? cap.tracks : q?.state?.data;
+                const files = grup?.results || grup;
+                if (cap && Array.isArray(files)) {
+                    const cover = imatge(cap.image);
+                    const tracks = files.map(f => {
+                        const t = f?.track || f, mix = net(t?.mix_name || ''), nom = net(t?.name || '');
+                        if (!nom || !Array.isArray(t.artists)) return null;
+                        const artista = t.artists.map(a => a?.name).filter(Boolean).join(', ');
+                        const titol = mix && !/^original( mix)?$/i.test(mix) ? nom + ' (' + mix + ')' : nom;
+                        const durada = Math.round(Number(t.length_ms) / 1000) || segons(String(t.length || ''));
+                        return { ...tema(titol, artista, durada), cover: imatge(t.release?.image) || imatge(t.image) || cover };
+                    }).filter(Boolean);
+                    const x = { name: net(cap.name), cover, tracks };
+                    if (tracks.length === files.length && complet(x, cap.track_count || grup.count)) return x;
+                }
+            }
+        }
+        // El reproductor del peu pot tenir una altra cançó carregada.
+        const cos = s.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1] || s.split(/<footer\b/i)[0];
+        const x = beatport(cos.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ''));
+        return complet(x) ? x : null;
+    }
+
+    const api = { llegeix, text, escriu, beatport, paginaBeatport, eines: { net, pla, desescapaXml, segons, tema } };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.LlistaFitxer = api;
 })(typeof window !== 'undefined' ? window : globalThis);

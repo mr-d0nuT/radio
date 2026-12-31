@@ -2462,3 +2462,20 @@ test('el que el motor ha continuat baixant amb la pàgina tancada no es demana u
     await fins(() => buscades.length > 1);
     assert.ok(buscades.some(q => /Port Vell/.test(q)) && !buscades.some(q => /Nit Clara/.test(q)), buscades.join(' · '));
 });
+
+test('Beatport a la lupa: importa la llista original i les portades sense cercar àudio', async () => {
+    const { p, cerques } = await obreCerca(), peticions = [];
+    const base = 'https://geo-media.beatport.com/image_size/';
+    window.Capacitor.Plugins.CapacitorHttp = { get: async ({ url }) => {
+        peticions.push(url);
+        return { status: 200, url, data: '<main><img alt="Nit" src="' + base + '500x500/nit.jpg"><img src="' + base + '95x95/sol.jpg"><a href="/es/track/sol/22">Sol <span>Club Mix</span></a><a href="/es/artist/ona/1">Ona</a><div>5:17</div></main>' };
+    } };
+    await p.escriu('https://www.beatport.com/es/chart/nit/7');
+    await pausa(750);
+    assert.deepEqual(peticions, ['https://www.beatport.com/chart/nit/7']);
+    assert.ok(p._html.includes('Sol (Club Mix)') && !p._html.includes(t.bpVia));
+    await p.prem('data-trk-enllac-afegeix', '1');
+    const pl = JSON.parse(desat.get('radioTracksPlaylist'))[0];
+    assert.deepEqual([pl.name, pl.cover, pl.url, pl.tracks[0].cover], ['Nit', base + '500x500/nit.jpg', peticions[0], base + '500x500/sol.jpg']);
+    assert.deepEqual(cerques, []);
+});

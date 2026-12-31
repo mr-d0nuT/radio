@@ -3207,10 +3207,25 @@
                     const cover = await portadaBona([x.cover, ...tracks.slice(0, 2).map(y => y.cover)]);
                     recordaEnllac(e.dades = { type: 'playlist', source: font, name: x.name, cover, total: tracks.length, tracks }, url);
                 } else if (font === 'Beatport') {
-                    // Beatport no es deixa llegir; les seves llistes solen ser també a Deezer, amb el mateix nom
-                    const x = nomBp && triaBeatport((await demanaDeezer('search/playlist?limit=50&q=' + encodeURIComponent(nomBp))).data, nomBp);
-                    if (x) e.dades = { ...await llistaDeezer('playlist', x.id), source: 'Beatport' };
-                    else Object.assign(e, { tipus: 'copia', avis: '' });
+                    // Primer l'original, amb l'ordre, les versions i les portades de Beatport.
+                    let original;
+                    try {
+                        const pagina = await baixaPagina(url);
+                        if (!pagina.url || pagina.url === url || llegeixEnllac(pagina.url)?.url === url) {
+                            original = LlistaFitxer.paginaBeatport(pagina.html, url);
+                        }
+                    } catch {}
+                    if (state.enllac !== e) return;
+                    if (original) {
+                        e.dades = { ...original, name: original.name || nomBp || 'Beatport', type: 'playlist', source: 'Beatport', total: original.tracks.length };
+                    } else {
+                        // Si no hi ha accés, indiquem la procedència de la còpia o oferim enganxar la pàgina.
+                        try {
+                            const x = nomBp && triaBeatport((await demanaDeezer('search/playlist?limit=50&q=' + encodeURIComponent(nomBp))).data, nomBp);
+                            if (x) { e.dades = await llistaDeezer('playlist', x.id); e.viaDeezer = true; }
+                        } catch {}
+                        if (!e.dades) Object.assign(e, { tipus: 'copia', avis: '' });
+                    }
                 } else if (font === 'Deezer') {
                     if (tipus === 'track') {
                         const d = await demanaDeezer('track/' + id);
@@ -5593,7 +5608,7 @@
             const cap = '<div class="flex items-center gap-3">' +
                 (d.cover ? '<img src="' + esc(d.cover) + '" alt="" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-black/40 shadow-lg">' : '') +
                 '<div class="min-w-0">' + etiqueta(e.tipus === 'fitxer' && !e.font ? que : que + ' ' + nomFont, toFont) + '<div class="text-base font-extrabold leading-tight text-white break-words mt-1">' + esc(d.name) + '</div>' +
-                (llista ? '<div class="text-xs text-white/70 mt-0.5">' + esc(quants('enllacN', cancons.length, t) + (e.font === 'Beatport' && e.tipus !== 'fitxer' ? ' · ' + t.bpVia : '')) + '</div>' : '') + '</div></div>';
+                (llista ? '<div class="text-xs text-white/70 mt-0.5">' + esc(quants('enllacN', cancons.length, t) + (e.viaDeezer ? ' · ' + t.bpVia : '')) + '</div>' : '') + '</div></div>';
             if (!llista) return '<div data-fila="enllac" class="targeta-enllac mb-3">' + cap + '</div>';
             return '<div data-fila="enllac" data-trk-enllac-afegeix="1" class="targeta-enllac mb-3 cursor-pointer">' + cap + dinsLlista(cancons, t, '', e.tipus === 'web') + '</div>';
         }

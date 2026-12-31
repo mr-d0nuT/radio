@@ -64,3 +64,33 @@ test('només val la llista que es diu igual, no la que s\'hi assembla', () => {
     assert.equal(Tracks.triaBeatport(undefined, 'x'), null);
     assert.equal(Tracks.triaBeatport([{ id: 1, title: 'Beatport', nb_tracks: 9 }], ''), null);
 });
+
+test('Beatport: la pàgina original manté els cent llocs, les versions i les imatges sense barrejar recomanacions', () => {
+    const { paginaBeatport } = req('../llista-fitxer.js');
+    const url = 'https://www.beatport.com/chart/curation-best-of-2026-top100/912278';
+    const pistes = Array.from({ length: 100 }, (_, i) => ({
+        name: 'Tema ' + i, artists: [{ name: 'Pi' }, { name: 'Molsa' }], mix_name: 'Extended Mix',
+        length_ms: 317000, release: { image: { dynamic_uri: IMG + '{w}x{h}/tema-' + i + '.jpg' } },
+    }));
+    const pagina = n => {
+        const queries = [
+            { queryKey: ['chart', 912278], state: { data: { id: 912278, name: 'Bosc', image: { uri: IMG + '95x95/bosc.jpg' }, track_count: 100 } } },
+            { queryKey: ['chart-tracks', 1], state: { data: { results: pistes.slice().reverse() } } },
+            { queryKey: ['chart-tracks', 912278], state: { data: { results: pistes.slice(0, n) } } },
+        ];
+        return '<script id="__NEXT_DATA__" type="application/json">' + JSON.stringify({ props: { pageProps: { dehydratedState: { queries } } } }) + '</script>';
+    };
+    assert.equal(paginaBeatport(pagina(50), url), null);
+    const x = paginaBeatport(pagina(100), url);
+    assert.deepEqual([x.name, x.cover, x.tracks.length], ['Bosc', IMG + '500x500/bosc.jpg', 100]);
+    assert.deepEqual(x.tracks[0], { title: 'Tema 0 (Extended Mix)', artist: 'Pi, Molsa', query: 'Pi Tema 0 (Extended Mix)', duration: 317, durationMs: 317000, cover: IMG + '500x500/tema-0.jpg' });
+    assert.equal(x.tracks[99].title, 'Tema 99 (Extended Mix)');
+});
+
+test('Beatport: sense dades estructurades llegeix les files del cos, mai el reproductor', () => {
+    const { paginaBeatport } = req('../llista-fitxer.js'), url = 'https://www.beatport.com/chart/bosc-top3/77';
+    const html = '<main>' + pagina(TRES) + '</main>' + fila('', 999, 'Fora', '', ['Pi'], '4:03');
+    assert.equal(paginaBeatport(html, url).tracks.length, 3);
+    assert.equal(paginaBeatport(html, url.replace('top3', 'top100')), null);
+    assert.equal(paginaBeatport('<title>Just a moment...</title>', url), null);
+});
