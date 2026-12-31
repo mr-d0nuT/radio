@@ -60,6 +60,8 @@ export function dins(p, dir, cami = path) {
 }
 /** Ni l'arrel del disc del sistema ni la llista de discos: una de les altres unitats sencera, sí. */
 export const esArrel = (dir, casa, cami = path) => dir === '/Volumes' || (dir === cami.parse(dir).root && dir.toLowerCase() === cami.parse(casa).root.toLowerCase());
+/** Triar un disc sencer de Windows («D:\\»): a l'arrel no s'hi pot treballar com en una carpeta, i s'hi fa la nostra. */
+export const laCarpeta = (dir, casa, cami = path) => (dir && dir === cami.parse(dir).root && !esArrel(dir, casa, cami) ? cami.join(dir, 'Soulseek') : dir);
 /** El mateix arxiu amb dos noms? Els números de Windows no caben en un número normal: arrodonits, dos arxius diferents semblarien el mateix. */
 export const mateixArxiu = (p, q) => { try { const [a, b] = [p, q].map(x => fs.statSync(x, { bigint: true })); return a.ino === b.ino && a.dev === b.dev; } catch { return false; } };
 const real = p => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
@@ -270,8 +272,12 @@ export function creaMuda({ store, engine, onFet = () => {}, tria = tauler, repos
         let dir = '';
         try { dir = await tria(text.replace('{n}', items.length).replace('{mida}', enGB(mida)), boto, path.dirname(actual)); } catch { return diu({ estat: 'error' }); }
         if (!dir) return diu({ estat: 'res' });
-        const a = real(dir), casa = real(store.home || '/');
-        try { if (!path.isAbsolute(dir) || !fs.statSync(a).isDirectory()) throw new Error('dir'); fs.accessSync(a, fs.constants.W_OK); } catch { return diu({ estat: 'no' }); }
+        const casa = real(store.home || '/'), a = laCarpeta(real(dir), casa);
+        try {
+            if (!path.isAbsolute(dir) || !fs.statSync(real(dir)).isDirectory()) throw new Error('dir');
+            if (a !== real(dir)) fs.mkdirSync(a, { recursive: true });
+            fs.accessSync(a, fs.constants.W_OK);
+        } catch { return diu({ estat: 'no' }); }
         // Ni l'arrel del disc, ni la carpeta d'usuari sencera, ni la que té amagada el motor
         if (esArrel(a, casa) || net(a) === net(casa) || net(a) === net(real(store.dataDir)) || dins(a, real(store.dataDir))) return diu({ estat: 'no' });
         if (noms) store.posaNoms(noms);
