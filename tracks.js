@@ -4875,7 +4875,22 @@
         const ICO_FITXER = '<svg viewBox="0 0 24 24" class="w-4 h-4 stroke-current" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8.5z"/><path d="M13.5 3.5v5h5M9 13h6M9 16.5h4"/></svg>';
         const ICO_HEART = '<svg viewBox="0 0 24 24" class="w-3.5 h-3.5 stroke-current" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/></svg>';
 
+        /** El cercador de la Biblioteca i els botons de les carpetes, entre les icones de dalt; en un mòbil no hi caben, i van a sota. */
+        function cercaBib(t) {
+            if (!state.library.length && !state.playlists.length && !grupsCarpeta().length && !state.tria) return '';
+            const botoCarpeta = carpeta ? boto({ ico: 'carpetaMes', led: 'or', titol: t.carpetaTria, dades: { 'trk-carpeta': 'tria' }, classe: 'led-m' }) : '';
+            const va = mudant(state.muda), on = String((state.config || {}).downloadDir || '').replace(/^\/Users\/[^/]+/, '~');
+            const botoMuda = state.config && state.config.muda ? boto({ ico: va ? 'gira' : 'mou', led: 'blau', titol: t.muda + (on ? ' · ' + t.mudaAra.replace('{on}', on) : ''), dades: { 'trk-muda': '1' }, classe: 'led-m' + (va ? ' encen carrega' : '') }) : '';
+            if (state.library.length < 6 && !botoCarpeta && !botoMuda) return '';
+            return '<div data-fila="filtre" class="nav-cerca"><div class="prisma">' + PRISMA +
+                '<div class="prisma-cos"><span class="pl-3 text-white shrink-0">' + ICO_SEARCH + '</span>' +
+                '<input id="trk-lib-filter" type="text" value="' + esc(state.libFilter) + '" placeholder="' + esc(t.subSearch + ' ' + t.subLibrary.toLowerCase() + '…') + '" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" class="flex-1 min-w-0 bg-transparent mx-2.5 text-base font-semibold text-white placeholder-white/60 focus:outline-none">' +
+                (state.libFilter ? '<button type="button" id="trk-lib-clear" class="mr-1 btn-led led-xs" aria-label="×">×</button>' : '') +
+                '</div></div>' + botoCarpeta + botoMuda + '</div>';
+        }
+
         function renderSubNav(t) {
+            const bib = state.subTab === 'library', cerca = bib ? cercaBib(t) : '';
             const dlCount = state.downloads.filter(d => d.state === 'downloading' || d.state === 'connecting' || d.state === 'queued').length;
             const dot = state.status === 'connected' ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]'
                 : state.status === 'connecting' ? 'bg-amber-400 animate-pulse' : 'bg-rose-400';
@@ -4886,12 +4901,12 @@
                 label + '</button>';
             const badge = n => n > 0 ? ' <span class="opacity-70 text-[10px] font-bold">' + n + '</span>' : '';
             const searchActive = state.subTab === 'search' || state.subTab === 'browse';
-            return '<div class="flex items-center gap-1.5 mb-2.5 pb-2 border-b border-white/10 overflow-x-auto px-2 -mx-2 pt-2 -mt-2">' +
+            return '<div class="' + (cerca ? 'nav-bib ' : '') + 'flex items-center gap-1.5 mb-2.5 pb-2 border-b border-white/10 overflow-x-auto px-2 -mx-2 pt-2 -mt-2">' +
                 '<button type="button" data-trk-tab="search" title="' + esc(t.subSearch) + '" aria-label="' + esc(t.subSearch) + '" class="btn-led led-m' + (searchActive ? ' led-or encen' : '') + '">' +
                 ICO_SEARCH_NAV + '</button>' +
                 pill('library', t.subLibrary, ICO_LIB + badge(state.library.length), state.subTab === 'library') +
                 pill('favs', t.subFavs, Botons.ICO.cor + badge(prefs.tracks.length + state.playlists.filter(pl => pl.fav).length), state.subTab === 'favs', 'led-rosa encen') +
-                (state.subTab === 'library' ? boto({ ico: 'mes', led: state.nova ? 'or' : 'verd', titol: t.novaLlista, dades: { 'trk-nova': '1' }, premut: Boolean(state.nova), classe: 'led-m ml-auto' + (state.nova ? ' encen' : '') }) : '') +
+                cerca + (bib ? boto({ ico: 'mes', led: state.nova ? 'or' : 'verd', titol: t.novaLlista, dades: { 'trk-nova': '1' }, premut: Boolean(state.nova), classe: 'led-m ml-auto' + (state.nova ? ' encen' : '') }) : '') +
                 '<button type="button" data-trk-tab="transfers" title="' + esc(t.subTransfers) + '" aria-label="' + esc(t.subTransfers) + '" class="' + (state.subTab === 'library' ? '' : 'ml-auto ') + 'btn-led led-text led-m' + (state.subTab === 'transfers' ? ' led-or encen' : dlCount ? ' led-blau carrega' : '') + '">' +
                 ICO_DOWN + (dlCount ? '<span class="text-[10px] font-bold">' + dlCount + '</span>' : '') + '</button>' +
                 '<button type="button" data-trk-tab="settings" title="' + esc(t.subSettings + ' · ' + statusTitle) + '" aria-label="' + esc(t.subSettings) + '" class="btn-led led-text led-m' + (state.subTab === 'settings' || state.subTab === 'community' ? ' led-or encen' : '') + '">' +
@@ -5361,7 +5376,6 @@
         /** La Biblioteca, com la llista «Cançons» del DJ: cada llista, les soltes i la carpeta, que es despleguen. */
         function renderLibrary(t) {
             const dirs = grupsCarpeta().map(g => arbreDe(g, t)), res = state.library.length === 0 && state.playlists.length === 0;
-            const botoCarpeta = carpeta ? boto({ ico: 'carpetaMes', led: 'or', titol: t.carpetaTria, dades: { 'trk-carpeta': 'tria' }, classe: 'led-m' }) : '';
             if (res && !dirs.length && !state.tria) {
                 return formNova(t) + '<p class="text-xs text-white/40 pt-8 pb-3 text-center">' + esc(t.noLibrary) + '</p>' +
                     (carpeta ? '<div class="flex justify-center pb-8">' + boto({ led: 'or', text: t.carpetaTria, titol: t.carpetaTria, dades: { 'trk-carpeta': 'tria' } }) + '</div>' : '');
@@ -5370,16 +5384,8 @@
             const { groups: ambCancons, loose } = groupLibrary(state.library, state.playlists);
             // Les acabades d'importar també hi són, encara que no en tinguin cap de baixada
             const groups = state.playlists.map(pl => ambCancons.find(g => g.playlist === pl) || { playlist: pl, items: [] });
-            const va = mudant(state.muda), on = String((state.config || {}).downloadDir || '').replace(/^\/Users\/[^/]+/, '~');
-            const botoMuda = state.config && state.config.muda ? boto({ ico: va ? 'gira' : 'mou', led: 'blau', titol: t.muda + (on ? ' · ' + t.mudaAra.replace('{on}', on) : ''), dades: { 'trk-muda': '1' }, classe: 'led-m' + (va ? ' encen carrega' : '') }) : '';
+            const va = mudant(state.muda);
             let html = formNova(t) + targetaTria(t);
-            if (state.library.length >= 6 || botoCarpeta || botoMuda) {
-                html += '<div data-fila="filtre" class="fila-prisma flex items-center gap-4 mt-2 mb-5"><div class="prisma flex-1 min-w-0">' + PRISMA +
-                    '<div class="prisma-cos"><span class="pl-4 text-white shrink-0">' + ICO_SEARCH + '</span>' +
-                    '<input id="trk-lib-filter" type="text" value="' + esc(state.libFilter) + '" placeholder="' + esc(t.subSearch + ' ' + t.subLibrary.toLowerCase() + '…') + '" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" class="flex-1 min-w-0 bg-transparent ml-3 mr-3 py-3.5 text-base font-semibold text-white placeholder-white/60 focus:outline-none">' +
-                    (state.libFilter ? '<button type="button" id="trk-lib-clear" class="mr-3 btn-led led-m" aria-label="×">×</button>' : '') +
-                    '</div></div>' + (botoCarpeta && botoMuda ? '<div class="flex gap-2 shrink-0">' + botoCarpeta + botoMuda + '</div>' : botoCarpeta + botoMuda) + '</div>';
-            }
             if (va && state.muda.estat === 'va') {
                 html += '<div data-fila="muda" class="bib-muda" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + state.muda.pct + '" style="--p:' + state.muda.pct + '%"><span>' + esc(t.mudaVa.replace('{on}', state.muda.nom)) + '</span><b>' + state.muda.pct + ' %</b></div>';
             }
@@ -5648,6 +5654,13 @@
          * Les llistes importades, a Descàrregues, amb les cançons que falten. Les
          * baixades ja són a la Biblioteca, i si s'esborren d'allà tornen aquí.
          */
+        /** Una fletxa que cau mentre arriba alguna cançó de la llista; si totes encara es busquen o fan cua, en ambre i més a poc a poc. */
+        function baixantAra(pl, t) {
+            const seus = new Set(pl.tracks.map(x => x.dlId).filter(Boolean)), arriba = state.downloads.some(d => d.state === 'downloading' && seus.has(d.id));
+            const text = arriba ? t.downloading : pl.tracks.some(x => x.status === 'searching') || state.bulk.has(pl.id) ? t.searching : t.queued;
+            return '<span class="baixant-ara' + (arriba ? '' : ' espera') + '" role="img" title="' + esc(text) + '" aria-label="' + esc(text) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="cau" d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5"/><path d="M5 19.5h14"/></svg></span>';
+        }
+
         function renderPendents(t) {
             const pendents = llistesPendents();
             if (pendents.length === 0) return '';
@@ -5671,7 +5684,7 @@
                     (isPlayingThis ? ' · <span class="text-[#ffd600] font-semibold">' + esc(t.spQueue) + ' ' + (q.cursor + 1) + '/' + q.order.length + '</span>' : '') +
                     '</div></div></button>' +
                     '<div class="flex justify-end items-center gap-2 shrink-0">' +
-                    (baixa ? '' : boto({ led: 'or', ico: 'torna', titol: t.llistaTorna, dades: { 'trk-pl-torna': pl.id }, classe: 'led-m' + (espera ? ' encen' : '') })) + (baixa || espera
+                    (baixa ? baixantAra(pl, t) : boto({ led: 'or', ico: 'torna', titol: t.llistaTorna, dades: { 'trk-pl-torna': pl.id }, classe: 'led-m' + (espera ? ' encen' : '') })) + (baixa || espera
                         ? boto({ led: 'ambre', text: t.cancel, dades: { 'trk-pl-cancel': pl.id }, classe: 'led-m' })
                         : boto({ led: 'vermell', text: t.treu, dades: { 'trk-menu': 'pendents|' + pl.id }, premut: state.menu === 'pendents|' + pl.id, classe: 'led-m' + (state.menu === 'pendents|' + pl.id ? ' encen' : '') })) +
                     '</div></div>' + (state.menu === 'pendents|' + pl.id && !baixa && !espera ? menuPendents(pl, t) : '');

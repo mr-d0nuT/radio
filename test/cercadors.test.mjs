@@ -18,3 +18,10 @@ test('los tres buscadores de canciones llevan el mismo marco: portada, Bibliotec
 test('en el DJ el marco está quieto si no se escribe: las animaciones son para los platos', () => {
   assert.match(llegeix('dj.js'), /#dj \.prisma:not\(:focus-within\)[^{]*\{animation:none\}/);
 });
+
+test('el de la Biblioteca va entre los iconos de arriba, y solo baja a otra línea con el móvil de pie', () => {
+  const tracks = llegeix('tracks.js'), css = llegeix('index.html');
+  assert.match(tracks, /function renderSubNav[\s\S]*?t\.subFavs[\s\S]*?cerca \+ \(bib/);
+  assert.match(css, /\.nav-cerca \{[^}]*order: 1; flex: 1 0 100%/);
+  assert.match(css, /@media \(min-width: 640px\) \{\s*\.nav-cerca \{ order: 0; flex: 1 1 0/);
+});
