@@ -7,6 +7,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fitxersDe, actualitzaWeb, triaWeb } from '../tracks-engine/web.mjs';
 import { createTracksServer } from '../tracks-engine/server.mjs';
+import { StateStore } from '../tracks-engine/state.mjs';
 
 const ARREL = path.resolve(import.meta.dirname, '..');
 const llegeix = f => fs.readFileSync(path.join(ARREL, f), 'utf8');
@@ -78,6 +79,27 @@ test('les carpetes de cançons: només les triades, només cançons, i cap camí
         const tros = await demana('/api/carpeta/fitxer', { cami: 'Vells/Ona.aiff' }, { headers: { Range: 'bytes=2-4' } });
         assert.deepEqual([tros.status, tros.headers.get('content-type'), await tros.text()], [206, 'audio/aiff', '234']);
         for (const cami of ['portada.jpg', '../secret.mp3', 'drecera.mp3', 'no-hi-es.mp3', '']) assert.equal((await demana('/api/carpeta/fitxer', { cami })).status, 404, cami);
+    } finally { await close(); }
+});
+
+test('esborrar unes quantes cançons de cop: una sola escriptura i un sol avís, i només les demanades', async () => {
+    const dades = temp(), cancons = ['a', 'b', 'c'].map(id => { const localPath = path.join(dades, id + '.mp3'); fs.writeFileSync(localPath, id); return { id, localPath, title: id }; });
+    fs.writeFileSync(path.join(dades, 'library.json'), JSON.stringify(cancons));
+    process.env.TRACKS_DOWNLOAD_DIR = path.join(dades, 'musica');
+    const store = new StateStore(dades); delete process.env.TRACKS_DOWNLOAD_DIR;
+    let desades = 0; const desa = store._desaLibrary; store._desaLibrary = function () { desades++; return desa.call(this); };
+    const { server, ws, close } = createTracksServer({ engine: { on() {}, status: 'offline' }, store });
+    let avisos = 0; const avisa = ws.broadcast; ws.broadcast = function (e, d) { if (e === 'library') avisos++; return avisa.call(this, e, d); };
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    const demana = (cami, o) => fetch(`http://127.0.0.1:${server.address().port}${cami}?token=${store.data.apiToken}`, o);
+    try {
+        assert.equal((await (await demana('/api/config')).json()).esborra, true);
+        const r = await demana('/api/library/esborra', { method: 'POST', body: JSON.stringify({ ids: ['a', 'c', 'no-hi-es', '../b'] }) });
+        assert.deepEqual(await r.json(), { ids: ['a', 'c'] });
+        assert.deepEqual(['a', 'b', 'c'].map(id => fs.existsSync(path.join(dades, id + '.mp3'))), [false, true, false]);
+        assert.deepEqual(store.getLibrary().map(x => x.id), ['b']);
+        assert.deepEqual([desades, avisos], [1, 1]);
+        assert.equal((await demana('/api/library/esborra', { method: 'POST', body: '{"ids":"a"}' })).status, 400);
     } finally { await close(); }
 });
 

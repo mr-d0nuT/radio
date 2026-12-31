@@ -273,6 +273,15 @@ export class StateStore {
         return removed;
     }
 
+    /** Unes quantes de cop: es desa una sola vegada. Torna les que hi eren. */
+    removeLibraryItems(ids) {
+        const fora = new Set(ids), tretes = this.library.filter(x => fora.has(x.id));
+        if (!tretes.length) return tretes;
+        this.library = this.library.filter(x => !fora.has(x.id));
+        this._desaLibrary();
+        return tretes;
+    }
+
     getLibraryItem(id) {
         return this.library.find(x => x.id === id) || null;
     }
