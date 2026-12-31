@@ -1,7 +1,7 @@
 /**
  * MUDAR LA BIBLIOTECA — portar totes les cançons a una altra carpeta, i que a partir d'ara sigui la bona
  *
- * La carpeta es tria al tauler del Mac, que obre el motor mateix: així funciona igual a l'app i al navegador, i cap web no pot
+ * La carpeta es tria al tauler del Mac o del Windows, que obre el motor mateix: així funciona igual a l'app i al navegador, i cap web no pot
  * dir a quina carpeta va res. Les cançons conserven l'identificador, i per això les llistes, els cors i els noms no se n'assabenten.
  *
  * El disc és com la Biblioteca: cada llista té una carpeta que se'n diu igual, i cada arxiu es diu com la cançó. A partir d'aquí s'hi
@@ -23,6 +23,21 @@ function run(a) {
     app.activateIgnoringOtherApps(true);
     return Number(p.runModal) === 1 ? p.URL.path.js : '';
 }`;
+/**
+ * El de Windows. El que diu arriba per l'entorn, i així no hi ha res a escapar. La finestra transparent hi és perquè el tauler
+ * surti al davant de tot: d'un programa sense finestra, Windows l'obriria a sota.
+ */
+export const TAULER_PC = `$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+Add-Type -AssemblyName System.Windows.Forms
+$f = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false; Opacity = 0; StartPosition = 'CenterScreen' }
+$f.Show(); $f.Activate()
+$d = New-Object System.Windows.Forms.FolderBrowserDialog -Property @{ Description = $env:RADIO_DIU; SelectedPath = $env:RADIO_DES; ShowNewFolderButton = $true }
+$r = $d.ShowDialog($f)
+$f.Close()
+if ($r -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($d.SelectedPath) }`;
+/** El PowerShell que porta tot Windows, pel camí sencer: cap altre programa que se'n digui no s'hi pot posar al mig. */
+export const powershell = (env = process.env) => path.win32.join(env.SystemRoot || env.windir || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 const DIU = {
     ca: ['Tria on vols la Biblioteca, o crea una carpeta nova. S\'hi mouran {n} cançons ({mida}), amb una carpeta per a cada llista i els noms que tenen a la Biblioteca, i les noves també hi aniran. El que hi hagi de música es compartirà a Soulseek, com fins ara.', 'Moure-la aquí'],
     es: ['Elige dónde quieres la Biblioteca, o crea una carpeta nueva. Se moverán {n} canciones ({mida}), con una carpeta para cada lista y los nombres que tienen en la Biblioteca, y las nuevas también irán ahí. La música que haya se compartirá en Soulseek, como hasta ahora.', 'Moverla aquí'],
@@ -31,12 +46,22 @@ const DIU = {
 
 /** Obre el tauler i torna la carpeta triada, o '' si s'ha deixat córrer. */
 export const tauler = (missatge, boto, des) => new Promise((ok, no) => {
+    if (process.platform === 'win32') return execFile(powershell(), ['-NoProfile', '-STA', '-Command', TAULER_PC],
+        { windowsHide: true, env: { ...process.env, RADIO_DIU: missatge, RADIO_DES: des } }, (e, out) => (e ? no(e) : ok(String(out).trim())));
     execFile('/usr/bin/osascript', ['-l', 'JavaScript', '-e', TAULER, missatge, boto, des], (e, out) => (e ? no(e) : ok(String(out).replace(/\n$/, ''))));
 });
 
 const MARGE = 50e6;                             // que el disc no quedi ple del tot
 const net = p => path.resolve(p).normalize('NFC');
-const dins = (p, dir) => net(p).startsWith(net(dir).replace(/\/$/, '') + path.sep);
+/** `p` és a dins de `dir`? `cami`: el mòdul de camins, que a Windows no distingeix majúscules i té una arrel per disc. */
+export function dins(p, dir, cami = path) {
+    const n = x => cami.resolve(x).normalize('NFC'), r = cami.relative(n(dir), n(p));
+    return Boolean(r) && r !== '..' && !r.startsWith('..' + cami.sep) && !cami.isAbsolute(r);
+}
+/** Ni l'arrel del disc del sistema ni la llista de discos: una de les altres unitats sencera, sí. */
+export const esArrel = (dir, casa, cami = path) => dir === '/Volumes' || (dir === cami.parse(dir).root && dir.toLowerCase() === cami.parse(casa).root.toLowerCase());
+/** El mateix arxiu amb dos noms? Els números de Windows no caben en un número normal: arrodonits, dos arxius diferents semblarien el mateix. */
+export const mateixArxiu = (p, q) => { try { const [a, b] = [p, q].map(x => fs.statSync(x, { bigint: true })); return a.ino === b.ino && a.dev === b.dev; } catch { return false; } };
 const real = p => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
 const midaDe = p => { try { return fs.statSync(p).size; } catch { return 0; } };
 const enGB = b => (b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB');
@@ -136,8 +161,7 @@ export function creaMuda({ store, engine, onFet = () => {}, tria = tauler, repos
         };
         const buida = () => treuBuida(path.dirname(vell), dins(vell, a) ? a : de || path.dirname(vell));
         fs.mkdirSync(path.dirname(vol), { recursive: true });
-        const mateix = () => { try { const p = fs.statSync(vol), q = fs.statSync(vell); return p.ino === q.ino && p.dev === q.dev; } catch { return false; } };
-        let nou = mateix() ? vol : lliure(vol);            // «gel.mp3» → «Gel.mp3»: és ell mateix
+        let nou = mateixArxiu(vol, vell) ? vol : lliure(vol);            // «gel.mp3» → «Gel.mp3»: és ell mateix
         try { rename(vell, nou); apunta(nou); return buida(); } catch (e) { if (e.code !== 'EXDEV') throw e; }
         // Un altre disc: primer la còpia sencera, i després fora la vella
         const tros = path.join(path.dirname(vol), '.muda-' + x.id + '.part');
@@ -249,7 +273,7 @@ export function creaMuda({ store, engine, onFet = () => {}, tria = tauler, repos
         const a = real(dir), casa = real(store.home || '/');
         try { if (!path.isAbsolute(dir) || !fs.statSync(a).isDirectory()) throw new Error('dir'); fs.accessSync(a, fs.constants.W_OK); } catch { return diu({ estat: 'no' }); }
         // Ni l'arrel del disc, ni la carpeta d'usuari sencera, ni la que té amagada el motor
-        if (a === '/' || a === '/Volumes' || net(a) === net(casa) || net(a) === net(real(store.dataDir)) || dins(a, real(store.dataDir))) return diu({ estat: 'no' });
+        if (esArrel(a, casa) || net(a) === net(casa) || net(a) === net(real(store.dataDir)) || dins(a, real(store.dataDir))) return diu({ estat: 'no' });
         if (noms) store.posaNoms(noms);
         const jaHoEra = store.data.ordenada;
         store.data.ordenada = true;

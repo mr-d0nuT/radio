@@ -1,0 +1,25 @@
+﻿RÀDIO PER A WINDOWS
+
+CATALÀ
+1. Extreu tot el .zip: botó dret, «Extreu-ho tot».
+2. Obre «Radio.cmd». Si Windows avisa que l'editor és desconegut, és perquè l'app no està signada: «Més informació» i «Executa».
+3. Si el tallafoc pregunta per Node.js, permet-l'hi: serveix per baixar i compartir música.
+A partir d'ara, obre-la amb la icona «Radio» de l'escriptori o del menú Inici. Ja pots esborrar el .zip i aquesta carpeta.
+En tancar la finestra, el motor plega sol al cap d'uns minuts, quan no queda res a mig baixar.
+Per treure-la: tanca-la, i esborra la icona i la carpeta %LOCALAPPDATA%\Radio. La música es queda a Música\Soulseek.
+
+ESPAÑOL
+1. Extrae todo el .zip: botón derecho, «Extraer todo».
+2. Abre «Radio.cmd». Si Windows avisa de que el editor es desconocido, es porque la app no está firmada: «Más información» y «Ejecutar».
+3. Si el cortafuegos pregunta por Node.js, permítelo: sirve para descargar y compartir música.
+Desde ahora, ábrela con el icono «Radio» del escritorio o del menú Inicio. Ya puedes borrar el .zip y esta carpeta.
+Al cerrar la ventana, el motor se apaga solo en unos minutos, cuando no queda nada a medio descargar.
+Para quitarla: ciérrala, y borra el icono y la carpeta %LOCALAPPDATA%\Radio. La música se queda en Música\Soulseek.
+
+ENGLISH
+1. Extract the whole .zip: right click, "Extract All".
+2. Open "Radio.cmd". If Windows warns about an unknown publisher, that is because the app is not signed: "More info", then "Run".
+3. If the firewall asks about Node.js, allow it: it is used to download and share music.
+From now on, open it with the "Radio" icon on the desktop or in the Start menu. You can delete the .zip and this folder.
+When you close the window, the engine stops by itself after a few minutes, once nothing is left half downloaded.
+To remove it: close it, then delete the icon and the %LOCALAPPDATA%\Radio folder. Your music stays in Music\Soulseek.

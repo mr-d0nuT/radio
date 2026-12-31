@@ -13,7 +13,7 @@ export function defaultDataDir() {
 }
 
 export function defaultDownloadDir({ plataforma = process.platform, home = os.homedir() } = {}) {
-    return process.env.TRACKS_DOWNLOAD_DIR || path.join(home, 'Music', plataforma === 'darwin' ? 'Soulseek' : 'DonutTracks');
+    return process.env.TRACKS_DOWNLOAD_DIR || path.join(home, 'Music', ['darwin', 'win32'].includes(plataforma) ? 'Soulseek' : 'DonutTracks');
 }
 
 const hiEs = p => { try { const st = fs.statSync(p); return st.isFile() && st.size > 0; } catch { return false; } };
@@ -26,6 +26,16 @@ function arxius(dir) {
         const p = path.join(dir, e.name);
         return e.isDirectory() ? arxius(p) : e.isFile() ? [p] : [];
     });
+}
+
+/** A Windows un antivirus pot tenir l'arxiu agafat un instant: s'hi torna. */
+export function posaAlLloc(de, a, { rename = fs.renameSync, cops = process.platform === 'win32' ? 12 : 0 } = {}) {
+    for (let i = 0; ; i++) {
+        try { return rename(de, a); } catch (e) {
+            if (i >= cops || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e;
+            Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+        }
+    }
 }
 
 export class StateStore {
@@ -135,7 +145,7 @@ export class StateStore {
         this._ensureDir(path.dirname(filePath));
         const tmp = `${filePath}.tmp`;
         fs.writeFileSync(tmp, JSON.stringify(value, null, 2), { mode: 0o600 });
-        fs.renameSync(tmp, filePath);
+        posaAlLloc(tmp, filePath);
     }
 
     /** Les llistes que comparteixen l'app i els navegadors d'aquest ordinador: { rev, llistes }. */

@@ -114,6 +114,7 @@ npm test                                 # proves (Node 24)
 node tools/servidor-prova.mjs --pont     # la web a la WiFi; amb ?pont=1, altaveus des del Mac
 node tools/prova-beam.mjs cerca          # parlar amb els altaveus des del terminal
 cd app-android && npm run apk            # compilar l'APK (cal el JDK 21 i l'SDK d'Android)
+node pc/compila.mjs node-v24.14.0-win-x64.zip   # l'app per a Windows (el zip oficial del Node, de nodejs.org)
 ```
 
 ---

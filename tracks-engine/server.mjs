@@ -212,12 +212,12 @@ const STATIC_MIME = {
     '.m3u': 'audio/x-mpegurl',
 };
 
-export function createTracksServer({ engine, store, staticDir = null, triaCarpeta }) {
+export function createTracksServer({ engine, store, staticDir = null, triaCarpeta, pc = null }) {
     const ws = new WsHub();
     const emissora = creaEmissora();
     const muda = creaMuda({ store, engine, onFet: () => ws.broadcast('library', store.getLibrary()), ...(triaCarpeta && { tria: triaCarpeta }) });
     // El tauler s'obre en aquest ordinador: només per a qui hi és al davant
-    const potMudar = req => isLoopbackRemote(req) && Boolean(triaCarpeta || process.platform === 'darwin');
+    const potMudar = req => isLoopbackRemote(req) && Boolean(triaCarpeta || ['darwin', 'win32'].includes(process.platform));
 
     const forwardEvents = [
         'status', 'search_started', 'search_results', 'download',
@@ -278,6 +278,13 @@ export function createTracksServer({ engine, store, staticDir = null, triaCarpet
                     const updated = store.saveConfig(body);
                     if (body.sharedDirs) engine.rescanShares();
                     return sendJson(res, 200, { ...updated, muda: potMudar(req), noms: true, ordenada: Boolean(store.data.ordenada) });
+                }
+
+                // L'app per a Windows, quan n'arriba una de nova: que aquesta plegui. Només des del mateix ordinador
+                if (pathname === '/api/plega' && req.method === 'POST' && pc) {
+                    if (!isLoopbackRemote(req)) return sendJson(res, 403, { error: 'Local only' });
+                    res.on('finish', () => pc.plega());
+                    return sendJson(res, 200, { ok: true, versio: pc.versio });
                 }
 
                 // Connection
@@ -554,7 +561,9 @@ export function createTracksServer({ engine, store, staticDir = null, triaCarpet
                     const propi = /^(localhost|\d+\.\d+\.\d+\.\d+|\[[\da-f:]+\])(:\d+)?$/i.test(req.headers.host || '');
                     const boot = JSON.stringify({ sameOrigin: true, token: propi ? store.data.apiToken : '' })
                         .replace(/</g, '\\u003c');
-                    const tag = `<script>window.__TRACKS_BOOTSTRAP__=${boot};</script></head>`;
+                    // A Windows la finestra és del navegador: aquest fil diu al motor que encara és oberta (pc/motor.mjs)
+                    const viva = pc && propi ? `window.__RADIO_PC__=${JSON.stringify({ versio: pc.versio })};(function v(){var w=new WebSocket('ws://'+location.host+'/ws?token='+encodeURIComponent(__TRACKS_BOOTSTRAP__.token));w.onclose=function(){setTimeout(v,3000)}})();` : '';
+                    const tag = `<script>window.__TRACKS_BOOTSTRAP__=${boot};${viva}</script></head>`;
                     page = page.includes('</head>') ? page.replace('</head>', tag) : `${tag}${page}`;
                     return res.end(page);
                 }
