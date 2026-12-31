@@ -27,6 +27,7 @@
     <script src="baixades.js"></script>
     <script src="visuals.js"></script>
     <script src="sincro.js"></script>
+    <script src="salt.js"></script>
     <script src="botons.js"></script>
     <script src="dj-ritme.js"></script>
     <script src="dj-veu.js"></script>
@@ -3806,6 +3807,8 @@
                 tracksUI = window.Tracks.createUI({
                     onPlayTrack: trk => playStation(trk, true),
                     onStopTrack: () => aturaTot(),
+                    // El play d'una llista de la Biblioteca: el disc, en gran
+                    onDisc: () => obreDiscGran(),
                     // El mateix botó continua la cançó on era, si encara és la del reproductor
                     onResumeTrack: id => {
                         if (!currentStation || currentStation.stationuuid !== 'trk-' + id) return false;
@@ -5259,24 +5262,33 @@
         // - A l'app d'Android, la WebView es torna a saltar els bytes que l'app
         //   ja s'ha saltat: passada la meitat, error (i abans, un altre punt).
         // Si ja és sencera, es carrega tota a la memòria i s'hi salta de debò.
+        // - Safari i l'app per a Mac salten a ull en un FLAC o un MP3 de qualitat
+        //   variable, i la barra deixa de dir la veritat (salt.js).
         // ============================================================
-        let saltPendent = null, blobCanco = '', tornSalt = 0, posCanco = 0;
+        let saltPendent = null, blobCanco = '', tornSalt = 0, posCanco = 0, saltNatiu = null;
         const recuperades = new Set();   // cançons que ja s'han tornat a carregar un cop
         const esCanco = st => String((st && st.stationuuid) || '').startsWith('trk-');
 
         function vesA(on, callat) {
             if (!isFinite(on)) return;
             const f = esCanco(currentStation) && tracksUI ? tracksUI.estatFitxer(currentStation) : null;
-            if (!f || /^blob:/.test(audio.currentSrc) || (!f.viu && !esAppNativa())) {
-                try { audio.currentTime = on; } catch (e) {}
+            const directe = () => { try { audio.currentTime = on; } catch (e) {} };
+            if (f && f.sencera && esApple && !airplayActiu && saltNatiu !== currentStation && !(blobCanco && audio.currentSrc === blobCanco)) {
+                const st = currentStation;
+                saltPendent = { st, on };          // la barra ja hi va, mentre es prepara
+                carregaSencera(st, on, !audio.paused, true).then(r => {
+                    if (r === 'be' || currentStation !== st || !saltPendent || saltPendent.on !== on) return;
+                    saltPendent = null; directe();
+                });
                 return;
             }
+            if (!f || /^blob:/.test(audio.currentSrc) || (!f.viu && !esAppNativa())) { directe(); return; }
             if (f.sencera) { carregaSencera(currentStation, on, !audio.paused); return; }
             if (!callat) toast(tracksUI.text('seekWait'));
         }
 
-        /** Torna 'be', 'falta' (el fitxer ja no hi és) o 'error'. */
-        async function carregaSencera(st, on, sona) {
+        /** Torna 'be', 'falta' (el fitxer ja no hi és) o 'error'. `nomesSiCal`: si el reproductor ja hi salta bé, no es torna a carregar. */
+        async function carregaSencera(st, on, sona, nomesSiCal = false) {
             const torn = ++tornSalt;
             let tros;
             try {
@@ -5286,8 +5298,18 @@
                 tros = await r.blob();
                 if (!tros.size) return 'error';
             } catch (e) { return 'error'; }
+            const x = esApple && saltNatiu !== st ? await Salt.precis(tros) : null;
             // Mentrestant s'ha triat una altra cosa, o un altre punt
             if (torn !== tornSalt || currentStation !== st || desti) return 'be';
+            if (nomesSiCal) {
+                if (!x) { saltNatiu = st; return 'ja salta'; }
+                sona = !audio.paused;              // potser s'ha posat en pausa mentre es preparava
+            }
+            if (x) {
+                tros = x.tros;
+                // Sense índex, el reproductor tampoc no en sabia la durada: el punt de la barra és el mateix
+                if (isFinite(audio.duration) && Math.abs(audio.duration - x.durada) > 2) on *= x.durada / audio.duration;
+            }
             if (blobCanco) URL.revokeObjectURL(blobCanco);
             blobCanco = URL.createObjectURL(tros);
             saltPendent = { st, on };
@@ -5299,12 +5321,15 @@
             return 'be';
         }
 
+        /** On és la cançó, o on anirà a parar de seguida si s'hi està saltant. */
+        const onVa = () => (saltPendent && saltPendent.st === currentStation ? saltPendent.on : audio.currentTime);
+
         function syncSeek() {
             const row = byId('seek-row');
             if (!row) return;
             // Molts streams en directe declaren una durada falsa. La barra
             // només té sentit per a un episodi de podcast.
-            const ara = desti ? posAlt.posicio : audio.currentTime;
+            const ara = desti ? posAlt.posicio : onVa();
             const dura = desti ? posAlt.durada : audio.duration;
             const te = !!(currentStation && currentStation.episodi)
                        && isFinite(dura) && dura > 0;
@@ -5332,7 +5357,7 @@
                 controlador(desti).salta(on).catch(() => {});
                 return;
             }
-            if (isFinite(audio.duration)) vesA(Math.max(0, Math.min(audio.duration - 1, audio.currentTime + d)));
+            if (isFinite(audio.duration)) vesA(Math.max(0, Math.min(audio.duration - 1, onVa() + d)));
         }
 
         // Endarrere i endavant a la pantalla de bloqueig, només quan es pot.
@@ -6271,6 +6296,7 @@
                 if (tracksUI && tracksUI.estatFitxer(st).sencera && !recuperades.has(st.stationuuid)) {
                     recuperades.add(st.stationuuid);
                     setStatus('loading');
+                    if (blobCanco) saltNatiu = st;     // el que no ha sonat pot ser la que hem preparat nosaltres
                     com = await carregaSencera(st, posCanco, true);
                     if (com === 'be' || currentStation !== st) return;
                 }
@@ -7332,6 +7358,7 @@
             if ((audioCors || audio.__propi) && currentStation) {
                 candMode = 1;
                 if (audio.paused) candAutoplay = false;
+                if (blobCanco) candidates = [currentStation.url_resolved];      // l'altaveu vol una adreça de debò
                 if (currentStation.episodi && audio.currentTime > 1) saltPendent = { st: currentStation, on: audio.currentTime };
                 loadCandidate();
             }

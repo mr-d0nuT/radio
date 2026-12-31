@@ -1254,7 +1254,7 @@
 
     // ---------- Browser UI Controller ----------
 
-    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, onPreferides = () => {}, onBiblioteca = () => {}, onPortada = () => {}, onPropia = () => {}, onNom = () => {}, onAuto = null, demanaDeezer = deezerAillat, demanaItunes = itunesCors, tornaEnMs = 5000, portadesCadaMs = 400, cercaCadaMs = 2400, pollCercaMs = 1100, cuaCanviMs = 35000, reintentLlistaMs = 22000, carpeta = null, desaFitxer = null, getLang, toast }) {
+    function createUI({ onPlayTrack, onStopTrack, onResumeTrack, onPreferides = () => {}, onBiblioteca = () => {}, onPortada = () => {}, onPropia = () => {}, onNom = () => {}, onAuto = null, onDisc = () => {}, demanaDeezer = deezerAillat, demanaItunes = itunesCors, tornaEnMs = 5000, portadesCadaMs = 400, cercaCadaMs = 2400, pollCercaMs = 1100, cuaCanviMs = 35000, reintentLlistaMs = 22000, carpeta = null, desaFitxer = null, getLang, toast }) {
         const native = getNativePlugin();
         const LS_KEY = 'radioTracksConn';
         const LS_PL_KEY = 'radioTracksPlaylist';
@@ -2622,6 +2622,13 @@
         /** Les cançons en l'ordre en què es veuen: primer les de les carpetes de dins. */
         const enFila = s => [...s.dins.flatMap(enFila), ...s.seves];
 
+        /** S'ha tocat el play d'una llista sencera: en sonar la primera, el disc es veu en gran. Una cançó sola no el treu. */
+        let ambDisc = false;
+        function engega(station) {
+            if (onPlayTrack) onPlayTrack(station);
+            if (ambDisc) { ambDisc = false; onDisc(); }
+        }
+
         async function sonaDeCarpeta(item) {
             const torn = ++tornCarpeta;
             segueix = 'carpeta';
@@ -2632,7 +2639,7 @@
             if (!nova) { state.playingId = null; notify('⚠ ' + nomDe(item) + ' — ' + lang().playFail); return render(); }
             if (adrecaCarpeta) URL.revokeObjectURL(adrecaCarpeta);
             adrecaCarpeta = nova.blob ? nova.url : '';
-            onPlayTrack({ stationuuid: 'trk-' + item.id, name: nomDe(item), url_resolved: nova.url, country: item.sub || '', favicon: '', episodi: true });
+            engega({ stationuuid: 'trk-' + item.id, name: nomDe(item), url_resolved: nova.url, country: item.sub || '', favicon: '', episodi: true });
         }
 
         /** Fa sonar una carpeta a l'atzar; si ja hi sona, torna a l'ordre de sempre. */
@@ -2641,6 +2648,7 @@
             if (barrejada && barrejada.k === k) { barrejada = null; return render(); }
             if (!g || !g.items.length) return;
             barrejada = { k, ids: buildQueueOrder(g.items.length, true).map(i => g.items[i].id) };
+            ambDisc = true;
             playItem(carpeta.fitxa(barrejada.ids[0]), 'carpeta');
             render();
         }
@@ -2870,16 +2878,14 @@
             if (sencera(item.id)) viues.delete(item.id); else viues.add(item.id);
             const rawAlbum = String(item.album || '').trim();
             const subtitleBase = rawAlbum.length > 1 ? rawAlbum : (item.username || 'Soulseek');
-            if (onPlayTrack) {
-                onPlayTrack({
-                    stationuuid: 'trk-' + item.id,
-                    name: nomDe(item) || 'Track',
-                    url_resolved: url,
-                    country: subtitleBase + (item.bitrate ? ' · ' + item.bitrate + 'k' : ''),
-                    favicon: portadaDe(item.id),
-                    episodi: true,
-                });
-            }
+            engega({
+                stationuuid: 'trk-' + item.id,
+                name: nomDe(item) || 'Track',
+                url_resolved: url,
+                country: subtitleBase + (item.bitrate ? ' · ' + item.bitrate + 'k' : ''),
+                favicon: portadaDe(item.id),
+                episodi: true,
+            });
         }
 
         /** `falta`: s'ha comprovat que el fitxer ja no hi és. Sense saber-ho, no s'esborra mai res. */
@@ -5325,7 +5331,7 @@
             const atzar = dalt && barrejada && barrejada.k === s.k && barrejada.ids.includes(state.playingId || state.pausedId), clau = 'dir|' + s.k, treu = dalt && state.menu === clau, pot = carpeta.pot();
             const cap = capSeccio({ id: s.id, nom: s.nom, ico: '📁', obert, fons,
                 sota: esc(s.tancada ? t.carpetaObre : quants('enllacN', items.length, t)),
-                davant: s.tancada ? boto({ ico: 'carpeta', led: 'or', titol: t.carpetaObre, dades: { 'trk-carpeta': 'obre|' + s.k }, classe: 'led-m' }) : ara ? botoPlay(ara.id, { 'trk-lib-play': ara.id }, t, { classe: 'led-m' }) + botoAuto('dir|' + s.id, () => enFila(s).map(x => x.id), t) : '',
+                davant: s.tancada ? boto({ ico: 'carpeta', led: 'or', titol: t.carpetaObre, dades: { 'trk-carpeta': 'obre|' + s.k }, classe: 'led-m' }) : ara ? botoPlay(ara.id, { 'trk-lib-play': ara.id, 'trk-disc': '1' }, t, { classe: 'led-m' }) + botoAuto('dir|' + s.id, () => enFila(s).map(x => x.id), t) : '',
                 darrere: dalt && items.length ? boto({ led: atzar ? 'or' : '', ico: 'barreja', titol: t.spPlayShuffle, dades: { 'trk-dir-atzar': s.k }, premut: Boolean(atzar), classe: 'led-m' + (atzar ? ' encen viu ple' : '') }) : '',
                 mes: dalt ? (s.tancada ? '' : boto({ ico: 'llapis', titol: t.triaEdita, dades: { 'trk-dir-tria': s.k }, classe: 'led-m' })) + botoMenu(clau, t, 'paperera', t.opTreu) : '',
                 menu: treu ? menu(boto({ text: t.treuBib, dades: { 'trk-dir-treu': s.k }, classe: 'led-m' }) +
@@ -5406,7 +5412,7 @@
                 const ara = looseShown.find(x => x.id === state.playingId || x.id === state.pausedId) || looseShown[0];
                 html += '<div data-fila="soltes" data-trk-cau="" class="bib-sec soltes' + (obertes ? ' oberta' : '') + (looseShown.length ? '' : ' buida') + '">' +
                     (sola ? '' : capSeccio({ id: SOLTES, nom: t.libLoose, ico: '♪', obert: obertes, sota: esc(looseShown.length ? quants('enllacN', looseShown.length, t) : t.libTreu),
-                        davant: ara ? botoPlay(ara.id, { 'trk-lib-play': ara.id }, t, { classe: 'led-m' }) + botoAuto('soltes', idsDe(loose), t) : '',
+                        davant: ara ? botoPlay(ara.id, { 'trk-lib-play': ara.id, 'trk-disc': '1' }, t, { classe: 'led-m' }) + botoAuto('soltes', idsDe(loose), t) : '',
                         // Cercant només se'n veuen unes quantes, i el botó va per totes
                         darrere: ara && !state.libFilter.trim() ? botoMenu('soltes', t, 'paperera', quants('esbSoltes', loose.length, t)) : '',
                         menu: ara && !state.libFilter.trim() && state.menu === 'soltes' ? menuSoltes(loose, t) : '' })) +
@@ -5948,7 +5954,7 @@
             });
             container.querySelectorAll('[data-trk-lib-order]').forEach(btn => {
                 btn.onclick = () => {
-                    if (selectPlaylist(btn.dataset.trkLibOrder)) startPlaylistQueue(false, -1, nomesDesades());
+                    if (selectPlaylist(btn.dataset.trkLibOrder)) { startPlaylistQueue(false, -1, nomesDesades()); ambDisc = state.queue.active; }
                 };
             });
             container.querySelectorAll('[data-trk-pl-stop]').forEach(btn => {
@@ -5961,7 +5967,7 @@
             const nomesDesades = () => state.playlist.tracks.every(esDesada) || (state.status !== 'connected' && state.playlist.tracks.some(esDesada));
             const barreja = plId => {
                 if (state.playlist && state.playlist.id === plId && state.queue.active) queueSetShuffle(!state.queue.shuffle);
-                else if (selectPlaylist(plId)) startPlaylistQueue(true, -1, nomesDesades());
+                else if (selectPlaylist(plId)) { startPlaylistQueue(true, -1, nomesDesades()); ambDisc = state.queue.active; }
             };
             container.querySelectorAll('[data-trk-lib-shuffle]').forEach(btn => {
                 btn.onclick = () => barreja(btn.dataset.trkLibShuffle);
@@ -5981,6 +5987,7 @@
                         else if (!id || !resumeTrack(id)) queueStop();
                         return;
                     }
+                    ambDisc = false;
                     if (selectPlaylist(plId)) startPlaylistQueue(Boolean(state.queue.shuffle), idx);
                 };
             });
@@ -6122,6 +6129,7 @@
             });
             container.querySelectorAll('[data-trk-lib-play]').forEach(btn => {
                 btn.onclick = () => {
+                    ambDisc = Boolean(btn.dataset.trkDisc);
                     toggleItem(troba(btn.dataset.trkLibPlay), aVista());
                 };
             });

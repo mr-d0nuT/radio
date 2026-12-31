@@ -85,12 +85,17 @@ test('la pàgina i la memòria fora de línia porten antena.js', () => {
 const element = llest => ({ obert: 0, oients: {}, readyState: llest ? 1 : 0, paused: false, currentTime: 0, src: 'x',
     addEventListener(k, f) { (this.oients[k] = this.oients[k] || []).push(f); }, webkitShowPlaybackTargetPicker() { if (this.readyState < 1) return; this.obert++; } });
 
-function obre({ audio, nou = null, mode = 'tracks', sona = false }) {
-    const c = { audio, mode, djUI: { sona: () => sona }, dj: 0, saltPendent: null, preferNatiu: false, candMode: 0, candAutoplay: true, audioCors: Boolean(nou), currentStation: { episodi: true } };
+function obre({ audio, nou = null, mode = 'tracks', sona = false, ...mes }) {
+    const c = { audio, mode, djUI: { sona: () => sona }, dj: 0, saltPendent: null, blobCanco: '', candidates: ['x'], preferNatiu: false, candMode: 0, candAutoplay: true, audioCors: Boolean(nou), currentStation: { episodi: true, url_resolved: 'http://127.0.0.1:8765/api/stream/1' }, ...mes };
     c.djPerAirPlay = () => { c.dj++; }; c.loadCandidate = () => { c.audio = nou; };
     vm.createContext(c); vm.runInContext(cos('obreSelectorDe') + cos('mostraAirPlay') + 'mostraAirPlay();', c);
     return c;
 }
+
+test('una cançó preparada per saltar-hi (salt.js) torna a la seva adreça: l\'altaveu no llegeix la memòria de la pàgina', () => {
+    const c = obre({ audio: element(true), nou: element(true), blobCanco: 'blob:nou', candidates: ['blob:nou'] });
+    assert.deepEqual([...c.candidates], ['http://127.0.0.1:8765/api/stream/1']);
+});
 
 test('el primer toc ja obre el selector: espera que el reproductor nou estigui a punt', () => {
     const nou = element(false), vell = element(true); vell.currentTime = 83;
