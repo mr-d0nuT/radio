@@ -39,6 +39,8 @@ const bones = (c, dir) => {
   for (const x of c.store.getLibrary()) { assert.ok(x.localPath.startsWith(dir + path.sep), x.localPath); assert.equal(fs.readFileSync(x.localPath, 'utf8'), 'so de ' + x.title); }
 };
 
+/** Fins que ha acabat d'endreçar: tornar a mirar els compartits és el darrer que fa. */
+const repassada = async (c, n) => { for (let i = 0; i < 300 && c.engine.rescans < n; i++) await dorm(10); assert.equal(c.engine.rescans, n); };
 for (const [on, opcions] of [['al mateix disc', {}], ['a un altre disc', altreDisc]]) {
   test(`tota la Biblioteca va a la carpeta nova, ${on}: mateixos identificadors, i les noves també hi aniran`, async t => {
     const c = casa(t), nova = c.dir('Discos/Meva');
@@ -76,11 +78,11 @@ for (const [on, opcions] of [['al mateix disc', {}], ['a un altre disc', altreDi
     assert.deepEqual(arbre(nova), ['Calma/Nit.mp3', 'Disc/C.flac', FESTA + '/Banda Blava - Mar-Cel.mp3']); bones(c, nova);
     // Un altre nom de llista, i una cançó que deixa de ser-ne
     const mes = JSON.parse(JSON.stringify(LLISTES)); mes[1].name = 'Hivern'; mes[2].tracks.pop();
-    c.store.saveLlistes(mes, 1); c.m.ordena(0); await dorm(60);
+    c.store.saveLlistes(mes, 1); c.m.ordena(0); await repassada(c, 2);
     assert.deepEqual(arbre(nova), ['Disc/C.flac', 'Hivern/Banda Blava - Mar-Cel.mp3', 'Nit.mp3']);
     assert.ok(!fs.existsSync(path.join(nova, FESTA)) && !fs.existsSync(path.join(nova, 'Calma')), 'les buides, fora');
     // Un altre nom de cançó: també si només canvia una majúscula, i mai no surt de la carpeta
-    c.store.posaNoms({ id0: 'banda blava - Mar-Cel', id1: '../../fora' }); c.m.ordena(0); await dorm(60);
+    c.store.posaNoms({ id0: 'banda blava - Mar-Cel', id1: '../../fora' }); c.m.ordena(0); await repassada(c, 3);
     assert.deepEqual(arbre(nova), ['Disc/C.flac', 'Hivern/banda blava - Mar-Cel.mp3', '-..-fora.mp3'].sort()); bones(c, nova);
     const abans = c.engine.rescans; c.m.ordena(0); await dorm(60); assert.equal(c.engine.rescans, abans, 'si tot és al seu lloc, res');
     c.obre(); bones(c, nova); assert.equal(c.store.data.ordenada, true); assert.equal(c.store.getLibraryItem('id1').nom, '../../fora');

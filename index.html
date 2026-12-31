@@ -180,7 +180,7 @@
             #stations-list { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
             #stations-list:has(.baix-btn) { grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
             #tracks-panel .prisma { max-width: 900px; margin-left: auto; margin-right: auto; }
-            #tracks-panel :is(.fila-prisma, .bib-muda) { max-width: 900px; margin-left: auto; margin-right: auto; }
+            #tracks-panel .bib-muda { max-width: 900px; margin-left: auto; margin-right: auto; }
             #tracks-panel .trk-pistes { max-width: 900px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
         }
         @media (min-width: 900px) and (min-height: 700px) {
@@ -307,7 +307,25 @@
         /* El quadre de Spoty: un prisma. L'arc de Sant Martí hi dona voltes, i a fora
            l'aura batega. Només es mouen transform i opacity: els desenfocats són quiets. */
         .prisma { position: relative; isolation: isolate; border-radius: 22px; padding: 3px; margin: 6px 0 20px; animation: prismaPols 3s ease-in-out infinite; }
-        .fila-prisma .prisma { margin-top: 0; margin-bottom: 0; }
+        /* Una llista que baixa: la fletxa cau dins de la safata. En ambre, que encara busca o fa cua */
+        .baixant-ara { display: inline-grid; place-items: center; width: 32px; height: 32px; flex: none; color: #6fc8ff; filter: drop-shadow(0 0 6px rgba(60, 170, 255, .75)); }
+        .baixant-ara svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; overflow: hidden; }
+        .baixant-ara .cau { animation: baixantCau 1.15s cubic-bezier(.45, 0, .55, 1) infinite; }
+        .baixant-ara.espera { color: #ffc861; filter: drop-shadow(0 0 5px rgba(255, 185, 60, .5)); }
+        .baixant-ara.espera .cau { animation-duration: 2.8s; }
+        @keyframes baixantCau { 0% { transform: translateY(-13px); opacity: 0; } 35%, 65% { transform: none; opacity: 1; } 100% { transform: translateY(8px); opacity: 0; } }
+        /* El de la Biblioteca va entre les icones de dalt, igual d'alt que elles; si no hi cap, a sota */
+        .nav-bib { flex-wrap: wrap; overflow: visible !important; }
+        .nav-cerca { display: flex; align-items: center; gap: 8px; order: 1; flex: 1 0 100%; min-width: 0; margin-top: 6px; }
+        #tracks-panel .nav-cerca .prisma { flex: 1 1 0; min-width: 0; margin: 0 2px; padding: 2px; border-radius: 14px; }
+        .nav-cerca .prisma-cos { border-radius: 12px; }
+        .nav-cerca .prisma-cos input { height: 34px; }
+        .nav-cerca .prisma-aura { inset: -3px; border-radius: 17px; filter: blur(6px); }
+        @media (min-width: 640px) {
+            .nav-cerca { order: 0; flex: 1 1 0; margin: 0 10px; }
+            #tracks-panel .nav-cerca .prisma { max-width: 900px; margin-left: auto; }
+            .nav-cerca:has(+ .ml-auto) + .ml-auto { margin-left: 0; }
+        }
         .prisma-aura { position: absolute; inset: -7px; z-index: -1; border-radius: 28px; pointer-events: none; filter: blur(13px);
             background: linear-gradient(90deg, #ff2d55, #ff9500, #ffe600, #2dff8c, #1ec8ff, #7a5cff, #ff2dd5); animation: prismaAura 3s ease-in-out infinite; }
         .prisma-aura.dos { background: linear-gradient(90deg, #1ec8ff, #7a5cff, #ff2dd5, #ff2d55, #ff9500, #ffe600, #2dff8c); animation-delay: -1.5s; }
@@ -393,7 +411,7 @@
         .arc-sona.quiet i { opacity: .55; }
         @keyframes surt { from { opacity: 0; transform: translateY(8px); } }
         @media (prefers-reduced-motion: reduce) {
-            .prisma, .prisma-aura, .prisma-llum::before, .prisma-cos::after, .ones i, .targeta-enllac, .llista-trobada, .fila-cerca, .arc-sona::before, .arc-sona i::before { animation: none; }
+            .prisma, .prisma-aura, .prisma-llum::before, .prisma-cos::after, .ones i, .targeta-enllac, .llista-trobada, .fila-cerca, .baixant-ara .cau, .arc-sona::before, .arc-sona i::before { animation: none; }
             .arc-sona:not(.quiet)::before { opacity: .5; }
             .prisma-aura { opacity: .45; }
             .ones i { transform: scaleY(.5); }

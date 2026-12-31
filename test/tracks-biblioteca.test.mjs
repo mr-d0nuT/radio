@@ -1134,6 +1134,10 @@ test('una carpeta baixada sencera és una llista: agrupada a Descàrregues i a l
     await p.prem('data-trk-tab', 'transfers');
     assert.ok(id() && p._html.includes('>Gel</div>'), 'el grup, amb el nom de la carpeta');
     assert.ok(!p.te('data-trk-cancel', 'n1') && p.te('data-trk-pl-cancel', id()[1]), 'i cap de solta');
+    assert.ok(p._html.includes('class="baixant-ara"') && !p.te('data-trk-pl-torna', id()[1]), 'mentre arriba, la fletxa que cau');
+    for (const [i, x] of baixades.entries()) motor.avisa('download', { ...x, id: 'n' + (i + 1), state: 'queued' });
+    await pausa(300);
+    assert.ok(p._html.includes('class="baixant-ara espera"'), 'fent cua no diu que baixi');
     // Una que falla no se'n va a buscar una altra versió a un altre lloc
     motor.avisa('download', { ...baixades[1], id: 'n2', state: 'failed', reason: 'x' }); await pausa(60);
     assert.equal(cerques, 0);
