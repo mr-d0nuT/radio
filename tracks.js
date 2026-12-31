@@ -4935,12 +4935,12 @@
          * portada; `davant`: el play; `darrere`: els botons de sempre; `mes`: els que en un mòbil només
          * surten amb la secció oberta.
          */
-        function capSeccio({ id, nom, sota, portada = '', ico = '', davant = '', darrere = '', mes = '', obert, fons = 0, menu = '', plec = 'trk-lib-toggle' }) {
+        function capSeccio({ id, nom, sota, portada = '', ico = '', davant = '', darrere = '', mes = '', obert, fons = 0, menu = '', plec = 'trk-lib-toggle', tria = null }) {
             const plega = ' data-' + plec + '="' + esc(id) + '"';
-            return '<div class="bib-cap' + (obert ? ' obert' : '') + (menu ? ' amb-menu' : '') + '"' + (fons ? ' style="margin-left:' + Math.min(fons, 6) * 14 + 'px"' : '') + '>' + davant +
-                '<button type="button" class="bib-plega"' + plega + ' aria-expanded="' + Boolean(obert) + '">' + (portada ? imatge(portada) : '<s>' + ico + '</s>') +
+            return '<div class="bib-cap' + (tria ? tria.classe : '') + (obert ? ' obert' : '') + (menu ? ' amb-menu' : '') + '"' + (fons ? ' style="margin-left:' + Math.min(fons, 6) * 14 + 'px"' : '') + '>' + davant +
+                '<button type="button" class="bib-plega"' + (tria ? tria.dades : plega + ' aria-expanded="' + Boolean(obert) + '"') + '>' + (portada ? imatge(portada) : '<s>' + ico + '</s>') +
                 '<span><b>' + esc(nom) + '</b><small>' + sota + '</small></span></button>' + darrere + (mes ? '<div class="bib-mes">' + mes + '</div>' : '') +
-                '<button type="button" class="bib-fletxa"' + plega + ' tabindex="-1" aria-hidden="true">' + FLETXA + '</button>' + menu + '</div>';
+                '<button type="button" class="bib-fletxa"' + plega + (tria ? ' aria-expanded="' + Boolean(obert) + '" aria-label="' + esc(nom) + '">' : ' tabindex="-1" aria-hidden="true">') + FLETXA + '</button>' + menu + '</div>';
         }
         const FLETXA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg>';
 
@@ -5042,19 +5042,19 @@
                 seves.slice(0, MAX_SECCIO).map(x => filaCarpeta(x, t)).join('') + mesAvis(seves.length - MAX_SECCIO, t) + (items.length ? '' : '<p class="bib-avis">' + esc(t.carpetaCap) + '</p>') + '</div></div>';
         }
 
-        /** Triar què se'n veu, d'una carpeta: cada cançó i cada carpeta de dins amb la seva marca, com al DJ. */
+        /** Triar què se'n veu, d'una carpeta: cada cançó i cada carpeta de dins és un botó sencer, com al DJ, i la fletxa l'obre. */
         function targetaTria(t) {
             const x = state.tria, c = x && carpeta.sencera(x.k);
             if (!c) return '';
             const tot = DJSessio.arbre(c.items, c.nom || t.carpetaNom, TRIA), quantes = s => s.items.reduce((n, y) => n + (x.fora.has(y.id) ? 0 : 1), 0), son = quantes(tot);
-            const marca = (dades, n, de) => boto({ ico: 'fet', led: 'verd', titol: t.triaMarca, dades, premut: n > 0 && n === de, classe: 'led-m bib-marca' + (n && n === de ? ' encen' : n ? ' mig' : '') });
+            const classe = (n, de) => ' triable' + (n && n === de ? ' triada' : n ? ' mig' : ''), dades = (nom, id, n, de) => ' data-' + nom + '="' + esc(id) + '" title="' + esc(t.triaMarca) + '" aria-pressed="' + (n && n === de ? 'true' : n ? 'mixed' : 'false') + '"';
             const seccio = (s, fons) => {
                 const n = quantes(s), obert = x.obertes.has(s.id), dalt = !fons;
-                return '<div data-fila="' + esc(s.id) + '" class="bib-sec oberta">' + capSeccio({ id: s.id, nom: s.nom, ico: '📁', obert, fons, plec: 'trk-tria-plega', sota: esc(n + ' / ' + s.items.length), davant: marca({ 'trk-tria-dir': s.id }, n, s.items.length),
+                return '<div data-fila="' + esc(s.id) + '" class="bib-sec oberta">' + capSeccio({ id: s.id, nom: s.nom, ico: '📁', obert, fons, plec: 'trk-tria-plega', sota: esc(n + ' / ' + s.items.length), tria: { classe: classe(n, s.items.length), dades: dades('trk-tria-dir', s.id, n, s.items.length) },
                     mes: dalt ? boto({ text: t.cancel, dades: { 'trk-tria-no': '1' }, classe: 'led-m' }) + boto({ text: quants(!x.nova ? 'triaDesa' : son === c.items.length ? 'triaSencera' : 'triaUnes', son, t), led: 'verd', dades: { 'trk-tria-fet': '1' }, inactiu: !son, classe: 'led-m encen' }) : '' }) +
                     (obert ? '<div class="bib-dins">' + s.dins.map(y => seccio(y, fons + 1)).join('') + s.seves.slice(0, MAX_SECCIO).map(y =>
-                        '<div data-fila="tria-' + esc(y.id) + '" class="bib-fila' + (x.fora.has(y.id) ? ' fora' : '') + '">' + marca({ 'trk-tria-canco': y.id }, x.fora.has(y.id) ? 0 : 1, 1) +
-                        '<div data-trk-tria-canco="' + esc(y.id) + '"><b>' + esc(nomDe(y)) + '</b><small>' + esc(y.sub) + '</small></div></div>').join('') + mesAvis(s.seves.length - MAX_SECCIO, t) + '</div>' : '') + '</div>';
+                        '<button type="button" data-fila="tria-' + esc(y.id) + '" class="bib-fila' + classe(x.fora.has(y.id) ? 0 : 1, 1) + '"' + dades('trk-tria-canco', y.id, x.fora.has(y.id) ? 0 : 1, 1) +
+                        '><div><b>' + esc(nomDe(y)) + '</b><small>' + esc(y.sub) + '</small></div></button>').join('') + mesAvis(s.seves.length - MAX_SECCIO, t) + '</div>' : '') + '</div>';
             };
             return '<div data-fila="tria" class="bib bib-tria">' + seccio(tot, 0) + '</div>';
         }

@@ -7,7 +7,9 @@
 (function (root) {
     'use strict';
     const lim = (x, a, b) => Math.max(a, Math.min(b, x));
-    const PREMUDA = 400, AMPLE = 290, ALT = 330, VORA = 36;
+    const PREMUDA = 400, VORA = 36;
+    const AMPLE = 138, ALT = 180;                          // menys d'això no s'hi pot triar
+    const ESTRETA = 300, PRIMA = 180;                      // per sota, la llista s'estreny (vegeu ESTIL)
 
     /**
      * Què vol fer el dit: 'porta' (se l'emporta), 'corre' (fa córrer la llista) o null, encara no se sap.
@@ -25,7 +27,7 @@
     }
 
     /**
-     * On va la llista: sobre la mescla, `m` { x, y, w, h }, dins de `W` × `H`. Si és massa petita creix fins al mínim
+     * On va la llista: clavada a la mescla, `m` { x, y, w, h }, dins de `W` × `H`. Només creix si no arriba al mínim
      * que s'hi pot triar; si el teclat tapa la part de baix (`visible`), puja.
      */
     function lloc(m, W, H, visible = H) {
@@ -33,7 +35,13 @@
         return { x: Math.round(lim(m.x + m.w / 2 - w / 2, 0, W - w)), y: Math.round(lim(m.y + m.h - h, 0, baix - h)), w: Math.round(w), h: Math.round(h) };
     }
 
+    /** El cos de lletra dels noms, en px, segons l'ample d'una columna de la llista: s'ha de llegir i hi ha de cabre el títol. */
+    const lletra = ample => Math.round(lim(9.6 + ample * .0135, 11.5, 16) * 10) / 10;
+
     const ESTIL = `
+/* La mida de tot surt de --fl, que segueix l'ample de la columna: a sobre de la mescla, al costat, a sota o a tota la pantalla */
+#dj .dj-llista :is(.dj-plega,.dj-fila,.dj-diu) b{font-size:var(--fl,13px)}#dj .dj-llista :is(.dj-plega,.dj-fila,.dj-diu) small{font-size:max(10px,calc(var(--fl,13px)*.8))}
+#dj .dj-llista .dj-ordre,#dj .dj-llista .dj-fila>em,#dj .dj-llista .dj-avis{font-size:var(--fl,13px)}#dj .dj-llista .prisma input::placeholder{font-size:calc(var(--fl,13px)*1.12)}
 .dj-nansa{display:none;flex:none;width:26px;align-self:stretch;cursor:grab;touch-action:none;opacity:.4;background:radial-gradient(circle,#fff 1.4px,transparent 1.9px) center/7px 7px;-webkit-mask:linear-gradient(#000,#000) center/14px 21px no-repeat;mask:linear-gradient(#000,#000) center/14px 21px no-repeat}
 .dj-fila{touch-action:pan-y;cursor:grab}.dj-fila>:is(img,s){touch-action:none;-webkit-user-drag:none}
 #dj.tria .dj-llista,#dj.hw.tria .dj-llista{position:absolute;grid-area:auto;inset:auto;left:var(--lx,8px);top:var(--ly,8px);width:var(--lw,auto);height:var(--lh,auto);z-index:20;display:flex;background:rgba(13,14,22,.95);border-color:rgba(255,255,255,.2);box-shadow:0 18px 50px rgba(0,0,0,.7),0 0 0 1px #000;transition:opacity .16s,transform .16s}
@@ -45,8 +53,33 @@
 #dj.tria:not(.gran) .dj-nansa{display:block}#dj.tria:not(.gran) .dj-fila :is([data-dj-posa],.dj-llapis){display:none}
 /* A la mida de la mescla, la segona ratlla: AUTO a l'esquerra i els altres botons a la dreta, que no es mouen quan surt o s'amaga */
 @media not all and (orientation:landscape) and (max-height:560px){#dj.tria:not(.gran) .dj-cerca .dj-tria{display:contents}#dj.tria:not(.gran) .dj-diu{flex:1 1 calc(100% - 176px)}#dj.tria:not(.gran) .dj-cerca{justify-content:flex-end}#dj.tria:not(.gran) .dj-comenca{--s:54px;order:1;margin:2px auto 4px 8px}#dj.tria:not(.gran) :is(.dj-carpeta,.dj-mes,.dj-gran){order:2}#dj.tria:not(.gran) .prisma{order:-1;flex-basis:100%}}
-@media (orientation:landscape) and (max-height:560px){#dj.tria:not(.gran) .dj-cerca .prisma{flex:1 1 130px;margin:4px;order:-3}#dj.tria:not(.gran) .dj-cerca .dj-gran{order:-2}#dj.tria:not(.gran) .dj-tria{flex-basis:100%}#dj.tria:not(.gran) :is(.dj-carpeta,.dj-mes){display:none}#dj.tria:not(.gran) .dj-comenca{--s:42px;margin:0 6px}#dj.tria:not(.gran) .dj-cerca .prisma input{height:30px}}
+@media (orientation:landscape) and (max-height:560px){#dj.tria:not(.gran) .dj-cerca .prisma{flex:1 1 60px;margin:4px;order:-3}#dj.tria:not(.gran) .dj-cerca .dj-gran{order:-2}#dj.tria:not(.gran) .dj-tria{flex-basis:100%}#dj.tria:not(.gran) :is(.dj-carpeta,.dj-mes){display:none}#dj.tria:not(.gran) .dj-comenca{--s:42px;margin:0 6px}#dj.tria:not(.gran) .dj-cerca .prisma input{height:30px}}
 #dj.tria:not(.gran) .dj-files{grid-template-columns:minmax(0,1fr)}
+/* Clavada a la mescla: res no en surt */
+#dj.tria:not(.gran) .dj-llista{padding:5px;gap:5px;border-radius:5px;overflow:hidden;background:rgb(13,14,22);box-shadow:0 0 0 1px #000}
+/* Estreta, la capçalera a dues ratlles: a dalt es busca, a sota es tria i s'engega */
+#dj.estreta.tria:not(.gran) :is(.dj-cerca,.dj-tria){gap:4px}
+@media not all and (orientation:landscape) and (max-height:560px){#dj.estreta.tria:not(.gran) .dj-cerca .prisma{order:-2;flex:1 1 calc(100% - 114px)}#dj.estreta.tria:not(.gran) :is(.dj-carpeta,.dj-mes,.dj-gran){order:-1}#dj.estreta.tria:not(.gran) .dj-diu{flex:1 1 30px}}
+#dj.estreta.tria:not(.gran) .dj-cerca .prisma{margin:2px;border-radius:11px}#dj.estreta.tria:not(.gran) .dj-cerca .prisma-cos{padding-left:8px;border-radius:9px}
+#dj.estreta.tria:not(.gran) .dj-cerca .prisma-aura{inset:-1px;filter:blur(3px)}#dj.estreta.tria:not(.gran) .dj-cerca .prisma input{height:28px;padding:0 4px 0 6px;font-size:16px;text-overflow:ellipsis}
+#dj.estreta.tria:not(.gran) .dj-cerca .btn-led{height:30px;min-height:30px}#dj.estreta.tria:not(.gran) .dj-cerca .btn-led:not(.dj-ordre){width:30px;min-width:30px;padding:0}
+#dj.estreta.tria:not(.gran) .dj-diu i{bottom:-4px;left:3px;right:3px}#dj.estreta.tria:not(.gran) .dj-ordre{padding:0 .7em;border-radius:9px}#dj.estreta.tria:not(.gran) .dj-comenca{--s:36px;margin:0 2px}
+#dj.estreta.tria:not(.gran) .dj-diu{padding:0;text-align:center}#dj.estreta.tria:not(.gran) .dj-diu b{font-size:0}#dj.estreta.tria:not(.gran) .dj-diu b::before{content:attr(data-n);font-size:calc(var(--fl,13px)*1.25);font-variant-numeric:tabular-nums}#dj.estreta.tria:not(.gran) .dj-diu small{display:none}
+#dj .dj-cap{gap:0}#dj .dj-plega{gap:7px}#dj .dj-plega svg{width:26px;height:28px;padding:6px;border-radius:7px;opacity:.9;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+/* Sense botó de marcar: tota la fila ho és. Encesa, triada; la fletxa de les llistes, a part, les obre */
+#dj .dj-files .dj-marca{position:absolute;width:1px;min-width:1px;height:1px;min-height:1px;padding:0;opacity:0;overflow:hidden;pointer-events:none}
+#dj .dj-files :is(img,s){width:32px;height:32px;border-radius:5px}
+#dj :is(.dj-cap,.dj-fila){--v:255,255,255;position:relative;overflow:hidden;min-height:44px;padding:4px 6px 4px 10px;border-radius:9px;cursor:pointer;border:1px solid rgba(var(--v),.13);background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.025));box-shadow:inset 0 1px 0 rgba(255,255,255,.07);-webkit-tap-highlight-color:transparent}
+#dj :is(.dj-cap,.dj-fila)::before{content:'';position:absolute;left:3px;top:20%;bottom:20%;width:3px;border-radius:3px;background:rgba(var(--v),.2)}
+#dj :is(.dj-cap,.dj-fila):active{filter:brightness(1.35)}
+#dj :is(.dj-cap,.dj-fila):is(.triada,.mig){--v:61,232,130}#dj .mig::before{background:linear-gradient(rgb(var(--v)) 50%,rgba(255,255,255,.2) 50%)}
+#dj :is(.dj-cap,.dj-fila).triada{border-color:rgba(var(--v),.62);background:linear-gradient(180deg,rgba(var(--v),.32),rgba(var(--v),.13)),rgb(12,26,20);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 14px rgba(var(--v),.16)}
+#dj :is(.dj-cap,.dj-fila).triada::before{top:12%;bottom:12%;background:rgb(var(--v));box-shadow:0 0 7px rgb(var(--v))}
+#dj .dj-cap.obert{position:sticky}#dj .dj-cap.obert:not(.triada){background:linear-gradient(180deg,rgb(38,42,56),rgb(24,26,36))}
+#dj .dj-fila{gap:7px}#dj .dj-nansa{width:14px}#dj .dj-fila>em{min-width:1.3em}
+#dj .dj-files :is(.dj-cap,.dj-fila).ara,#dj .dj-sec.cau>.dj-cap{border-color:#ffd600;box-shadow:inset 0 0 0 1px #ffd600}
+#dj :is(.dj-plega,.dj-fila) b{line-height:1.15;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+#dj.prima.tria:not(.gran) .dj-cerca .dj-tanca,#dj.prima.tria:not(.gran) .dj-diu,#dj.prima.tria:not(.gran) .dj-files :is(img,s,.dj-nansa){display:none!important}#dj.prima.tria:not(.gran) .dj-tria{justify-content:space-between}
 #dj.punxa:not(.tria):not(.gran):not(.costat) .dj-llista{display:none}#dj.punxa .dj-obre{display:inline-flex!important}
 @media (min-height:700px) and (min-width:700px){#dj.punxa:not(.hw){grid-template-rows:38px minmax(90px,14%) minmax(0,1fr) 0}}
 .dj-zona{position:fixed;z-index:9990;pointer-events:none;border-radius:14px;box-shadow:inset 0 0 0 2px rgba(var(--c),.75),inset 0 0 40px rgba(var(--c),.3);background:rgba(var(--c),.07);animation:djzona .2s ease-out;transition:background .12s,box-shadow .12s}
@@ -160,7 +193,7 @@
         return { movent: () => Boolean(m), comenca, atura: () => acaba(false) };
     }
 
-    const api = { gest, platSota, lloc, creaPorta, ESTIL };
+    const api = { gest, platSota, lloc, lletra, creaPorta, ESTIL, ESTRETA, PRIMA };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJPorta = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

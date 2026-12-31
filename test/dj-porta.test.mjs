@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 const req = createRequire(import.meta.url);
-const { gest, platSota, lloc, creaPorta } = req('../dj-porta.js');
+const { gest, platSota, lloc, lletra, creaPorta } = req('../dj-porta.js');
 const Skins = req('../dj-skins.js');
 const llegeix = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 
@@ -18,10 +18,10 @@ test('la cançó cau al plat que té a sota, o just al costat; més lluny, enllo
     assert.equal(platSota(plats, 780, 500), 1); assert.equal(platSota(plats, 1000, 180), 1); assert.equal(platSota(plats, 1000, 100), -1);
 });
 
-test('la llista ocupa el lloc de la mescla; si és petita creix, i amb el teclat a sobre puja, sempre dins de la pantalla', () => {
-    assert.deepEqual(lloc({ x: 480, y: 130, w: 320, h: 600 }, 1280, 740), { x: 480, y: 130, w: 320, h: 600 });
-    const petita = lloc({ x: 330, y: 80, w: 220, h: 270 }, 880, 350);
-    assert.ok(petita.w >= 290 && petita.h >= 330 && petita.x + petita.w / 2 === 440 && petita.y >= 0 && petita.y + petita.h <= 350);
+test('la llista ocupa exactament el lloc de la mescla; si no s\'hi pot triar creix, i amb el teclat a sobre puja, sempre dins de la pantalla', () => {
+    for (const [x, y, w, h, W, H] of [[480, 130, 320, 600, 1280, 740], [296, 88, 209, 276, 800, 369], [251, 88, 165, 238, 667, 331], [338, 88, 239, 319, 915, 412]]) assert.deepEqual(lloc({ x, y, w, h }, W, H), { x, y, w, h });
+    const petita = lloc({ x: 342, y: 107, w: 116, h: 238 }, 800, 369);
+    assert.deepEqual(petita, { x: 331, y: 107, w: 138, h: 238 }, 'només el que cal, i centrada');
     const teclat = lloc({ x: 6, y: 560, w: 400, h: 260 }, 412, 820, 480);
     assert.ok(teclat.y >= 0 && teclat.y + teclat.h <= 480, JSON.stringify(teclat));
     for (const m of [{ x: 0, y: 0, w: 50, h: 50 }, { x: 390, y: 790, w: 20, h: 20 }]) { const q = lloc(m, 412, 820); assert.ok(q.x >= 0 && q.y >= 0 && q.x + q.w <= 412 && q.y + q.h <= 820); }
@@ -137,4 +137,30 @@ test('AUTO des de la Biblioteca: comença per la cançó tocada, i si ja sona no
     assert.ok(seguent.indexOf('return demanada') < seguent.indexOf('queda > 90'), 'passa davant de tot');
     assert.match(llegeix('index.html'), /onAuto: \(ids, primera\) => \{\s*setMode\('dj'\);[\s\S]{0,120}dj\.punxa\(ids, undefined, primera\)/);
     assert.match(dj, /:is\(#dj,\.bib-cap,\.bib-fila\) \.dj-comenca:not\(\[data-dj-comenca\]\)\{--s:34px/);
+});
+
+test('tota la fila tria o destria, sense botó de marcar; la fletxa obre la llista, i des d\'un plat la cançó hi va', () => {
+    const dj = llegeix('dj.js'), css = req('../dj-porta.js').ESTIL, i = dj.indexOf('function tocaFila(e)'), cos = dj.slice(i, dj.indexOf('\n        }\n', i));
+    const prova = ({ cap, triades = [], desti = -1, x = 50, detail = 1, boto = false, ordre = false }) => {
+        const fet = [], f = { dataset: { i: 0 }, getBoundingClientRect: () => ({ right: 200 }), querySelector: () => (ordre ? null : {}) };
+        const e = { detail, clientX: x, target: { closest: q => (q.includes('button,input') ? (boto ? {} : null) : f) } };
+        const fes = new Function('el', 'motor', 'brut', 'vista', 'desti', 'posa', 'marca', 'plega', 'trobades', 'seccio', 'return ' + cos + '\n}')(
+            null, null, false, [cap ? { cap } : { id: 'c1' }], desti, (d, c) => fet.push(['posa', d, c.id]), xs => fet.push(['marca', ...xs.map(c => c.id)]), k => fet.push(['plega', k]), s => s, () => triades);
+        return [fes(e), fet];
+    };
+    assert.deepEqual(prova({}), [true, [['marca', 'c1']]]);
+    assert.deepEqual(prova({ desti: 1 }), [true, [['posa', 1, 'c1']]]);
+    assert.deepEqual(prova({ cap: 'l1', triades: [{ id: 'a' }, { id: 'b' }] }), [true, [['marca', 'a', 'b']]]);
+    assert.deepEqual(prova({ cap: 'l1', triades: [{ id: 'a' }], x: 185 }), [true, [['plega', 'l1']]], 'la fletxa');
+    assert.deepEqual(prova({ cap: 'l1' }), [true, [['plega', 'l1']]], 'buida o tancada, s\'obre');
+    for (const x of [{ detail: 0 }, { boto: true }, { ordre: true }]) assert.deepEqual(prova(x), [false, []], JSON.stringify(x));
+    assert.match(css, /#dj \.dj-files \.dj-marca\{position:absolute;width:1px/);
+});
+
+test('la lletra de la llista segueix l\'ample de la columna, i sempre es pot llegir', () => {
+    const mides = [100, 138, 197, 253, 290, 374, 480, 900].map(lletra);
+    assert.deepEqual(mides, [...mides].sort((a, b) => a - b));
+    assert.equal(mides[0], 11.5); assert.equal(mides.at(-1), 16); assert.ok(lletra(197) >= 12 && lletra(197) <= 12.6 && lletra(330) >= 13.5 && lletra(330) <= 14.5);
+    const css = req('../dj-porta.js').ESTIL;
+    assert.ok(!/estreta[^}]*\.dj-(plega|fila|ordre)[^{]*\{[^}]*font-size:\d/.test(css), 'cap mida fixa que la trepitgi');
 });
