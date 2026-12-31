@@ -24,10 +24,12 @@ const RADIO_ROOT = process.env.TRACKS_WEB_DIR || path.resolve(path.dirname(fileU
 
 const store = new StateStore();
 const engine = new TracksEngine(store);
-const { server, muda, close } = createTracksServer({
+const pc = process.env.RADIO_PC_VERSIO ? { versio: process.env.RADIO_PC_VERSIO, plega: () => shutdown() } : null;
+const { server, muda, ws, close } = createTracksServer({
     engine,
     store,
     staticDir: SERVE_RADIO ? RADIO_ROOT : null,
+    pc,
 });
 
 server.on('error', e => {
@@ -79,3 +81,5 @@ const shutdown = async () => {
 };
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
+
+export { engine, muda, ws, shutdown };

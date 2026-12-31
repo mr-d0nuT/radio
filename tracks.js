@@ -441,14 +441,15 @@
     }
 
     const platformOf = nav => (/Android/i.test(nav.userAgent) ? 'android'
-        : /Mac/i.test(nav.platform || nav.userAgent) && !(nav.maxTouchPoints > 1) ? 'mac' : 'altres');
+        : /Mac/i.test(nav.platform || nav.userAgent) && !(nav.maxTouchPoints > 1) ? 'mac' : /Windows/i.test(nav.userAgent) ? 'windows' : 'altres');
 
     /** Els botons de qui obre Spoty des d'un navegador, que no té motor: cap a l'app. */
     function bridgeButtons(platform) {
         const obre = { id: 'obre-mac', text: 'openMacBtn', ico: '💻', led: 'led-or encen', href: 'donutradio://obre' };
         const mac = { id: 'baixa-mac', text: 'downloadMacBtn', ico: '⬇️', led: 'led-blau', href: 'https://github.com/mr-d0nuT/radio/releases/download/mac-v1.12/Radio-Mac.zip' };
         const apk = { id: 'baixa-apk', text: 'downloadApkBtn', ico: '📱', led: 'led-verd', href: 'https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk' };
-        return platform === 'mac' ? [obre, mac] : platform === 'android' ? [apk] : [mac, apk];
+        const pc = { id: 'baixa-pc', text: 'downloadPcBtn', ico: '💻', led: 'led-or encen', href: 'https://github.com/mr-d0nuT/radio/releases/download/win-v1.0/Radio-Windows.zip' };
+        return platform === 'windows' ? [pc] : platform === 'mac' ? [obre, mac] : platform === 'android' ? [apk] : [mac, apk];
     }
 
     function isEngineUnreachableError(msg) {
@@ -523,9 +524,10 @@
             errUserTaken: 'Aquest usuari ja existeix (o la contrasenya no coincideix). Prova un altre nom.',
             errBadPass: 'Usuari o contrasenya incorrectes.',
             errXarxa: 'Des d\'aquesta xarxa no s\'arriba a Soulseek. A les wifis d\'empresa sol estar tallat: prova-ho amb les dades del mòbil o amb una altra wifi, i hi entrarà sol. La teva Biblioteca sona igualment.',
-            errEngineOffline: 'Un navegador no pot fer de motor de Spoty. L\'app sí: el porta a dins, tant al Mac com a Android. Obre-la i ja està.',
+            errEngineOffline: 'Un navegador no pot fer de motor de Spoty. L\'app sí: el porta a dins, al Mac, a Windows i a Android. Obre-la i ja està.',
             openMacBtn: 'Obrir l\'app Ràdio',
             downloadMacBtn: 'Baixar l\'app per a Mac',
+            downloadPcBtn: 'Baixar l\'app per a Windows',
             downloadApkBtn: 'Baixar radio.apk (Android)',
             heroTitle: 'La teva música, sense anuncis ni límits',
             heroPerk1: 'Cerca qualsevol tema (FLAC / MP3)',
@@ -614,9 +616,10 @@
             errUserTaken: 'Ese usuario ya existe (o la contraseña no coincide). Prueba otro nombre.',
             errBadPass: 'Usuario o contraseña incorrectos.',
             errXarxa: 'Desde esta red no se llega a Soulseek. En las wifis de empresa suele estar cortado: prueba con los datos del móvil o con otra wifi y entrará solo. Tu Biblioteca suena igual.',
-            errEngineOffline: 'Un navegador no puede hacer de motor de Spoty. La app sí: lo lleva dentro, tanto en el Mac como en Android. Ábrela y ya está.',
+            errEngineOffline: 'Un navegador no puede hacer de motor de Spoty. La app sí: lo lleva dentro, en el Mac, en Windows y en Android. Ábrela y ya está.',
             openMacBtn: 'Abrir la app Ràdio',
             downloadMacBtn: 'Descargar la app para Mac',
+            downloadPcBtn: 'Descargar la app para Windows',
             downloadApkBtn: 'Descargar radio.apk (Android)',
             heroTitle: 'Tu música, sin anuncios ni límites',
             heroPerk1: 'Busca cualquier tema (FLAC / MP3)',
@@ -705,9 +708,10 @@
             errUserTaken: 'That username already exists (or wrong password). Try another name.',
             errBadPass: 'Wrong username or password.',
             errXarxa: 'Soulseek cannot be reached from this network. Company wifi often blocks it: try mobile data or another wifi and it will sign in by itself. Your Library still plays.',
-            errEngineOffline: 'A browser cannot run the Spoty engine. The app can: it is built in, on Mac and on Android. Just open it.',
+            errEngineOffline: 'A browser cannot run the Spoty engine. The app can: it is built in, on Mac, Windows and Android. Just open it.',
             openMacBtn: 'Open the Ràdio app',
             downloadMacBtn: 'Download the Mac app',
+            downloadPcBtn: 'Download the Windows app',
             downloadApkBtn: 'Download radio.apk (Android)',
             heroTitle: 'Your music, no ads and no limits',
             heroPerk1: 'Search any track (FLAC / MP3)',
