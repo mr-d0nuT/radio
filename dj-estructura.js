@@ -133,12 +133,12 @@
     const pesaPou = (pous, cop) => { const f = pous.find(f => f.cop + f.llarg > cop + 8), d = f ? f.cop - cop : 999; return d < 112 ? 1 : Math.max(0, (400 - d) / 576); };
 
     /**
-     * Quants segons sona un tema quan AUTO punxa, de quan ja se'n pot sortir al màxim: precís, el deixa explicar sencer; club, en
-     * passa el millor; festival, d'una gota a la següent. Aquell primer número és el `quant` de tot el que ve. Els dos
+     * Quants segons sona un tema quan AUTO punxa, de quan ja se'n pot sortir al màxim: precís, null, sencer, de cap a peus
+     * (dj-sencera.js); club, en passa el millor; festival, d'una gota a la següent. Aquell primer número és el `quant` de tot el que ve. Els dos
      * de després, fins on se'n pot allunyar, abans o més tard, per sortir-ne on s'acaba una part forta (`sortida`): mana la música.
      * Festival no en té: mesurat, li surten més redobles i pitjors mescles.
      */
-    const ESTADA = [[185, 225, 166, 300], [130, 170, 117, 221], [88, 118]];
+    const ESTADA = [null, [130, 170, 117, 221], [88, 118]];
     /** Per sonar més que això no es deixa mai un lloc bo per entrar-hi: se'n surt més tard, i prou. */
     const LLOC = 150;
     /** Fins on dura el cos d'una cançó, en cops: la cua no compta. */

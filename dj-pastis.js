@@ -462,10 +462,10 @@
      * El pols de cada intensitat, dins del que hi ha per triar: `on`, entre quines de la més lenta (0) a la més ràpida (1) s'obre un
      * acte; `ample` i `pes`, quant se'n poden apartar les altres; `puja`, els BPM que pot guanyar, com a molt; `fi`, quant s'estira l'última;
      * `terra`: per sota d'aquest punt no s'obre mai: només sumar-ho a la nota no n'hi ha prou, que l'atzar hi pot més i l'acte
-     * s'ordena de lenta a ràpida, o sigui que obriria la més lenta de totes; `dura`, els segons que ha de tenir una cançó perquè hi càpiga tota l'estada: les que no hi arriben, si n'hi ha d'altres, no.
+     * s'ordena de lenta a ràpida, o sigui que obriria la més lenta de totes.
      */
     const MODES = [
-        { on: [.04, .2], ample: 2, pes: .35, puja: 3, fi: 1.01, dura: 260 },
+        { on: [.04, .2], ample: 2, pes: .35, puja: 3, fi: 1.01 },
         { on: [.2, .36], ample: 4, pes: .14, puja: 8, fi: 1.015 },
         { on: [.75, .9], ample: 5, pes: .07, puja: Infinity, fi: 1.015, terra: .8 },
     ];
@@ -528,7 +528,7 @@
         const bons = [];
         for (const x of xs) if (hiVa(x)) {
             const seu = delSeuGust(x.titol, x.sub), b = x.b < 100 ? x.b * 2 : x.b, vist = abans.reduce((n, l, i) => n + (l.includes(x.id) ? .55 / (i + 1) : 0), 0);
-            bons.push({ ...x, b, dau: sort(llavor, x.id), nota: rapida(b) + .25 * (x.p || 0) + .3 * (x.e || 0) + (seu ? 1.1 : SEUS.test(mots(x.titol + ' ' + (x.sub || '')).join(' ')) ? .6 : 0) + 1.1 * sort(llavor, x.id) - vist - (mode && mode.dura ? .014 * lim(mode.dura - x.s, 0, 100) : 0) });
+            bons.push({ ...x, b, dau: sort(llavor, x.id), nota: rapida(b) + .25 * (x.p || 0) + .3 * (x.e || 0) + (seu ? 1.1 : SEUS.test(mots(x.titol + ' ' + (x.sub || '')).join(' ')) ? .6 : 0) + 1.1 * sort(llavor, x.id) - vist });
         }
         bons.sort((a, b) => b.nota - a.nota);
         const tria = [], noms = ponts.map(p => Sessio.paraules(p.titol));

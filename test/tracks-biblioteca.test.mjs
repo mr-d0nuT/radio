@@ -1206,7 +1206,9 @@ test('amb un motor d\'abans, que no sap demanar una carpeta sola, també es baix
     motor.browse = async () => { throw new Error('Browse timeout'); };
 });
 
-test('amb llistes baixant, el que s\'escriu es busca de seguida', async () => {
+test('amb llistes baixant, el que s\'escriu es busca de seguida', async t => {
+    // La cua de cerques s'espera minuts, i fa bé; però que no tingui el procés de les proves obert
+    const abans = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => { const x = abans(f, ms, ...a); return ms > 5000 ? x.unref() : x; }; t.after(() => { globalThis.setTimeout = abans; });
     const { p, motor } = await obre({ cancons: [], cercaCadaMs: 0, pollCercaMs: 1, reintentLlistaMs: 60000, llistes: [llista('pl1', 'Llarga', Array.from({ length: 40 }, (_, i) => ({ title: 'Tema ' + 'abcdefghijklmnopqrstuvwxyz'[i % 26].repeat(3 + (i > 25)), artist: 'Ningú' })))] });
     const cerques = []; motor.search = async ({ query }) => ({ token: cerques.push(query) }); motor.searchResults = async () => ({ groups: [], totalRaw: 0 });
     p.prem('data-trk-pl-all', 'pl1');
