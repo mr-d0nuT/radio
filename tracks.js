@@ -1246,8 +1246,7 @@
             playlists: [],
             llistes: [], llistaOberta: null, totesLlistes: '', // àlbums i llistes de Deezer que lliguen amb el que s'ha buscat
             enllac: null, // el de Spotify que hi ha al quadre: { tipus, url, carrega, dades, error }
-            bulkDownloading: false,
-            bulkPlId: null,
+            bulk: new Map(), // pl.id -> la passada que l'està baixant sencera; n'hi pot haver més d'una alhora
             queue: { active: false, shuffle: false, order: [], cursor: -1, currentDlId: null, runId: 0 },
             error: '',
         };
@@ -3840,13 +3839,13 @@
 
         /** Tota la llista: atura el que baixa i el que encara havia de baixar. */
         function cancelaLlista(pl) {
-            if (state.bulkPlId === pl.id) { state.bulkDownloading = false; state.bulkPlId = null; }
+            state.bulk.delete(pl.id);
             demanades.delete(pl.id);
             aturaPersistencia(pl.id);
             cancelaCancons(pl, pl.tracks.filter(x => !esDesada(x)));
         }
 
-        const llistaEnMarxa = pl => (state.bulkDownloading && state.bulkPlId === pl.id) || pl.tracks.some(x => !esDesada(x) && enMarxa(x));
+        const llistaEnMarxa = pl => state.bulk.has(pl.id) || pl.tracks.some(x => !esDesada(x) && enMarxa(x));
 
         const prefetchInFlight = new Set();
         const PREFETCH_CONCURRENCY = 2;
@@ -4120,7 +4119,7 @@
                 return;
             }
             if (reintentsLlista.has(pl.id)) return;
-            if (state.bulkDownloading && state.bulkPlId === pl.id) return;
+            if (state.bulk.has(pl.id)) return;
             const queden = pl.tracks.some(x => !esDesada(x) && x.status !== 'cancelled' && !enMarxa(x));
             if (!queden || state.status !== 'connected') return;
 
@@ -4129,10 +4128,7 @@
             const tm = setTimeout(() => {
                 reintentsLlista.delete(pl.id);
                 if (instanciaMorta() || !persistents.has(pl.id) || !state.playlists.includes(pl)) return;
-                if (state.status !== 'connected' || state.bulkDownloading) {
-                    if (state.bulkDownloading) programaReintentLlista(pl);
-                    return;
-                }
+                if (state.status !== 'connected' || state.bulk.has(pl.id)) return;
                 pl._rondes = (pl._rondes || 0) + 1;
                 for (const trk of pl.tracks) {
                     if (esDesada(trk) || trk.status === 'cancelled' || enMarxa(trk)) continue;
@@ -4151,13 +4147,16 @@
             return demanades.has(pl.id);
         };
 
+        // Baixant més d'una llista alhora se'n busquen dues cançons, com amb una de sola: les llistes s'hi van tornant
+        let tornsLliures = 2;
+        const esperenTorn = [];
+        const agafaTorn = () => (tornsLliures > 0 ? (tornsLliures--, Promise.resolve()) : new Promise(r => esperenTorn.push(r)));
+        const deixaTorn = () => { const seguent = esperenTorn.shift(); if (seguent) seguent(); else tornsLliures++; };
+
         async function downloadEntirePlaylist(plTarget = state.playlist, esReintent = false) {
             const pl = plTarget;
             if (!pl || !pl.tracks.length) return;
-            if (state.bulkDownloading) {
-                if (pl.id) persistents.add(pl.id);
-                return;
-            }
+            if (state.bulk.has(pl.id)) return;
             if (state.status !== 'connected') {
                 if (!esReintent) {
                     if (potEntrarSol()) { notify(lang().connecting); despertaEntrada(); return; }
@@ -4185,8 +4184,8 @@
                 programaReintentLlista(pl);
                 return;
             }
-            state.bulkDownloading = true;
-            state.bulkPlId = pl.id;
+            const passada = {}, viva = () => state.bulk.get(pl.id) === passada && !instanciaMorta();
+            state.bulk.set(pl.id, passada);
             demanades.add(pl.id);
             const runId = state.queue.runId;
             render();
@@ -4195,7 +4194,7 @@
             const MAX_ACTIVES = 4, MAX_EN_VOL = 10;
             const esperaLloc = async () => {
                 const pas = Math.min(250, Math.max(10, pollCercaMs));
-                while (state.bulkDownloading && state.bulkPlId === pl.id && !instanciaMorta()) {
+                while (viva()) {
                     let actives = 0, enVol = 0;
                     for (const d of state.downloads) {
                         if (!d) continue;
@@ -4209,23 +4208,23 @@
 
             let nextPtr = 0;
             const worker = async () => {
-                while (state.bulkDownloading && state.bulkPlId === pl.id && nextPtr < falten.length && !instanciaMorta()) {
-                    await esperaLloc();
-                    if (!state.bulkDownloading || state.bulkPlId !== pl.id) break;
-                    const trk = falten[nextPtr++];
-                    if (!trk) break;
-                    const idx = pl.tracks.indexOf(trk);
-                    if (idx < 0 || esDesada(trk) || ['ready', 'playing', 'cancelled'].includes(trk.status) || enMarxa(trk)) continue;
-                    await resolvePlaylistTrack(idx, runId, false, pl).catch(() => {});
+                while (viva() && nextPtr < falten.length) {
+                    await agafaTorn();
+                    try {
+                        await esperaLloc();
+                        if (!viva()) break;
+                        const trk = falten[nextPtr++];
+                        if (!trk) break;
+                        const idx = pl.tracks.indexOf(trk);
+                        if (idx < 0 || esDesada(trk) || ['ready', 'playing', 'cancelled'].includes(trk.status) || enMarxa(trk)) continue;
+                        await resolvePlaylistTrack(idx, runId, false, pl).catch(() => {});
+                    } finally { deixaTorn(); }
                 }
             };
             try {
                 await Promise.all([worker(), worker()]);
             } finally {
-                if (state.bulkPlId === pl.id) {
-                    state.bulkDownloading = false;
-                    state.bulkPlId = null;
-                }
+                if (state.bulk.get(pl.id) === passada) state.bulk.delete(pl.id);
                 programaReintentLlista(pl);
                 for (const altre of state.playlists) {
                     if (altre !== pl && persistents.has(altre.id)) programaReintentLlista(altre);
@@ -4258,7 +4257,7 @@
                 if (trk.status !== 'playing') trk.status = 'searching';
                 scheduleRender();
                 try {
-                    const aturat = () => instanciaMorta() || trk.status === 'cancelled' || (runId !== state.queue.runId && !(state.bulkDownloading && state.bulkPlId === pl.id));
+                    const aturat = () => instanciaMorta() || trk.status === 'cancelled' || (runId !== state.queue.runId && !state.bulk.has(pl.id));
                     const queries = consultesSoulseek(trk);
                     const totsGrups = [];
                     let picked = null;
@@ -5808,7 +5807,7 @@
             const treuLlista = async (plId, ambFitxers) => {
                 const { groups } = groupLibrary(state.library, state.playlists), g = groups.find(x => x.playlist.id === plId), seves = g ? nomesSeves(g, groups).map(x => x.id) : [];
                 state.menu = '';
-                if (state.bulkPlId === plId) { state.bulkDownloading = false; state.bulkPlId = null; }
+                state.bulk.delete(plId);
                 // El que encara estava baixant tampoc no ha d'arribar
                 for (const x of (state.playlists.find(q => q.id === plId) || { tracks: [] }).tracks) {
                     if (!esDesada(x)) { x.status = 'cancelled'; deixa(x); }
