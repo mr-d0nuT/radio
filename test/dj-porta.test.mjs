@@ -81,7 +81,7 @@ test('amb AUTO punxant, ni cercador ni llista; en treure\'l, tornen', () => {
 test('el botó que engega AUTO és la joia de la taula, en verd i només amb la paraula: parat va d\'apagat a encès, i mentre punxa és fix i serveix per aturar-lo', () => {
     const dj = llegeix('dj.js'), html = dj.match(/const htmlComenca[\s\S]*?<\/button>/)[0];
     assert.match(html, /<b data-t="AUTO">AUTO<\/b>/); assert.doesNotMatch(html, /ICO/); assert.match(html, /aj-metall[\s\S]*aj-leds[\s\S]*aj-cupula/);
-    assert.match(dj, /:is\(#dj,\.bib-cap,\.bib-fila\) \.dj-comenca\{--s:46px;--led:60,255,140;/); assert.match(dj, /\.aj-halo,\.aj-cupula::before,\.dj-comenca>b::after\{animation:ajPols/);
+    assert.match(dj, /:is\(#dj,\.bib-cap,\.bib-fila\) \.dj-comenca\{--s:40px;--led:60,255,140;/); assert.match(dj, /\.aj-halo,\.aj-cupula::before,\.dj-comenca>b::after\{animation:ajPols/);
     assert.match(dj, /posaClasse\(comenca, 'ences', autoPunxa\(\)\)/); assert.match(dj, /\.dj-comenca\.ences :is\(i,b\)::before[^}]*\{animation:none\}/);
     assert.match(dj, /x\.djComenca && autoPunxa\(\)\) motor\.fes\('auto', false\)/);
 });
@@ -118,14 +118,16 @@ test('dret i amb prou amplada: els comandaments a la dreta, sense estirar, i la 
     assert.match(css, /#dj\.punxa:not\(\.tria\):not\(\.gran\):not\(\.costat\) \.dj-llista\{display:none\}/);
 });
 
-test('a la ratlla d\'AUTO, la carpeta, el + i l\'ampliar van a la seva dreta', () => {
-    const css = llegeix('dj-porta.js');
-    assert.match(css, /\.dj-comenca\{--s:54px;order:1;[^}]*\}#dj\.tria:not\(\.gran\) :is\(\.dj-carpeta,\.dj-mes,\.dj-gran\)\{order:2\}/);
+test('la llista del mig només tria: la carpeta i el + són a pantalla completa, i l\'ampliar, a l\'esquerra dels comandaments', () => {
+    const css = llegeix('dj-porta.js'), dj = llegeix('dj.js');
+    assert.match(css, /\n#dj\.tria:not\(\.gran\) :is\(\.dj-carpeta,\.dj-mes\)\{display:none\}/);
+    assert.match(dj, /'dj-gran': '1' \}, classe: 'led-m dj-gran' \}\)\}\$\{boto\(\{ ico: 'comandaments'/);
+    assert.equal(dj.match(/classe: 'led-m dj-gran'/g).length, 1);
 });
 
 test('sense AUTO la llista s\'hi queda, i el botó dels comandaments, a l\'esquerra de l\'ordre, hi torna', () => {
     const dj = llegeix('dj.js');
-    assert.match(dj, /ico: 'comandaments'[^}]*\}, classe: 'led-m dj-tanca' \}\)\}\$\{boto\(\{ text: '—', titol: '', led: 'blau', dades: \{ 'dj-ordre'/);
+    assert.match(dj, /ico: 'comandaments'[^}]*\}, classe: 'led-m dj-tanca' \}\)\}\$\{boto\(\{ ico: 'ordre', titol: '', led: 'blau', dades: \{ 'dj-ordre': '1' \}, classe: 'led-m dj-ordre' \}\)\}\$\{htmlComenca\(\)\}/);
     assert.match(dj, /if \(autoPunxa\(\)\) obreLlista\(false\);\n\s*\/\/ Amb una de sonant/);
     assert.match(dj, /x\.djTanca\) vullComandaments\(\)/); assert.match(dj, /perObrir = !punxava;\n\s*encaixaTaula\(\)/);
     assert.equal(dj.match(/comandaments: '/g).length, 9);

@@ -29,6 +29,8 @@
         cor: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20.5S3 15 3 8.9A4.9 4.9 0 0 1 12 6.2A4.9 4.9 0 0 1 21 8.9C21 15 12 20.5 12 20.5z"/></svg>',
         taula: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="7.7" cy="12" r="2.7"/><circle cx="16.3" cy="12" r="2.7"/><path d="M12 8.5v7"/></svg>',
         mes: linia('<path d="M12 5v14M5 12h14"/>', 2.6),
+        ordre: linia('<path d="M7 4.5v15M3.6 16.1 7 19.5l3.4-3.4M13.5 6h7.5M13.5 11.5h5.4M13.5 17h3.2"/>', 2.3),
+        amplia: linia('<path d="M14 4h6v6M20 4l-6.6 6.6M10 20H4v-6M4 20l6.6-6.6"/>', 2.3),
         comandaments: linia('<path d="M5.5 4v7.5M5.5 16.5V20M12 4v2.5M12 11.5V20M18.5 4v9M18.5 18v2M3 14h5M9.5 9h5M16 15.5h5"/>', 2.2),
         enllac: linia('<path d="M10 14a4 4 0 0 0 5.7 0l3.3-3.3a4 4 0 0 0-5.7-5.7L12 6.3M14 10a4 4 0 0 0-5.7 0L5 13.3A4 4 0 0 0 10.7 19L12 17.7"/>', 2.1),
         punts: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18.5" cy="12" r="2"/></svg>',

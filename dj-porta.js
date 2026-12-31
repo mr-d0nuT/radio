@@ -41,7 +41,7 @@
     const ESTIL = `
 /* La mida de tot surt de --fl, que segueix l'ample de la columna: a sobre de la mescla, al costat, a sota o a tota la pantalla */
 #dj .dj-llista :is(.dj-plega,.dj-fila,.dj-diu) b{font-size:var(--fl,13px)}#dj .dj-llista :is(.dj-plega,.dj-fila,.dj-diu) small{font-size:max(10px,calc(var(--fl,13px)*.8))}
-#dj .dj-llista .dj-ordre,#dj .dj-llista .dj-fila>em,#dj .dj-llista .dj-avis{font-size:var(--fl,13px)}#dj .dj-llista .prisma input::placeholder{font-size:calc(var(--fl,13px)*1.12)}
+#dj .dj-llista .dj-fila>em,#dj .dj-llista .dj-avis{font-size:var(--fl,13px)}#dj .dj-llista .prisma input::placeholder{font-size:calc(var(--fl,13px)*1.12)}
 .dj-nansa{display:none;flex:none;width:26px;align-self:stretch;cursor:grab;touch-action:none;opacity:.4;background:radial-gradient(circle,#fff 1.4px,transparent 1.9px) center/7px 7px;-webkit-mask:linear-gradient(#000,#000) center/14px 21px no-repeat;mask:linear-gradient(#000,#000) center/14px 21px no-repeat}
 .dj-fila{touch-action:pan-y;cursor:grab}.dj-fila>:is(img,s){touch-action:none;-webkit-user-drag:none}
 #dj.tria .dj-llista,#dj.hw.tria .dj-llista{position:absolute;grid-area:auto;inset:auto;left:var(--lx,8px);top:var(--ly,8px);width:var(--lw,auto);height:var(--lh,auto);z-index:20;display:flex;background:rgba(13,14,22,.95);border-color:rgba(255,255,255,.2);box-shadow:0 18px 50px rgba(0,0,0,.7),0 0 0 1px #000;transition:opacity .16s,transform .16s}
@@ -51,19 +51,20 @@
 @keyframes djobre{from{opacity:0;transform:scale(.96)}}
 #dj.porta:is(.tria,.gran) .dj-llista{opacity:0;transform:scale(.92);pointer-events:none;transition:opacity .16s,transform .16s}
 #dj.tria:not(.gran) .dj-nansa{display:block}#dj.tria:not(.gran) .dj-fila :is([data-dj-posa],.dj-llapis){display:none}
-/* A la mida de la mescla, la segona ratlla: AUTO a l'esquerra i els altres botons a la dreta, que no es mouen quan surt o s'amaga */
-@media not all and (orientation:landscape) and (max-height:560px){#dj.tria:not(.gran) .dj-cerca .dj-tria{display:contents}#dj.tria:not(.gran) .dj-diu{flex:1 1 calc(100% - 176px)}#dj.tria:not(.gran) .dj-cerca{justify-content:flex-end}#dj.tria:not(.gran) .dj-comenca{--s:54px;order:1;margin:2px auto 4px 8px}#dj.tria:not(.gran) :is(.dj-carpeta,.dj-mes,.dj-gran){order:2}#dj.tria:not(.gran) .prisma{order:-1;flex-basis:100%}}
-@media (orientation:landscape) and (max-height:560px){#dj.tria:not(.gran) .dj-cerca .prisma{flex:1 1 60px;margin:4px;order:-3}#dj.tria:not(.gran) .dj-cerca .dj-gran{order:-2}#dj.tria:not(.gran) .dj-tria{flex-basis:100%}#dj.tria:not(.gran) :is(.dj-carpeta,.dj-mes){display:none}#dj.tria:not(.gran) .dj-comenca{--s:42px;margin:0 6px}#dj.tria:not(.gran) .dj-cerca .prisma input{height:30px}}
+/* A la mida de la mescla només s'hi tria: obrir carpetes i fer llistes, a pantalla completa. Una sola ratlla, i AUTO hi surt al final sense moure la llista */
+#dj.tria:not(.gran) :is(.dj-carpeta,.dj-mes){display:none}
+@media not all and (orientation:landscape) and (max-height:560px){#dj.tria:not(.gran) .dj-cerca .dj-tria{display:contents}#dj.tria:not(.gran) .dj-diu{flex:1 1 60px}#dj.tria:not(.gran) .dj-comenca{--s:40px;margin:0 3px 0 5px}#dj.tria:not(.gran) .prisma{order:-1;flex-basis:100%}}
+@media (orientation:landscape) and (max-height:560px){#dj.tria:not(.gran) .dj-cerca .prisma{flex:1 1 60px;margin:4px;order:-3}#dj.tria:not(.gran) .dj-tria{flex-basis:100%}#dj.tria:not(.gran) .dj-comenca{--s:38px;margin:0 3px 0 5px}#dj.tria:not(.gran) .dj-cerca .prisma input{height:30px}}
 #dj.tria:not(.gran) .dj-files{grid-template-columns:minmax(0,1fr)}
 /* Clavada a la mescla: res no en surt */
 #dj.tria:not(.gran) .dj-llista{padding:5px;gap:5px;border-radius:5px;overflow:hidden;background:rgb(13,14,22);box-shadow:0 0 0 1px #000}
 /* Estreta, la capçalera a dues ratlles: a dalt es busca, a sota es tria i s'engega */
 #dj.estreta.tria:not(.gran) :is(.dj-cerca,.dj-tria){gap:4px}
-@media not all and (orientation:landscape) and (max-height:560px){#dj.estreta.tria:not(.gran) .dj-cerca .prisma{order:-2;flex:1 1 calc(100% - 114px)}#dj.estreta.tria:not(.gran) :is(.dj-carpeta,.dj-mes,.dj-gran){order:-1}#dj.estreta.tria:not(.gran) .dj-diu{flex:1 1 30px}}
+@media not all and (orientation:landscape) and (max-height:560px){#dj.estreta.tria:not(.gran) .dj-diu{flex:1 1 30px}}
 #dj.estreta.tria:not(.gran) .dj-cerca .prisma{margin:2px;border-radius:11px}#dj.estreta.tria:not(.gran) .dj-cerca .prisma-cos{padding-left:8px;border-radius:9px}
 #dj.estreta.tria:not(.gran) .dj-cerca .prisma-aura{inset:-1px;filter:blur(3px)}#dj.estreta.tria:not(.gran) .dj-cerca .prisma input{height:28px;padding:0 4px 0 6px;font-size:16px;text-overflow:ellipsis}
-#dj.estreta.tria:not(.gran) .dj-cerca .btn-led{height:30px;min-height:30px}#dj.estreta.tria:not(.gran) .dj-cerca .btn-led:not(.dj-ordre){width:30px;min-width:30px;padding:0}
-#dj.estreta.tria:not(.gran) .dj-diu i{bottom:-4px;left:3px;right:3px}#dj.estreta.tria:not(.gran) .dj-ordre{padding:0 .7em;border-radius:9px}#dj.estreta.tria:not(.gran) .dj-comenca{--s:36px;margin:0 2px}
+#dj.estreta.tria:not(.gran) .dj-cerca .btn-led{height:30px;min-height:30px}#dj.estreta.tria:not(.gran) .dj-cerca .btn-led{width:30px;min-width:30px;padding:0}
+#dj.estreta.tria:not(.gran) .dj-diu i{bottom:-4px;left:3px;right:3px}#dj.estreta.tria:not(.gran) .dj-comenca{--s:36px;margin:0 2px}
 #dj.estreta.tria:not(.gran) .dj-diu{padding:0;text-align:center}#dj.estreta.tria:not(.gran) .dj-diu b{font-size:0}#dj.estreta.tria:not(.gran) .dj-diu b::before{content:attr(data-n);font-size:calc(var(--fl,13px)*1.25);font-variant-numeric:tabular-nums}#dj.estreta.tria:not(.gran) .dj-diu small{display:none}
 #dj .dj-cap{gap:0}#dj .dj-plega{gap:7px}#dj .dj-plega svg{width:26px;height:28px;padding:6px;border-radius:7px;opacity:.9;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
 /* Sense botó de marcar: tota la fila ho és. Encesa, triada; la fletxa de les llistes, a part, les obre */

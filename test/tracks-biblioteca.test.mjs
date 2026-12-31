@@ -56,7 +56,7 @@ function pantalla() {
         clauFila: id => ([...p._html.matchAll(/ data-trk-menu="((?:canco\|[^"|]*|dirc)\|([^"]*))"/g)].find(m => m[2] === id) || ['', ''])[1],
         /** Obre el menú on hi ha aquell botó, si no ho és. */
         async obreMenu(attr, valor) {
-            if (!p.te(attr, valor)) await p.prem('data-trk-menu', /-list$/.test(attr) ? 'llista|' + valor : /-dir-(del|treu)$/.test(attr) ? 'dir|' + valor : p.clauFila(valor));
+            if (!p.te(attr, valor)) await p.prem('data-trk-menu', /-soltes$/.test(attr) ? 'soltes' : /-list$/.test(attr) ? 'llista|' + valor : /-dir-(del|treu)$/.test(attr) ? 'dir|' + valor : p.clauFila(valor));
         },
         /** Esborrar: s'obre el menú, el primer toc arma el botó i el segon confirma. */
         async esborra(attr, valor) {
@@ -1124,6 +1124,47 @@ test('cada resultat diu quantes cançons té la seva carpeta i la baixa sencera 
     assert.equal(baixades.length, 5, 'les que ja es baixen no es repeteixen');
     assert.ok(!p._html.includes('cerca-carpetes')); await p.prem('data-trk-bloc', 'c');
     assert.ok(p._html.includes('cerca-carpetes') && p._html.includes('>Gel</div>'));
+});
+
+test('una carpeta baixada sencera és una llista: agrupada a Descàrregues i a la Biblioteca, i sempre del mateix usuari', async () => {
+    const { p, motor, baixades, clau } = await ambCarpeta();
+    let cerques = 0; const cerca = motor.search; motor.search = async (...a) => { cerques++; return cerca && cerca(...a); };
+    await p.prem('data-trk-dir', clau); await espera();
+    const id = () => /data-trk-pl-toggle="([^"]+)"/.exec(p._html);
+    await p.prem('data-trk-tab', 'transfers');
+    assert.ok(id() && p._html.includes('>Gel</div>'), 'el grup, amb el nom de la carpeta');
+    assert.ok(!p.te('data-trk-cancel', 'n1') && p.te('data-trk-pl-cancel', id()[1]), 'i cap de solta');
+    // Una que falla no se'n va a buscar una altra versió a un altre lloc
+    motor.avisa('download', { ...baixades[1], id: 'n2', state: 'failed', reason: 'x' }); await pausa(60);
+    assert.equal(cerques, 0);
+    // Amb les altres quatre ja baixades, tornar-hi demana només la que falta, i al mateix grup
+    motor.avisa('library', [0, 2, 3, 4].map(i => ({ ...can('n' + (i + 1), 'Tema ' + i), username: 'veí', filename: baixades[i].filename })));
+    motor.downloads = async () => ({ downloads: [] });
+    await p.prem('data-trk-pl-torna', id()[1]); await espera(); await espera();
+    assert.deepEqual(baixades.slice(5).map(x => x.filename), [baixades[1].filename]);
+    await p.prem('data-trk-tab', 'library');
+    assert.equal((p._html.match(/class="bib-sec/g) || []).length, 2, 'el grup i el lloc de les soltes, buit'); assert.ok(p._html.includes('<b>Gel</b>'));
+    assert.ok(JSON.parse(desat.get('radioTracksPlaylist') || '[]').some(x => x.name === 'Gel' && x.origen && x.tracks.length === 5), 'i es recorda');
+    // En tornar a obrir l'app encara sap d'on ve
+    const nou = await obre({ cancons: [] });
+    await nou.p.prem('data-trk-tab', 'transfers');
+    assert.ok(nou.p._html.includes('>Gel</div>'));
+    assert.ok(JSON.parse(desat.get('radioTracksPlaylist')).some(x => x.origen === 'veí|@@abc\\Mar & Sol\\Gel' && x.tracks.every(y => y.fitxer)));
+});
+
+test('nomCarpeta: el del disc, encara que les cançons siguin a CD 1', () => {
+    for (const [a, b] of [['@@x\\Joan Mar\\Sorra_als_peus', 'Sorra als peus'], ['Joan Mar - Sorra\\CD 2', 'Joan Mar - Sorra › CD 2'], ['Disc1', 'Disc1'], ['', '']]) assert.equal(Tracks.nomCarpeta(a), b);
+});
+
+test('totes les soltes s\'esborren de cop, amb dos tocs, i cap de les que són en una llista', async () => {
+    const llista = { id: 'l', name: 'Meva', type: 'propia', tracks: [{ title: 'U', artist: 'x', dlId: 'a' }] };
+    const { p } = await obre({ cancons: [can('a', 'U'), can('b', 'Dos'), can('c', 'Tres')], llistes: [llista] }), fora = esborrades; fora.length = 0;
+    await p.obreMenu('data-trk-del-soltes', '1');
+    await p.prem('data-trk-del-soltes', '1'); assert.deepEqual(fora, []);
+    assert.ok(p._html.includes(Tracks.esc(t.esbAvis.replace('{n}', 2))), 'diu quants fitxers se\'n van');
+    rellotge += 1000;
+    await p.prem('data-trk-del-soltes', '1'); await espera();
+    assert.deepEqual(fora.sort(), ['b', 'c']); assert.ok(p.fila('a') || p._html.includes('Meva'));
 });
 
 test('una carpeta de centenars de cançons demana un segon toc', async () => {
