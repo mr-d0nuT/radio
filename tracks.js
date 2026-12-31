@@ -448,7 +448,7 @@
             copiaUrl: 'Copiar la URL al porta-retalls', copiaCsv: 'Exportar la llista en CSV', csvFet: 'Llista exportada', csvNo: 'No s\'ha pogut desar el fitxer.', csvApp: 'Per desar fitxers cal l\'app 1.8: actualitza-la.', canviaLlista: 'Canviar el nom i la imatge',
             muda: 'Moure la Biblioteca a una altra carpeta', mudaAra: 'Ara és a {on}', mudaVa: 'Movent la Biblioteca a «{on}»', mudaFet: 'La Biblioteca ara és a «{on}».', mudaQueden: 'A «{de}» hi queden {n} arxius que no eren de la Biblioteca.', mudaMateixa: 'La Biblioteca ja és en aquesta carpeta.', mudaNo: 'En aquesta carpeta no s\'hi pot posar la Biblioteca. Tria\'n una altra.', mudaEspai: 'No hi cap: calen {cal} i n\'hi ha {hiHa} de lliures. No s\'ha mogut res.', mudaMig: '{n} cançons no s\'han pogut moure. Continuen on eren i sonen igual: torna-hi quan vulguis.', mudaError: 'No s\'ha pogut obrir el selector de carpetes.',
             esperaXarxa: 'Esperant Soulseek: continuarà sola',
-            carpetaTria: 'Triar una carpeta teva', carpetaBuida: 'En aquesta carpeta no hi ha cap cançó.', carpetaError: 'No s\'ha pogut llegir aquesta carpeta.', carpetaVella: 'Tens dues Ràdio obertes. Tanca-les totes dues i obre només la més nova.', carpetaNom: 'La meva carpeta', carpetaObre: 'Toca per obrir la carpeta', carpetaCor: 'Les cançons d\'una carpeta no es poden desar a preferides.', enllacCopiat: 'Enllaç copiat', enllacFalta: 'D\'aquesta llista no se\'n va desar l\'enllaç. Enganxa\'l un cop al cercador i ja el recordaré.',
+            carpetaTria: 'Afegir carpeta o cançons a la Biblioteca', carpetaBuida: 'En aquesta carpeta no hi ha cap cançó.', carpetaError: 'No s\'ha pogut llegir aquesta carpeta.', carpetaVella: 'Tens dues Ràdio obertes. Tanca-les totes dues i obre només la més nova.', carpetaNom: 'La meva carpeta', carpetaObre: 'Toca per obrir la carpeta', carpetaCor: 'Les cançons d\'una carpeta no es poden desar a preferides.', enllacCopiat: 'Enllaç copiat', enllacFalta: 'D\'aquesta llista no se\'n va desar l\'enllaç. Enganxa\'l un cop al cercador i ja el recordaré.',
             tab: 'Spotyseek', searchPh: 'Cançó, àlbum, llista o enllaç', cercaTitol: 'Què vols escoltar?', cercaCanco: 'Cançó, àlbum o artista', cercaEnllac: 'Enllaç de Spotify, Beatport, Deezer… o qualsevol web amb una llista', cercaLlista: 'Nom d\'una llista', cercaFitxer: 'Un fitxer de llista',
             autoDJ: 'Porta-ho al DJ i comença la sessió en AUTO',
             webLlegint: 'Buscant cançons a la pàgina…', webRes: 'En aquesta pàgina no hi he trobat cap llista de cançons amb artista i títol.', webTancada: 'Aquesta web no deixa que cap app la llegeixi.', webNo: 'No s\'ha pogut obrir la pàgina. Comprova l\'adreça.', webApp: 'Per llegir qualsevol web cal l\'última versió de l\'app.',
@@ -465,7 +465,7 @@
             subLibrary: 'Biblioteca', subCommunity: 'Comunitat', subSettings: 'Ajustos',
             all: 'Tot', lossless: 'FLAC', freeSlot: 'Slot lliure', peers: 'fonts',
             play: 'Reproduir', grab: 'Baixar', veureCarpeta: 'Obrir la carpeta de {u}', baixaCarpeta: 'Baixar la carpeta', carregaCarpetes: 'Obrint les carpetes de {u}…', senseCarpetes: 'Aquest usuari no comparteix cap cançó.', errCarpetes: 'Ara no s\'arriba a {u}: potser ha tancat Soulseek o en comparteix moltes.', reprova: 'Torna-ho a provar', tornaCerca: 'Tornar a la cerca', senseCua: 'Sense cua', ambCua: 'Cua: {n}', ambCua0: 'Cua', nCanc: '{n} cançons', nCanc1: '1 cançó', mesCancons: 'Mostrar-ne més · {n}', jaHiSon: 'Aquesta carpeta ja la tens sencera.',
-            cancel: 'Cancel·lar', del: 'Esborrar', treu: 'Eliminar', connect: 'Connectar', disconnect: 'Desconnectar',
+            cancel: 'Cancel·lar', del: 'Esborrar', treu: 'Eliminar', llistaTorna: 'Tornar a provar ara les que falten', llistaSola: 'es tornarà a provar sola', connect: 'Connectar', disconnect: 'Desconnectar',
             save: 'Desar', connected: 'Connectat', connecting: 'Connectant…', offline: 'Desconnectat', entrant: 'Entrant com a {u}…', entrantLent: 'No hi ha manera de connectar encara. Ho torno a provar sol.', altreCompte: 'Fer servir un altre compte',
             engineOffline: 'Connecta el teu motor Tracks (Soulseek P2P) per cercar, baixar i reproduir música amb equalitzador i altaveus de casa.',
             engineUrl: 'URL del motor', apiToken: 'API Token', slskUser: 'Usuari Soulseek',
@@ -538,7 +538,7 @@
             copiaUrl: 'Copiar la URL al portapapeles', copiaCsv: 'Exportar la lista en CSV', csvFet: 'Lista exportada', csvNo: 'No se ha podido guardar el archivo.', csvApp: 'Para guardar archivos hace falta la app 1.8: actualízala.', canviaLlista: 'Cambiar el nombre y la imagen',
             muda: 'Mover la Biblioteca a otra carpeta', mudaAra: 'Ahora está en {on}', mudaVa: 'Moviendo la Biblioteca a «{on}»', mudaFet: 'La Biblioteca ahora está en «{on}».', mudaQueden: 'En «{de}» quedan {n} archivos que no eran de la Biblioteca.', mudaMateixa: 'La Biblioteca ya está en esta carpeta.', mudaNo: 'En esta carpeta no se puede poner la Biblioteca. Elige otra.', mudaEspai: 'No cabe: hacen falta {cal} y hay {hiHa} libres. No se ha movido nada.', mudaMig: '{n} canciones no se han podido mover. Siguen donde estaban y suenan igual: repítelo cuando quieras.', mudaError: 'No se ha podido abrir el selector de carpetas.',
             esperaXarxa: 'Esperando a Soulseek: seguirá sola',
-            carpetaTria: 'Elegir una carpeta tuya', carpetaBuida: 'En esta carpeta no hay ninguna canción.', carpetaError: 'No se ha podido leer esta carpeta.', carpetaVella: 'Tienes dos Ràdio abiertas. Cierra las dos y abre solo la más nueva.', carpetaNom: 'Mi carpeta', carpetaObre: 'Toca para abrir la carpeta', carpetaCor: 'Las canciones de una carpeta no se pueden guardar en favoritas.', enllacCopiat: 'Enlace copiado', enllacFalta: 'De esta lista no se guardó el enlace. Pégalo una vez en el buscador y ya lo recordaré.',
+            carpetaTria: 'Añadir carpeta o canciones a la Biblioteca', carpetaBuida: 'En esta carpeta no hay ninguna canción.', carpetaError: 'No se ha podido leer esta carpeta.', carpetaVella: 'Tienes dos Ràdio abiertas. Cierra las dos y abre solo la más nueva.', carpetaNom: 'Mi carpeta', carpetaObre: 'Toca para abrir la carpeta', carpetaCor: 'Las canciones de una carpeta no se pueden guardar en favoritas.', enllacCopiat: 'Enlace copiado', enllacFalta: 'De esta lista no se guardó el enlace. Pégalo una vez en el buscador y ya lo recordaré.',
             tab: 'Spotyseek', searchPh: 'Canción, álbum, lista o enlace', cercaTitol: '¿Qué quieres escuchar?', cercaCanco: 'Canción, álbum o artista', cercaEnllac: 'Enlace de Spotify, Beatport, Deezer… o cualquier web con una lista', cercaLlista: 'Nombre de una lista', cercaFitxer: 'Un archivo de lista',
             autoDJ: 'Llévalo al DJ y empieza la sesión en AUTO',
             webLlegint: 'Buscando canciones en la página…', webRes: 'En esta página no he encontrado ninguna lista de canciones con artista y título.', webTancada: 'Esta web no deja que ninguna app la lea.', webNo: 'No se ha podido abrir la página. Comprueba la dirección.', webApp: 'Para leer cualquier web hace falta la última versión de la app.',
@@ -555,7 +555,7 @@
             subLibrary: 'Biblioteca', subCommunity: 'Comunidad', subSettings: 'Ajustes',
             all: 'Todo', lossless: 'FLAC', freeSlot: 'Slot libre', peers: 'fuentes',
             play: 'Reproducir', grab: 'Bajar', veureCarpeta: 'Abrir la carpeta de {u}', baixaCarpeta: 'Bajar la carpeta', carregaCarpetes: 'Abriendo las carpetas de {u}…', senseCarpetes: 'Este usuario no comparte ninguna canción.', errCarpetes: 'Ahora no se llega a {u}: quizá ha cerrado Soulseek o comparte muchísimas.', reprova: 'Volver a intentarlo', tornaCerca: 'Volver a la búsqueda', senseCua: 'Sin cola', ambCua: 'Cola: {n}', ambCua0: 'Cola', nCanc: '{n} canciones', nCanc1: '1 canción', mesCancons: 'Mostrar más · {n}', jaHiSon: 'Esta carpeta ya la tienes entera.',
-            cancel: 'Cancelar', del: 'Borrar', treu: 'Eliminar', connect: 'Conectar', disconnect: 'Desconectar',
+            cancel: 'Cancelar', del: 'Borrar', treu: 'Eliminar', llistaTorna: 'Reintentar ahora las que faltan', llistaSola: 'se reintentará sola', connect: 'Conectar', disconnect: 'Desconectar',
             save: 'Guardar', connected: 'Conectado', connecting: 'Conectando…', offline: 'Desconectado', entrant: 'Entrando como {u}…', entrantLent: 'Aún no se puede conectar. Lo sigo intentando solo.', altreCompte: 'Usar otra cuenta',
             engineOffline: 'Conecta tu motor Tracks (Soulseek P2P) para buscar, descargar y reproducir música con ecualizador y altavoces de casa.',
             engineUrl: 'URL del motor', apiToken: 'API Token', slskUser: 'Usuario Soulseek',
@@ -628,7 +628,7 @@
             copiaUrl: 'Copy the URL to the clipboard', copiaCsv: 'Export the playlist as CSV', csvFet: 'Playlist exported', csvNo: 'The file could not be saved.', csvApp: 'Saving files needs app 1.8: please update it.', canviaLlista: 'Change the name and the picture',
             muda: 'Move the Library to another folder', mudaAra: 'Now in {on}', mudaVa: 'Moving the Library to “{on}”', mudaFet: 'The Library is now in “{on}”.', mudaQueden: '{n} files that were not in the Library stay in “{de}”.', mudaMateixa: 'The Library is already in this folder.', mudaNo: 'The Library cannot go in this folder. Choose another one.', mudaEspai: 'Not enough room: {cal} needed, {hiHa} free. Nothing has been moved.', mudaMig: '{n} songs could not be moved. They stay where they were and still play: try again whenever you like.', mudaError: 'The folder picker could not be opened.',
             esperaXarxa: 'Waiting for Soulseek: it will resume by itself',
-            carpetaTria: 'Choose a folder of yours', carpetaBuida: 'There are no songs in this folder.', carpetaError: 'This folder could not be read.', carpetaVella: 'Two Ràdio apps are open. Quit both and open only the newest one.', carpetaNom: 'My folder', carpetaObre: 'Tap to open the folder', carpetaCor: 'Songs from a folder can\'t be saved to favourites.', enllacCopiat: 'Link copied', enllacFalta: 'The link of this playlist was not saved. Paste it once in the search box and I will remember it.',
+            carpetaTria: 'Add a folder or songs to the Library', carpetaBuida: 'There are no songs in this folder.', carpetaError: 'This folder could not be read.', carpetaVella: 'Two Ràdio apps are open. Quit both and open only the newest one.', carpetaNom: 'My folder', carpetaObre: 'Tap to open the folder', carpetaCor: 'Songs from a folder can\'t be saved to favourites.', enllacCopiat: 'Link copied', enllacFalta: 'The link of this playlist was not saved. Paste it once in the search box and I will remember it.',
             tab: 'Spotyseek', searchPh: 'Song, album, playlist or link', cercaTitol: 'What do you want to hear?', cercaCanco: 'Song, album or artist', cercaEnllac: 'Link from Spotify, Beatport, Deezer… or any website with a list', cercaLlista: 'Name of a playlist', cercaFitxer: 'A playlist file',
             autoDJ: 'Take it to the DJ and start an AUTO session',
             webLlegint: 'Looking for songs on the page…', webRes: 'I found no list of songs with artist and title on this page.', webTancada: 'This website doesn\'t let any app read it.', webNo: 'The page could not be opened. Check the address.', webApp: 'Reading any website needs the latest version of the app.',
@@ -645,7 +645,7 @@
             subLibrary: 'Library', subCommunity: 'Community', subSettings: 'Settings',
             all: 'All', lossless: 'FLAC', freeSlot: 'Free slot', peers: 'peers',
             play: 'Play', grab: 'Grab', veureCarpeta: 'Open {u}’s folder', baixaCarpeta: 'Download folder', carregaCarpetes: 'Opening {u}’s folders…', senseCarpetes: 'This user shares no songs.', errCarpetes: '{u} cannot be reached now: they may have closed Soulseek, or share a huge amount.', reprova: 'Try again', tornaCerca: 'Back to search', senseCua: 'No queue', ambCua: 'Queue: {n}', ambCua0: 'Queue', nCanc: '{n} songs', nCanc1: '1 song', mesCancons: 'Show more · {n}', jaHiSon: 'You already have this whole folder.',
-            cancel: 'Cancel', del: 'Delete', treu: 'Remove', connect: 'Connect', disconnect: 'Disconnect',
+            cancel: 'Cancel', del: 'Delete', treu: 'Remove', llistaTorna: 'Retry the missing ones now', llistaSola: 'will retry on its own', connect: 'Connect', disconnect: 'Disconnect',
             save: 'Save', connected: 'Connected', connecting: 'Connecting…', offline: 'Offline', entrant: 'Signing in as {u}…', entrantLent: 'Cannot connect yet. Still trying on its own.', altreCompte: 'Use another account',
             engineOffline: 'Connect your Tracks Engine (Soulseek P2P) to search, download and stream music with the equalizer and house speakers.',
             engineUrl: 'Engine URL', apiToken: 'API Token', slskUser: 'Soulseek username',
@@ -1309,6 +1309,8 @@
                 .map((p, idx) => llistaDe(p, idx));
             if (state.playlists.length > 0) state.playlist = state.playlists[0];
         } catch {}
+
+        const tenienBaixades = state.playlists.some(pl => pl.tracks.some(x => x.dlId));   // tal com es van deixar
 
         const LS_OBERTES = 'radioBibObertes';
         try { state.libOpen = new Set([].concat(JSON.parse(localStorage.getItem(LS_OBERTES) || '[]') || [])); } catch {}
@@ -2203,6 +2205,7 @@
                 if (!native && state.status === 'connected') { clearTimeout(macTimer); macIntents = 0; state.error = ''; }
                 if (state.status === 'connected' && abans !== 'connected') {
                     for (const pl of state.playlists) if (persistents.has(pl.id)) programaReintentLlista(pl, true);
+                    reprenLlistes();
                 }
                 render();
             } else if (event === 'search_results') {
@@ -2416,6 +2419,7 @@
                 state.friends = friends.friends || [];
                 connectWs();
                 if (native) entraSol(false, true);
+                if (state.status === 'connected') reprenLlistes();
             } catch (e) {
                 await desades;
                 state.status = 'disconnected';
@@ -3618,6 +3622,7 @@
                 deixa(x);
                 Object.assign(x, { status: 'pending', dlId: null, progress: 0, speed: 0 });
             });
+            if (persistents.has(pl.id)) desaBaixant(pl.id);
         }
 
         const enMarxa = trk => ['searching', 'downloading', 'playing'].includes(trk.status);
@@ -3653,6 +3658,7 @@
                 Object.assign(trk, { status: 'cancelled', speed: 0 });
                 if (trk.dlId) cancelaBaixada(trk.dlId);
             }
+            if (persistents.has(pl.id)) desaBaixant(pl.id);
             if (cancons.includes(actual)) {
                 const queden = state.queue.order.slice(state.queue.cursor + 1).some(i => pl.tracks[i].status !== 'cancelled');
                 if (queden) playQueueAt(state.queue.cursor + 1); else stopActiveTrack();
@@ -3957,8 +3963,52 @@
         const cercantMillora = new Set(); // trk que ja estan buscant una font més ràpida en segon pla
         const instanciaMorta = () => Boolean(native && getNativePlugin() !== native);
 
+        // Les llistes demanades es recorden en tancar, amb les cançons que s'hi han cancel·lat a mà.
+        // Només en aquest aparell: si anessin amb les llistes comunes, cada un les baixaria pel seu compte.
+        const LS_BAIXANT = 'radioTracksBaixant';
+        const clauCanco = x => x.query || x.artist + ' - ' + x.title;
+        function llegeixBaixant() {
+            try { const x = JSON.parse(localStorage.getItem(LS_BAIXANT) || '{}'); return x && typeof x === 'object' ? x : {}; } catch { return {}; }
+        }
+        function desaBaixant(plId) {
+            const x = llegeixBaixant(), pl = state.playlists.find(y => y.id === plId);
+            if (pl && persistents.has(plId)) x[plId] = pl.tracks.filter(y => y.status === 'cancelled').map(clauCanco);
+            else if (plId in x) delete x[plId];
+            else return;
+            try { localStorage.setItem(LS_BAIXANT, JSON.stringify(x)); } catch {}
+        }
+
+        /** Les que es van quedar a mitges l'altre dia continuen soles. Amb unes quantes pestanyes obertes, només en una. */
+        let tornMeu = false, tornDemanat = false;
+        function reprenLlistes() {
+            const panys = window.navigator && window.navigator.locks;
+            if (tornMeu || !panys) return reprenAra();
+            if (tornDemanat) return;
+            tornDemanat = true;
+            panys.request(LS_BAIXANT, () => { tornMeu = true; reprenAra(); return new Promise(() => {}); }).catch(() => { tornDemanat = false; });
+        }
+        function reprenAra() {
+            // Sense cap cançó quan n'hi havia, el disc no hi és: no s'ha de tornar a baixar tot
+            if (state.status !== 'connected' || !desadesLlegides || (tenienBaixades && !state.library.length)) return;
+            const x = llegeixBaixant(), vives = state.downloads.filter(d => ['queued', 'connecting', 'downloading'].includes(d.state));
+            for (const pl of state.playlists) {
+                if (!Array.isArray(x[pl.id]) || persistents.has(pl.id)) continue;
+                persistents.add(pl.id);
+                for (const trk of pl.tracks) {
+                    if (esDesada(trk) || enMarxa(trk)) continue;
+                    if (x[pl.id].includes(clauCanco(trk))) { trk.status = 'cancelled'; continue; }
+                    // El motor pot haver continuat baixant-la amb la pàgina tancada
+                    const dl = vives.find(d => d.id === trk.dlId) || findLibraryMatch(vives, trk);
+                    if (dl) Object.assign(trk, { dlId: dl.id, status: 'downloading', progress: dl.progress || 0 });
+                }
+                programaReintentLlista(pl, true);
+            }
+            scheduleRender();
+        }
+
         function aturaPersistencia(plId) {
             persistents.delete(plId);
+            desaBaixant(plId);
             const tm = reintentsLlista.get(plId);
             if (tm) { clearTimeout(tm); reintentsLlista.delete(plId); }
         }
@@ -4243,6 +4293,7 @@
                         trk.failedUsers = new Set(trk.hardFailedUsers || []);
                     }
                 }
+                desaBaixant(pl.id);
             }
             const falten = pl.tracks.filter(x => !esDesada(x) && x.status !== 'ready' && x.status !== 'playing' && x.status !== 'cancelled' && !enMarxa(x));
             if (!falten.length) {
@@ -5082,7 +5133,7 @@
         /** La Biblioteca, com la llista «Cançons» del DJ: cada llista, les soltes i la carpeta, que es despleguen. */
         function renderLibrary(t) {
             const dirs = grupsCarpeta().map(g => arbreDe(g, t)), res = state.library.length === 0 && state.playlists.length === 0;
-            const botoCarpeta = carpeta ? boto({ ico: 'carpeta', led: 'or', titol: t.carpetaTria, dades: { 'trk-carpeta': 'tria' }, classe: 'led-m' }) : '';
+            const botoCarpeta = carpeta ? boto({ ico: 'carpetaMes', led: 'or', titol: t.carpetaTria, dades: { 'trk-carpeta': 'tria' }, classe: 'led-m' }) : '';
             if (res && !dirs.length && !state.tria) {
                 return formNova(t) + '<p class="text-xs text-white/40 pt-8 pb-3 text-center">' + esc(t.noLibrary) + '</p>' +
                     (carpeta ? '<div class="flex justify-center pb-8">' + boto({ led: 'or', text: t.carpetaTria, titol: t.carpetaTria, dades: { 'trk-carpeta': 'tria' } }) + '</div>' : '');
@@ -5349,6 +5400,8 @@
             for (const pl of pendents) {
                 const isPlayingThis = sonaLlista(pl);
                 const readyCount = pl.tracks.filter(esDesada).length;
+                // Entre una passada i la següent espera: també es pot cancel·lar, i es diu
+                const baixa = llistaEnMarxa(pl), espera = !baixa && persistents.has(pl.id);
 
                 html += '<div data-fila="' + esc(pl.id) + '" class="rounded-xl bg-white/[0.04] border ' + (isPlayingThis ? 'border-[#ffd600]/45 shadow-[0_0_20px_rgba(255,214,0,0.08)]' : 'border-emerald-400/20') + ' overflow-hidden">' +
                     '<div class="p-3 flex items-center gap-2.5">' +
@@ -5357,12 +5410,14 @@
                     '<div class="min-w-0 flex-1">' +
                     '<div class="text-sm font-bold text-white truncate">' + esc(pl.name) + '</div>' +
                     '<div class="text-[11px] text-white/50 truncate">' + esc(readyCount ? t.libOf.replace('{n}', readyCount).replace('{total}', pl.tracks.length) : pl.tracks.length + ' tracks') +
+                    (espera ? ' · <span class="text-[#ffd600]">' + esc(t.llistaSola) + '</span>' : '') +
                     (isPlayingThis ? ' · <span class="text-[#ffd600] font-semibold">' + esc(t.spQueue) + ' ' + (q.cursor + 1) + '/' + q.order.length + '</span>' : '') +
                     '</div></div></button>' +
-                    '<div class="flex justify-end shrink-0">' + (llistaEnMarxa(pl)
+                    '<div class="flex justify-end items-center gap-2 shrink-0">' +
+                    (baixa ? '' : boto({ led: 'or', ico: 'torna', titol: t.llistaTorna, dades: { 'trk-pl-torna': pl.id }, classe: 'led-m' + (espera ? ' encen' : '') })) + (baixa || espera
                         ? boto({ led: 'ambre', text: t.cancel, dades: { 'trk-pl-cancel': pl.id }, classe: 'led-m' })
                         : boto({ led: 'vermell', text: t.treu, dades: { 'trk-menu': 'pendents|' + pl.id }, premut: state.menu === 'pendents|' + pl.id, classe: 'led-m' + (state.menu === 'pendents|' + pl.id ? ' encen' : '') })) +
-                    '</div></div>' + (state.menu === 'pendents|' + pl.id && !llistaEnMarxa(pl) ? menuPendents(pl, t) : '');
+                    '</div></div>' + (state.menu === 'pendents|' + pl.id && !baixa && !espera ? menuPendents(pl, t) : '');
 
                 if (pl.expanded) {
                     html += '<div class="px-2 py-1.5 border-t border-white/10 flex flex-col gap-1">';
@@ -5778,6 +5833,7 @@
             clic('data-trk-sp-cancel', k => canco(k, cancelaCancons));
             clic('data-trk-sp-treu', k => canco(k, treuCancons));
             clic('data-trk-pl-cancel', id => llista(id, cancelaLlista));
+            clic('data-trk-pl-torna', id => llista(id, pl => { downloadEntirePlaylist(pl); }));
             // Les baixades es queden a la Biblioteca: només es treu el que faltava
             clic('data-trk-pl-treu', id => { state.menu = ''; llista(id, pl => treuCancons(pl, pl.tracks.filter(x => !esDesada(x)))); });
             container.querySelectorAll('[data-trk-auto]').forEach(btn => {

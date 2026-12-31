@@ -87,13 +87,13 @@ beforeEach(() => {
 });
 
 let deezer = async () => ({ data: [] }), arribades = [], logos = [];
-async function obre({ cancons, llistes, falla = new Set(), ...mes }) {
+async function obre({ cancons, llistes, baixades = [], falla = new Set(), ...mes }) {
     const motor = {
         items: [...cancons],
         avisa: () => {},
         status: async () => ({ status: 'connected' }),
         config: async () => ({}),
-        downloads: async () => ({ downloads: [] }),
+        downloads: async () => ({ downloads: [...baixades] }),
         library: async () => ({ items: [...motor.items] }),
         wishlist: async () => ({ wishlist: [] }),
         friends: async () => ({ friends: [] }),
@@ -393,14 +393,14 @@ test('una llista sense cap cançó baixada també surt a la Biblioteca, amb els 
     assert.ok(!p.innerHTML.includes('Estiu al Port'));
 });
 
-test('a Descàrregues no hi ha cap icona: el progrés i botons de text, i tocant la fila sona', async () => {
+test('a Descàrregues l\'única icona és la de tornar-ho a provar: el progrés i botons de text, i tocant la fila sona', async () => {
     const { p, motor } = await obreBaixades({ cancons: CANCONS.slice(0, 1), llistes: LLISTES });
     for (const [id, state] of [['s1', 'downloading'], ['s2', 'failed'], ['s3', 'queued'], ['s4', 'cancelled']])
         motor.avisa('download', { id, title: 'Solta ' + id, filename: id + '.mp3', username: 'veina', size: 8e6, state, downloaded: 1e6, progress: .1 });
     await new Promise(r => setTimeout(r, 120));
     const dins = p.innerHTML.slice(p.innerHTML.indexOf('data-fila="transfers"'));
     assert.ok(dins.includes('Solta s1') && dins.includes('Solta s2') && dins.includes('Solta s3') && !dins.includes('Solta s4'));
-    assert.ok(!/<svg|[▾▸♪✓✗↓🔍🔀]/u.test(dins));
+    assert.ok(!/<svg|[▾▸♪✓✗↓🔍🔀]/u.test(dins.replace(/<button[^>]*data-trk-pl-torna=.*?<\/button>/s, '')));
     assert.ok(p.te('data-trk-retry', 's2') && dins.includes(Tracks.esc(t.tapRetry)));
     await p.prem('data-trk-stream', 's1');
     assert.deepEqual(engegades, ['trk-s1']);
@@ -2238,4 +2238,70 @@ test('si falla la lectura, no culpa els filtres i Retorn recupera la cerca', asy
     await pausa(800);
     assert.ok(p._html.includes('Trobada') && !p._html.includes(t.errorCerca));
     await p.escriu('');
+});
+
+// ---------- Les llistes a mitges continuen soles, també l'altre dia ----------
+const MITGES = () => [llista('pl1', 'Estiu al Port', ['Mar Endins', 'Nit Clara', 'Port Vell'].map(title => ({ title, artist: 'Banda Blava' }))), llista('pl2', 'Hivern', [{ title: 'Neu', artist: 'Ningú' }])];
+/** Un motor on no es troba mai res: apunta què s'hi ha buscat. */
+const buscador = async mes => {
+    const x = await obre({ cancons: [CANCONS[0]], cercaCadaMs: 0, pollCercaMs: 1, reintentLlistaMs: 60000, ...mes }), buscades = [];
+    x.motor.search = async ({ query }) => { const token = buscades.push(query); await pausa(40); return { token }; };
+    x.motor.searchResults = async () => ({ groups: [], totalRaw: 0 });
+    return { ...x, buscades };
+};
+const fins = async b => { for (let i = 0; i < 300 && !b(); i++) await pausa(20); };
+
+test('a Descàrregues, una llista que s\'ha quedat a mitges es torna a provar amb un toc, i mentre espera es pot cancel·lar', async () => {
+    const { p, buscades } = await buscador({ llistes: MITGES() });
+    await p.prem('data-trk-tab', 'transfers');
+    assert.ok(p.te('data-trk-pl-torna', 'pl1') && p.te('data-trk-menu', 'pendents|pl1'));
+    p.prem('data-trk-pl-torna', 'pl1'); await espera();
+    assert.ok(!p.te('data-trk-pl-torna', 'pl1'), 'mentre baixa, no cal');
+    await fins(() => p.te('data-trk-pl-torna', 'pl1'));
+    assert.ok(buscades.some(q => /Nit Clara/.test(q)) && !buscades.some(q => /Mar Endins|Neu/.test(q)), 'només les que falten d\'aquesta: ' + buscades);
+    assert.ok(p.innerHTML.includes(t.llistaSola) && p.te('data-trk-pl-cancel', 'pl1'), 'espera la passada següent');
+    await p.prem('data-trk-pl-cancel', 'pl1');
+    assert.ok(!p.innerHTML.includes(t.llistaSola) && p.te('data-trk-menu', 'pendents|pl1') && p.te('data-trk-pl-torna', 'pl1'));
+});
+
+test('en tornar a obrir l\'app continua sola la llista demanada, però no la que no, ni el que s\'ha cancel·lat a mà', async () => {
+    const un = await buscador({ llistes: MITGES() });
+    await un.p.prem('data-trk-tab', 'transfers');
+    un.p.prem('data-trk-pl-torna', 'pl1'); await espera();
+    await fins(() => un.p.te('data-trk-sp-cancel', 'pl1:2'));
+    await un.p.prem('data-trk-sp-cancel', 'pl1:2');
+    await fins(() => un.p.te('data-trk-pl-torna', 'pl1'));
+    const dos = await buscador({ reintentLlistaMs: 20 });
+    await fins(() => dos.buscades.length > 2);
+    assert.ok(dos.buscades.some(q => /Nit Clara/.test(q)), 'continua sola');
+    assert.ok(!dos.buscades.some(q => /Port Vell|Neu|Mar Endins/.test(q)), 'i res més: ' + dos.buscades);
+    await dos.p.prem('data-trk-tab', 'transfers');
+    await fins(() => dos.p.te('data-trk-pl-cancel', 'pl1'));
+    await dos.p.prem('data-trk-pl-cancel', 'pl1');
+    const tres = await buscador({ reintentLlistaMs: 20 });
+    await pausa(200);
+    assert.deepEqual(tres.buscades, [], 'cancel·lada, no torna');
+});
+
+test('si en obrir l\'app el disc de les cançons no hi és, no es torna a baixar tot', async () => {
+    const un = await buscador({ llistes: MITGES() });
+    await un.p.prem('data-trk-tab', 'transfers');
+    un.p.prem('data-trk-pl-torna', 'pl1'); await espera();
+    await fins(() => un.p.te('data-trk-pl-torna', 'pl1'));
+    const desada = JSON.parse(desat.get('radioTracksPlaylist'));
+    desada[0].tracks[0].dlId = 'a'; desat.set('radioTracksPlaylist', JSON.stringify(desada));
+    const { buscades } = await buscador({ cancons: [], reintentLlistaMs: 20 });
+    await pausa(200);
+    assert.deepEqual(buscades, []);
+});
+
+test('el que el motor ha continuat baixant amb la pàgina tancada no es demana un altre cop', async () => {
+    const un = await buscador({ llistes: MITGES() });
+    await un.p.prem('data-trk-tab', 'transfers');
+    un.p.prem('data-trk-pl-torna', 'pl1'); await espera();
+    await fins(() => un.p.te('data-trk-pl-torna', 'pl1'));
+    const viva = { id: 'v', title: 'Banda Blava - Nit Clara', filename: 'Banda Blava - Nit Clara.mp3', state: 'downloading', progress: .4, downloaded: 4, size: 9 };
+    const { p, buscades } = await buscador({ reintentLlistaMs: 20, baixades: [viva] });
+    await fins(() => buscades.length > 1);
+    assert.ok(buscades.some(q => /Port Vell/.test(q)) && !buscades.some(q => /Nit Clara/.test(q)), buscades.join(' · '));
 });
