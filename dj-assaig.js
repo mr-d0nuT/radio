@@ -68,17 +68,21 @@
 
     /** La nota d'un canvi, si fa no fa 0…1. `sona`: segons que haurà sonat A; `buit`: quants d'aquests s'haurà enfonsat. */
     function nota(p, { sona, xoc, grinyolen = false, segur, gota, buit = 0, mut = 0, dosi = 2 }) {
-        const v = VAL[p.rutina], net = dosi ? 1 : 1.6;   // a precís no hi ha cap truc que ho tapi: que lligui
+        // A precís, esvair-se no és cap rescat: és el que es fa quan no es poden trobar bé, i val una mica menys que trobar-se
+        const v = VAL[p.rutina] ?? (dosi ? undefined : .3), net = dosi ? 1 : 1.6;   // a precís no hi ha cap truc que ho tapi: que lligui
         if (v === undefined) return -.6;                  // un rescat
-        return v * (.45 + .55 * lim(p.va, 0, 1)) + .2 * gota - .35 * net * xoc - (grinyolen && Rutines.SOLAPEN.has(p.rutina) ? GRINYOLA : 0) - .3 * (1 - segur) - .035 * lim(-3 - (p.brillo || 0), 0, 10) - .01 * Math.max(0, ESTADA[dosi][0] - 10 - sona) - .012 * Math.min(30, buit) - MUT * Math.min(8, mut) - LLEIG * net * Math.min(1.1, p.lleig || 0);
+        return v * (.45 + .55 * lim(p.va, 0, 1)) + .2 * gota - .35 * net * xoc - (grinyolen && Rutines.SOLAPEN.has(p.rutina) ? GRINYOLA : 0) - .3 * (1 - segur) - .035 * lim(-3 - (p.brillo || 0), 0, 10) - .01 * Math.max(0, (ESTADA[dosi] || [0])[0] - 10 - sona) - .012 * Math.min(30, buit) - MUT * Math.min(8, mut) - LLEIG * net * Math.min(1.1, p.lleig || 0);
     }
 
     /**
      * Les notes dels canvis i, sobretot, que no se'n repeteixi cap de seguida: la mescla d'una parella és la que és, i la
      * varietat la posa l'ordre. Dues de vistoses seguides tampoc: si a cada canvi hi ha un truc, deixa de ser un truc.
      */
-    function resum(canvis, abans = []) {
-        const n = canvis.length, notes = canvis.map(c => c.nota), menes = [...abans].reverse().concat(canvis.map(c => c.rutina)).map(Rutines.mena);
+    function resum(canvis, abans = [], dosi = 2) {
+        const n = canvis.length, notes = canvis.map(c => c.nota);
+        // A precís totes es fan igual, i així ha de ser: només compta que lliguin
+        if (!dosi) return notes.reduce((a, b) => a + b, 0) / n + .35 * Math.min(...notes);
+        const menes = [...abans].reverse().concat(canvis.map(c => c.rutina)).map(Rutines.mena);
         const trucs = canvis.filter(c => !NETES.has(Rutines.mena(c.rutina))).length;
         const parells = menes.slice(1).map((m, i) => [menes[i], m]), iguals = parells.filter(([p, q]) => p === q).length, vistoses = parells.filter(([p, q]) => p !== q && Rutines.VISTOSES.has(p) && Rutines.VISTOSES.has(q)).length;
         return notes.reduce((a, b) => a + b, 0) / n + .35 * Math.min(...notes) + .25 * new Set(canvis.map(c => Rutines.mena(c.rutina))).size / Math.min(n, 6) - (1.6 * iguals + .3 * vistoses) / n - DE_MES * Math.max(0, trucs / n - PROU_TRUCS);
@@ -89,20 +93,20 @@
      * Torna { nota, canvis: [{ de, a, rutina, nota, sona }] }.
      */
     function assaja(l, { plats, r, de = null, dosi = 2, passat = [] }) {
-        const canvis = [], quant = ESTADA[dosi][0], fila = de ? [de, ...l] : l, ob = !de && l.length ? obertura(plats(l[0].id), quant) : null;
-        let entrat = ob ? ob.gota : fila.length ? onEntra(plats(de.id), quant) : 0, lliure = 8;
+        const canvis = [], estada = ESTADA[dosi], quant = estada ? estada[0] : undefined, fila = de ? [de, ...l] : l, ob = !de && l.length && estada ? obertura(plats(l[0].id), quant) : null;
+        let entrat = ob ? ob.gota : de && estada ? onEntra(plats(de.id), quant) : 0, lliure = 8;
         for (let i = 0; i + 1 < fila.length; i++) {
-            const A = plats(fila[i].id), B = plats(fila[i + 1].id), vel = velDe(A, fila[i].tempo), viu = sortida(A, desDOn(A, entrat, quant), ESTADA[dosi], vel), puja = i || de ? 0 : -12 * Math.log2(vel), xoc = lim((Sessio.xocDeTons(r(fila[i].id), r(fila[i + 1].id), Math.pow(2, puja / 12)) - .35) / .65, 0, 1), grinyolen = Sessio.grinyolen(r(fila[i].id), r(fila[i + 1].id), Math.pow(2, puja / 12));
+            const A = plats(fila[i].id), B = plats(fila[i + 1].id), vel = velDe(A, fila[i].tempo), viu = estada ? sortida(A, desDOn(A, entrat, quant), estada, vel) : null, puja = i || de ? 0 : -12 * Math.log2(vel), xoc = lim((Sessio.xocDeTons(r(fila[i].id), r(fila[i + 1].id), Math.pow(2, puja / 12)) - .35) / .65, 0, 1), grinyolen = Sessio.grinyolen(r(fila[i].id), r(fila[i + 1].id), Math.pow(2, puja / 12));
             const p = Rutines.prepara(A, B, { vel, des: entrat + lliure, viu, xoc, grinyolen, puja, repos: { A: REPOS(), B: REPOS() }, millor: true, firma: true, dosi, atzar: dausDe(fila[i].id, fila[i + 1].id) });
             const sona = (p.seu - entrat) * 60 / (A.bpm * vel), g = marques(B, quant), gota = g.gota && Math.abs(g.gota.cop - (p.cau ?? p.meu)) < 1 ? g.gota.v : 0;
             const pous = A.memo.forats || (A.memo.forats = forats(A)), buit = pous.reduce((n, f) => n + Math.max(0, Math.min(p.seu, f.cop + f.llarg) - Math.max(entrat, f.cop)), 0) * 60 / (A.bpm * vel);
-            canvis.push({ de: fila[i].id, a: fila[i + 1].id, rutina: p.rutina, sona, des: entrat, seu: p.seu, nota: nota(p, { sona, xoc, grinyolen, segur: Rutines.seguretat(A, B), gota, buit, mut: muda(A, entrat, p.seu), dosi }) });
+            canvis.push({ de: fila[i].id, a: fila[i + 1].id, rutina: p.rutina, sona, des: entrat, seu: p.seu, nota: nota(p, { sona, xoc, grinyolen, segur: Rutines.seguretat(A, B), gota, buit: estada ? buit : 0, mut: estada ? muda(A, entrat, p.seu) : 0, dosi }) });
             entrat = p.meu ?? 0; lliure = 8 + (p.fi || 0);
         }
         // Una mala mescla pesa més que deu de bones; i val més si no es fa sempre el mateix
         const n = canvis.length;
         if (!n) return { nota: 0, canvis };
-        return { nota: resum(canvis, passat.slice(0, 1)) - (ob ? .5 * ob.mut + (ob.cop === ob.gota ? .15 : 0) : 0), canvis };
+        return { nota: resum(canvis, passat.slice(0, 1), dosi) - (ob ? .5 * ob.mut + (ob.cop === ob.gota ? .15 : 0) : 0), canvis };
     }
 
     /** Com de forta és una llista: les que tenen empenta, i de pressa. */

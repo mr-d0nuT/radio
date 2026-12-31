@@ -14,6 +14,8 @@
     const Moments = root.DJMoments || (typeof require !== 'undefined' ? require('./dj-moments.js') : null);
     const { ajunta, diferents: sonDiferents } = root.DJGeneres || (typeof require !== 'undefined' ? require('./dj-generes.js') : null);
 
+    const Sencera = root.DJSencera || (typeof require !== 'undefined' ? require('./dj-sencera.js') : null);
+
     const COPS_MESCLA = 16;
     /** Sense prémer res no s'estira una cançó més d'això: passat aquí, no es barregen. */
     const MAX_AUTO = .1;
@@ -546,13 +548,13 @@
      * `puja`: quants semitons sonarà B per sobre de com es va gravar, contra els d'A; amb això es mira si lliguen allà on es troben.
      * Torna { rutina, seu, meu, llarg, baix, bucle, linia, inici, fi, junts, motius, pont, candidats }. inici: el primer cop on passa res.
      */
-    function prepara(de, a, { vel = 1, des = 0, ara = false, fix = null, xoc = 0, x0 = 0, repos, ja = false, girat = false, passat = [], atzar = Math.random, nomes = '', firma = false, dosi = 1, trucs = [], viu = null, curt = false, puja = null, millor = false, grinyolen = false, quant = ESTADA[dosi][0] } = {}) {
+    function prepara(de, a, { vel = 1, des = 0, ara = false, fix = null, xoc = 0, x0 = 0, repos, ja = false, girat = false, passat = [], atzar = Math.random, nomes = '', firma = false, dosi = 1, trucs = [], viu = null, curt = false, puja = null, millor = false, grinyolen = false, quant = (ESTADA[dosi] || [])[0] } = {}) {
         if (millor) trucs = [];
         de = recorda(de); a = recorda(a);
         if (repos) repos = { A: { to: 0, bomba: 0, gel: 0, costat: 0, ...repos.A }, B: { to: 0, bomba: 0, gel: 0, costat: 0, ...repos.B } };
         const ritme = teRitme(de) && teRitme(a), motius = [], surt = (rutina, p, r, mes = {}) => ({ rutina, ...p, linia: r.linia, fi: r.fi, inici: Math.min(0, ...r.linia.map(e => e.t)), motius, pont: false, candidats: [], trucs: [], firma: false, ...mes });
         if (!ritme) {
-            const p = { seu: des, meu: fix ?? (a.bpm ? Math.max(0, a.primer) * a.bpm / 60 : 0), llarg: 16, baix: 8, bucle: 0 };
+            const p = { seu: des, meu: fix ?? (dosi === 0 ? 0 : a.bpm ? Math.max(0, a.primer) * a.bpm / 60 : 0), llarg: 16, baix: 8, bucle: 0 };
             motius.push('sense ritme clar');
             return surt('fosa', p, fosa({ p, x0, repos, ja }), { junts: false });
         }
@@ -574,9 +576,11 @@
         if (viu && !ara) { const y = ambBombo(mira(de), viu, des); if (y !== viu) { viu = y; motius.push('surt on A encara té bombo'); } }
         const diferents = sonDiferents(de.genere, a.genere), llargs = diferents && perfil.llargs.some(L => L <= 32) ? perfil.llargs.filter(L => L <= 32) : perfil.llargs;
         if (diferents) motius.push('són mons diferents: curta i neta');
-        const x = tria({ millor, diferents, S: mira(de), E: mira(a), C: cues(a, viu && quant), quant, de, a, des, ara, viu, dosi, trucs, pastis, curt, segur: seguretat(de, a), calma: descansa(trucs, dosi), atzar, fix, xoc, grinyolen, puja, k, propi: a.bpm / (de.bpm * vel), junts, llargs, repos, passat, familia }, Pastis.dosifica({ ...perfil.pesos, paraula: Pastis.AJUST.pesos.paraula }, dosi), atzar, nomes);
+        // Precís: cançons senceres i un canvi senzill al final. Si algú ha triat una altra tècnica a mà, aquella
+        const sencer = dosi === 0 && !nomes;
+        const x = sencer ? { ...Sencera.canvi({ S: mira(de), E: mira(a), k, propi: a.bpm / (de.bpm * vel), xoc, junts, des, ara, fix, repos, escriu }), candidats: [] } : tria({ millor, diferents, S: mira(de), E: mira(a), C: cues(a, viu && quant), quant, de, a, des, ara, viu, dosi, trucs, pastis, curt, segur: seguretat(de, a), calma: descansa(trucs, dosi), atzar, fix, xoc, grinyolen, puja, k, propi: a.bpm / (de.bpm * vel), junts, llargs, repos, passat, familia }, Pastis.dosifica({ ...perfil.pesos, paraula: Pastis.AJUST.pesos.paraula }, dosi), atzar, nomes);
         if (pastis) { const y = Moments.vesteix({ ...x, propi: a.bpm / (de.bpm * vel) }, { E: mira(a), k, junts, dosi, atzar: atzar.per ? atzar.per('vesteix') : atzar, baix: repos.B.baix, fix }); x.linia = y.linia; x.fi = y.fi; x.trucs = x.trucs || TRUCS[x.rutina] ? [...new Set([...(TRUCS[x.rutina] || []), ...y.trucs])] : y.trucs; }
-        if (fix === null && x.junts) { const y = realca(x, repos.B.alt); if (y !== x) { x.linia = y.linia; x.fi = y.fi; motius.push(`B és més fosca (${x.p.brillo.toFixed(0)} dB): hi entra amb els aguts amunt`); } }
+        if (fix === null && x.junts && !sencer) { const y = realca(x, repos.B.alt); if (y !== x) { x.linia = y.linia; x.fi = y.fi; motius.push(`B és més fosca (${x.p.brillo.toFixed(0)} dB): hi entra amb els aguts amunt`); } }
         if (perfil.pont) motius.push('pont entre dos gèneres');
         if (x.junts) motius.push(`tempo ${((e - 1) * 100).toFixed(1)} %`, xoc > .3 ? 'els tons no lliguen' : 'els tons lliguen');
         if (x.motiu) motius.push(x.motiu);
@@ -594,7 +598,7 @@
             const t = Math.max(abans, cau - lim(Math.ceil((v / va - 1) * 200) * 4, 8, 32)), dura = cau - t;
             if (dura >= 8) { x.linia.push({ t, plat: 'A', fes: 'rampa', v, dura }); if (seva > va * 1.0005) motius.push(`A puja un ${((v / va - 1) * 100).toFixed(1)} % perquè B caigui al seu tempo`); }
         }
-        return surt(x.rutina, x.p, x, { tempo: x.junts ? e - 1 : null, lliguen: xoc <= .3, junts: x.junts, pont: perfil.pont, candidats: x.candidats, trucs: x.trucs || TRUCS[x.rutina] || [], firma: pastis, va: x.va, lleig: x.lleig || 0 });
+        return surt(x.rutina, x.p, x, { tempo: x.junts ? e - 1 : null, lliguen: xoc <= .3, junts: x.junts, pont: perfil.pont, candidats: x.candidats, trucs: x.trucs || TRUCS[x.rutina] || [], firma: pastis, va: x.va, lleig: x.lleig || 0, sencera: sencer });
     }
 
     /** El que s'espera, com a molt, a trobar un final de frase quan es demana una mescla ara mateix, en cops. */
@@ -605,6 +609,7 @@
      */
     function preparaAra(de, a, o) {
         de = recorda(de); a = recorda(a);
+        if (o.dosi === 0 && !o.nomes) return prepara(de, a, { ...o, ara: true, viu: null });
         const frases = x => teRitme(x) && Boolean((x.frase || []).length && (x.forca || []).length);
         if (!o.ja && frases(de) && frases(a)) {
             const p = prepara(de, a, { ...o, ara: false, curt: true, viu: { des: o.des, fins: o.des + ESPERA + COPS_MESCLA } });

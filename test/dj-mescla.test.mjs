@@ -386,17 +386,16 @@ test('la doble caiguda: totes dues cauen al mateix cop, només si els tons lligu
     assert.notEqual(prepara({ ...canten(plat(TEMA)), genere: 'makina' }, { ...canten(plat(TEMA, 143)), genere: 'makina' }, op).rutina, 'alhora');
 });
 
-test('la firma es tria sola entre dues de màkina, no repeteix trucs, i la intensitat es nota', () => {
+test('la firma es tria sola entre dues de màkina, no repeteix trucs, i la intensitat es nota: a precís, cap', () => {
     const op = { des: 60, repos: { A: REPOS, B: REPOS } };
     assert.ok(prepara(vella('makina'), nova(143, 'makina'), op).firma && !prepara(vella('house'), nova(138, 'house'), op).firma);
     let q = 7;
     const nit = dosi => { let passat = [], trucs = []; const surt = []; for (let i = 0; i < 60; i++) { const p = prepara(vella('makina'), nova(143, 'makina'), { ...op, passat, trucs, dosi, atzar: () => (q = (q * 7919 + 13) % 1009) / 1009 }); surt.push(p); passat = [p.rutina, ...passat]; trucs = [p.trucs, ...trucs]; } return surt; };
     const [suau, fort] = [nit(0), nit(2)];
-    for (const n of [suau, fort]) n.forEach((p, i) => { if (!i) return; assert.notEqual(p.rutina, n[i - 1].rutina); for (const t of ['enrere', 'tresets']) assert.ok(!(p.trucs.includes(t) && n[i - 1].trucs.includes(t)), t); });
+    fort.forEach((p, i, n) => { if (!i) return; assert.notEqual(p.rutina, n[i - 1].rutina); for (const t of ['enrere', 'tresets']) assert.ok(!(p.trucs.includes(t) && n[i - 1].trucs.includes(t)), t); });
     const quants = n => n.reduce((k, p) => k + p.trucs.filter(t => t !== 'net' && t !== 'relleu' && t !== 'tall').length, 0);
-    assert.ok(quants(fort) > quants(suau) * 1.3, `${quants(suau)} ${quants(fort)}`);
-    assert.ok(suau.filter(p => p.rutina === 'capes').every(p => p.trucs.includes('net')), 'precís: capes netes');
-    assert.ok(!suau.some(p => p.trucs.includes('enrere')));
+    assert.ok(quants(fort) > 20 && quants(suau) === 0, `${quants(suau)} ${quants(fort)}`);
+    assert.ok(suau.every(p => p.rutina === 'blend' && p.sencera), 'precís: sempre el mateix canvi, senzill');
 });
 
 test('talls de fader: mai no sonen totes dues alhora', () => {
@@ -649,36 +648,36 @@ test('cap cançó no s\'espera al final: se\'n surt on s\'acaba una part forta, 
     assert.ok(c.des >= 32 && c.fins <= 256 - 24, JSON.stringify(c));
 });
 
-test('precís i club, sense mínim ni màxim rígids: si la part forta s\'acaba una mica abans o després, mana la música', () => {
+test('club, sense mínim ni màxim rígids: si la part forta s\'acaba una mica abans o després, mana la música', () => {
     const s = c => c * 60 / 128;
     // Una part forta que s'acaba al cop `c`, i l'altra molt lluny
     const surt = (c, dosi) => { const w = sortida(plat([[c, 1, 1], [32, 0, .4], [900, 1, 1]], 128), 0, ESTADA[dosi]); return [w.des, w.fins]; };
-    for (const [dosi, cops] of [[0, [384, 576]], [1, [256, 416]]]) for (const c of cops) {
+    for (const [dosi, cops] of [[1, [256, 416]]]) for (const c of cops) {
         const [min, max] = ESTADA[dosi]; assert.ok(s(c) < min || s(c) > max, 'fora del temps del mode');
         assert.deepEqual(surt(c, dosi), [c - 32, c], `${dosi}: s'acaba als ${s(c)} s`);
     }
     // Massa aviat o massa tard, no: el mode s'ha de notar. I festival, sempre dins del seu temps
-    for (const [dosi, c] of [[0, 256], [0, 704], [1, 192], [1, 512], [2, 160], [2, 288]]) { const [min, max] = ESTADA[dosi], [x, z] = surt(c, dosi); assert.ok(s(x) >= min - 1 && s(z) <= max + 1, `${dosi}: ${s(x)} ${s(z)}`); }
+    for (const [dosi, c] of [[1, 192], [1, 512], [2, 160], [2, 288]]) { const [min, max] = ESTADA[dosi], [x, z] = surt(c, dosi); assert.ok(s(x) >= min - 1 && s(z) <= max + 1, `${dosi}: ${s(x)} ${s(z)}`); }
     // I si n'hi ha una dins del temps del mode, aquella, encara que n'hi hagi una altra a tocar
-    const w = sortida(plat([[384, 1, 1], [16, 0, .4], [48, 1, 1], [32, 0, .4], [900, 1, 1]], 128), 0, ESTADA[0]); assert.ok(w.des <= 448 && w.fins >= 448, JSON.stringify(w));
+    const w = sortida(plat([[256, 1, 1], [16, 0, .4], [48, 1, 1], [32, 0, .4], [900, 1, 1]], 128), 0, ESTADA[1]); assert.ok(w.des <= 320 && w.fins >= 320, JSON.stringify(w));
 });
 
-test('cada intensitat deixa sonar els temes el seu temps: precís, més de tres minuts; club, entre dos i tres; festival, menys de dos', () => {
+test('cada intensitat deixa sonar els temes el seu temps: precís, sencers; club, entre dos i tres; festival, menys de dos', () => {
     const { prepara: escriu } = req('../dj-rutines.js'), s = c => c * 60 / 128;
-    assert.ok(ESTADA[0][0] >= 180 && ESTADA[1][0] >= 120 && ESTADA[1][1] <= 180 && ESTADA[2][0] >= 75 && ESTADA[2][1] <= 120, JSON.stringify(ESTADA));
+    assert.ok(ESTADA[0] === null && ESTADA[1][0] >= 120 && ESTADA[1][1] <= 180 && ESTADA[2][0] >= 75 && ESTADA[2][1] <= 120, JSON.stringify(ESTADA));
     // S'enfonsa al minut: abans se'n sortia als trenta segons
     const A = ambOnes([[32, 1, 1, 1], [96, 1, 1, 1], [32, 0, .1, .1], [640, 1, 1, 1]], 128), B = ambOnes([[32, 1, .5, 1], [600, 1, 1, 1]], 128);
-    for (const dosi of [0, 1, 2]) for (let k = 0; k < 6; k++) {
+    for (const dosi of [1, 2]) for (let k = 0; k < 6; k++) {
         const [min, max] = ESTADA[dosi], p = escriu(A, B, { des: 8, viu: sortida(A, 0, ESTADA[dosi]), firma: true, dosi, atzar: () => (k * .17) % 1, repos: { A: REPOS, B: REPOS } });
         assert.ok(s(p.seu) >= min - 16 && s(p.seu) <= max + 16, `${dosi} ${p.rutina}: ${s(p.seu).toFixed(0)} s`);
     }
     // De quatre minuts: per bona que sigui la gota del mig, s'hi entra per la que deixa temps
     const C = ambOnes([[32, 1, .5, 1], [32, 0, .5, .7], [160, 1, .9, .9], [32, 0, .5, .7], [256, 1, 1, 1]], 128);
-    for (const [min] of ESTADA) { const g = cues(C, min).gota.cop; assert.ok(g <= 32 || s(mira(C).fi - g) >= min + 20, `per sonar ${min} s, entra al cop ${g}`); }
-    // Una que no arriba als tres minuts també es pot punxar a precís: d'on comença, no li falta res
-    const curta = plat([[32, 1, .5], [288, 1, 1]], 140); assert.equal(falta(curta, mira(curta).i0, ESTADA[0][0]), 0); assert.ok(falta(curta, 128, ESTADA[0][0]) > 30);
+    for (const [min] of ESTADA.slice(1)) { const g = cues(C, min).gota.cop; assert.ok(g <= 32 || s(mira(C).fi - g) >= min + 20, `per sonar ${min} s, entra al cop ${g}`); }
+    // D'una que no arriba al mínim, d'on comença no li falta res
+    const curta = plat([[32, 1, .5], [288, 1, 1]], 140); assert.equal(falta(curta, mira(curta).i0, 185), 0); assert.ok(falta(curta, 128, 185) > 30);
     // I si es canvia d'intensitat a mitja sessió, el lloc bo es torna a buscar
-    assert.ok(desDOn(C, 0, ESTADA[0][0]) === 0 && marques({ ...C, memo: {} }, ESTADA[2][0]).gota.cop >= 0);
+    assert.ok(desDOn(C, 0, 185) === 0 && marques({ ...C, memo: {} }, ESTADA[2][0]).gota.cop >= 0);
     const D = { ...C, memo: {} }; assert.ok(marques(D, 88) === marques(D, 88) && marques(D, 88) !== marques(D, 185));
 });
 
@@ -688,9 +687,9 @@ test('sonant-ne només un tros, el DJ busca el millor, no el primer; si el prime
     const tard = plat([[32, 1, .3], [160, 1, .55], [16, 0, .3], [256, 1, 1], [32, 1, .3]], 128), g = cues(tard, FESTIVAL).gota.cop;
     assert.ok(g >= 192 && g <= 224, `cau al cop ${g}, on ja va plena`);
     const surt = sortida(tard, g, ESTADA[2]); assert.ok(seg(tard, surt.fins) - seg(tard, g) >= FESTIVAL - 1, 'i hi té temps de sonar');
-    // Amb una primera part que ja és prou plena per caure-hi: FESTIVAL se'n va a la bona, i PRECÍS, que la deixa sonar sencera, comença pel principi
+    // Amb una primera part que ja és prou plena per caure-hi: FESTIVAL se'n va a la bona; amb més temps per sonar, pel principi
     const dues = plat([[32, 1, .3], [160, 1, .75], [16, 0, .3], [256, 1, 1], [32, 1, .3]], 128);
-    assert.deepEqual([cues(dues, ESTADA[0][0]).gota.cop, cues(dues, FESTIVAL).gota.cop], [32, 208]);
+    assert.deepEqual([cues(dues, 185).gota.cop, cues(dues, FESTIVAL).gota.cop], [32, 208]);
     // Igual de plena tota l'estona: la primera gota ja és bona
     const igual = plat([[32, 1, .4], [512, 1, 1], [32, 1, .4]], 128); assert.equal(cues(igual, FESTIVAL).gota.cop, 32);
     // I mai tan tard que no li quedi estona

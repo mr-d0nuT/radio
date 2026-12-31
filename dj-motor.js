@@ -1488,8 +1488,9 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
                 mescla = deute = null;
                 taula.creuat = a; [0, 1].forEach(aplica);
                 // Una sessió s'obre de camí a la primera gota, si ningú no ha triat per on
-                const x = plats[a], { firma, estada } = estil(x.canco) || {}, ob = firma && teRitme(x) && triat(a) === null ? obertura(x, estada ? estada[0] : undefined) : null;
+                const x = plats[a], { firma, estada, dosi } = estil(x.canco) || {}, ob = firma && estada && teRitme(x) && triat(a) === null ? obertura(x, estada[0]) : null;
                 if (ob) ves(a, Math.max(0, Ritme.segonsDe(x.mapa, ob.cop)));
+                else if (dosi === 0 && triat(a) === null) ves(a, so(x)[0]);      // sencera, però sense el silenci del davant
                 ACCIONS.play(a);
                 plats[a].entrat = ob ? Ritme.segonsDe(x.mapa, ob.gota) : null;
                 if ((estil(plats[a].canco) || {}).tempo) alSeuTempo(a);
@@ -1507,7 +1508,7 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             passat = [p.rutina, ...passat].slice(0, 8); trucs = [p.trucs || [], ...trucs].slice(0, 4); deute = null;
             registre = [{ quan: Date.now(), de: plats[de].canco.titol, a: x.canco.titol, bpm: plats[de].bpm * (ultim.p[de].vel || 1), rutina: p.rutina, trucs: p.trucs || [], motius: p.motius, tempo: p.tempo ?? null, lliguen: p.lliguen !== false, pont: p.pont, firma: p.firma }, ...registre].slice(0, 60);
             x.vol = Math.max(x.vol, .9);
-            if (!ja) { x.guany = x.serie * empat(de, a, p); taula.creuat = de; }      // la que entra, callada fins que li toqui
+            if (!ja) { x.guany = x.serie * (p.sencera ? 1 : empat(de, a, p)); taula.creuat = de; }      // la que entra, callada fins que li toqui
             [0, 1].forEach(aplica);
             enviaLinia(p, de, a, finals);
             canvi();
@@ -1603,6 +1604,13 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
             [0, 1].forEach(aplica);
         }
 
+        /** D'on a on sona de debò una cançó, en segons: ni el silenci del davant ni el del darrere. */
+        function so(x) {
+            const q = x.nivells, prou = q && q.length ? .02 * q.reduce((m, v) => Math.max(m, v), 0) : 0, sona = v => v > prou;
+            if (!prou) return [0, x.durada];
+            const i = q.findIndex(sona), j = q.length - [...q].reverse().findIndex(sona);
+            return [i > 1 ? i - .25 : 0, j >= q.length ? x.durada : Math.min(x.durada, j + .5)];
+        }
         /** Quants segons fa que sona. */
         const faQueSona = d => (pos(d) - (plats[d].entrat ?? pos(d))) / (ultim.p[d].vel || 1);
         /** Sense ritme clar no hi ha frases per triar: quan ja ha sonat prou, al primer moment que no s'hi canta. */
@@ -1654,7 +1662,9 @@ if(E){s[0].set(E);if(s[1])s[1].set(D)}return true}})`;
                     else if (!linia && !deute) tocSol(d, c, pla.seu + pla.inici - 8);
                 } else {
                     pla = null;                               // el que hi havia era per a una altra: el compte enrere diria mentida
-                    if (queda < COPS_MESCLA * 60 / (x.bpm || 120) + 6 || jaNhiHaProu(d)) mesclaAra();
+                    // Sencera, i amb la que ve ja a punt: s'esvaeix just quan s'acaba, i no uns segons abans
+                    const sencera = y.ondes && (estil(x.canco) || {}).dosi === 0, fins = COPS_MESCLA * 60 / (x.bpm || 120);
+                    if ((sencera ? (so(x)[1] - pos(d)) / vel < fins + .1 : queda < fins + 6) || jaNhiHaProu(d)) mesclaAra();
                     else if (!linia && !deute && teRitme(x)) {
                         // Fins i tot sense cançó següent. Reserva la cua per a una possible fosa.
                         const marge = COPS_MESCLA + Math.ceil(x.bpm / 60 * 6) + 8;
