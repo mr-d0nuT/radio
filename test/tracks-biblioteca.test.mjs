@@ -872,6 +872,27 @@ test('el botó de descarregar desapareix en prémer-lo, només en aquella llista
     assert.ok(p.te('data-trk-pl-all', 'pl1'));
 });
 
+test('es pot demanar més d\'una llista: baixen alhora, per torns, i amb el mateix límit que una de sola', async () => {
+    const deu = (id, nom) => llista(id, nom, Array.from({ length: 8 }, (_, i) => ({ title: nom + ' ' + 'abcdefgh'[i].repeat(4), artist: 'Ningú' })));
+    const { p, motor } = await obre({ cancons: [], llistes: [deu('pl1', 'Estiu'), deu('pl2', 'Hivern'), deu('pl3', 'Tardor')], cercaCadaMs: 1, pollCercaMs: 2, reintentLlistaMs: 60000 });
+    const buscades = [], ordre = [], vives = new Map(); let n = 0, maxim = 0;
+    motor.search = async ({ query }) => ({ token: buscades.push(query) });
+    motor.searchResults = async ({ token }) => { const q = buscades[token - 1], best = { username: 'veina' + token, filename: q + '.mp3', title: q, size: 9, bitrate: 320, slotFree: true }; return { groups: [{ best, peers: [best] }], totalRaw: 1 }; };
+    motor.enqueueDownload = async x => {
+        const d = { id: 'n' + n++, username: x.username, filename: x.filename, title: x.filename, state: 'downloading', progress: 0 };
+        ordre.push(/Estiu|Hivern|Tardor/.exec(x.filename)[0]); vives.set(d.id, d); maxim = Math.max(maxim, vives.size);
+        setTimeout(() => { vives.delete(d.id); motor.items.push({ id: d.id, title: x.filename, size: 9 }); motor.avisa('download', { ...d, state: 'completed', progress: 1 }); motor.avisa('library', [...motor.items]); }, 25);
+        return d;
+    };
+    for (const id of ['pl1', 'pl2', 'pl3']) p.prem('data-trk-pl-all', id);
+    await espera();
+    assert.deepEqual(['pl1', 'pl2', 'pl3'].map(id => p.te('data-trk-pl-all', id)).map(Boolean), [false, false, false], 'totes tres ho diuen');
+    for (let i = 0; i < 400 && ordre.length < 24; i++) await new Promise(r => setTimeout(r, 25));
+    assert.equal(ordre.length, 24, 'i baixen senceres');
+    assert.equal(new Set(ordre.slice(0, 9)).size, 3, 'sense esperar que acabi la primera: ' + ordre.join(' '));
+    assert.ok(maxim <= 5, 'alhora n\'hi havia ' + maxim);
+});
+
 test('si en acabar encara en falta alguna, el botó de descarregar torna a sortir', async () => {
     const { p, motor } = await obre({ cancons: CANCONS, llistes: LLISTES });
     let falla;
