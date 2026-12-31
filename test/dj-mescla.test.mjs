@@ -703,11 +703,11 @@ test('redoble: si el primer cop és buit, prim o cantat, busca una altra volta d
     }
 });
 
-test('redoble: millor dos compassos nets que quatre amb la veu enganxada, i si no hi ha lloc el descarta', () => {
+test('redoble: amb la veu enganxada busca quatre compassos més nets, mai s\'escurça, i si no hi ha lloc el descarta', () => {
     const a = canta(pista(), [[112, 4, 95, 90], [128, 12, 95, 90]]);
     const p = provaRedoble(a, pista(), { viu: { des: 128, fins: 144 } });
     assert.equal(p.rutina, 'redoble');
-    assert.equal(rodaDe(p).t, -8);
+    assert.equal(rodaDe(p).t, -16);
     assert.equal(rodaDe(p).cop, 120);
     const veu = canta(pista(), [[90, 90, 95, 90]]);
     for (const ara of [false, true]) assert.notEqual(provaRedoble(veu, pista(), { ara, des: 100 }).rutina, 'redoble');
@@ -724,17 +724,17 @@ test('redoble: si a B li falta el primer bombo, prova una altra caiguda i respec
     assert.notEqual(fix.rutina, 'redoble');
 });
 
-test('redoble: al plat, la volta curta arriba a la caiguda sense desplaçar el primer atac de B', () => {
+test('redoble: al plat, la volta arriba a la caiguda sense desplaçar el primer atac de B', () => {
     const a = canta(pista(), [[112, 4, 95, 90], [128, 12, 95, 90]]);
     const p = provaRedoble(a, pista(), { viu: { des: 128, fins: 144 }, fix: 32 });
     assert.equal(p.rutina, 'redoble');
-    assert.deepEqual(p.linia.filter(e => e.fes === 'bucle').map(e => e.temps), [2, 1, .5, .25, .125]);
-    const so = clics(120, 80), x = taula([[so, 120], [so, 120]]);
-    x.ordre({ k: 'ves', d: 0, pos: (p.seu - 12) * SR / 2 });
+    assert.deepEqual(p.linia.filter(e => e.fes === 'bucle').map(e => e.temps), [4, 2, 1, .5, .25, .125]);
+    const so = clics(120, 90), x = taula([[so, 120], [so, 120]]);
+    x.ordre({ k: 'ves', d: 0, pos: (p.seu - 20) * SR / 2 });
     engega(x); x.ordre(linia(p));
-    const { A, sala } = toca(x, 8), zero = 6 * SR;
+    const { A, sala } = toca(x, 12), zero = 10 * SR;
     // Un clic per volta fins a l'última corxera de la subdivisió.
-    for (const t of [-8, -7, -6, -5, -4, -3, -2, -1.5, -1, -.75, -.5, -.25, -.125]) {
+    for (const t of [-16, -14, -12, -10, -8, -7, -6, -5, -4, -3, -2, -1.5, -1, -.75, -.5, -.25, -.125]) {
         const i = zero + t * SR / 2;
         assert.ok(pic(A.subarray(i - 96, i + 384)) > .1, 'falta el cop ' + t);
     }

@@ -274,15 +274,9 @@
         const gota = fix !== null ? { cop: fix, v: C.gota?.v ?? .6 } : bona(C.gota) ? C.gota : C.altres?.find(bona);
         if (!gota || !atacPle(E, gota.cop)) return null;
         const meu = gota.cop;
-        // A igual final de frase conservem el redoble llarg. Si el curt pot
-        // arribar a l'1 en lloc de quedar-se a mitja frase, val més el curt.
-        const busca = T => tallDe(S, { viu, des, ara, abans: T, bombo: 3, roda: [T, T / 4],
+        // Quatre compassos nets o res: amb dos de recanvi, la meitat dels redobles s'escurçaven i en sortien més
+        const T = ara || llargs[0] < 32 ? 8 : 16, seu = tallDe(S, { viu, des, ara, abans: T, bombo: 3, roda: [T, T / 4],
             admet: c => voltaNeta(S, c - T, T / 4) && canten(S.bombo, c - T, c) >= .6 });
-        let T = ara || llargs[0] < 32 ? 8 : 16, seu = busca(T);
-        if (T === 16 && (seu === null || S.pos(seu) % 16)) {
-            const curt = busca(8);
-            if (curt !== null && (seu === null || val(S.pos(curt)) > val(S.pos(seu)))) { T = 8; seu = curt; }
-        }
         if (seu === null) return null;
         const bombo = canten(S.bombo, seu - T, seu);
         const { linia, mou, posa, fa } = escriu();
