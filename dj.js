@@ -1043,6 +1043,7 @@ ${ESTIL_AUTO}.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-hei
             if (si) llocLlista();
             else { x.classList.remove('gran'); posaClasse(el.querySelector('.dj-gran'), 'encen', false); if (cerca) { cerca = camp.value = ''; llistaBruta = true; } }
             x.classList.toggle('tria', si);
+            midaLletra();
             if (motor) motor.plats.forEach((p, i) => { p.tria = si && i === d; });
             if (si) pintaLlista();
         }
@@ -1057,6 +1058,13 @@ ${ESTIL_AUTO}.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-hei
             const dj = el.querySelector('#dj'), a = dj.getBoundingClientRect(), b = mescla().getBoundingClientRect(), v = root.visualViewport;
             const q = Porta.lloc({ x: b.left - a.left, y: b.top - a.top, w: b.width, h: b.height }, a.width, a.height, v ? v.offsetTop + v.height - a.top : a.height);
             for (const [k, n] of [['--lx', q.x], ['--ly', q.y], ['--lw', q.w], ['--lh', q.h]]) dj.style.setProperty(k, n + 'px');
+            posaClasse(dj, 'estreta', q.w < Porta.ESTRETA); posaClasse(dj, 'prima', q.w < Porta.PRIMA);
+            midaLletra();
+        }
+        /** La lletra de la llista, a la mida de la columna que li ha tocat. Amagada, no se sap: es mira quan surt. */
+        function midaLletra() {
+            const files = el.querySelector('.dj-files'), ample = files.offsetWidth && (parseFloat(root.getComputedStyle(files).gridTemplateColumns) || files.clientWidth);
+            if (ample) el.querySelector('#dj').style.setProperty('--fl', Porta.lletra(ample) + 'px');
         }
         function cercaAra() {
             cerca = camp.value;
@@ -1123,7 +1131,7 @@ ${ESTIL_AUTO}.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-hei
             const buscant = Boolean(cerca.trim()), items = trobades(s);
             if (buscant && !items.length) return '';
             const obert = buscant || esOberta(s.id, sola), hiSon = items.reduce((n, c) => n + (triades.has(c.id) ? 1 : 0), 0), i = vista.push({ cap: s.id }) - 1;
-            const cap = `<div class="dj-cap${obert ? ' obert' : ''}${i === marcada ? ' ara' : ''}" data-i="${i}"${fons ? ` style="margin-left:${Math.min(fons, 6) * 14}px"` : ''}>${htmlMarca({ 'dj-seccio': s.id }, hiSon, items.length)}<button type="button" class="dj-plega" data-dj-plega="${esc(s.id)}" aria-expanded="${obert}">${s.portada ? `<img src="${esc(s.portada)}" alt="" loading="lazy">` : `<s>${esc(s.ico)}</s>`}<span><b>${esc(s.nom)}</b><small>${s.tancada ? esc(t().carpetaObre) : hiSon ? hiSon + ' / ' + items.length : items.length}</small></span>${FLETXA}</button></div>`;
+            const cap = `<div class="dj-cap${!hiSon ? '' : hiSon === items.length ? ' triada' : ' mig'}${obert ? ' obert' : ''}${i === marcada ? ' ara' : ''}" data-i="${i}"${fons ? ` style="margin-left:${Math.min(fons, 6) * 14}px"` : ''}>${htmlMarca({ 'dj-seccio': s.id }, hiSon, items.length)}<button type="button" class="dj-plega" data-dj-plega="${esc(s.id)}" aria-expanded="${obert}">${s.portada ? `<img src="${esc(s.portada)}" alt="" loading="lazy">` : `<s>${esc(s.ico)}</s>`}<span><b>${esc(s.nom)}</b><small>${s.tancada ? esc(t().carpetaObre) : hiSon ? hiSon + ' / ' + items.length : items.length}</small></span>${FLETXA}</button></div>`;
             const mou = Boolean(llistes) && s.cau !== undefined, x = mou && llistes.textos();
             const sec = dins => `<div class="dj-sec${obert ? ' obert' : ''}${s.id === 'soltes' ? ' soltes' + (items.length ? '' : ' buida') : ''}"${mou ? ` data-trk-cau="${esc(s.cau)}"` : ''}>${cap}${dins}</div>`;
             if (!obert || s.tancada) return sec(s.tancada && obert ? `<div class="dj-avis">${boto({ text: t().carpetaObre, led: 'or', dades: { 'dj-carpeta': 'obre|' + (s.k || '') } })}</div>` : '');
@@ -1165,7 +1173,7 @@ ${ESTIL_AUTO}.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-hei
             posaClasse(tots, 'encen', hiSon > 0 && hiSon === visibles.length); posaClasse(tots, 'mig', hiSon > 0 && hiSon < visibles.length);
             tots.disabled = !visibles.length;
             const llest = n - falten;
-            diu.firstChild.textContent = n ? t().triades.replace('{n}', n) : t().tria;
+            diu.title = diu.firstChild.textContent = n ? t().triades.replace('{n}', n) : t().tria; diu.firstChild.dataset.n = n || '';
             diu.children[1].textContent = falten ? t().escolta.replace('{n}', Math.max(1, Math.min(n, llest + 1))).replace('{m}', n) : n ? t().apunt : tot ? t().senseTriar : '';
             diu.style.setProperty('--fet', n ? Math.max(0, llest / n) : 0); posaClasse(diu, 'escolta', Boolean(falten));
             ordre.textContent = t().ordre; ordre.title = t().ordreTitol; ordre.setAttribute('aria-label', t().ordreTitol); posaClasse(ordre, 'encen', veuOrdre); ordre.disabled = !tot;
@@ -1501,6 +1509,7 @@ ${ESTIL_AUTO}.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-hei
             const dj = el && el.querySelector('#dj'), fixa = () => dj.matches('.amb-llista,.costat'), era = dj && fixa();
             encaixaPeces();
             if (!dj || !camp) return;
+            midaLletra();
             posaClasse(dj, 'amb-lupa', !fixa() && root.innerWidth > root.innerHeight && root.innerHeight <= 560);
             if (era && !fixa()) perObrir = true;
             if (perObrir && vulLlista && !fixa() && !autoPunxa()) return obreLlista(true);
@@ -1907,11 +1916,28 @@ ${ESTIL_AUTO}.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-hei
             if (g) { mans.gira(g.dataset.hwGira, g.dataset.d === undefined ? null : Number(g.dataset.d), v); giraE(g, v); } else mana(ctl.dataset.ctl, lim(valorDe(ctl.dataset.ctl) + v * .02, 0, 1));
         }
 
+        /** Tota la fila és el botó: la tria o la destria. La fletxa d'una llista, l'obre. Torna si ho ha fet. */
+        function tocaFila(e) {
+            if (!e.detail || e.target.closest('.dj-fila button,input')) return false;
+            const f = e.target.closest('.dj-cap,.dj-fila'), c = f && vista[f.dataset.i];
+            if (!c) return false;
+            if (c.cap === undefined) {
+                // Demanada des d'un plat, hi va, i la següent ja torna a triar
+                if (desti >= 0) { posa(desti, c); desti = -1; if (motor) motor.plats.forEach(p => { p.tria = false; }); brut = true; }
+                else if (f.querySelector('.dj-marca')) marca([c]); else return false;
+                return true;
+            }
+            const xs = trobades(seccio(c.cap));
+            if (!xs.length || e.clientX > f.getBoundingClientRect().right - 40) plega(c.cap); else marca(xs);
+            return true;
+        }
+
         function clica(e) {
             const tecla = e.detail === 0 && e.target.closest('[data-hw]');       // amb el teclat no hi ha dits
             if (tecla) { const d = tecla.dataset.d === undefined ? null : Number(tecla.dataset.d); premHW(tecla, d, true); premHW(tecla, d, false); return; }
             const c = e.target.closest('[data-cab]');
             if (c) { canviaDosi(); return; }
+            if (tocaFila(e)) return;
             if (e.target.closest('.dj-gira')) { if (e.target.closest('[data-pot]')) Gira.gira(); return; }
             const b = e.target.closest('[data-dj-fes],[data-dj-lletra],[data-dj-posa],[data-dj-tria],[data-dj-obre],[data-dj-llista],[data-dj-lupa],[data-dj-tanca],[data-dj-surt],[data-dj-mesa],[data-dj-invers],[data-dj-copia],[data-dj-taules],[data-dj-carpeta],[data-dj-nom],[data-dj-nova],[data-dj-crea],[data-dj-desperta],[data-dj-marca],[data-dj-seccio],[data-dj-plega],[data-dj-ordre],[data-dj-comenca],[data-dj-gran],.dj-tots,.dj-disc.buit');
             if (!b || b.disabled) return;
@@ -1933,7 +1959,7 @@ ${ESTIL_AUTO}.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-hei
             else if (x.djPlega !== undefined) plega(x.djPlega);
             else if (b.classList.contains('dj-tots')) marca(totVisible(cataleg()));
             else if (x.djOrdre) { veuOrdre = !veuOrdre; el.querySelector('.dj-files').scrollTop = 0; pintaLlista(); }
-            else if (x.djGran) posaClasse(b, 'encen', el.querySelector('#dj').classList.toggle('gran'));
+            else if (x.djGran) { posaClasse(b, 'encen', el.querySelector('#dj').classList.toggle('gran')); midaLletra(); }
             else if (x.djComenca && autoPunxa()) motor.fes('auto', false);
             else if (x.djComenca) { obreLlista(false); el.querySelector('#dj').classList.remove('gran'); el.querySelector('.dj-gran').classList.remove('encen'); const m = faMotor(); m.engega().catch(() => toast(t().djNoLlegeix)); m.fes('auto', undefined); }
             else if (x.djMesa) { const f = el.querySelector('.dj-fitxa'); f.hidden = !f.hidden; pintaMesa(); }
@@ -2008,6 +2034,8 @@ ${ESTIL_AUTO}.dj-cap{display:flex;align-items:center;gap:8px;min-width:0;min-hei
         function textos() {
             if (!el) return;
             const x = t(), titol = (s, v) => el.querySelectorAll(s).forEach(b => { b.title = v; b.setAttribute('aria-label', v); });
+            Gira.textos(el, x);
+            pintaAra(Boolean(motor && motor.mesclant()));
             el.querySelectorAll('.dj-posa').forEach(p => { p.textContent = x.posa; });
             titol('.dj-surt', x.surt); titol('.dj-tanca', x.comandaments); titol('.dj-obre', x.cancons); titol('.dj-lupa', x.cerca); camp.setAttribute('aria-label', x.cerca); titol('.dj-gran', x.cancons); titol('.dj-skin', x.taules); titol('.dj-carpeta', x.carpeta); titol('.dj-auto', x.auto);
             titol('.dj-magic', x.magic); titol('.dj-bpm', x.tap); titol('.dj-punt', x.treu);

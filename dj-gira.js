@@ -24,6 +24,11 @@
         <b>${t.gira}</b><small>${t.giraSub}</small>${pot ? `<em>${t.giraToca}</em>` : ''}
     </div>`;
 
+    /** S'ha canviat d'idioma: els mateixos textos, al seu lloc, sense tornar a començar l'animació. */
+    function textos(el, t) {
+        for (const [q, x] of [['b', t.gira], ['small', t.giraSub], ['em', t.giraToca]]) { const e = el.querySelector('.dj-gira>' + q); if (e) e.textContent = x; }
+    }
+
     // Tot es mou amb transform i opacity: al telèfon ho fa la gràfica i no costa res
     const ESTIL = `
 .dj-gira{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0 24px 7vh;text-align:center;overflow:hidden;color:#fff;background:radial-gradient(90% 55% at 50% 42%,#1d1f3d,#0b0b11 75%);opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s;-webkit-user-select:none;user-select:none}
@@ -92,7 +97,7 @@
         try { orienta().unlock(); if (root.document.fullscreenElement) root.document.exitFullscreen().catch(() => {}); } catch {}
     }
 
-    const api = { DRET, ESTIL, html, potGirar, gira, deixa };
+    const api = { DRET, ESTIL, html, textos, potGirar, gira, deixa };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     root.DJGira = api;
 })(typeof window !== 'undefined' ? window : globalThis);
