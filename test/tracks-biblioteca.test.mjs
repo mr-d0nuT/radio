@@ -278,6 +278,30 @@ test('al Mac també s\'esborra l\'arxiu, com a Android', async () => {
     assert.deepEqual(crides, ['/api/library/a?deleteFile=1']);
 });
 
+for (const deCop of [true, false]) test('esborrar moltes cançons no repassa ni repinta la Biblioteca per cadascuna' + (deCop ? '' : ', tampoc amb un motor d\'abans'), async () => {
+    const res = d => ({ ok: true, status: 200, json: async () => d }), crides = [];
+    desat.set('radioTracksPlaylist', JSON.stringify([llista('pl1', 'Estiu al Port', [{ title: 'No Hi És', artist: 'Ningú' }])]));
+    let ws = null, hi = Array.from({ length: 40 }, (_, i) => can('x' + i, 'Banda Blava - Tema ' + i));
+    const avisa = () => ws.onmessage({ data: JSON.stringify({ event: 'library', data: hi }) });
+    globalThis.window = {}; globalThis.WebSocket = class { constructor() { ws = this; } };
+    globalThis.fetch = async (url, o = {}) => {
+        const u = new URL(url);
+        if (o.method === 'DELETE') { crides.push(u.pathname); hi = hi.filter(x => !u.pathname.endsWith('/' + x.id)); avisa(); return res({}); }
+        if (u.pathname === '/api/library/esborra') { const { ids } = JSON.parse(o.body); crides.push(ids.length); hi = hi.filter(x => !ids.includes(x.id)); avisa(); return res({ ids }); }
+        return res({ '/api/library': { items: hi }, '/api/status': { status: 'connected' }, '/api/config': { esborra: deCop }, '/api/bootstrap': { token: 'prova' } }[u.pathname] || {});
+    };
+    const p = pantalla();
+    Tracks.createUI({ onStopTrack() {}, getLang: () => 'ca', toast() {} }).mount(p);
+    await espera();
+    await p.prem('data-trk-tab', 'library');
+    let pintades = 0, html = p._html;
+    Object.defineProperty(p, '_html', { get: () => html, set: v => { html = v; pintades++; } });
+    await p.esborra('data-trk-del-soltes', '1');
+    await espera(); await espera();
+    assert.equal(hi.length, 0); assert.equal(crides.length, deCop ? 1 : 40);
+    assert.ok(pintades < 10, pintades + ' vegades repintat');
+});
+
 test('al Mac, si Soulseek es talla: s\'hi torna sol de seguida, i les baixades diuen que s\'esperen', async () => {
     const res = d => ({ ok: true, status: 200, json: async () => d });
     let ws = null, trucades = 0, st = { status: 'connected' };

@@ -903,11 +903,12 @@
     // Cada llista repassa tota la Biblioteca per cada cançó: les paraules de cada fitxa es fan un sol cop
     const memParaules = new WeakMap();
     function paraulesFitxa(item) {
-        const text = (item.title || '') + ' ' + (item.filename || ''), ja = memParaules.get(item);
-        if (ja && ja.text === text) return ja.paraules;
-        const paraules = new Set(paraulesAmpliades(text));
-        memParaules.set(item, { text, paraules });
-        return paraules;
+        const ja = memParaules.get(item);
+        if (ja && ja.title === item.title && ja.filename === item.filename) return ja;
+        const nom = (item.title || '') + ' ' + (item.filename || ''), paraules = new Set(paraulesAmpliades(nom));
+        const fitxa = { item, title: item.title, filename: item.filename, paraules, text: [...paraules].join(' '), esVersio: ES_VERSIO_RE.test(nom) };
+        memParaules.set(item, fitxa);
+        return fitxa;
     }
 
     function significativesArtista(art) {
@@ -928,10 +929,7 @@
         const artistes = parteixArtistes(trk.artist).map(paraulesDe).filter(a => a.length > 0);
         const primerArtista = artistes[0] || [];
         const volVersio = ES_VERSIO_RE.test(trk.title || '');
-        const fitxes = library.map(item => {
-            const paraules = paraulesFitxa(item);
-            return { item, paraules, text: [...paraules].join(' '), esVersio: ES_VERSIO_RE.test((item.title || '') + ' ' + (item.filename || '')) };
-        });
+        const fitxes = library.map(paraulesFitxa);
         // Primer el títol tal com és; si no hi és, sense els afegits (i amb arrel sense elisió si cal)
         const baseNet = senseAfegits(trk.title);
         const candidatsTitol = [...new Set([trk.title, baseNet, treuElisions(baseNet || trk.title)].filter(Boolean))];
@@ -1752,11 +1750,13 @@
         }
 
         function syncPlaylistWithLibrary() {
+            const perId = new Map(), perFitxer = new Map();
+            for (const x of state.library) { if (!perId.has(x.id)) perId.set(x.id, x); if (!perFitxer.has(x.filename)) perFitxer.set(x.filename, x); }
             for (const pl of state.playlists) {
                 if (!pl || !Array.isArray(pl.tracks)) continue;
                 for (const trk of pl.tracks) {
                     if (trk.status === 'playing' || trk.status === 'searching' || trk.status === 'downloading') continue;
-                    const hit = state.library.find(x => x.id === trk.dlId) || (trk.fitxer ? state.library.find(x => x.filename === trk.fitxer) : findLibraryMatch(state.library, trk));
+                    const hit = perId.get(trk.dlId) || (trk.fitxer ? perFitxer.get(trk.fitxer) : findLibraryMatch(state.library, trk));
                     if (hit) {
                         trk.dlId = hit.id;
                         trk.trackUuid = 'trk-' + hit.id;
@@ -1771,15 +1771,23 @@
             omplePortades();
         }
 
+        let esborrant = 0;
         /** Esborra cançons de la Biblioteca, arxiu inclòs, i les treu de les llistes com a baixades. */
         async function deleteFromLibrary(ids) {
             const gone = new Set();
-            for (const id of ids) {
-                try {
-                    await api('/api/library/' + id + '?deleteFile=1', { method: 'DELETE' });
-                    gone.add(id);
-                } catch {}
-            }
+            // El motor avisa que la Biblioteca ha canviat, i un d'abans ho fa per cada cançó: repassar-la i repintar-la cada cop
+            // deixava l'app encallada. Es mira un sol cop, al final.
+            esborrant++;
+            try {
+                if (!native && ids.length > 1 && state.config && state.config.esborra) {
+                    try { for (const id of (await api('/api/library/esborra', { method: 'POST', body: { ids } })).ids) gone.add(id); } catch {}
+                } else for (const id of ids) {
+                    try {
+                        await api('/api/library/' + id + '?deleteFile=1', { method: 'DELETE' });
+                        gone.add(id);
+                    } catch {}
+                }
+            } finally { esborrant--; }
             if (gone.has(state.playingId) || gone.has(state.pausedId)) stopActiveTrack();
             for (const pl of state.playlists) {
                 for (const trk of pl.tracks) {
@@ -2378,6 +2386,7 @@
             } else if (event === 'llistes') {
                 comparteix(true);
             } else if (event === 'library') {
+                if (esborrant) return;
                 state.library = Array.isArray(data) ? data : [];
                 syncPlaylistWithLibrary();
                 aprenNoms(); aprenPropies();

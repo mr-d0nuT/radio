@@ -271,13 +271,13 @@ export function createTracksServer({ engine, store, staticDir = null, triaCarpet
                     return sendJson(res, 200, engine.getStatus());
                 }
                 if (pathname === '/api/config' && req.method === 'GET') {
-                    return sendJson(res, 200, { ...store.publicConfig(), muda: potMudar(req), noms: true, ordenada: Boolean(store.data.ordenada) });
+                    return sendJson(res, 200, { ...store.publicConfig(), muda: potMudar(req), noms: true, esborra: true, ordenada: Boolean(store.data.ordenada) });
                 }
                 if (pathname === '/api/config' && req.method === 'PUT') {
                     const body = await readJsonBody(req);
                     const updated = store.saveConfig(body);
                     if (body.sharedDirs) engine.rescanShares();
-                    return sendJson(res, 200, { ...updated, muda: potMudar(req), noms: true, ordenada: Boolean(store.data.ordenada) });
+                    return sendJson(res, 200, { ...updated, muda: potMudar(req), noms: true, esborra: true, ordenada: Boolean(store.data.ordenada) });
                 }
 
                 // L'app per a Windows, quan n'arriba una de nova: que aquesta plegui. Només des del mateix ordinador
@@ -410,6 +410,15 @@ export function createTracksServer({ engine, store, staticDir = null, triaCarpet
                     const { noms } = await readJsonBody(req, 8 * 1024 * 1024), nous = store.posaNoms(noms);
                     if (nous) { ws.broadcast('library', store.getLibrary()); muda.ordena(50); }
                     return sendJson(res, 200, { nous });
+                }
+                // Una llista sencera, amb els arxius. D'un en un, cada cançó feia desar i repassar tota la Biblioteca, i avisar-ne
+                if (pathname === '/api/library/esborra' && req.method === 'POST') {
+                    const { ids } = await readJsonBody(req);
+                    if (!Array.isArray(ids)) return sendJson(res, 400, { error: 'ids is required' });
+                    const tretes = store.removeLibraryItems(ids);
+                    for (const x of tretes) if (x.localPath) await fs.promises.unlink(x.localPath).catch(() => {});
+                    if (tretes.length) ws.broadcast('library', store.getLibrary());
+                    return sendJson(res, 200, { ids: tretes.map(x => x.id) });
                 }
                 const libDelMatch = /^\/api\/library\/([^/]+)$/.exec(pathname);
                 if (libDelMatch && req.method === 'DELETE') {
