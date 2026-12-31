@@ -144,6 +144,15 @@ test('groupLibrary: cada llista amb les seves, en ordre i sense repetir, i la re
     assert.deepEqual(loose.map(x => x.id), ['c']);
 });
 
+test('groupLibrary: la fitxa vella d\'un arxiu que s\'ha tornat a baixar no surt com a solta', () => {
+    // Esborrada al Finder i baixada un altre cop: dues fitxes, un sol arxiu (al Mac, el nom pot venir amb els accents separats)
+    const nova = { id: 'n', localPath: '/m/Cançó.mp3' }, vella = { id: 'v', localPath: '/m/Cançó.mp3'.normalize('NFD') };
+    const s = { id: 's', localPath: '/m/S.mp3' }, s2 = { id: 's2', localPath: '/m/S.mp3' }, mobil = [{ id: 'x' }, { id: 'y' }];
+    const { groups, loose } = Tracks.groupLibrary([nova, s, vella, s2, ...mobil], [{ id: '1', tracks: [{ dlId: 'n' }] }]);
+    assert.deepEqual(groups[0].items.map(x => x.id), ['n']);
+    assert.deepEqual(loose.map(x => x.id), ['s', 'x', 'y'], 'i dues de soltes, un sol cop; sense camí, com sempre');
+});
+
 test('la llista hi surt amb títol i logo, plegada, i es desplega amb les seves cançons', async () => {
     const { p } = await obre({ cancons: CANCONS, llistes: LLISTES });
     assert.ok(p.innerHTML.includes('Estiu al Port'));

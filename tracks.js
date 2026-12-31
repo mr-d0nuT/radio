@@ -991,7 +991,15 @@
             for (const id of ids) used.add(id);
             groups.push({ playlist, items: [...ids].map(id => byId.get(id)) });
         }
-        return { groups, loose: (library || []).filter(x => !used.has(x.id)) };
+        // Un arxiu que s'ha esborrat a mà i s'ha tornat a baixar té dues fitxes: la vella no és una altra cançó
+        const cami = x => String(x.localPath || '').normalize('NFC'), vistos = new Set([...used].map(id => cami(byId.get(id))));
+        const loose = (library || []).filter(x => {
+            const p = cami(x);
+            if (used.has(x.id) || (p && vistos.has(p))) return false;
+            vistos.add(p);
+            return true;
+        });
+        return { groups, loose };
     }
 
     /**
