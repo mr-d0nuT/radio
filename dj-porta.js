@@ -66,7 +66,7 @@
 #dj.estreta.tria:not(.gran) .dj-diu i{display:none}#dj.estreta.tria:not(.gran) .dj-comenca{--s:36px;margin:0 2px}
 /* Quantes n'hi ha de triades, enganxat al botó de marcar-ho tot: al costat no hi cabia i quedava tallat */
 #dj.estreta.tria:not(.gran) .dj-diu{flex:none;align-self:center;width:30px;height:30px;margin-left:-34px;padding:0;overflow:visible;pointer-events:none;z-index:1}
-#dj.estreta.tria:not(.gran) .dj-diu b{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);overflow:visible;font-size:0;line-height:1}
+#dj.estreta.tria:not(.gran) .dj-diu b{position:absolute;left:50%;bottom:-6px;transform:translateX(max(-50%,-18px));overflow:visible;font-size:0;line-height:1}
 #dj.estreta.tria:not(.gran) .dj-diu b:not([data-n=""])::before{content:attr(data-n);display:block;min-width:17px;padding:1px 5px 2px;border-radius:9px;text-align:center;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;color:#052e16;background:linear-gradient(180deg,#86efac,#34d374);box-shadow:0 0 0 1.5px rgb(13,14,22),0 0 9px rgba(61,232,130,.55)}
 #dj.estreta.tria:not(.gran) .dj-diu small{display:none}
 #dj .dj-cap{gap:0}#dj .dj-plega{gap:7px}#dj .dj-plega svg{width:26px;height:28px;padding:6px;border-radius:7px;opacity:.9;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
