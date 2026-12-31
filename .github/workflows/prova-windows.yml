@@ -1,0 +1,35 @@
+name: Prova Radio-Windows
+
+# Munta l'app per a Windows i la fa servir en un Windows de debò: instal·lar, obrir, caure, canviar de versió i plegar.
+on:
+  push:
+    paths: ['pc/**', 'tracks-engine/**', '.github/workflows/prova-windows.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Munta el paquet amb el Node oficial
+        run: |
+          Invoke-WebRequest https://nodejs.org/dist/v24.14.0/node-v24.14.0-win-x64.zip -OutFile $env:RUNNER_TEMP\node.zip
+          node pc/compila.mjs $env:RUNNER_TEMP\node.zip
+      - name: L'app, de cap a peus
+        run: ./pc/prova.ps1
+      - name: Tests del motor a Windows
+        if: always()
+        run: node --test test/app-pc.test.mjs test/app-mac.test.mjs test/carpeta-mac.test.mjs test/muda.test.mjs test/fitxes-repetides.test.mjs test/llistes-comunes.test.mjs test/tracks-engine-e2e.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prova-windows
+          path: prova-windows/
+          retention-days: 14
