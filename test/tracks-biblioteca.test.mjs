@@ -764,6 +764,23 @@ test('una cançó repetida a la llista es mou sencera; i moure el que no hi és 
     assert.deepEqual(titols(p), ['b', 'a']);
 });
 
+// ---------- El disc en gran ----------
+test('el play i l\'aleatori d\'una llista treuen el disc en gran; una cançó sola, no', async () => {
+    let discs = 0;
+    const SENCERA = () => LLISTA4().map(l => ({ ...l, tracks: l.tracks.filter(x => x.title !== 'Sense Baixar') }));
+    const { p, ui } = await obre({ cancons: TRES, llistes: SENCERA(), onDisc: () => { discs++; } });
+    await p.prem('data-trk-lib-toggle', 'pl1');
+    await p.prem('data-trk-lib-play', 'a');
+    assert.deepEqual([engegades.length, discs], [1, 0]);
+    await p.prem('data-trk-lib-order', 'pl1');
+    assert.deepEqual([engegades.length, discs], [2, 1]);
+    ui.onTrackEnded({ stationuuid: engegades[1] }); await espera();
+    assert.deepEqual([engegades.length, discs], [3, 1], 'la següent no el torna a obrir si l\'han tancat');
+    const nova = await obre({ cancons: TRES, llistes: SENCERA(), onDisc: () => { discs++; } });
+    await nova.p.prem('data-trk-lib-shuffle', 'pl1');
+    assert.equal(discs, 2);
+});
+
 // ---------- El play d'una llista sona en l'ordre que es veu a sota ----------
 const AMB_FORATS = () => [llista('pl1', 'Estiu al Port', ['Falta Una', 'Mar Endins', 'Falta Dues', 'Nit Clara', 'Boira'].map(title => ({ title, artist: 'Banda Blava', query: title })))];
 const compta = motor => { const c = []; motor.search = async ({ query }) => { c.push(query); throw new Error('no hi és'); }; return c; };
