@@ -283,6 +283,39 @@
             .slice(0, 12);
     }
 
+    /** S'ha escrit el nom d'un disc o d'una llista, i no només el d'un artista? */
+    function buscaDisc(llistes, query) {
+        const ps = paraulesDe(query), q = ps.join(' ');
+        if (!q || llistes.some(x => x.type === 'album' && x.de === q)) return false;
+        return llistes.some(x => {
+            if (x.nom === q) return true;
+            const nom = (x.nom || '').split(' '), de = (x.de || '').split(' ');
+            return x.type === 'album' && Boolean(x.nom) && nom.every(p => ps.includes(p)) && ps.every(p => nom.includes(p) || de.includes(p));
+        });
+    }
+
+    /**
+     * Les carpetes d'on surten les cançons trobades, si en duen tres o més. Primer, les que es diuen com
+     * el que s'ha buscat; després, sense cua, més plenes i sense pèrdua.
+     */
+    function triaCarpetes(grups, query) {
+        const ps = paraulesDe(query), m = new Map();
+        for (const g of grups || []) for (const p of g.peers || [g.best]) {
+            const cami = carpetaDe(p.filename);
+            if (!cami || !p.username) continue;
+            const k = p.username + '|' + cami, x = m.get(k) || { username: p.username, cami, fitxers: [], mostra: p };
+            x.fitxers.push(p);
+            m.set(k, x);
+        }
+        return [...m.values()].filter(x => x.fitxers.length >= 3).map(x => {
+            const trams = x.cami.split('\\').filter(y => y && !/^@@/.test(y)), nom = trams.slice(-2), text = paraulesDe(nom.join(' '));
+            // «CD 2» tot sol no diu de quin disc és
+            const titol = nom.length > 1 && /^(cd|dis[ck]o?|vol(umen?)?)[\s._-]*\d+$/i.test(nom[1]) ? nom.join(' › ') : nom.at(-1) || x.cami;
+            return { ...x, titol, punts: ps.filter(p => text.includes(p)).length, lliure: Boolean(x.mostra.slotFree) && !(x.mostra.queueLen > 0) };
+        }).sort((a, b) => b.punts - a.punts || b.lliure - a.lliure || Math.min(b.fitxers.length, 10) - Math.min(a.fitxers.length, 10)
+            || Boolean(b.mostra.lossless) - Boolean(a.mostra.lossless) || (b.mostra.avgSpeed || 0) - (a.mostra.avgSpeed || 0));
+    }
+
     /** Àlbums del catàleg d'Apple Music / iTunes amb el mateix filtre de precisió que Deezer. */
     function triaAlbumsItunes(results, query) {
         const q = paraulesDe(query).join(' '), paraules = paraulesDe(senseAfegits(query) || query), vistes = new Set();
@@ -408,7 +441,7 @@
     /** Els botons de qui obre Spoty des d'un navegador, que no té motor: cap a l'app. */
     function bridgeButtons(platform) {
         const obre = { id: 'obre-mac', text: 'openMacBtn', ico: '💻', led: 'led-or encen', href: 'donutradio://obre' };
-        const mac = { id: 'baixa-mac', text: 'downloadMacBtn', ico: '⬇️', led: 'led-blau', href: 'https://github.com/mr-d0nuT/radio/releases/download/mac-v1.11/Radio-Mac.zip' };
+        const mac = { id: 'baixa-mac', text: 'downloadMacBtn', ico: '⬇️', led: 'led-blau', href: 'https://github.com/mr-d0nuT/radio/releases/download/mac-v1.12/Radio-Mac.zip' };
         const apk = { id: 'baixa-apk', text: 'downloadApkBtn', ico: '📱', led: 'led-verd', href: 'https://github.com/mr-d0nuT/radio/releases/latest/download/radio.apk' };
         return platform === 'mac' ? [obre, mac] : platform === 'android' ? [apk] : [mac, apk];
     }
@@ -464,7 +497,7 @@
             subFavs: 'Preferides', noFavs: 'Encara no tens res amb el cor. Fes sonar una cançó i toca el cor de baix, o el d\'una cançó o llista de la Biblioteca.', favCancons: 'Cançons preferides', favTreu: 'Treure de preferides', favPosa: 'Afegir a preferides', favObre: 'Veure-la a la Biblioteca',
             subLibrary: 'Biblioteca', subCommunity: 'Comunitat', subSettings: 'Ajustos',
             all: 'Tot', lossless: 'FLAC', freeSlot: 'Slot lliure', peers: 'fonts',
-            play: 'Reproduir', grab: 'Baixar', veureCarpeta: 'Obrir la carpeta de {u}', baixaCarpeta: 'Baixar la carpeta', carregaCarpetes: 'Obrint les carpetes de {u}…', senseCarpetes: 'Aquest usuari no comparteix cap cançó.', errCarpetes: 'Ara no s\'arriba a {u}: potser ha tancat Soulseek o en comparteix moltes.', reprova: 'Torna-ho a provar', tornaCerca: 'Tornar a la cerca', senseCua: 'Sense cua', ambCua: 'Cua: {n}', ambCua0: 'Cua', nCanc: '{n} cançons', nCanc1: '1 cançó', mesCancons: 'Mostrar-ne més · {n}', jaHiSon: 'Aquesta carpeta ja la tens sencera.',
+            play: 'Reproduir', grab: 'Baixar', veureCarpeta: 'Obrir la carpeta de {u}', baixaCarpeta: 'Baixar la carpeta', blocD: 'Discos i llistes', blocC: 'Carpetes', blocS: 'Cançons', mesCarpetes: 'carpetes', carpetaGran: 'Són {n} ({mida}). Torna a tocar per baixar-les.', carregaCarpetes: 'Obrint les carpetes de {u}…', senseCarpetes: 'Aquest usuari no comparteix cap cançó.', errCarpetes: 'Ara no s\'arriba a {u}: potser ha tancat Soulseek o en comparteix moltes.', reprova: 'Torna-ho a provar', tornaCerca: 'Tornar a la cerca', senseCua: 'Sense cua', ambCua: 'Cua: {n}', ambCua0: 'Cua', nCanc: '{n} cançons', nCanc1: '1 cançó', mesCancons: 'Mostrar-ne més · {n}', jaHiSon: 'Aquesta carpeta ja la tens sencera.',
             cancel: 'Cancel·lar', del: 'Esborrar', treu: 'Eliminar', llistaTorna: 'Tornar a provar ara les que falten', llistaSola: 'es tornarà a provar sola', connect: 'Connectar', disconnect: 'Desconnectar',
             save: 'Desar', connected: 'Connectat', connecting: 'Connectant…', offline: 'Desconnectat', entrant: 'Entrant com a {u}…', entrantLent: 'No hi ha manera de connectar encara. Ho torno a provar sol.', altreCompte: 'Fer servir un altre compte',
             engineOffline: 'Connecta el teu motor Tracks (Soulseek P2P) per cercar, baixar i reproduir música amb equalitzador i altaveus de casa.',
@@ -554,7 +587,7 @@
             subFavs: 'Favoritas', noFavs: 'Aún no tienes nada con el corazón. Pon una canción y toca el corazón de abajo, o el de una canción o lista de la Biblioteca.', favCancons: 'Canciones favoritas', favTreu: 'Quitar de favoritas', favPosa: 'Añadir a favoritas', favObre: 'Ver en la Biblioteca',
             subLibrary: 'Biblioteca', subCommunity: 'Comunidad', subSettings: 'Ajustes',
             all: 'Todo', lossless: 'FLAC', freeSlot: 'Slot libre', peers: 'fuentes',
-            play: 'Reproducir', grab: 'Bajar', veureCarpeta: 'Abrir la carpeta de {u}', baixaCarpeta: 'Bajar la carpeta', carregaCarpetes: 'Abriendo las carpetas de {u}…', senseCarpetes: 'Este usuario no comparte ninguna canción.', errCarpetes: 'Ahora no se llega a {u}: quizá ha cerrado Soulseek o comparte muchísimas.', reprova: 'Volver a intentarlo', tornaCerca: 'Volver a la búsqueda', senseCua: 'Sin cola', ambCua: 'Cola: {n}', ambCua0: 'Cola', nCanc: '{n} canciones', nCanc1: '1 canción', mesCancons: 'Mostrar más · {n}', jaHiSon: 'Esta carpeta ya la tienes entera.',
+            play: 'Reproducir', grab: 'Bajar', veureCarpeta: 'Abrir la carpeta de {u}', baixaCarpeta: 'Bajar la carpeta', blocD: 'Discos y listas', blocC: 'Carpetas', blocS: 'Canciones', mesCarpetes: 'carpetas', carpetaGran: 'Son {n} ({mida}). Vuelve a tocar para bajarlas.', carregaCarpetes: 'Abriendo las carpetas de {u}…', senseCarpetes: 'Este usuario no comparte ninguna canción.', errCarpetes: 'Ahora no se llega a {u}: quizá ha cerrado Soulseek o comparte muchísimas.', reprova: 'Volver a intentarlo', tornaCerca: 'Volver a la búsqueda', senseCua: 'Sin cola', ambCua: 'Cola: {n}', ambCua0: 'Cola', nCanc: '{n} canciones', nCanc1: '1 canción', mesCancons: 'Mostrar más · {n}', jaHiSon: 'Esta carpeta ya la tienes entera.',
             cancel: 'Cancelar', del: 'Borrar', treu: 'Eliminar', llistaTorna: 'Reintentar ahora las que faltan', llistaSola: 'se reintentará sola', connect: 'Conectar', disconnect: 'Desconectar',
             save: 'Guardar', connected: 'Conectado', connecting: 'Conectando…', offline: 'Desconectado', entrant: 'Entrando como {u}…', entrantLent: 'Aún no se puede conectar. Lo sigo intentando solo.', altreCompte: 'Usar otra cuenta',
             engineOffline: 'Conecta tu motor Tracks (Soulseek P2P) para buscar, descargar y reproducir música con ecualizador y altavoces de casa.',
@@ -644,7 +677,7 @@
             subFavs: 'Favourites', noFavs: 'Nothing here yet. Play a song and tap the heart below, or the one on a song or list in your Library.', favCancons: 'Favourite songs', favTreu: 'Remove from favourites', favPosa: 'Add to favourites', favObre: 'See it in Library',
             subLibrary: 'Library', subCommunity: 'Community', subSettings: 'Settings',
             all: 'All', lossless: 'FLAC', freeSlot: 'Free slot', peers: 'peers',
-            play: 'Play', grab: 'Grab', veureCarpeta: 'Open {u}’s folder', baixaCarpeta: 'Download folder', carregaCarpetes: 'Opening {u}’s folders…', senseCarpetes: 'This user shares no songs.', errCarpetes: '{u} cannot be reached now: they may have closed Soulseek, or share a huge amount.', reprova: 'Try again', tornaCerca: 'Back to search', senseCua: 'No queue', ambCua: 'Queue: {n}', ambCua0: 'Queue', nCanc: '{n} songs', nCanc1: '1 song', mesCancons: 'Show more · {n}', jaHiSon: 'You already have this whole folder.',
+            play: 'Play', grab: 'Grab', veureCarpeta: 'Open {u}’s folder', baixaCarpeta: 'Download folder', blocD: 'Albums and playlists', blocC: 'Folders', blocS: 'Songs', mesCarpetes: 'folders', carpetaGran: '{n} ({mida}). Tap again to download them.', carregaCarpetes: 'Opening {u}’s folders…', senseCarpetes: 'This user shares no songs.', errCarpetes: '{u} cannot be reached now: they may have closed Soulseek, or share a huge amount.', reprova: 'Try again', tornaCerca: 'Back to search', senseCua: 'No queue', ambCua: 'Queue: {n}', ambCua0: 'Queue', nCanc: '{n} songs', nCanc1: '1 song', mesCancons: 'Show more · {n}', jaHiSon: 'You already have this whole folder.',
             cancel: 'Cancel', del: 'Delete', treu: 'Remove', llistaTorna: 'Retry the missing ones now', llistaSola: 'will retry on its own', connect: 'Connect', disconnect: 'Disconnect',
             save: 'Save', connected: 'Connected', connecting: 'Connecting…', offline: 'Offline', entrant: 'Signing in as {u}…', entrantLent: 'Cannot connect yet. Still trying on its own.', altreCompte: 'Use another account',
             engineOffline: 'Connect your Tracks Engine (Soulseek P2P) to search, download and stream music with the equalizer and house speakers.',
@@ -1280,7 +1313,7 @@
             browse: null, // { username, dirs, info }
             playlist: null,
             playlists: [],
-            llistes: [], llistaOberta: null, totesLlistes: '', // àlbums i llistes de Deezer que lliguen amb el que s'ha buscat
+            llistes: [], llistaOberta: null, totesLlistes: '', blocs: {}, totesCarpetes: false, // `blocs`: els que la persona ha obert o plegat · àlbums i llistes de Deezer que lliguen amb el que s'ha buscat
             enllac: null, // el de Spotify que hi ha al quadre: { tipus, url, carrega, dades, error }
             bulk: new Map(), // pl.id -> la passada que l'està baixant sencera; n'hi pot haver més d'una alhora
             queue: { active: false, shuffle: false, order: [], cursor: -1, currentDlId: null, runId: 0 },
@@ -1454,12 +1487,22 @@
         }
 
         // ---------- El títol que hi ha posat qui escolta ----------
-        // Només canvia el que es veu, i en aquest aparell: el fitxer no es toca, i per saber de quina
-        // llista és cada cançó se segueix mirant el seu títol de sempre.
+        // Amb el motor de l'ordinador, també és el nom de l'arxiu, i el mateix a tot arreu (`x.nom`). Al mòbil només canvia
+        // el que es veu. Per saber de quina llista és cada cançó se segueix mirant el seu títol de sempre.
         const LS_NOMS = 'radioTracksNoms';
         let noms = {};                                   // id → títol
         try { noms = JSON.parse(localStorage.getItem(LS_NOMS) || '{}') || {}; } catch {}
-        const nomDe = x => noms[x.id] || estandard(x);
+        const nomDe = x => x.nom || noms[x.id] || estandard(x);
+        /** Els noms que es veuen, al motor: ell els posa als arxius. */
+        const desaNoms = xs => api('/api/library/noms', { method: 'POST', body: { noms: xs } });
+        /** Un cop el disc va ordenat com la Biblioteca, les que encara no tenen nom posat: es baixen amb el que duien. */
+        function enviaNoms() {
+            if (native || !state.config || !state.config.ordenada) return;
+            const xs = state.library.filter(x => !x.nom && nets[x.id] !== undefined);
+            if (!xs.length) return;
+            const nous = Object.fromEntries(xs.map(x => [x.id, nomDe(x)]));
+            desaNoms(nous).then(() => { for (const x of xs) x.nom = nous[x.id]; }, () => {});
+        }
 
         // ---------- «Artista - Títol (Mescla)», totes iguals ----------
         // El que cada fitxer porta escrit a dins es llegeix un sol cop, a estones, i es recorda ja posat en net.
@@ -1502,7 +1545,7 @@
                     if (nous && nous % 25 === 0) { nous = 0; desa(); scheduleRender(); }
                     await new Promise(ok => setTimeout(ok, 15));
                 }
-            } finally { mirantNoms = false; desa(); if (nous) scheduleRender(); }
+            } finally { mirantNoms = false; desa(); if (nous) scheduleRender(); enviaNoms(); }
         }
 
         /** Canvia el títol d'una cançó; buit, torna el de sempre. */
@@ -1511,6 +1554,10 @@
             if (!item || nou === nomDe(item)) return;
             const seu = estandard(item);
             if (!nou || nou === seu) delete noms[id]; else noms[id] = nou;
+            if (!native && state.config && state.config.noms && state.library.includes(item)) {
+                item.nom = nou || seu;
+                desaNoms({ [id]: item.nom }).catch(e => notify('⚠ ' + e.message));
+            }
             try { localStorage.setItem(LS_NOMS, JSON.stringify(noms)); } catch {}
             if (portades[id] === '') { delete portades[id]; portadesNoAbans = 0; }   // amb un nom més bo, potser ara es troba
             onNom(id, nomDe(item));
@@ -2079,6 +2126,11 @@
             });
             m = /^\/api\/browse\/([^/]+)$/.exec(route);
             if (m) return native.browse({ username: decodeURIComponent(m[1]) });
+            m = /^\/api\/folder\/([^/]+)$/.exec(route);
+            if (m) {
+                if (!native.folder) throw new Error('not implemented');
+                return native.folder({ username: decodeURIComponent(m[1]), dir: q.get('dir') || '' });
+            }
             m = /^\/api\/user\/([^/]+)\/info$/.exec(route);
             if (m) return native.userInfo({ username: decodeURIComponent(m[1]) });
             if (route === '/api/downloads' && method === 'GET') return native.downloads();
@@ -2452,7 +2504,7 @@
             const posa = x => x.replace('{on}', m.nom || '').replace('{de}', m.de || '').replace('{cal}', m.cal || '').replace('{hiHa}', m.hiHa || '');
             notify(m.estat === 'fet' ? '✓ ' + posa(text) + (m.queden ? ' ' + posa(t.mudaQueden).replace('{n}', m.queden) : '') : posa(text).replace('{n}', m.falten || 0));
         }
-        const mouBiblioteca = () => { if (!mudant(state.muda)) return segueixMuda(() => api('/api/muda', { method: 'POST', body: { lang: (getLang && getLang()) || 'ca' } })); };
+        const mouBiblioteca = () => { if (!mudant(state.muda)) return segueixMuda(() => api('/api/muda', { method: 'POST', body: { lang: (getLang && getLang()) || 'ca', noms: Object.fromEntries(state.library.map(x => [x.id, nomDe(x)])) } })); };
 
         let errorCerca = false, lectura = 0;
         let grupsDe = null; // la cerca d'on surten els resultats que es veuen
@@ -3246,6 +3298,7 @@
             }
             if (!llistes) state.llistes = [];
             const meva = ++cercaNum;
+            if (cercada !== q) Object.assign(state, { blocs: {}, totesCarpetes: false });
             cercada = q;
             errorCerca = false;
             state.searchToken = null;
@@ -3350,6 +3403,85 @@
         const MOSTRA_CARPETA = 200;
         /** Si fa fer cua o no, segons l'última cerca on ha sortit; si no hi és, no se sap. */
         const cuaDe = username => state.searchGroups.flatMap(g => [g.best, ...(g.peers || [])]).find(p => p.username === username) || null;
+        async function llegeixCompartides(username) {
+            const arbre = arbreCarpetes((await api('/api/browse/' + encodeURIComponent(username))).dirs);
+            compartides.delete(username);
+            compartides.set(username, arbre);
+            if (compartides.size > 6) compartides.delete(compartides.keys().next().value);
+            return arbre;
+        }
+
+        // Una carpeta sola, sense demanar tot el que comparteix: per dir quantes en té i baixar-la d'un toc
+        const carpetes = new Map(), demanant = new Map(), carpetesBaixant = new Set(); // «usuari|camí» -> { cami, fitxers } o { falla }
+        const MOLTES = 100, ALHORA = 3;
+        let motorSapCarpetes = true, comptant = 0, tempsCompta = null;
+        /** El que se'n sap ja, sense demanar res. */
+        const carpetaSabuda = (usuari, cami) => (compartides.get(usuari) && compartides.get(usuari).get(cami)) || carpetes.get(usuari + '|' + cami);
+        function demanaCarpeta(usuari, cami) {
+            const k = usuari + '|' + cami, sabuda = carpetaSabuda(usuari, cami);
+            if (sabuda && !sabuda.falla) return Promise.resolve(sabuda);
+            if (demanant.has(k)) return demanant.get(k);
+            const p = (async () => {
+                let node = null;
+                try {
+                    const r = await api('/api/folder/' + encodeURIComponent(usuari) + '?dir=' + encodeURIComponent(cami));
+                    node = arbreCarpetes([{ name: cami, files: r && r.files }]).get(cami) || null;
+                } catch (e) {
+                    // Un motor d'abans no en sap: no s'hi insisteix a cada fila
+                    if (/route not found|not implemented|unimplemented/i.test((e.message || '') + ' ' + (e.code || ''))) motorSapCarpetes = false;
+                }
+                demanant.delete(k);
+                carpetes.set(k, node || { falla: true });
+                if (carpetes.size > 500) carpetes.delete(carpetes.keys().next().value);
+                return node;
+            })();
+            demanant.set(k, p);
+            return p;
+        }
+        function comptaAviat() {
+            if (motorSapCarpetes && !tempsCompta && state.subTab === 'search' && state.searchGroups.length) tempsCompta = setTimeout(comptaVisibles, 400);
+        }
+        /** Pregunta quantes cançons hi ha a la carpeta dels resultats que es veuen, de tres en tres. */
+        function comptaVisibles() {
+            tempsCompta = null;
+            if (!motorSapCarpetes || !container || state.subTab !== 'search' || state.status !== 'connected' || (typeof document !== 'undefined' && document.hidden)) return;
+            const alt = window.innerHeight || Infinity;
+            for (const el of container.querySelectorAll('[data-trk-dir]')) {
+                if (comptant >= ALHORA) return;
+                if (!el.getBoundingClientRect) continue;
+                const r = el.getBoundingClientRect(), [usuari, cami] = el.dataset.trkDir.split('|').map(decodeURIComponent);
+                if (!(r.height > 0 && r.bottom > 0 && r.top < alt) || carpetaSabuda(usuari, cami) || demanant.has(usuari + '|' + cami)) continue;
+                comptant++;
+                demanaCarpeta(usuari, cami).then(() => { comptant--; if (state.subTab === 'search') render(); });
+            }
+        }
+        /** Baixa la carpeta d'un resultat. Si és molt grossa, diu quantes en són i espera un segon toc. */
+        async function baixaCarpetaDe(usuari, cami) {
+            const k = usuari + '|' + cami;
+            if (carpetesBaixant.has(k)) return;
+            carpetesBaixant.add(k);
+            render();
+            let node = await demanaCarpeta(usuari, cami);
+            if (!node) { try { node = (await llegeixCompartides(usuari)).get(cami); } catch {} }
+            carpetesBaixant.delete(k);
+            render();
+            if (!node || !node.fitxers.length) return notify(lang().errCarpetes.replace('{u}', usuari));
+            const xs = quinesFalten(node, usuari), t = lang();
+            if (xs.length > MOLTES && !armat.toca('carpeta:' + k)) {
+                return notify(t.carpetaGran.replace('{n}', quants('nCanc', xs.length, t)).replace('{mida}', fmtSize(xs.reduce((n, x) => n + (Number(x.size) || 0), 0))));
+            }
+            return baixaFitxers(xs);
+        }
+        /** El botó que la baixa, amb quantes en té així que se sap. `minim`: les que ja se n'han vist. */
+        function botoBaixaCarpeta(x, t, minim = 0) {
+            const cami = carpetaDe(x.filename);
+            if (!esSoulseek(x) || !cami) return '';
+            const k = x.username + '|' + cami, node = carpetaSabuda(x.username, cami), n = node && !node.falla ? node.fitxers.length : 0, dades = { 'trk-dir': [x.username, cami].map(encodeURIComponent).join('|') };
+            if (armat.es('carpeta:' + k)) return boto({ led: 'verd', ico: 'fet', compta: String(n), titol: t.baixaCarpeta + ' · ' + quants('nCanc', n, t), dades, classe: 'led-m armat', estil: '--fet:-' + armat.fa() + 'ms' });
+            const va = carpetesBaixant.has(k);
+            return boto({ led: 'blau', ico: va ? 'gira' : 'carpetaBaixa', compta: n ? String(n) : minim ? minim + '+' : '', titol: t.baixaCarpeta + (n ? ' · ' + quants('nCanc', n, t) : ''), dades, classe: (va ? 'encen carrega ' : '') + 'led-m' });
+        }
+
         /** Obre el que comparteix algú, a la carpeta `cami` (o la més propera que hi hagi). `marca`: la cançó d'on es ve. */
         async function openBrowse(username, cami = '', marca = '') {
             const br = state.browse = { username, cami, marca, arbre: compartides.get(username) || null, error: false, mostra: MOSTRA_CARPETA, cua: cuaDe(username) };
@@ -3360,10 +3492,7 @@
             if (container.scrollTo) container.scrollTo({ top: 0 });
             if (br.arbre) return;
             try {
-                br.arbre = arbreCarpetes((await api('/api/browse/' + encodeURIComponent(username))).dirs);
-                compartides.delete(username);
-                compartides.set(username, br.arbre);
-                if (compartides.size > 6) compartides.delete(compartides.keys().next().value);
+                br.arbre = await llegeixCompartides(username);
                 situa();
             } catch { br.error = true; }
             if (state.browse === br) render();
@@ -3375,13 +3504,15 @@
             if (container.scrollTo) container.scrollTo({ top: 0 });
         }
         const nodeObert = () => { const br = state.browse; return (br && br.arbre && br.arbre.get(br.cami)) || null; };
-        const fitxerDe = (f, node) => ({ ...f, username: state.browse.username, filename: (node.cami ? node.cami + '\\' : '') + f.filename, title: f.filename.replace(/\.[a-z0-9]{2,5}$/i, '') });
+        const fitxerDe = (f, node, username = state.browse.username) => ({ ...f, username, filename: (node.cami ? node.cami + '\\' : '') + f.filename, title: f.filename.replace(/\.[a-z0-9]{2,5}$/i, '') });
         const baixadaDe = x => state.downloads.find(d => d.username === x.username && d.filename === x.filename && d.state !== 'failed' && d.state !== 'cancelled');
         /** Les cançons de la carpeta oberta (les de dins, no) que encara no es tenen ni es baixen. */
         async function baixaCarpeta() {
             const node = nodeObert();
-            if (!node) return;
-            const xs = node.fitxers.map(f => fitxerDe(f, node)).filter(x => !findLibraryMatchForFile(state.library, x) && !baixadaDe(x));
+            return node && baixaFitxers(quinesFalten(node, state.browse.username));
+        }
+        const quinesFalten = (node, usuari) => node.fitxers.map(f => fitxerDe(f, node, usuari)).filter(x => !findLibraryMatchForFile(state.library, x) && !baixadaDe(x));
+        async function baixaFitxers(xs) {
             if (!xs.length) return notify(lang().jaHiSon);
             let fets = 0;
             for (const x of xs) if (await grabTrack(x, [], false, null, true)) fets++;
@@ -4821,6 +4952,10 @@
                 return html + '<p class="py-8 text-center text-xs text-white/45">' + esc(t.senseCancons) + '</p>';
             }
 
+            const trobades = state.enllac ? [] : triaCarpetes(state.searchGroups, cercada), blocs = trobades.length > 0 || (state.llistes.length > 0 && !state.enllac);
+            html += renderCarpetes(trobades, t);
+            if (blocs) html += capBloc('s', ICO_NOTA, state.searchGroups.length, blocObert('s'), t);
+            if (blocs && !blocObert('s')) return html;
             html += '<div class="trk-graella flex flex-col gap-2">';
             for (const g of state.searchGroups) {
                 const b = g.best;
@@ -4855,7 +4990,7 @@
                     '</div>' +
                     '<div class="truncate">' + textCua(b, t) + ' · ' + esc(b.username) +
                     (g.album ? ' · ' + esc(g.album) : '') + '</div></div>' +
-                    '<div class="flex items-center gap-1.5 shrink-0">' + botoCarpetaDe(b, t) +
+                    '<div class="flex items-center gap-1.5 shrink-0">' + botoCarpetaDe(b, t) + botoBaixaCarpeta(b, t) +
                     (libHit
                         ? boto({ led: 'verd', ico: 'fet', titol: t.inLibrary, classe: 'encen led-m', inactiu: true })
                         : isDownloading
@@ -5365,15 +5500,41 @@
             (!totes && cancons.length > MOSTRA ? '<li class="text-white/50">' + esc(t.enllacMes.replace('{n}', cancons.length - MOSTRA)) + '</li>' : '') + '</ol>' +
             '<button type="button"' + dades + ' class="mt-3 w-full h-11 btn-led led-text led-verd encen">' + esc(t.enllacAfegeix) + '</button>';
 
-        const POQUES = 2;                     // àlbums i llistes que es veuen abans de demanar-los tots; si hi ha cançons, cap: van primer
+        const POQUES = 2;                     // àlbums, llistes o carpetes que es veuen abans de demanar-los tots
+        const COLOR_BLOC = { d: 330, c: 48, s: 150 };
+        /** El cap d'un bloc de la cerca: sempre hi és, i tocant-lo s'obre o es plega. */
+        function capBloc(k, ico, n, obert, t, portades = []) {
+            return '<button type="button" data-fila="bloc-' + k + '" data-trk-bloc="' + k + '" aria-expanded="' + obert + '" class="bloc-cerca" style="--h:' + COLOR_BLOC[k] + '">' + ico +
+                '<b>' + esc(t['bloc' + k.toUpperCase()]) + '</b><small>' + n + '</small>' +
+                (!obert && portades.length ? '<span class="mostra">' + portades.map(x => '<img src="' + esc(x) + '" alt="">').join('') + '</span>' : '') + '<i class="fletxa">▸</i></button>';
+        }
+        /** S'ha escrit el nom d'un disc: discos i carpetes, oberts. Si no, plegats. Les cançons, obertes sempre; i qui mana és el que es toca. */
+        const blocObert = k => (k in state.blocs ? state.blocs[k] : k === 's' || buscaDisc(state.llistes, cercada) || (k === 'd' && !state.searchGroups.length && !cercant()));
+
+        function renderCarpetes(trobades, t) {
+            if (!trobades.length) return '';
+            const obert = blocObert('c'), surten = state.totesCarpetes ? trobades.slice(0, 40) : trobades.slice(0, POQUES + 1), queden = Math.min(40, trobades.length) - surten.length;
+            return capBloc('c', Botons.ICO.carpeta, trobades.length, obert, t) + (!obert ? '' : '<div data-fila="cerca-carpetes" class="mb-3"><div class="trk-graella flex flex-col gap-2">' + surten.map(x => {
+                const obre = 'data-trk-browse="' + esc([x.username, x.cami + '\\'].map(encodeURIComponent).join('|')) + '"';
+                return '<div data-fila="dir:' + esc(x.username + '|' + x.cami) + '" class="fila-cerca ' + colorCua(x.mostra) + ' rounded-lg pl-3.5 pr-2.5 py-1.5 leading-tight border">' +
+                    '<div ' + obre + ' class="cursor-pointer text-[13px] font-semibold text-white break-words">' + esc(x.titol) + '</div>' +
+                    '<div class="flex items-center gap-2 mt-0.5"><div ' + obre + ' class="min-w-0 flex-1 cursor-pointer text-[10.5px] text-white/45"><div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">' +
+                    etiqueta('Soulseek', 150) + etiquetaCanco(x.mostra) + (x.mostra.avgSpeed ? '<span>' + esc(fmtSpeed(x.mostra.avgSpeed)) + '</span>' : '') + '</div>' +
+                    '<div class="truncate">' + textCua(x.mostra, t) + ' · ' + esc(x.username) + '</div></div>' +
+                    '<div class="flex items-center gap-1.5 shrink-0">' + botoCarpetaDe(x.mostra, t) + botoBaixaCarpeta(x.mostra, t, x.fitxers.length) + '</div></div></div>';
+            }).join('') + '</div>' + (queden ? '<div class="flex justify-center mt-2"><button type="button" data-trk-carpetes-totes="1" class="btn-led led-text led-xs">+' + queden + ' ' + esc(t.mesCarpetes) + '</button></div>' : '') + '</div>');
+        }
+
         function renderLlistes(t) {
             if (!state.llistes.length || state.enllac) return '';
+            const obert = blocObert('d'), cap = capBloc('d', ICO_LIB, state.llistes.length, obert, t, state.llistes.map(x => x.cover).filter(Boolean).slice(0, 4));
+            if (!obert) return cap;
             const grups = [['a', 'album', t.mesAlbums], ['l', 'playlist', t.mesLlistes]].map(([g, type, mes]) => {
-                const totes = state.llistes.filter(x => x.type === type), surten = state.totesLlistes.includes(g) ? totes : totes.filter((x, i) => x.clau === state.llistaOberta || (i < POQUES && !state.searchGroups.length));
+                const totes = state.llistes.filter(x => x.type === type), surten = state.totesLlistes.includes(g) ? totes : totes.filter((x, i) => x.clau === state.llistaOberta || i < POQUES);
                 return { g, mes, surten, tots: totes.length, queden: totes.length - surten.length };
             });
             const botons = grups.filter(x => x.queden).map(x => '<button type="button" data-trk-llistes-totes="' + x.g + '" class="btn-led led-text led-xs">' + (x.queden < x.tots ? '+' : '') + x.queden + ' ' + esc(x.mes) + '</button>').join('');
-            return '<div data-fila="cerca-llistes" class="flex flex-col gap-2 mb-3">' + grups.flatMap(x => x.surten).map(x => {
+            return cap + '<div data-fila="cerca-llistes" class="flex flex-col gap-2 mb-3">' + grups.flatMap(x => x.surten).map(x => {
                 const oberta = state.llistaOberta === x.clau, album = x.type === 'album';
                 return '<div data-fila="dz' + x.clau + '" style="--h:' + (album ? 330 : 270) + '" class="' + (oberta ? 'targeta-enllac' : 'llista-trobada') + '">' +
                     '<div data-trk-llista="' + x.clau + '" role="button" aria-expanded="' + oberta + '" class="flex items-center gap-2.5 cursor-pointer">' +
@@ -5475,6 +5636,7 @@
             if (onAuto && root.DJ && typeof document !== 'undefined' && document.head && !document.getElementById('dj-estil-auto')) { const s = document.createElement('style'); s.id = 'dj-estil-auto'; s.textContent = root.DJ.ESTIL_AUTO; document.head.appendChild(s); }
             posaHtml(container, '<div class="pb-14">' + renderSubNav(t) + '<div data-fila="' + state.subTab + '">' + body + '</div></div>');
             bindEvents();
+            comptaAviat();
             // Cançó nova (o pestanya nova): cap a ella, si no hi ha ningú remenant la llista
             const sona = state.playingId ? state.subTab + '|' + state.playingId : '';
             if (sona !== seguida && !remenant && (!sona || vesASona())) seguida = sona;
@@ -5798,6 +5960,16 @@
                     return openBrowse(usuari, carpetaDe(fitxer), fitxer);
                 };
             });
+            container.querySelectorAll('[data-trk-dir]').forEach(btn => {
+                btn.onclick = ev => {
+                    if (ev && ev.stopPropagation) ev.stopPropagation();
+                    return baixaCarpetaDe(...btn.dataset.trkDir.split('|').map(decodeURIComponent));
+                };
+            });
+            container.querySelectorAll('[data-trk-bloc]').forEach(btn => {
+                btn.onclick = () => { state.blocs[btn.dataset.trkBloc] = btn.getAttribute('aria-expanded') !== 'true'; render(); };
+            });
+            container.querySelectorAll('[data-trk-carpetes-totes]').forEach(btn => { btn.onclick = () => { state.totesCarpetes = true; render(); }; });
             container.querySelectorAll('[data-trk-stream]').forEach(btn => {
                 btn.onclick = () => {
                     toggleItem(state.downloads.find(x => x.id === btn.dataset.trkStream));
@@ -6132,6 +6304,7 @@
             vigilaCarpetes();
             escoltaArrossega(el);
             escoltaRemenar(el);
+            if (el.addEventListener) el.addEventListener('scroll', comptaAviat, { passive: true });
             render();
             loadAll();
         }
@@ -6169,6 +6342,8 @@
         etiquetaSo,
         nomesSoulseek,
         arbreCarpetes,
+        triaCarpetes,
+        buscaDisc,
         triaPortada,
         triaPortadaItunes,
         triaAlbumsItunes,

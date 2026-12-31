@@ -37,9 +37,11 @@ function pantalla() {
         querySelectorAll(sel) {
             const attr = /^\[(data-[a-z-]+)\]$/.exec(sel)?.[1];
             if (!attr) return [];
+            if (botons.has(attr)) return botons.get(attr);
             const clau = attr.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
             const els = [...p._html.matchAll(new RegExp(` ${attr}="([^"]*)"`, 'g'))]
-                .map(m => ({ dataset: { [clau]: m[1] }, style: {}, getAttribute: () => m[1] }));
+                .map(m => ({ dataset: { [clau]: m[1] }, style: {}, getBoundingClientRect: () => ({ top: 0, bottom: 30, height: 30 }),
+                    getAttribute: a => (a === 'aria-expanded' ? (/aria-expanded="(\w+)"/.exec(p._html.slice(m.index, p._html.indexOf('>', m.index))) || [])[1] : m[1]) }));
             botons.set(attr, els);
             return els;
         },
@@ -319,7 +321,8 @@ test('moure la Biblioteca: el botó només hi és si el motor en sap, diu com va
     const p = await munta();
     assert.ok(p.te('data-trk-muda', '1') && p.innerHTML.includes('~/Music/Soulseek'));
     await p.prem('data-trk-muda', '1'); await p.prem('data-trk-muda', '1');
-    assert.deepEqual(cossos, [{ lang: 'ca' }], 'un sol tauler');
+    assert.equal(cossos.length, 1, 'un sol tauler'); assert.equal(cossos[0].lang, 'ca');
+    assert.deepEqual(Object.keys(cossos[0].noms).sort(), CANCONS.map(x => x.id).sort(), 'i els noms que es veuen, per als arxius');
     estat = { estat: 'va', nom: 'Discos <Meus>', pct: 43 };
     await pausa(700);
     assert.ok(p.innerHTML.includes(Tracks.esc(t.mudaVa.replace('{on}', 'Discos <Meus>'))) && p.innerHTML.includes('43 %'));
@@ -1084,6 +1087,63 @@ test('des d\'una cançó s\'obre la carpeta de l\'usuari, s\'hi navega i se\'n b
     assert.equal(vegades, 2, 'el que ja s\'ha vist no es torna a demanar');
 });
 
+test('buscaDisc: el nom d\'un disc sí, el d\'un artista tot sol no', () => {
+    const al = (nom, de) => ({ type: 'album', nom, de }), xs = [al('sorra a les butxaques', 'joan mar'), al('gel', 'altres')];
+    const casos = [['Sorra a les butxaques', true], ['joan mar sorra a les butxaques', true], ['joan mar', false], ['sorra', false], ['sorra a les butxaques remix', false], ['', false]];
+    for (const [q, val] of casos) assert.equal(Tracks.buscaDisc(xs, q), val, q);
+    assert.equal(Tracks.buscaDisc([al('siloe', 'un altre'), al('veritat', 'siloe')], 'siloé'), false);
+});
+
+test('triaCarpetes: ajunta el que ve de la mateixa carpeta, i primer la que es diu com el que es busca i no fa cua', () => {
+    const f = (username, cami, n, extra = {}) => Array.from({ length: n }, (_, i) => ({ username, filename: cami + '\\0' + i + '.mp3', slotFree: true, ...extra }));
+    const peers = [...f('a', '@@x\\Pop\\Barreja', 9), ...f('b', '@@x\\Joan Mar\\Sorra', 5, { slotFree: false, queueLen: 3 }), ...f('c', '@@x\\Joan Mar\\Sorra', 4), ...f('d', '@@x\\Joan Mar - Sorra\\CD 2', 3), ...f('e', 'Dos', 2), ...f('f', '', 4)];
+    const xs = Tracks.triaCarpetes(peers.map(p => ({ peers: [p], best: p })), 'joan mar sorra');
+    assert.deepEqual(xs.map(x => [x.username, x.titol, x.fitxers.length]), [['c', 'Sorra', 4], ['d', 'Joan Mar - Sorra › CD 2', 3], ['b', 'Sorra', 5], ['a', 'Barreja', 9]]);
+});
+
+/** Una cerca amb una carpeta de quatre cançons, i el motor que en sap demanar una de sola. */
+async function ambCarpeta(quantes = 5, folder) {
+    const x = await obreCerca(), DIR = '@@abc\\Mar & Sol\\Gel', demanades = [], baixades = [];
+    const peers = Array.from({ length: 4 }, (_, i) => ({ username: 'veí', title: 'Tema ' + i, filename: DIR + '\\Tema ' + i + '.mp3', size: 5e6, bitrate: 320, slotFree: true }));
+    x.motor.searchResults = async () => ({ totalRaw: 4, groups: peers.map((b, i) => ({ key: 'g' + i, title: b.title, peers: [b], peerCount: 1, best: b })) });
+    x.motor.folder = folder || (async q => { demanades.push(q); return { files: [...Array.from({ length: quantes }, (_, i) => ({ filename: 'Tema ' + i + '.mp3', size: 5e6 })), { filename: 'portada.jpg', size: 1 }] }; });
+    x.motor.enqueueDownload = async y => { baixades.push(y); return { id: 'n' + baixades.length, ...y, state: 'downloading', progress: 0 }; };
+    await x.p.escriu('gel'); await x.p.retorn(); await pausa(700);
+    return { ...x, DIR, demanades, baixades, clau: ['veí', DIR].map(encodeURIComponent).join('|') };
+}
+
+test('cada resultat diu quantes cançons té la seva carpeta i la baixa sencera d\'un toc', async () => {
+    const { p, DIR, demanades, baixades, clau } = await ambCarpeta();
+    await pausa(600);
+    assert.deepEqual(demanades, [{ username: 'veí', dir: DIR }], 'la mateixa carpeta es demana un sol cop');
+    assert.ok(p._html.includes('<b class="compta">5</b>'));
+    assert.ok(p.te('data-trk-bloc', 'c') && p.te('data-trk-bloc', 's'));
+    await p.prem('data-trk-dir', clau); await espera();
+    assert.deepEqual([baixades.length, baixades[4].username, baixades[4].filename], [5, 'veí', DIR + '\\Tema 4.mp3']);
+    await p.prem('data-trk-dir', clau); await espera();
+    assert.equal(baixades.length, 5, 'les que ja es baixen no es repeteixen');
+    assert.ok(!p._html.includes('cerca-carpetes')); await p.prem('data-trk-bloc', 'c');
+    assert.ok(p._html.includes('cerca-carpetes') && p._html.includes('>Gel</div>'));
+});
+
+test('una carpeta de centenars de cançons demana un segon toc', async () => {
+    const { p, baixades, clau } = await ambCarpeta(150);
+    await p.prem('data-trk-dir', clau); assert.equal(baixades.length, 0);
+    rellotge += 1000;
+    await p.prem('data-trk-dir', clau); await pausa(100); assert.equal(baixades.length, 150);
+});
+
+test('amb un motor d\'abans, que no sap demanar una carpeta sola, també es baixa', async () => {
+    let vegades = 0;
+    const { p, motor, DIR, baixades, clau } = await ambCarpeta(0, async () => { vegades++; throw new Error('"Tracks.folder()" is not implemented on android'); });
+    motor.browse = async () => ({ dirs: [{ name: DIR, files: [{ filename: 'Tema 0.mp3', size: 5 }, { filename: 'Tema 9.mp3', size: 5 }] }] });
+    await pausa(900);
+    assert.equal(vegades, 1, 'no hi insisteix');
+    await p.prem('data-trk-dir', clau); await espera();
+    assert.equal(baixades.length, 2);
+    motor.browse = async () => { throw new Error('Browse timeout'); };
+});
+
 test('amb llistes baixant, el que s\'escriu es busca de seguida', async () => {
     const { p, motor } = await obre({ cancons: [], cercaCadaMs: 0, pollCercaMs: 1, reintentLlistaMs: 60000, llistes: [llista('pl1', 'Llarga', Array.from({ length: 40 }, (_, i) => ({ title: 'Tema ' + 'abcdefghijklmnopqrstuvwxyz'[i % 26].repeat(3 + (i > 25)), artist: 'Ningú' })))] });
     const cerques = []; motor.search = async ({ query }) => ({ token: cerques.push(query) }); motor.searchResults = async () => ({ groups: [], totalRaw: 0 });
@@ -1237,7 +1297,8 @@ test('una llista de Deezer s\'obre per veure què té i s\'afegeix a la Bibliote
     const { p } = await obreCerca();
     await p.escriu('nits');
     await p.retorn();
-    assert.ok(!p._html.includes('Nits <b>'));
+    assert.ok(!p._html.includes('Nits <b>') && !p._html.includes('data-trk-llista='), 'plegades, però hi són');
+    await p.prem('data-trk-bloc', 'd');
     await p.prem('data-trk-llista', 'l3');
     assert.equal(camins.at(-1), 'playlist/3/tracks?limit=400');
     assert.ok(p._html.includes('Mar Endins') && !desat.get('radioTracksPlaylist')?.includes('Nits'));
@@ -1271,13 +1332,19 @@ test('cada resultat diu de quin tipus és', () => {
     assert.equal(Tracks.etiquetaSo({ filename: 'sense' }), 'AUDIO');
 });
 
-test('si hi ha cançons van primer: els àlbums i les llistes esperen darrere d\'un botó', async () => {
+test('els discos i les llistes no s\'amaguen quan arriben les cançons: són un bloc que s\'obre i es plega', async () => {
     await ambDeezer([dz(3, 'Marea', 40), dz(4, 'Marea Viva', 20)]);
     const { p } = await obreCerca();
-    await p.escriu('marea'); await p.retorn(); await pausa(700);
-    assert.ok(p._html.includes('Trobada') && !p._html.includes('data-trk-llista="') && p._html.includes('>2 ' + t.mesLlistes + '<'));
-    await p.prem('data-trk-llistes-totes', 'l');
-    assert.ok(p.te('data-trk-llista', 'l3') && p.te('data-trk-llista', 'l4'));
+    const surten = () => ['l3', 'l4'].filter(x => p.te('data-trk-llista', x)).length;
+    await p.escriu('marea'); await p.retorn();
+    assert.equal(surten(), 2, 'és el nom d\'una llista: oberta');
+    await pausa(700);
+    assert.ok(p._html.includes('Trobada') && surten() === 2, 'i amb les cançons continua igual');
+    await p.prem('data-trk-bloc', 'd'); assert.equal(surten(), 0);
+    await p.prem('data-trk-bloc', 's'); assert.ok(!p._html.includes('Trobada') && p.te('data-trk-bloc', 'd'));
+    await p.retorn(); await pausa(700); assert.equal(surten(), 0, 'el que es plega queda plegat');
+    await p.escriu('mar'); await p.retorn(); await pausa(700);
+    assert.ok(p._html.includes('Trobada') && surten() === 0, 'mig nom: plegades, i les cançons a la vista');
 });
 
 test('els àlbums es busquen pel títol o per l\'artista, sense senzills, i s\'afegeixen', async () => {
@@ -1289,6 +1356,7 @@ test('els àlbums es busquen pel títol o per l\'artista, sense senzills, i s\'a
     await p.escriu('marea');
     await p.retorn();
     assert.ok(camins.includes('search/album?limit=50&q=marea'));
+    await p.prem('data-trk-bloc', 'd');                    // també hi ha un artista que se'n diu: plegat
     assert.deepEqual(surten(), ['a3', 'a5', 'l3']);
     assert.ok(p._html.includes('>' + t.etAlbum + ' Deezer<'));
     await p.prem('data-trk-llistes-totes', 'a');
@@ -1309,6 +1377,7 @@ test('si el que s\'escriu és un artista, no li passa al davant un disc d\'un al
     const { p } = await obreCerca();
     await p.escriu('siloe');
     await p.retorn();
+    await p.prem('data-trk-bloc', 'd');
     assert.deepEqual([...p._html.matchAll(/data-trk-llista="([^"]*)"/g)].map(m => m[1]), ['a1', 'a2']);
 });
 

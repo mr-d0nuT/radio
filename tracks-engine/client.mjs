@@ -46,6 +46,7 @@ import {
     encodeSharesReply,
     encodeFileSearchResponse,
     encodeUserInfoRequest,
+    encodeFolderContentsRequest,
     encodeUserInfoReply,
     encodeTransferRequest,
     encodeTransferReply,
@@ -138,6 +139,7 @@ export class TracksEngine extends EventEmitter {
 
         this.searches = new Map();           // token -> { token, query, createdAt, results: [], wishlist?: boolean }
         this.browseWaiters = new Map();      // username -> [{ resolve, reject, timer }]
+        this.folderWaiters = new Map();      // token -> { username, folder, resolve, timer }
         this.infoWaiters = new Map();        // username -> [{ resolve, reject, timer }]
 
         this.downloads = new Map();          // id -> DownloadEntry
@@ -870,6 +872,15 @@ export class TracksEngine extends EventEmitter {
                 }
                 break;
             }
+            case 'FOLDER_CONTENTS_REPLY': {
+                const w = this.folderWaiters.get(msg.token);
+                if (!w || w.username !== username) break;
+                this.folderWaiters.delete(msg.token);
+                clearTimeout(w.timer);
+                const net = x => x.replace(/\\+$/, '');
+                w.resolve((msg.dirs.find(d => net(d.name) === net(w.folder)) || { files: [] }).files);
+                break;
+            }
             case 'USER_INFO_REQUEST': {
                 const activeUploads = [...this.uploads.values()].filter(u => u.state === 'uploading').length;
                 sock.write(encodeUserInfoReply({
@@ -1170,6 +1181,20 @@ export class TracksEngine extends EventEmitter {
             list.push({ resolve, reject, timer });
             this.browseWaiters.set(username, list);
             sock.write(encodeSharesRequest());
+        });
+    }
+
+    /** Els fitxers d'una sola carpeta, sense demanar tot el que comparteix. */
+    async browseFolder(username, folder, timeoutMs = 12_000) {
+        const sock = await this.ensurePeerConnection(username);
+        return new Promise((resolve, reject) => {
+            const token = this.nextToken();
+            const timer = setTimeout(() => {
+                this.folderWaiters.delete(token);
+                reject(new Error(`Folder timeout for ${username}`));
+            }, timeoutMs);
+            this.folderWaiters.set(token, { username, folder, resolve, timer });
+            sock.write(encodeFolderContentsRequest(token, folder));
         });
     }
 

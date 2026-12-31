@@ -271,13 +271,13 @@ export function createTracksServer({ engine, store, staticDir = null, triaCarpet
                     return sendJson(res, 200, engine.getStatus());
                 }
                 if (pathname === '/api/config' && req.method === 'GET') {
-                    return sendJson(res, 200, { ...store.publicConfig(), muda: potMudar(req) });
+                    return sendJson(res, 200, { ...store.publicConfig(), muda: potMudar(req), noms: true, ordenada: Boolean(store.data.ordenada) });
                 }
                 if (pathname === '/api/config' && req.method === 'PUT') {
                     const body = await readJsonBody(req);
                     const updated = store.saveConfig(body);
                     if (body.sharedDirs) engine.rescanShares();
-                    return sendJson(res, 200, { ...updated, muda: potMudar(req) });
+                    return sendJson(res, 200, { ...updated, muda: potMudar(req), noms: true, ordenada: Boolean(store.data.ordenada) });
                 }
 
                 // Connection
@@ -345,6 +345,12 @@ export function createTracksServer({ engine, store, staticDir = null, triaCarpet
                     const dirs = await engine.browseUser(browseMatch[1]);
                     return sendJson(res, 200, { username: browseMatch[1], dirs });
                 }
+                const folderMatch = /^\/api\/folder\/([^/]+)$/.exec(pathname);
+                if (folderMatch && req.method === 'GET') {
+                    const dir = url.searchParams.get('dir') || '';
+                    if (!dir) return sendJson(res, 400, { error: 'dir required' });
+                    return sendJson(res, 200, { username: folderMatch[1], dir, files: await engine.browseFolder(folderMatch[1], dir) });
+                }
                 const infoMatch = /^\/api\/user\/([^/]+)\/info$/.exec(pathname);
                 if (infoMatch && req.method === 'GET') {
                     const info = await engine.getUserInfo(infoMatch[1]);
@@ -389,7 +395,14 @@ export function createTracksServer({ engine, store, staticDir = null, triaCarpet
                     const desat = store.saveLlistes(body.llistes, body.base);
                     if (!desat) return sendJson(res, 200, { ...store.getLlistes(), conflicte: true });
                     ws.broadcast('llistes', { rev: desat.rev });
+                    if (store.data.ordenada) muda.ordena();
                     return sendJson(res, 200, { rev: desat.rev });
+                }
+                // El nom d'una cançó a la Biblioteca, també al seu arxiu
+                if (pathname === '/api/library/noms' && req.method === 'POST') {
+                    const { noms } = await readJsonBody(req, 8 * 1024 * 1024), nous = store.posaNoms(noms);
+                    if (nous) { ws.broadcast('library', store.getLibrary()); muda.ordena(50); }
+                    return sendJson(res, 200, { nous });
                 }
                 const libDelMatch = /^\/api\/library\/([^/]+)$/.exec(pathname);
                 if (libDelMatch && req.method === 'DELETE') {
@@ -436,8 +449,8 @@ export function createTracksServer({ engine, store, staticDir = null, triaCarpet
                 if (pathname === '/api/muda' && (req.method === 'POST' || req.method === 'GET')) {
                     if (!potMudar(req)) return sendJson(res, 403, { error: 'Local only' });
                     if (req.method === 'GET') return sendJson(res, 200, muda.estat());
-                    const { lang } = await readJsonBody(req);
-                    return sendJson(res, 200, muda.tria(lang));
+                    const { lang, noms } = await readJsonBody(req, 8 * 1024 * 1024);
+                    return sendJson(res, 200, muda.tria(lang, noms));
                 }
 
                 // Rooms / Chat / PM

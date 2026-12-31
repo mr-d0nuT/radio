@@ -79,6 +79,7 @@ export class StateStore {
             rooms: Array.isArray(parsed.rooms) ? parsed.rooms : [],
             blockedUsers: Array.isArray(parsed.blockedUsers) ? parsed.blockedUsers : [],
             carpetaMac: parsed.carpetaMac || this.plataforma === 'darwin',
+            ...(parsed.ordenada && { ordenada: true }),      // una carpeta per llista, i cada arxiu amb el nom de la cançó
             ...(parsed.mudaDe && { mudaDe: parsed.mudaDe }), // s'estava mudant des d'aquesta (muda.mjs)
         };
         if (muda) this._writeJson(this.configPath, parsed);
@@ -192,6 +193,19 @@ export class StateStore {
     }
 
     desaLloc() { this._desaLibrary(); }
+
+    /** Com es diuen a la Biblioteca: { id: nom }. Buit, torna a manar el de l'arxiu. */
+    posaNoms(noms) {
+        let nous = 0;
+        for (const [id, nom] of Object.entries(noms && typeof noms === 'object' ? noms : {})) {
+            const x = this.getLibraryItem(id), net = typeof nom === 'string' ? nom.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+            if (!x || (x.nom || '') === net) continue;
+            if (net) x.nom = net; else delete x.nom;
+            nous++;
+        }
+        if (nous) this._desaLibrary();
+        return nous;
+    }
 
     /** Returns config safe to send to the web UI (never exposes raw password). */
     publicConfig() {

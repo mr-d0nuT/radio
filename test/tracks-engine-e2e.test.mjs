@@ -15,6 +15,7 @@ import {
     TRANSFER_DIR,
     encodeFileSearchResponse,
     encodeSharesReply,
+    encodeFolderContentsReply,
     encodeTransferRequest,
     encodeTransferReply,
     encodePeerInit,
@@ -127,6 +128,11 @@ test('Full loopback E2E: login → search → browse → download (w/ fallback) 
                         name: 'Music\\Synth',
                         files: [{ filename: 'Nightcall.mp3', size: audioPayload.length, ext: 'mp3', bitrate: 320 }],
                     }]));
+                } else if (msg.type === 'FOLDER_CONTENTS_REQUEST') {
+                    if (msg.folder === 'Muda') return;
+                    const f = n => ({ filename: n, size: 9, ext: 'mp3', bitrate: 320 });
+                    sock.write(encodeFolderContentsReply(msg.token + 1, msg.folder, [{ name: msg.folder, files: [f('dolent.mp3')] }]));
+                    sock.write(encodeFolderContentsReply(msg.token, msg.folder, [{ name: msg.folder + '\\CD 2', files: [f('x.mp3')] }, { name: msg.folder, files: [f('01 - Nit.mp3'), f('02 - Dia.mp3')] }]));
                 } else if (msg.type === 'TRANSFER_REQUEST' && msg.direction === TRANSFER_DIR.DOWNLOAD) {
                     sock.write(encodeTransferReply(msg.token, true, audioPayload.length));
                 }
@@ -258,6 +264,13 @@ test('Full loopback E2E: login → search → browse → download (w/ fallback) 
         const browseJson = await (await fetch(`${apiBase}/api/browse/good_peer`, { headers: authHeaders })).json();
         assert.equal(browseJson.dirs.length, 1);
         assert.equal(browseJson.dirs[0].files[0].filename, 'Nightcall.mp3');
+
+        // Una sola carpeta: els seus fitxers i no els de dins, i sense fer cas d'una resposta que no s'ha demanat
+        const carpeta = await fetch(`${apiBase}/api/folder/good_peer?dir=${encodeURIComponent('Música\\Àlbum & més')}`, { headers: authHeaders });
+        assert.deepEqual((await carpeta.json()).files.map(f => f.filename), ['01 - Nit.mp3', '02 - Dia.mp3']);
+        assert.equal((await fetch(`${apiBase}/api/folder/good_peer`, { headers: authHeaders })).status, 400);
+        await assert.rejects(engine.browseFolder('good_peer', 'Muda', 50), /timeout/);
+        assert.equal(engine.folderWaiters.size, 0);
 
         // 5. Enqueue download starting with bad_peer -> auto-fallback to good_peer!
         const dlDone = new Promise(resolve => {

@@ -32,6 +32,7 @@
         comandaments: linia('<path d="M5.5 4v7.5M5.5 16.5V20M12 4v2.5M12 11.5V20M18.5 4v9M18.5 18v2M3 14h5M9.5 9h5M16 15.5h5"/>', 2.2),
         enllac: linia('<path d="M10 14a4 4 0 0 0 5.7 0l3.3-3.3a4 4 0 0 0-5.7-5.7L12 6.3M14 10a4 4 0 0 0-5.7 0L5 13.3A4 4 0 0 0 10.7 19L12 17.7"/>', 2.1),
         punts: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18.5" cy="12" r="2"/></svg>',
+        carpetaBaixa: linia('<path d="M3.5 18V6.5A1.5 1.5 0 0 1 5 5h4.2l2.3 2.5H19A1.5 1.5 0 0 1 20.5 9v9a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18zM12 10.4v5.6M9.4 13.6 12 16.2l2.6-2.6"/>', 2.1),
         llapis: linia('<path d="M4.5 19.5l1-4.2L16 4.8a1.8 1.8 0 0 1 2.6 0l.6.6a1.8 1.8 0 0 1 0 2.6L8.7 18.5zM14 7l3 3"/>', 2.1),
         foto: linia('<path d="M4 8.5h3.2L9 6h6l1.8 2.5H20A1.5 1.5 0 0 1 21.5 10v8a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 18v-8A1.5 1.5 0 0 1 4 8.5z"/><circle cx="12" cy="13.7" r="3.4"/>', 2),
         canta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.2 21v-3.4C4.9 16.3 2.9 13.5 2.9 10.2 2.9 6 6 3 9.9 3c3.4 0 5.7 2.1 6 5.1l1.4 2.7-1.5.7v1l-2.7.9 2.5 1.2v1.3a1.6 1.6 0 0 1-1.6 1.6h-1.7V21"/><path d="M18.6 11.7a3.4 3.4 0 0 1 0 3.9M21 9.9a6.6 6.6 0 0 1 0 7.5"/></svg>',
@@ -45,14 +46,14 @@
 
     /**
      * Un botó de símbol, o de `text`. `dades` són els data-*; `classe`, estats i mides.
-     * `cristall`: com el play gran, verd per sonar i taronja per aturar.
+     * `cristall`: com el play gran, verd per sonar i taronja per aturar. `compta`: un número al costat del símbol.
      */
-    function html({ cristall = false, led = '', ico, text = '', titol = text, dades = {}, classe = '', inactiu = false, premut, estil = '' }) {
+    function html({ cristall = false, led = '', ico, text = '', titol = text, dades = {}, classe = '', inactiu = false, premut, estil = '', compta = '' }) {
         const d = Object.entries(dades).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
         return `<button type="button"${d}${inactiu ? ' disabled' : ''}${premut === undefined ? '' : ` aria-pressed="${Boolean(premut)}"`}`
-            + ` title="${esc(titol)}" aria-label="${esc(titol)}" class="btn-led${led ? ' led-' + led : ''}${text ? ' led-text' : ''}`
+            + ` title="${esc(titol)}" aria-label="${esc(titol)}" class="btn-led${led ? ' led-' + led : ''}${text || compta ? ' led-text' : ''}`
             + `${cristall ? ' btn-3d mini ' + (ico === 'play' ? 'btn-so-play' : 'btn-so-pause') : ''}${classe ? ' ' + classe : ''}"`
-            + `${estil ? ` style="${esc(estil)}"` : ''}>${text ? esc(text) : cristall ? cristall3d(ico) : ICO[ico] || ''}</button>`;
+            + `${estil ? ` style="${esc(estil)}"` : ''}>${text ? esc(text) : cristall ? cristall3d(ico) : ICO[ico] || ''}${compta ? `<b class="compta">${esc(compta)}</b>` : ''}</button>`;
     }
 
     /**

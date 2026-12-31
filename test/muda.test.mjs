@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { StateStore } from '../tracks-engine/state.mjs';
 import { execFileSync } from 'node:child_process';
-import { creaMuda, TAULER } from '../tracks-engine/muda.mjs';
+import { creaMuda, nomArxiu, TAULER } from '../tracks-engine/muda.mjs';
 import { createTracksServer } from '../tracks-engine/server.mjs';
 
 delete process.env.TRACKS_DOWNLOAD_DIR;
@@ -62,6 +62,57 @@ test('les llistes no se\'n toquen', async t => {
   c.muda(c.dir('Nova')).tria('ca'); await c.fi();
   assert.deepEqual(c.obre().store.getLlistes().llistes, llistes);
   assert.ok(c.store.getLibraryItem('id0'));
+});
+const LLISTES = [{ id: 'favs', tracks: [{ dlId: 'id1' }] }, { id: 'l1', name: 'Festa: "Estiu"/90s?', tracks: [{ dlId: 'id0' }, { title: 'sense baixar' }] }, { id: 'l2', name: 'Calma', tracks: [{ dlId: 'id0' }, { dlId: 'id1' }] }];
+const arbre = (dir, dins = '') => fs.readdirSync(path.join(dir, dins), { withFileTypes: true }).flatMap(e => (e.isDirectory() ? arbre(dir, path.join(dins, e.name)) : [path.join(dins, e.name)])).sort();
+const FESTA = "Festa - 'Estiu'-90s";
+
+for (const [on, opcions] of [['al mateix disc', {}], ['a un altre disc', altreDisc]]) {
+  test(`una carpeta per a cada llista, amb els noms de la Biblioteca, ${on}; i si en canvien, també al disc`, async t => {
+    const c = casa(t), nova = c.dir('Nova');
+    c.store.saveLlistes(LLISTES, 0);
+    // Un altre disc ho és per anar-hi, no per canviar de nom a dins
+    c.muda(nova, opcions.rename ? { rename: (a, b) => (a.startsWith(c.vella) ? opcions.rename() : fs.renameSync(a, b)) } : {}).tria('ca', { id0: 'Banda Blava - Mar/Cel', id1: 'Nit' }); assert.equal((await c.fi()).estat, 'fet');
+    assert.deepEqual(arbre(nova), ['Calma/Nit.mp3', 'Disc/C.flac', FESTA + '/Banda Blava - Mar-Cel.mp3']); bones(c, nova);
+    // Un altre nom de llista, i una cançó que deixa de ser-ne
+    const mes = JSON.parse(JSON.stringify(LLISTES)); mes[1].name = 'Hivern'; mes[2].tracks.pop();
+    c.store.saveLlistes(mes, 1); c.m.ordena(0); await dorm(60);
+    assert.deepEqual(arbre(nova), ['Disc/C.flac', 'Hivern/Banda Blava - Mar-Cel.mp3', 'Nit.mp3']);
+    assert.ok(!fs.existsSync(path.join(nova, FESTA)) && !fs.existsSync(path.join(nova, 'Calma')), 'les buides, fora');
+    // Un altre nom de cançó: també si només canvia una majúscula, i mai no surt de la carpeta
+    c.store.posaNoms({ id0: 'banda blava - Mar-Cel', id1: '../../fora' }); c.m.ordena(0); await dorm(60);
+    assert.deepEqual(arbre(nova), ['Disc/C.flac', 'Hivern/banda blava - Mar-Cel.mp3', '-..-fora.mp3'].sort()); bones(c, nova);
+    const abans = c.engine.rescans; c.m.ordena(0); await dorm(60); assert.equal(c.engine.rescans, abans, 'si tot és al seu lloc, res');
+    c.obre(); bones(c, nova); assert.equal(c.store.data.ordenada, true); assert.equal(c.store.getLibraryItem('id1').nom, '../../fora');
+  });
+}
+test('triant la carpeta on ja és, s\'ordena allà mateix; un segon cop ja no hi ha res a fer', async t => {
+  const c = casa(t); c.store.saveLlistes(LLISTES, 0);
+  c.muda(c.vella).tria('ca', { id0: 'Igual', id1: 'Igual' }); assert.equal((await c.fi()).estat, 'fet');
+  assert.deepEqual(arbre(c.vella), ['Calma/Igual.mp3', 'Disc/C.flac', FESTA + '/Igual.mp3']);
+  c.m.tria('ca'); assert.equal((await c.fi()).estat, 'mateixa');
+});
+test('dues que es diuen igual conviuen, i no ballen de nom cada vegada', async t => {
+  const c = casa(t); c.store.saveLlistes([{ id: 'l', name: 'Una', tracks: [{ dlId: 'id0' }, { dlId: 'id1' }] }], 0);
+  c.muda(c.vella).tria('ca', { id0: 'Igual', id1: 'Igual' }); assert.equal((await c.fi()).estat, 'fet');
+  const ara = arbre(c.vella); assert.deepEqual(ara, ['Disc/C.flac', 'Una/Igual (1).mp3', 'Una/Igual.mp3']); bones(c, c.vella);
+  c.m.ordena(0); await dorm(60); assert.deepEqual(arbre(c.vella), ara); assert.equal(c.engine.rescans, 1);
+});
+test('si dues fitxes són del mateix arxiu, totes dues el segueixen', async t => {
+  const c = casa(t); c.store.library.push({ ...c.store.getLibraryItem('id0'), id: 'bis' });
+  c.store.saveLlistes([{ id: 'l', name: 'Una', tracks: [{ dlId: 'id0' }] }, { id: 'm', name: 'Dues', tracks: [{ dlId: 'bis' }] }], 0);
+  c.muda(c.vella).tria('ca'); await c.fi();
+  for (let i = 0; i < 3; i++) { c.m.ordena(0); await dorm(40); }
+  assert.equal(c.store.getLibrary().length, 4); assert.equal(c.store.getLibraryItem('id0').localPath, c.store.getLibraryItem('bis').localPath);
+  assert.ok(c.engine.rescans <= 1, 'i no el van passant d\'una carpeta a l\'altra');
+});
+test('sense haver-la ordenada, un canvi de llista no mou res, i un nom de cançó només canvia el seu arxiu', async t => {
+  const c = casa(t); c.store.saveLlistes(LLISTES, 0); c.muda('');
+  c.store.posaNoms({ id2: 'Nou' }); c.m.ordena(0); await dorm(60);
+  assert.deepEqual(arbre(c.vella), ['A.mp3', 'B.mp3', 'Disc/Nou.flac']);
+});
+test('nomArxiu: val a qualsevol disc', () => {
+  for (const [a, b] of [['AC/DC: T.N.T.', 'AC-DC - T.N.T'], ['..', ''], ['  a \\ b?* ', 'a - b'], ['nul', 'nul_'], ['é'.repeat(200), 'é'.repeat(90)], [undefined, '']]) assert.equal(nomArxiu(a), b);
 });
 test('mai no trepitja res del que ja hi havia, i el que no és de la Biblioteca es queda on era', async t => {
   const c = casa(t), nova = c.dir('Nova');

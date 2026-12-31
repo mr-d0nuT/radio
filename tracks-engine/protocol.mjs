@@ -728,6 +728,13 @@ export function encodeFolderContentsRequest(token, folder) {
     return new ByteWriter().u32(token).str(folder).frame32(PEER_MSG.FOLDER_CONTENTS_REQUEST);
 }
 
+/** La resposta: una carpeta i, segons el client, les de dins, amb el mateix format que tot el que es comparteix. */
+export function encodeFolderContentsReply(token, folder, dirs) {
+    const inner = new ByteWriter().u32(token).str(folder);
+    writeDirectoryList(inner, dirs);
+    return new ByteWriter().bytes(zlib.deflateSync(inner.build())).frame32(PEER_MSG.FOLDER_CONTENTS_REPLY);
+}
+
 export function encodeTransferRequest(direction, token, filename, size = 0) {
     const w = new ByteWriter().u32(direction).u32(token).str(filename);
     if (direction === TRANSFER_DIR.UPLOAD) w.u64(size);
@@ -813,6 +820,10 @@ export function decodePeerMessage(frame) {
         }
         case PEER_MSG.FOLDER_CONTENTS_REQUEST:
             return { code, type: 'FOLDER_CONTENTS_REQUEST', token: r.u32(), folder: r.str() };
+        case PEER_MSG.FOLDER_CONTENTS_REPLY: {
+            const ir = new ByteReader(zlib.inflateSync(r.rest(), { maxOutputLength: 32 << 20 }));
+            return { code, type: 'FOLDER_CONTENTS_REPLY', token: ir.u32(), folder: ir.str(), dirs: readDirectoryList(ir) };
+        }
         case PEER_MSG.TRANSFER_REQUEST: {
             const direction = r.u32();
             const token = r.u32();
