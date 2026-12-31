@@ -74,6 +74,8 @@ final class SoulseekProtocol {
     static final int P_FILE_SEARCH_RESPONSE = 9;
     static final int P_USER_INFO_REQUEST = 15;
     static final int P_USER_INFO_REPLY = 16;
+    static final int P_FOLDER_REQUEST = 36;
+    static final int P_FOLDER_REPLY = 37;
     static final int P_TRANSFER_REQUEST = 40;
     static final int P_TRANSFER_REPLY = 41;
     static final int P_QUEUE_UPLOAD = 43;
@@ -516,6 +518,19 @@ final class SoulseekProtocol {
         return new ByteWriter().frame32(P_USER_INFO_REQUEST);
     }
 
+    static byte[] encodeFolderRequest(int token, String folder) {
+        return new ByteWriter().u32(token).str(folder).frame32(P_FOLDER_REQUEST);
+    }
+
+    static byte[] encodeFolderReply(int token, String folder, List<DirEntry> dirs) {
+        ByteWriter inner = new ByteWriter().u32(token).str(folder).u32(dirs.size());
+        for (DirEntry d : dirs) {
+            inner.str(d.name);
+            writeFileList(inner, d.files);
+        }
+        return new ByteWriter().bytes(deflate(inner.build())).frame32(P_FOLDER_REPLY);
+    }
+
     static byte[] encodeQueueUpload(String filename) {
         return new ByteWriter().str(filename).frame32(P_QUEUE_UPLOAD);
     }
@@ -660,7 +675,28 @@ final class SoulseekProtocol {
     }
 
     static List<DirEntry> decodeSharesReply(byte[] compressed) throws DataFormatException {
+        return readDirs(new ByteReader(inflate(compressed)));
+    }
+
+    /** El que respon a qui demana una sola carpeta. */
+    static final class FolderReply {
+        final int token;
+        final List<DirEntry> dirs;
+
+        FolderReply(int token, List<DirEntry> dirs) {
+            this.token = token;
+            this.dirs = dirs;
+        }
+    }
+
+    static FolderReply decodeFolderReply(byte[] compressed) throws DataFormatException {
         ByteReader r = new ByteReader(inflate(compressed));
+        int token = r.i32();
+        r.str();
+        return new FolderReply(token, readDirs(r));
+    }
+
+    private static List<DirEntry> readDirs(ByteReader r) {
         int numDirs = (int) Math.min(r.u32(), 20000);
         List<DirEntry> dirs = new ArrayList<>(Math.min(numDirs, 64));
         for (int i = 0; i < numDirs; i++) {

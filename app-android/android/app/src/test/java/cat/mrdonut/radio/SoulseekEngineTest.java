@@ -281,6 +281,12 @@ public class SoulseekEngineTest {
             assertEquals(1, groups.size());
             assertEquals("good", groups.get(0).best.username);
 
+            // Una sola carpeta: els seus fitxers, i no els de dins
+            assertEquals(2, engine.browseFolder("good", "Música\\Àlbum").get(5, TimeUnit.SECONDS).size());
+            try { engine.browseFolder("good", "Muda", 60).get(5, TimeUnit.SECONDS); org.junit.Assert.fail(); }
+            catch (java.util.concurrent.ExecutionException caducat) { assertTrue(caducat.getCause().getMessage().contains("Folder timeout")); }
+            assertEquals(0, engine.folderWaiters.size());
+
             SoulseekRanking.Candidate badC = new SoulseekRanking.Candidate("bad", "Music\\Native.mp3", payload.length, 320, 180, false, 0, true, 1000, 0);
             SoulseekRanking.Candidate goodC = new SoulseekRanking.Candidate("good", "Music\\Native.mp3", payload.length, 320, 180, false, 0, true, 500000, 0);
             engine.enqueueDownload("bad", "Music\\Native.mp3", payload.length, 320, 180, Arrays.asList(badC, goodC));
@@ -305,7 +311,17 @@ public class SoulseekEngineTest {
 
     private static void handleMockGoodFrame(byte[] frame, OutputStream out, long size) throws Exception {
         SoulseekProtocol.ByteReader r = new SoulseekProtocol.ByteReader(frame);
-        if (r.i32() == SoulseekProtocol.P_TRANSFER_REQUEST) {
+        int codi = r.i32();
+        if (codi == SoulseekProtocol.P_FOLDER_REQUEST) {
+            int tok = r.i32();
+            String dir = r.str();
+            if (dir.equals("Muda")) return;
+            SoulseekProtocol.FileEntry f = new SoulseekProtocol.FileEntry("01 - Nit.mp3", 9, "mp3", 320, 0, false, 0);
+            SoulseekProtocol.DirEntry dins = new SoulseekProtocol.DirEntry(dir + "\\CD 2", Arrays.asList(f)), ella = new SoulseekProtocol.DirEntry(dir, Arrays.asList(f, f));
+            out.write(SoulseekProtocol.encodeFolderReply(tok + 1, dir, Arrays.asList(dins)));
+            out.write(SoulseekProtocol.encodeFolderReply(tok, dir, Arrays.asList(dins, ella)));
+            out.flush();
+        } else if (codi == SoulseekProtocol.P_TRANSFER_REQUEST) {
             r.i32();
             int tok = r.i32();
             byte[] reply = new SoulseekProtocol.ByteWriter()

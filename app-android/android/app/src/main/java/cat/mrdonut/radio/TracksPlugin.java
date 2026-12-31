@@ -496,22 +496,41 @@ public class TracksPlugin extends Plugin {
             for (SoulseekProtocol.DirEntry d : dirs) {
                 JSObject od = new JSObject();
                 od.put("name", d.name);
-                JSArray farr = new JSArray();
-                for (SoulseekProtocol.FileEntry f : d.files) {
-                    JSObject of = new JSObject();
-                    of.put("filename", f.filename);
-                    of.put("size", f.size);
-                    of.put("ext", f.ext);
-                    of.put("bitrate", f.bitrate);
-                    of.put("duration", f.duration);
-                    farr.put(of);
-                }
-                od.put("files", farr);
+                od.put("files", fitxersJson(d.files));
                 darr.put(od);
             }
             JSObject out = new JSObject();
             out.put("username", username);
             out.put("dirs", darr);
+            call.resolve(out);
+        });
+    }
+
+    private static JSArray fitxersJson(List<SoulseekProtocol.FileEntry> files) {
+        JSArray farr = new JSArray();
+        for (SoulseekProtocol.FileEntry f : files) {
+            JSObject of = new JSObject();
+            of.put("filename", f.filename);
+            of.put("size", f.size);
+            of.put("ext", f.ext);
+            of.put("bitrate", f.bitrate);
+            of.put("duration", f.duration);
+            farr.put(of);
+        }
+        return farr;
+    }
+
+    /** Una sola carpeta d'un usuari. */
+    @PluginMethod
+    public void folder(PluginCall call) {
+        String username = call.getString("username", ""), dir = call.getString("dir", "");
+        if (dir.isEmpty()) { call.reject("dir required"); return; }
+        engine.browseFolder(username, dir).whenComplete((files, err) -> {
+            if (err != null) { call.reject(err.getMessage()); return; }
+            JSObject out = new JSObject();
+            out.put("username", username);
+            out.put("dir", dir);
+            out.put("files", fitxersJson(files));
             call.resolve(out);
         });
     }

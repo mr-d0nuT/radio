@@ -400,6 +400,13 @@ final class SoulseekEngine {
     private final Map<Integer, CompletableFuture<Socket>> pendingPierce = new ConcurrentHashMap<>();
 
     final Map<Integer, SearchSession> searches = new ConcurrentHashMap<>();
+    /** Qui espera una sola carpeta, per número de petició. */
+    private static final class EsperaCarpeta {
+        final String username, folder;
+        final CompletableFuture<List<SoulseekProtocol.FileEntry>> cf = new CompletableFuture<>();
+        EsperaCarpeta(String username, String folder) { this.username = username; this.folder = folder; }
+    }
+    final Map<Integer, EsperaCarpeta> folderWaiters = new ConcurrentHashMap<>();
     private final Map<String, List<CompletableFuture<List<SoulseekProtocol.DirEntry>>>> browseWaiters = new ConcurrentHashMap<>();
     private final Map<String, List<CompletableFuture<UserInfo>>> infoWaiters = new ConcurrentHashMap<>();
 
@@ -990,6 +997,7 @@ final class SoulseekEngine {
     /** Si d'aquest usuari s'espera res: una cançó, les seves carpetes o la seva fitxa. */
     private boolean necessari(String username) {
         if (browseWaiters.containsKey(username) || infoWaiters.containsKey(username)) return true;
+        for (EsperaCarpeta w : folderWaiters.values()) if (username.equals(w.username)) return true;
         for (DownloadEntry d : downloads.values()) if (d.isActive() && username.equals(d.username)) return true;
         return false;
     }
@@ -1099,6 +1107,17 @@ final class SoulseekEngine {
                     if (list != null) {
                         for (CompletableFuture<List<SoulseekProtocol.DirEntry>> cf : list) cf.complete(dirs);
                     }
+                    break;
+                }
+                case SoulseekProtocol.P_FOLDER_REPLY: {
+                    SoulseekProtocol.FolderReply resp = SoulseekProtocol.decodeFolderReply(r.rest());
+                    EsperaCarpeta w = folderWaiters.get(resp.token);
+                    if (w == null || !w.username.equals(username)) break;
+                    List<SoulseekProtocol.FileEntry> files = new ArrayList<>();
+                    for (SoulseekProtocol.DirEntry d : resp.dirs) {
+                        if (senseBarra(d.name).equals(senseBarra(w.folder))) { files = d.files; break; }
+                    }
+                    w.cf.complete(files);
                     break;
                 }
                 case SoulseekProtocol.P_USER_INFO_REPLY: {
@@ -1387,6 +1406,30 @@ final class SoulseekEngine {
             if (!cf.isDone()) cf.completeExceptionally(new IOException("Browse timeout"));
         }, 20, TimeUnit.SECONDS);
         return cf;
+    }
+
+    private static String senseBarra(String cami) {
+        int n = cami.length();
+        while (n > 0 && cami.charAt(n - 1) == '\\') n--;
+        return cami.substring(0, n);
+    }
+
+    /** Els fitxers d'una sola carpeta, sense demanar tot el que comparteix. */
+    CompletableFuture<List<SoulseekProtocol.FileEntry>> browseFolder(String username, String folder) {
+        return browseFolder(username, folder, 12_000);
+    }
+
+    CompletableFuture<List<SoulseekProtocol.FileEntry>> browseFolder(String username, String folder, long timeoutMs) {
+        int token = nextToken();
+        EsperaCarpeta w = new EsperaCarpeta(username, folder);
+        folderWaiters.put(token, w);
+        w.cf.whenComplete((x, err) -> folderWaiters.remove(token));
+        ensurePeerSocket(username).whenComplete((sock, err) -> {
+            if (err != null) w.cf.completeExceptionally(err);
+            else sendPeer(sock, SoulseekProtocol.encodeFolderRequest(token, folder));
+        });
+        scheduler.schedule(() -> w.cf.completeExceptionally(new IOException("Folder timeout")), timeoutMs, TimeUnit.MILLISECONDS);
+        return w.cf;
     }
 
     CompletableFuture<UserInfo> getUserInfo(String username) {
