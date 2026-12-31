@@ -94,3 +94,29 @@ test('Beatport: sense dades estructurades llegeix les files del cos, mai el repr
     assert.equal(paginaBeatport(html, url.replace('top3', 'top100')), null);
     assert.equal(paginaBeatport('<title>Just a moment...</title>', url), null);
 });
+
+test('un Top 100 de Beatport es coneix per l\'enllaç: el general i el de cada gènere', () => {
+    const n = x => Tracks.topBeatport('https://www.beatport.com/' + x);
+    assert.deepEqual(n('top-100'), { genere: '', nom: 'Beatport Top 100' });
+    assert.deepEqual(n('genre/tech-house/11/top-100'), { genere: 'tech house', nom: 'Beatport Top 100: Tech House' });
+    assert.deepEqual(['genre/tech-house/11', 'genre/tech-house/11/hype-100', 'top-100-releases', 'chart/bosc-top-100/7', 'playlists/share/1'].map(n), [null, null, null, null, null]);
+});
+
+test('d\'un Top 100, la còpia més nova del mateix gènere, i cap altra', () => {
+    const c = (id, title, mod_date, nb_tracks = 98) => ({ id, title, mod_date, nb_tracks });
+    const ll = [c(1, 'Beatport Top 100', '2026-10-17 02:39:30'), c(2, 'Beatport Top 100     (Daily updated)', '2026-12-29 10:00:00'), c(3, 'Beatport - Top 100 Techno', '2026-12-30 10:00:00'),
+        c(4, 'Beatport Top 100 - Techno (Peak Time / Driving)', '2026-12-31 09:00:00'), c(5, 'Beatport Top 100 Psy Trance Tracks (Auto Generated', '2026-12-30 12:00:00'), c(6, 'Beatport Top 100 – Psy-Trance', '2026-12-19 12:00:00'),
+        c(7, 'Beatport Top 100', '2026-12-31 10:00:00', 12), c(8, "Beatport Top 100's", '2026-12-31 10:00:00', 542), c(9, 'Top 100 Tech House', '2026-12-31 10:00:00'), c(10, 'Beatport Top 100 Tech House 2024', '2026-12-31 10:00:00'),
+        c(11, 'Beatport Top 100 – Melodic House & Techno', '2026-12-10 10:00:00'), c(12, 'Beatport Top 100 Drum & Bass Tracks (Auto Generate', '2026-12-02 10:00:00')];
+    const tria = g => (Tracks.triaTop100(ll, g) || {}).id;
+    assert.equal(tria(''), 2);
+    assert.equal(tria('techno'), 3);
+    assert.equal(tria('techno peak time driving'), 4);
+    assert.equal(tria('psy trance'), 5);
+    assert.equal(tria('melodic house techno'), 11);
+    assert.equal(tria('drum bass'), 12);
+    assert.equal(tria('tech house'), undefined, 'ni la que no diu Beatport ni la d\'un altre any');
+    ll.push(c(13, 'Beatport Top 100 Melodic House & Techno Tracks (Au', '2026-12-14 10:00:00', 55));
+    assert.equal(tria('melodic house techno'), 11, 'de la mateixa setmana, la més sencera');
+    assert.equal(Tracks.triaTop100(undefined, ''), null);
+});

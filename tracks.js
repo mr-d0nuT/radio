@@ -839,6 +839,27 @@
         return (vol && (llistes || []).find(x => x && x.nb_tracks > 1 && paraules(x.title) === vol)) || null;
     }
 
+    /** Un Top 100 de Beatport, que a l'enllaç no hi duu cap nom: el general (`genere` buit) o el d'un gènere. */
+    function topBeatport(url) {
+        const m = /beatport\.com\/(?:genre\/([a-z0-9-]+)\/\d+\/)?top-100\/?$/i.exec(String(url || ''));
+        if (!m) return null;
+        const genere = (m[1] || '').toLowerCase().replace(/-+/g, ' ').trim();
+        return { genere, nom: 'Beatport Top 100' + (genere ? ': ' + genere.replace(/(^| )\p{L}/gu, x => x.toUpperCase()) : '') };
+    }
+
+    /** De les còpies d'un Top 100 que té la gent, la més nova que sigui d'aquest gènere i de cap altre; de la mateixa setmana, la més sencera. */
+    function triaTop100(llistes, genere) {
+        const deMes = new Set('beatport top 100 daily weekly update updated auto generated tracks and by the'.split(' '));
+        const paraules = x => plega(x).replace(/\(\s*au[^)]*$/, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ');
+        const clau = x => [...new Set(x.filter(y => y && !deMes.has(y)))].sort().join(' '), vol = clau(paraules(genere));
+        const quan = x => Date.parse(String(x.mod_date || x.creation_date || '').slice(0, 10)) || 0;
+        const bones = (llistes || []).filter(x => {
+            const p = paraules(x && x.title);
+            return p.includes('beatport') && p.includes('100') && x.nb_tracks >= 50 && x.nb_tracks <= 130 && clau(p) === vol;
+        }), nova = Math.max(...bones.map(quan));
+        return bones.filter(x => nova - quan(x) < 7 * 864e5).sort((a, b) => b.nb_tracks - a.nb_tracks || quan(b) - quan(a))[0] || null;
+    }
+
     /** Fisher-Yates shuffle returning a new index order array [0..n-1]. */
     function buildQueueOrder(length, shuffle, rng = Math.random) {
         const n = Math.max(0, Math.floor(Number(length) || 0));
@@ -3221,8 +3242,16 @@
                     } else {
                         // Si no hi ha accés, indiquem la procedència de la còpia o oferim enganxar la pàgina.
                         try {
-                            const x = nomBp && triaBeatport((await demanaDeezer('search/playlist?limit=50&q=' + encodeURIComponent(nomBp))).data, nomBp);
-                            if (x) { e.dades = await llistaDeezer('playlist', x.id); e.viaDeezer = true; }
+                            const cerca = async q => (await demanaDeezer('search/playlist?limit=50&q=' + encodeURIComponent(q))).data || [];
+                            const top = topBeatport(url), que = top && ('beatport top 100 ' + top.genere).trim();
+                            // El Top 100 canvia cada dia i Deezer no ordena per data: es pregunta de més d'una manera
+                            const x = top ? triaTop100((await Promise.all([que, que + ' daily updated', que + ' tracks auto generated'].map(q => cerca(q).catch(() => [])))).flat(), top.genere)
+                                : nomBp && triaBeatport(await cerca(nomBp), nomBp);
+                            if (x) {
+                                e.dades = await llistaDeezer('playlist', x.id);
+                                if (top) e.dades.name = top.nom;
+                                e.viaDeezer = (top && /^\d{4}-\d\d-\d\d/.exec(x.mod_date || x.creation_date || '') || [''])[0].split('-').reverse().join('-') || true;
+                            }
                         } catch {}
                         if (!e.dades) Object.assign(e, { tipus: 'copia', avis: '' });
                     }
@@ -5608,7 +5637,7 @@
             const cap = '<div class="flex items-center gap-3">' +
                 (d.cover ? '<img src="' + esc(d.cover) + '" alt="" class="w-16 h-16 rounded-xl object-cover shrink-0 bg-black/40 shadow-lg">' : '') +
                 '<div class="min-w-0">' + etiqueta(e.tipus === 'fitxer' && !e.font ? que : que + ' ' + nomFont, toFont) + '<div class="text-base font-extrabold leading-tight text-white break-words mt-1">' + esc(d.name) + '</div>' +
-                (llista ? '<div class="text-xs text-white/70 mt-0.5">' + esc(quants('enllacN', cancons.length, t) + (e.viaDeezer ? ' · ' + t.bpVia : '')) + '</div>' : '') + '</div></div>';
+                (llista ? '<div class="text-xs text-white/70 mt-0.5">' + esc(quants('enllacN', cancons.length, t) + (e.viaDeezer ? ' · ' + t.bpVia + (e.viaDeezer === true ? '' : ' (' + e.viaDeezer + ')') : '')) + '</div>' : '') + '</div></div>';
             if (!llista) return '<div data-fila="enllac" class="targeta-enllac mb-3">' + cap + '</div>';
             return '<div data-fila="enllac" data-trk-enllac-afegeix="1" class="targeta-enllac mb-3 cursor-pointer">' + cap + dinsLlista(cancons, t, '', e.tipus === 'web') + '</div>';
         }
@@ -6477,6 +6506,8 @@
         llegeixEnllac,
         nomBeatport,
         triaBeatport,
+        topBeatport,
+        triaTop100,
         buildQueueOrder,
         streamStartThreshold,
         findLibraryMatchForFile,

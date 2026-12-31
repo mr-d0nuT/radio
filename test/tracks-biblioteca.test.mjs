@@ -2479,3 +2479,23 @@ test('Beatport a la lupa: importa la llista original i les portades sense cercar
     assert.deepEqual([pl.name, pl.cover, pl.url, pl.tracks[0].cover], ['Nit', base + '500x500/nit.jpg', peticions[0], base + '500x500/sol.jpg']);
     assert.deepEqual(cerques, []);
 });
+
+test('Beatport a la lupa: el Top 100, que no es deixa llegir, surt sol i amb la data de la còpia', async () => {
+    const { p } = await obreCerca(), abans = deezer, preguntes = [];
+    window.Capacitor.Plugins.CapacitorHttp = { get: async ({ url }) => ({ status: 403, url, data: '' }) };
+    deezer = async cami => {
+        if (!cami.startsWith('search/playlist')) return /\/tracks/.test(cami) ? { data: cami.startsWith('playlist/8/') ? [{ title: 'Sol', artist: { name: 'Ona' }, duration: 200, album: {} }, { title: 'Nit', artist: { name: 'Pi' }, duration: 200, album: {} }] : [] } : { title: 'Beatport Top 100     (Daily updated)' };
+        preguntes.push(cami);
+        return { data: [{ id: 7, title: 'Beatport Top 100', nb_tracks: 99, mod_date: '2026-10-17 02:39:30' }, ...(/daily/.test(cami) ? [{ id: 8, title: 'Beatport Top 100     (Daily updated)', nb_tracks: 99, mod_date: '2026-12-29 10:00:00' }] : [])] };
+    };
+    try {
+        await p.escriu('https://www.beatport.com/es/top-100');
+        await pausa(750);
+        assert.equal(preguntes.length, 3);
+        assert.ok(!p.te('data-trk-copia-enganxa', '1'), 'no demana de copiar res');
+        assert.ok(p._html.includes('Beatport Top 100<') && p._html.includes(t.bpVia + ' (29-12-2026)') && p._html.includes('Sol'));
+        await p.prem('data-trk-enllac-afegeix', '1');
+        const pl = JSON.parse(desat.get('radioTracksPlaylist'))[0];
+        assert.deepEqual([pl.name, pl.url, pl.tracks.length], ['Beatport Top 100', 'https://www.beatport.com/top-100', 2]);
+    } finally { deezer = abans; }
+});
