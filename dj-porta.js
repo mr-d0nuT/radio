@@ -60,12 +60,15 @@
 #dj.tria:not(.gran) .dj-llista{padding:5px;gap:5px;border-radius:5px;overflow:hidden;background:rgb(13,14,22);box-shadow:0 0 0 1px #000}
 /* Estreta, la capçalera a dues ratlles: a dalt es busca, a sota es tria i s'engega */
 #dj.estreta.tria:not(.gran) :is(.dj-cerca,.dj-tria){gap:4px}
-@media not all and (orientation:landscape) and (max-height:560px){#dj.estreta.tria:not(.gran) .dj-diu{flex:1 1 30px}}
 #dj.estreta.tria:not(.gran) .dj-cerca .prisma{margin:2px;border-radius:11px}#dj.estreta.tria:not(.gran) .dj-cerca .prisma-cos{padding-left:8px;border-radius:9px}
 #dj.estreta.tria:not(.gran) .dj-cerca .prisma-aura{inset:-1px;filter:blur(3px)}#dj.estreta.tria:not(.gran) .dj-cerca .prisma input{height:28px;padding:0 4px 0 6px;font-size:16px;text-overflow:ellipsis}
 #dj.estreta.tria:not(.gran) .dj-cerca .btn-led{height:30px;min-height:30px}#dj.estreta.tria:not(.gran) .dj-cerca .btn-led{width:30px;min-width:30px;padding:0}
-#dj.estreta.tria:not(.gran) .dj-diu i{bottom:-4px;left:3px;right:3px}#dj.estreta.tria:not(.gran) .dj-comenca{--s:36px;margin:0 2px}
-#dj.estreta.tria:not(.gran) .dj-diu{padding:0;text-align:center}#dj.estreta.tria:not(.gran) .dj-diu b{font-size:0}#dj.estreta.tria:not(.gran) .dj-diu b::before{content:attr(data-n);font-size:calc(var(--fl,13px)*1.25);font-variant-numeric:tabular-nums}#dj.estreta.tria:not(.gran) .dj-diu small{display:none}
+#dj.estreta.tria:not(.gran) .dj-diu i{display:none}#dj.estreta.tria:not(.gran) .dj-comenca{--s:36px;margin:0 2px}
+/* Quantes n'hi ha de triades, enganxat al botó de marcar-ho tot: al costat no hi cabia i quedava tallat */
+#dj.estreta.tria:not(.gran) .dj-diu{flex:none;align-self:center;width:30px;height:30px;margin-left:-34px;padding:0;overflow:visible;pointer-events:none;z-index:1}
+#dj.estreta.tria:not(.gran) .dj-diu b{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);overflow:visible;font-size:0;line-height:1}
+#dj.estreta.tria:not(.gran) .dj-diu b:not([data-n=""])::before{content:attr(data-n);display:block;min-width:17px;padding:1px 5px 2px;border-radius:9px;text-align:center;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;color:#052e16;background:linear-gradient(180deg,#86efac,#34d374);box-shadow:0 0 0 1.5px rgb(13,14,22),0 0 9px rgba(61,232,130,.55)}
+#dj.estreta.tria:not(.gran) .dj-diu small{display:none}
 #dj .dj-cap{gap:0}#dj .dj-plega{gap:7px}#dj .dj-plega svg{width:26px;height:28px;padding:6px;border-radius:7px;opacity:.9;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
 /* Sense botó de marcar: tota la fila ho és. Encesa, triada; la fletxa de les llistes, a part, les obre */
 #dj .dj-files .dj-marca{position:absolute;width:1px;min-width:1px;height:1px;min-height:1px;padding:0;opacity:0;overflow:hidden;pointer-events:none}
@@ -80,7 +83,7 @@
 #dj .dj-fila{gap:7px}#dj .dj-nansa{width:14px}#dj .dj-fila>em{min-width:1.3em}
 #dj .dj-files :is(.dj-cap,.dj-fila).ara,#dj .dj-sec.cau>.dj-cap{border-color:#ffd600;box-shadow:inset 0 0 0 1px #ffd600}
 #dj :is(.dj-plega,.dj-fila) b{line-height:1.15;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
-#dj.prima.tria:not(.gran) .dj-cerca .dj-tanca,#dj.prima.tria:not(.gran) .dj-diu,#dj.prima.tria:not(.gran) .dj-files :is(img,s,.dj-nansa){display:none!important}#dj.prima.tria:not(.gran) .dj-tria{justify-content:space-between}
+#dj.prima.tria:not(.gran) .dj-cerca .dj-tanca,#dj.prima.tria:not(.gran) .dj-files :is(img,s,.dj-nansa){display:none!important}#dj.prima.tria:not(.gran) .dj-tria{justify-content:space-between}
 #dj.punxa:not(.tria):not(.gran):not(.costat) .dj-llista{display:none}#dj.punxa .dj-obre{display:inline-flex!important}
 @media (min-height:700px) and (min-width:700px){#dj.punxa:not(.hw){grid-template-rows:38px minmax(90px,14%) minmax(0,1fr) 0}}
 .dj-zona{position:fixed;z-index:9990;pointer-events:none;border-radius:14px;box-shadow:inset 0 0 0 2px rgba(var(--c),.75),inset 0 0 40px rgba(var(--c),.3);background:rgba(var(--c),.07);animation:djzona .2s ease-out;transition:background .12s,box-shadow .12s}
