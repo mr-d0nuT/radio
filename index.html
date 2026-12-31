@@ -348,7 +348,24 @@
         .etiqueta { display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: 9.5px; font-weight: 800; letter-spacing: .02em; line-height: 1.5; white-space: nowrap;
             color: hsl(var(--h) 100% 80%); background: hsl(var(--h) 100% 55% / .2); border: 1px solid hsl(var(--h) 100% 65% / .45); }
         .fila-cerca { position: relative; overflow: hidden; animation: surt .3s ease-out; }
-        .fila-cerca::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: hsl(var(--h) 100% 62%); }
+        .fila-carpeta { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 14px; border-radius: 10px; text-align: left; color: #ffd600; background: rgba(255, 214, 0, .07); border: 1px solid rgba(255, 214, 0, .22); }
+        .fila-carpeta:is(:hover, :focus-visible) { background: rgba(255, 214, 0, .14); border-color: rgba(255, 214, 0, .5); }
+        .fila-carpeta svg { width: 20px; height: 20px; flex: none; }
+        .fila-carpeta b { flex: 1; min-width: 0; font-size: 13px; color: #fff; overflow-wrap: anywhere; }
+        .fila-carpeta small { flex: none; font-size: 10.5px; color: rgba(255, 255, 255, .5); }
+        .cami { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; font-size: 13px; color: #fff; }
+        .cami i { font-style: normal; color: rgba(255, 255, 255, .35); }
+        .cami :is(b, button) { max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+        .cami button { padding: 6px 2px; color: rgba(255, 255, 255, .65); }
+        .cami button:hover { color: #ffd600; }
+        .fila-cerca { background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .1); }
+        .fila-cerca::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: rgb(var(--cua, 255 255 255 / .3)); }
+        .lliure { --cua: 52 224 122; }
+        .amb-cua { --cua: 255 145 30; }
+        .fila-cerca:is(.lliure, .amb-cua) { background: rgb(var(--cua) / .11); border-color: rgb(var(--cua) / .38); }
+        .fila-cerca:is(.lliure, .amb-cua):hover { border-color: rgb(var(--cua) / .75); }
+        .fila-cerca.sonant { box-shadow: inset 0 0 0 1.5px #ffd600; }
+        .text-cua { font-weight: 700; color: rgb(var(--cua, 255 255 255)); }
         /* La cançó que sona, a la Biblioteca: l'arc de Sant Martí li dona la volta. En pausa, quiet */
         .fila-sona { position: relative; isolation: isolate; border-color: transparent; }
         .arc-sona { position: absolute; inset: -1px; z-index: -1; border-radius: inherit; pointer-events: none; }
