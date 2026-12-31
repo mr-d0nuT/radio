@@ -11,14 +11,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 
-const TAULER = `ObjC.import('AppKit');
+export const TAULER = `ObjC.import('AppKit');
 function run(a) {
     const app = $.NSApplication.sharedApplication, p = $.NSOpenPanel.openPanel;
     app.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
     p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true; p.allowsMultipleSelection = false;
     p.message = a[0]; p.prompt = a[1]; p.directoryURL = $.NSURL.fileURLWithPath(a[2]);
     app.activateIgnoringOtherApps(true);
-    return p.runModal === 1 ? p.URL.path.js : '';
+    return Number(p.runModal) === 1 ? p.URL.path.js : '';
 }`;
 const DIU = {
     ca: ['Tria on vols la Biblioteca, o crea una carpeta nova. S\'hi mouran {n} cançons ({mida}) i les noves també hi aniran. El que hi hagi de música es compartirà a Soulseek, com fins ara.', 'Moure-la aquí'],
