@@ -104,7 +104,9 @@ export class StateStore {
         let desades = [];
         try { desades = JSON.parse(fs.readFileSync(this.libraryPath, 'utf8')); } catch {}
         this.library = Array.isArray(desades) ? desades.filter(x => x && x.localPath) : [];
-        return this.getLibrary();
+        this.getLibrary();
+        if (this._senseRepetides()) { try { this._desaLibrary(); } catch {} }
+        return this.library;
     }
 
     /** Les que ara no hi són també es desen: si l'arxiu torna, tornen amb el títol i la llista que tenien. */
@@ -217,8 +219,26 @@ export class StateStore {
         if (idx >= 0) this.library[idx] = { ...this.library[idx], ...item };
         else this.library.unshift(item);
         this.perdudes = this.perdudes.filter(x => x.id !== item.id);
+        this._senseRepetides();
         this._desaLibrary();
         return item;
+    }
+
+    /**
+     * Un arxiu esborrat a mà i tornat a baixar té dues fitxes: la vella tornaria com una cançó solta. Es queda la nova, i també les
+     * que encara són en alguna llista. Si no se sap quines llistes hi ha, no es treu res. Torna si n'ha tret.
+     */
+    _senseRepetides() {
+        const { llistes } = this.getLlistes(), cami = x => path.resolve(x.localPath).normalize('NFC'), nova = new Map();
+        if (!llistes.length) return false;
+        for (const x of this.library) { const y = nova.get(cami(x)); if (!y || (x.addedAt || 0) > (y.addedAt || 0)) nova.set(cami(x), x); }
+        const repetides = [...this.library, ...this.perdudes].filter(x => nova.has(cami(x)) && nova.get(cami(x)) !== x);
+        if (!repetides.length) return false;
+        const enLlista = new Set(llistes.flatMap(l => l.tracks.map(t => t && t.dlId)));
+        const fora = new Set(repetides.filter(x => !enLlista.has(x.id)));
+        this.library = this.library.filter(x => !fora.has(x));
+        this.perdudes = this.perdudes.filter(x => !fora.has(x));
+        return fora.size > 0;
     }
 
     removeLibraryItem(id) {
@@ -242,7 +262,7 @@ export class StateStore {
         // Sense cap de nova, es torna a mirar cada mig minut: potser les estan movent ara
         if (this.perdudes.length && (falten.length || Date.now() - (this._buscat || 0) > 30_000)) {
             this._buscat = Date.now();
-            if (this._retroba()) { try { this._desaLibrary(); } catch {} }
+            if (this._retroba()) { this._senseRepetides(); try { this._desaLibrary(); } catch {} }
         }
         return this.library;
     }
