@@ -23,6 +23,8 @@
     const SENTIDA = .06;                                  // el que resta cada cançó que ha sonat fa poc
     const GRINYOLA = .4;                                  // i dues que no lliguen sonant juntes: val més buscar-ne una altra
     const MUT = .08;
+    const DE_MES = 1.5, PROU_TRUCS = .2;                  // quina part de les mescles poden ser un truc abans que l'acte en valgui menys: el contrast és que quasi tot sigui net
+    const NETES = new Set(['capes', 'blend', 'flota', 'bandes', 'respir', 'alhora', 'doble', 'veu', 'paraula']);
     const LLEIG = .9;                                     // el que resta una mescla que ni arreglant-la queda bé: val més una altra cançó
     const FEINA = 15000;                                  // i prou: el que hi pot pensar, com a molt, en ms de processador
     // ---- Per ajustar d'oïda: el que val cada rutina quan surt rodona. Rescatar és el que es fa quan no hi ha res millor
@@ -77,8 +79,9 @@
      */
     function resum(canvis, abans = []) {
         const n = canvis.length, notes = canvis.map(c => c.nota), menes = [...abans].reverse().concat(canvis.map(c => c.rutina)).map(Rutines.mena);
+        const trucs = canvis.filter(c => !NETES.has(Rutines.mena(c.rutina))).length;
         const parells = menes.slice(1).map((m, i) => [menes[i], m]), iguals = parells.filter(([p, q]) => p === q).length, vistoses = parells.filter(([p, q]) => p !== q && Rutines.VISTOSES.has(p) && Rutines.VISTOSES.has(q)).length;
-        return notes.reduce((a, b) => a + b, 0) / n + .35 * Math.min(...notes) + .25 * new Set(canvis.map(c => Rutines.mena(c.rutina))).size / Math.min(n, 6) - (1.6 * iguals + .3 * vistoses) / n;
+        return notes.reduce((a, b) => a + b, 0) / n + .35 * Math.min(...notes) + .25 * new Set(canvis.map(c => Rutines.mena(c.rutina))).size / Math.min(n, 6) - (1.6 * iguals + .3 * vistoses) / n - DE_MES * Math.max(0, trucs / n - PROU_TRUCS);
     }
 
     /**

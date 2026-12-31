@@ -268,6 +268,9 @@ test('capes: la base d\'una amb la melodia de l\'altra; si totes dues en porten,
         const p = fes(trams); assert.ok(p.rutina !== 'capes' || p.seu !== bona.seu, JSON.stringify(trams));
         assert.ok(!fes(trams, { millor: true, dosi: 2 }).linia.some(e => e.plat === 'A' && e.fes === 'lp' && e.fins > .7 && e.t < -8), 'i ningú no la tapa amb el filtre');
     }
+    // I si només en porta al final d'aquella frase, es busca una altra frase on faci de base, en lloc de deixar-ho córrer
+    const p = fes([[0, 448, 0, 10], [bona.seu - 32, 32, 0, 90]]);
+    assert.equal(p.rutina, 'capes'); assert.ok(p.seu !== bona.seu && p.seu >= 150 && p.seu <= 282, `${p.seu}`);
 });
 
 /** El que se'n sent de melodia de debò, en dB: [[cop, llarg, dB]]. */

@@ -119,6 +119,10 @@ test('la varietat la posa l\'ordre: un acte que repeteix el mateix recurs val me
     const c = rutina => ({ rutina, nota: 1 }), v = rs => resum(rs.map(c));
     assert.ok(v(['redoble', 'capes', 'respir', 'capes']) > v(['redoble', 'redoble', 'capes', 'respir']) + .05, 'dos cops seguits');
     assert.ok(v(['redoble', 'capes', 'escalada', 'blend']) > v(['redoble', 'escalada', 'capes', 'blend']) + .02, 'dos de vistosos seguits');
+    // 31-12-2026: a FESTIVAL sortia un redoble cada tres mescles. Un truc ho és perquè quasi tot és net
+    const net = ['capes', 'respir', 'blend', 'bandes', 'flota', 'capes', 'alhora', 'respir'], posa = (...on) => net.map((r, i) => (on.includes(i) ? 'redoble' : r));
+    assert.ok(v(posa(3)) >= v(net), 'un de tant en tant no costa res');
+    assert.ok(v(posa(3)) > v(posa(1, 3, 5, 7)) + .4, 'un sí i un no, molt');
 });
 
 test('els daus surten iguals assajant que tocant', () => {
