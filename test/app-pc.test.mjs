@@ -9,7 +9,7 @@ import { execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { posaAlLloc, defaultDownloadDir } from '../tracks-engine/state.mjs';
-import { dins, esArrel, mateixArxiu, powershell, TAULER_PC } from '../tracks-engine/muda.mjs';
+import { dins, esArrel, laCarpeta, mateixArxiu, powershell, TAULER_PC } from '../tracks-engine/muda.mjs';
 import { vigilaUs } from '../pc/us.mjs';
 import { munta } from '../pc/compila.mjs';
 
@@ -45,6 +45,10 @@ test('els camins de Windows: ni majúscules ni discos no enganyen', () => {
     assert.equal(esArrel('C:\\Musica', 'C:\\Users\\prova', w), false);
     assert.equal(esArrel('/', '/Users/prova', path.posix), true);
     assert.equal(esArrel('/Volumes', '/Users/prova', path.posix), true);
+    assert.equal(laCarpeta('D:\\', 'C:\\Users\\prova', w), 'D:\\Soulseek', 'un disc sencer: a l\'arrel no s\'hi pot treballar');
+    assert.equal(laCarpeta('D:\\Mix', 'C:\\Users\\prova', w), 'D:\\Mix');
+    assert.equal(laCarpeta('C:\\', 'C:\\Users\\prova', w), 'C:\\');
+    assert.equal(laCarpeta('/Volumes/Disc', '/Users/prova', path.posix), '/Volumes/Disc');
     assert.equal(powershell({ SystemRoot: 'C:\\Windows' }), 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe');
     assert.equal(defaultDownloadDir({ plataforma: 'win32', home: '/casa' }), path.join('/casa', 'Music', 'Soulseek'));
     for (const x of [TAULER_PC, DRECERES, AVIS]) assert.doesNotMatch(x, /"/, 'va a la línia d\'ordres: cap cometa que s\'hi pugui perdre');

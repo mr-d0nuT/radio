@@ -62,6 +62,26 @@ foreach ($cas in @(@('{ENTER}', $tria), @('{ESC}', ''))) {
     if (-not $p.HasExited) { taskkill /T /F /PID $p.Id | Out-Null }
 }
 
+# Triar tot el disc D: no hi posa res a l'arrel, sino a D:\Soulseek
+if (Test-Path 'D:\') {
+    $js = @'
+const fs = require('fs'), path = require('path'), os = require('os'), { EventEmitter } = require('events');
+(async () => {
+    const { creaMuda } = await import(process.env.MUDA), { StateStore } = await import(process.env.MUDA.replace('muda.mjs', 'state.mjs'));
+    const casa = fs.mkdtempSync(path.join(os.tmpdir(), 'muda-')), vella = path.join(casa, 'Music'), dades = path.join(casa, 'dades');
+    fs.mkdirSync(vella); fs.mkdirSync(dades); fs.writeFileSync(path.join(vella, 'Cançó «ñ».mp3'), 'so');
+    fs.writeFileSync(path.join(dades, 'config.json'), JSON.stringify({ apiToken: 'x', downloadDir: vella }));
+    fs.writeFileSync(path.join(dades, 'library.json'), JSON.stringify([{ id: 'a', title: 'Cançó «ñ»', localPath: path.join(vella, 'Cançó «ñ».mp3') }]));
+    const store = new StateStore(dades, { home: casa }), m = creaMuda({ store, engine: Object.assign(new EventEmitter(), { rescanShares() {} }), tria: async () => 'D:\\' });
+    m.tria('ca'); while (['tria', 'va'].includes(m.estat().estat)) await new Promise(r => setTimeout(r, 50));
+    fs.writeFileSync(process.env.SURT, m.estat().estat + ' ' + store.getLibrary().map(x => x.localPath + ' ' + fs.readFileSync(x.localPath, 'utf8')).join());
+})();
+'@
+    Set-Content "$env:RUNNER_TEMP\disc.cjs" $js -Encoding utf8; Remove-Item $env:SURT -ErrorAction SilentlyContinue
+    & "$app\node.exe" "$env:RUNNER_TEMP\disc.cjs"; $surt = Get-Content $env:SURT -Raw -Encoding utf8
+    Mira 'el disc D: sencer' ($surt -like 'fet D:\Soulseek\*.mp3 so') $surt
+}
+
 # Una versio nova amb la vella en marxa: la fa plegar i n'ocupa el lloc
 New-Item -ItemType Directory "$casa\app-0.9" | Out-Null
 Set-Content "$de\Radio\app\motor\compilat.txt" 'una altra' -NoNewline

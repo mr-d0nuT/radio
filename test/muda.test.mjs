@@ -66,7 +66,7 @@ test('les llistes no se\'n toquen', async t => {
   assert.ok(c.store.getLibraryItem('id0'));
 });
 const LLISTES = [{ id: 'favs', tracks: [{ dlId: 'id1' }] }, { id: 'l1', name: 'Festa: "Estiu"/90s?', tracks: [{ dlId: 'id0' }, { title: 'sense baixar' }] }, { id: 'l2', name: 'Calma', tracks: [{ dlId: 'id0' }, { dlId: 'id1' }] }];
-const arbre = (dir, dins = '') => fs.readdirSync(path.join(dir, dins), { withFileTypes: true }).flatMap(e => (e.isDirectory() ? arbre(dir, path.join(dins, e.name)) : [path.join(dins, e.name)])).sort();
+const arbre = (dir, dins = '') => fs.readdirSync(path.join(dir, dins), { withFileTypes: true }).flatMap(e => (e.isDirectory() ? arbre(dir, path.join(dins, e.name)) : [path.join(dins, e.name).split(path.sep).join('/')])).sort();
 const FESTA = "Festa - 'Estiu'-90s";
 
 for (const [on, opcions] of [['al mateix disc', {}], ['a un altre disc', altreDisc]]) {
@@ -137,7 +137,7 @@ test('a la carpeta de sobre, i a una de dins, també', async t => {
 });
 test('si es deixa córrer, si és la mateixa o si no pot ser, no es mou res', async t => {
   const c = casa(t), abans = fs.readFileSync(path.join(c.dades, 'library.json'), 'utf8');
-  for (const [dir, estat] of [['', 'res'], [c.vella, 'mateixa'], [c.home, 'no'], [c.dades, 'no'], [path.join(c.home, 'no hi es'), 'no'], ['/', 'no']]) {
+  for (const [dir, estat] of [['', 'res'], [c.vella, 'mateixa'], [c.home, 'no'], [c.dades, 'no'], [path.join(c.home, 'no hi es'), 'no'], [path.parse(c.home).root, 'no']]) {
     c.muda(dir).tria('ca'); assert.equal((await c.fi()).estat, estat, dir);
   }
   assert.equal(fs.readFileSync(path.join(c.dades, 'library.json'), 'utf8'), abans);
