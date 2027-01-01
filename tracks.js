@@ -921,6 +921,23 @@
         return psNet.length > 0 && psNet.length < ps.length && val(psNet);
     }
 
+    const VERSIO_FINAL_RE = /(?:^|\s+)(?:[-–—]\s*)?(?:(?:club|extended|radio|original|dub|vocal|instrumental|short|long|full|album|single|special)\s+)*(?:mix|edit|remix|rmx|version|versi[oó]n?|bootleg|rework)\s*$/i;
+    /** La cançó d'una cerca que demana una versió concreta: «Nit (Club Edit)» és «Nit». El parèntesi pot estar a mig escriure. */
+    const senseVersio = q => String(q || '').replace(/[([][^)\]]*(?:[)\]]|$)/g, ' ').replace(VERSIO_FINAL_RE, ' ').replace(/\s+/g, ' ').trim();
+
+    /** Quant s'assembla al que es busca: 2, hi és tot; 1, és la cançó però en una altra versió; 0, no ho és. */
+    function quantLliga(item, q) {
+        if (teParaules(item, q)) return 2;
+        const base = senseVersio(q), n = paraulesDe(base).length;
+        return n && n < paraulesDe(q).length && teParaules(item, base) ? 1 : 0;
+    }
+
+    /** Els que lliguen, amb els exactes davant i la resta en l'ordre que tenien. */
+    function triaLliga(xs, quant) {
+        const punts = new Map(xs.map(x => [x, quant(x)]));
+        return xs.filter(x => punts.get(x)).sort((a, b) => punts.get(b) - punts.get(a));
+    }
+
     // Cada llista repassa tota la Biblioteca per cada cançó: les paraules de cada fitxa es fan un sol cop
     const memParaules = new WeakMap();
     function paraulesFitxa(item) {
@@ -2805,7 +2822,7 @@
                 } catch (e) { return ''; }
             },
             grups() {
-                const fitxa = x => ({ id: x.id, titol: nomDe(x), sub: [x.album, formatBadge(x)].filter(Boolean).join(' · '), portada: portadaVista(x.id) });
+                const fitxa = x => ({ id: x.id, titol: nomDe(x), sub: [x.album, formatBadge(x)].filter(Boolean).join(' · '), cami: x.filename || '', portada: portadaVista(x.id) });
                 const { groups, loose } = groupLibrary(state.library, state.playlists);
                 const vistes = new Set(), totes = groups.flatMap(g => g.items).concat(ordenaSoltes(loose)).filter(x => !vistes.has(x.id) && vistes.add(x.id));
                 const pref = state.library.filter(x => esPreferida(x.id));
@@ -5241,7 +5258,7 @@
         const imatge = src => (src ? '<img src="' + esc(src) + '" alt="" loading="lazy">' : '<s></s>');
 
         /** El cercador mira el títol que s'hi ha posat i també el de sempre. */
-        const lliga = (x, q) => teParaules({ ...x, title: nomDe(x) + ' ' + (x.title || '') }, q);
+        const lliga = (x, q) => quantLliga({ ...x, title: nomDe(x) + ' ' + (x.title || '') }, q);
 
         /** El títol d'una fila: es toca i sona, o és el camp on se li canvia. */
         const textFila = (item, sub, clau, t) => (state.titol && state.titol.clau === clau
@@ -5389,7 +5406,7 @@
         function targetaCarpeta(s, t, fons = 0, tot = false) {
             const buscant = Boolean(state.libFilter.trim()), hiEs = tot || !buscant || teParaules({ title: s.nom }, state.libFilter);
             const surt = x => hiEs || lliga({ id: x.id, title: x.titol, album: x.sub }, state.libFilter);
-            const items = hiEs ? s.items : s.items.filter(surt), dalt = !fons;
+            const items = hiEs ? s.items : triaLliga(s.items, surt), dalt = !fons;
             if (buscant && !items.length && !(s.tancada && hiEs)) return '';
             const obert = !s.tancada && ((buscant && !hiEs) || esOberta(s.id)), ara = items.find(x => x.id === state.playingId || x.id === state.pausedId) || (items.length ? enFila(s).find(surt) : null);
             const atzar = dalt && barrejada && barrejada.k === s.k && barrejada.ids.includes(state.playingId || state.pausedId), clau = 'dir|' + s.k, treu = dalt && state.menu === clau, pot = carpeta.pot();
@@ -5464,12 +5481,12 @@
             for (const { playlist: pl, items } of groups) {
                 // Si el que es busca és el nom de la llista, hi surten totes
                 const byName = teParaules({ title: pl.name }, state.libFilter);
-                const shown = byName ? items : items.filter(matches);
+                const shown = byName ? items : triaLliga(items, matches);
                 if (shown.length === 0 && !byName) continue;
                 const open = shown.length > 0 ? esOberta(pl.id) || !byName : pl.type === 'propia' && esOberta(pl.id);
                 html += targetaLlista(pl, items, shown, open, t, groups);
             }
-            const looseShown = ordenaSoltes(loose).filter(matches), sola = !groups.length && !dirs.length;
+            const looseShown = triaLliga(ordenaSoltes(loose), matches), sola = !groups.length && !dirs.length;
             const obertes = sola || Boolean(state.libFilter.trim()) || esOberta(SOLTES);
             // Sense cap de solta no es veu fins que se n'arrossega una: és on es treuen de la llista
             if (groups.length || looseShown.length) {
@@ -6520,6 +6537,7 @@
         findLibraryMatchForFile,
         findLibraryMatch,
         teParaules,
+        quantLliga,
         senseAfegits,
         netejaSoulseek,
         consultesSoulseek,

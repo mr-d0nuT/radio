@@ -2530,3 +2530,18 @@ test('la cançó esborrada a mà surt de totes les llistes: no torna a faltar; l
     assert.ok(p._html.includes(t.libOf.replace('{n}', 1).replace('{total}', 2)), 'la que no s\'havia baixat mai encara hi falta');
     assert.ok(!p.te('data-trk-pl-all', 'pl2'), 'l\'altra llista és sencera');
 });
+
+test('amb una versió molt concreta surten totes les d\'aquella cançó, i la demanada, la primera', async () => {
+    const r = (x, q) => Tracks.quantLliga(typeof x === 'string' ? { title: x } : x, q), q = 'Banda Blava - Mar Endins (banda blava club edit)';
+    assert.equal(r('Banda Blava - Mar Endins (Banda Blava Club Edit)', q), 2);
+    for (const x of ['Banda Blava - Mar Endins', 'Banda Blava - Mar Endins (Original Mix)', { title: '01-mar endins', filename: 'Musica\\Banda Blava\\01-mar endins.mp3' }]) assert.equal(r(x, q), 1, JSON.stringify(x));
+    for (const x of ['Banda Blava - Nit Clara', 'Cor del Poble - Mar Endins']) assert.equal(r(x, q), 0, x);
+    assert.equal(r('Banda Blava - Mar Endins', 'banda blava mar endins extended mix'), 1, 'també sense parèntesis');
+    assert.equal(r('Banda Blava - Mar Endins', 'mar endins [Altre Remix]'), 1);
+    assert.equal(r('Banda Blava - Mar Endins', 'club mix'), 0, 'una versió sola no les ensenya totes');
+    assert.equal(r('Banda Blava - Mar Endins', '(club mix)'), 0);
+    const { p } = await obre({ cancons: [...['e', 'f', 'g', 'h'].map(x => can(x, 'Altra ' + x)), can('n', 'Banda Blava - Nit Clara'), can('u', 'Banda Blava - Mar Endins'), can('d', 'Banda Blava - Mar Endins (Banda Blava Club Edit)')] });
+    p.cerca(q);
+    assert.ok(p.fila('u') && p.fila('d') && !p.fila('n'));
+    assert.ok(p._html.indexOf('data-fila="d"') < p._html.indexOf('data-fila="u"'), 'la demanada, davant');
+});

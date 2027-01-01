@@ -106,14 +106,23 @@
         }
         return cur;
     };
+    const VERSIO_FINAL_DJ = /(?:^|\s+)(?:[-–—]\s*)?(?:(?:club|extended|radio|original|dub|vocal|instrumental|short|long|full|album|single|special)\s+)*(?:mix|edit|remix|rmx|version|versi[oó]n?|bootleg|rework)\s*$/i;
+    /** Les que lliguen amb el que es busca. Si es demana una versió («Nit (Club Edit)»), primer aquella i després les altres de la mateixa cançó. */
     const filtra = (llista, q) => {
+        const bones = filtraTot(llista, q), cru = String(q || '');
+        const base = cru.replace(/[([][^)\]]*(?:[)\]]|$)/g, ' ').replace(VERSIO_FINAL_DJ, ' ').trim(), n = paraulesDj(base).length;
+        if (!n || n >= paraulesDj(cru).length) return bones;
+        const hi = new Set(bones);
+        return bones.concat(filtraTot(llista, base).filter(x => !hi.has(x)));
+    };
+    const filtraTot = (llista, q) => {
         const cru = String(q || ''), p = paraulesDj(cru);
         if (!p.length) return llista;
         const treuEl = s => s.replace(/(?:^|([^\p{L}\p{N}]))(?:[ldcjnsmt]|qu)['’‘`´ʼ‛′＇](\p{L}{3,})/giu, '$1$2');
         const pEl = paraulesDj(treuEl(cru));
         const pNet = paraulesDj(senseAfegitsDj(treuEl(cru)));
         return llista.filter(c => {
-            const raw = (c.titol || '') + ' ' + (c.sub || '');
+            const raw = (c.titol || '') + ' ' + (c.sub || '') + ' ' + (c.cami || '');
             const partit = plegaDj(raw.replace(APOSTROFS_DJ, ' ')).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
             const barres = [...raw.matchAll(/\b(\p{L}{1,3})\/(\p{L}{1,3})\b/gu)].map(m => plegaDj(m[1] + m[2])).join(' ');
             const x = [paraulesDj(raw).join(' '), partit, partit.replace(/\b([ldcjnsmt]|qu)\s+(\p{L}{2,})\b/gu, '$1$2'), /[&+]/.test(raw) ? 'and' : '', barres].join(' ');

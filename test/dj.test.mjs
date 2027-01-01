@@ -207,3 +207,11 @@ test('Android: el compositor gira sol, el so corregeix els salts i la mà té pr
     assert.equal(aturades, 5);
     assert.equal(node.style.transform, 'rotate(180.00deg)');
 });
+
+test('cercar una versió concreta ensenya totes les de la cançó, amb la demanada davant; i la carpeta també compta', () => {
+    const L = [{ id: 'n', titol: 'Banda Blava - Nit Clara' }, { id: 'u', titol: 'Banda Blava - Mar Endins' }, { id: 'c', titol: '01-mar endins', cami: 'Musica\\Banda Blava\\01-mar endins.mp3' }, { id: 'd', titol: 'Banda Blava - Mar Endins (Club Edit)' }];
+    assert.deepEqual(filtra(L, 'Banda Blava - Mar Endins (club edit)').map(x => x.id), ['d', 'u', 'c']);
+    assert.deepEqual(filtra(L, 'banda blava mar endins club edit').map(x => x.id), ['d', 'u', 'c']);
+    assert.deepEqual(filtra(L, 'club edit').map(x => x.id), ['d']);
+    assert.deepEqual(filtra(L, 'Banda Blava - Mar Endins').map(x => x.id), ['u', 'c', 'd']);
+});
