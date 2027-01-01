@@ -563,7 +563,7 @@
             pause: 'Pausa', resume: 'Continuar', sure: 'Toca un altre cop per esborrar',
             libLoose: 'Cançons soltes', libTreu: 'Deixa-la anar aquí per treure-la de la llista', libOf: '{n} de {total} baixades',
            
-            libShared: 'També en una altra llista: {n}.', libQueda: '{n} també són en una altra llista: es queden.', libQueda1: 'Una també és en una altra llista: es queda.', libDelFail: 'No s\'han pogut esborrar: {n}',
+            libShared: 'També en una altra llista: {n}.', esbSurt: 'Sortirà de totes les llistes on sigui.', libQueda: '{n} també són en una altra llista: es queden.', libQueda1: 'Una també és en una altra llista: es queda.', libDelFail: 'No s\'han pogut esborrar: {n}',
             rooms: 'Salas', join: 'Entrar', leave: 'Sortir', send: 'Enviar',
             friends: 'Amics', wishlist: 'Wishlist', addWish: 'Afegir a Wishlist',
             pm: 'Missatges privats',
@@ -655,7 +655,7 @@
             pause: 'Pausa', resume: 'Continuar', sure: 'Toca otra vez para borrar',
             libLoose: 'Canciones sueltas', libTreu: 'Suéltala aquí para sacarla de la lista', libOf: '{n} de {total} descargadas',
            
-            libShared: 'También en otra lista: {n}.', libQueda: '{n} también están en otra lista: se quedan.', libQueda1: 'Una también está en otra lista: se queda.', libDelFail: 'No se han podido borrar: {n}',
+            libShared: 'También en otra lista: {n}.', esbSurt: 'Saldrá de todas las listas donde esté.', libQueda: '{n} también están en otra lista: se quedan.', libQueda1: 'Una también está en otra lista: se queda.', libDelFail: 'No se han podido borrar: {n}',
             rooms: 'Salas', join: 'Entrar', leave: 'Salir', send: 'Enviar',
             friends: 'Amigos', wishlist: 'Wishlist', addWish: 'Añadir a Wishlist',
             pm: 'Mensajes privados',
@@ -747,7 +747,7 @@
             pause: 'Pause', resume: 'Resume', sure: 'Tap again to delete',
             libLoose: 'Other songs', libTreu: 'Drop it here to take it out of the list', libOf: '{n} of {total} downloaded',
            
-            libShared: 'Also in another list: {n}.', libQueda: '{n} are also in another playlist: they stay.', libQueda1: 'One is also in another playlist: it stays.', libDelFail: 'Could not delete: {n}',
+            libShared: 'Also in another list: {n}.', esbSurt: 'It will leave every list it is in.', libQueda: '{n} are also in another playlist: they stay.', libQueda1: 'One is also in another playlist: it stays.', libDelFail: 'Could not delete: {n}',
             rooms: 'Rooms', join: 'Join', leave: 'Leave', send: 'Send',
             friends: 'Friends', wishlist: 'Wishlist', addWish: 'Save to Wishlist',
             pm: 'Direct messages',
@@ -1793,7 +1793,7 @@
         }
 
         let esborrant = 0;
-        /** Esborra cançons de la Biblioteca, arxiu inclòs, i les treu de les llistes com a baixades. */
+        /** Esborra cançons de la Biblioteca, arxiu inclòs, i les treu de les llistes on són. */
         async function deleteFromLibrary(ids) {
             const gone = new Set();
             // El motor avisa que la Biblioteca ha canviat, i un d'abans ho fa per cada cançó: repassar-la i repintar-la cada cop
@@ -1811,9 +1811,10 @@
             } finally { esborrant--; }
             if (gone.has(state.playingId) || gone.has(state.pausedId)) stopActiveTrack();
             for (const pl of state.playlists) {
-                for (const trk of pl.tracks) {
-                    if (gone.has(trk.dlId)) Object.assign(trk, { status: 'pending', dlId: null, trackUuid: null, progress: 0, speed: 0, badge: '' });
-                }
+                // Esborrada a mà no és que falti: surt de la llista, i no es torna a demanar de baixar
+                const seves = pl.tracks.filter(x => gone.has(x.dlId));
+                for (const x of seves) Object.assign(x, { status: 'pending', dlId: null });
+                if (seves.length) treuEntrades(pl, seves);
             }
             state.library = state.library.filter(x => !gone.has(x.id));
             oblidaPortades(gone);
@@ -3942,7 +3943,7 @@
         }
 
         /** Treu cançons de la llista. La cua apunta per posició: es refà perquè no salti. */
-        function treuCancons(pl, cancons) {
+        function treuEntrades(pl, cancons) {
             const q = state.queue, deLaCua = state.playlist === pl;
             const cua = deLaCua ? q.order.map(i => pl.tracks[i]) : [];
             const abans = cua.slice(0, q.cursor).filter(x => !cancons.includes(x)).length;
@@ -3953,6 +3954,10 @@
                 q.cursor = abans;
             }
             if (pl.tracks.every(x => esDesada(x) || x.status === 'cancelled')) aturaPersistencia(pl.id);
+        }
+
+        function treuCancons(pl, cancons) {
+            treuEntrades(pl, cancons);
             if (!pl.tracks.length && (pl.type !== 'propia' || pl.origen)) return removePlaylist(pl.id);
             savePlaylistLocal();
             render();
@@ -5263,7 +5268,7 @@
                 cor({ 'trk-fav': item.id }, esPreferida(item.id), t) + botoMenu(clau, t) +
                 (obert ? menu(boto({ text: t.canviaTitol, dades: { 'trk-titol': clau }, classe: 'led-m' }) +
                     (preferida ? '' : (on ? boto({ text: t.treuDeLlista, dades: { 'trk-lib-treu': on + '|' + item.id }, classe: 'led-m' }) : '') +
-                    opEsborra('can:' + item.id, { 'trk-lib-del': item.id }, t.esbCanco, avisEsborra(1, t) + (altres ? ' ' + t.libShared.replace('{n}', altres) : ''), t))) : '') +
+                    opEsborra('can:' + item.id, { 'trk-lib-del': item.id }, t.esbCanco, avisEsborra(1, t) + (altres ? ' ' + t.libShared.replace('{n}', altres) : '') + (on || altres ? ' ' + t.esbSurt : ''), t))) : '') +
                 arc(item.id) + '</div>';
         }
 
@@ -5333,15 +5338,17 @@
         /** Una llista: la capçalera i, si és oberta, les seves cançons. */
         function targetaLlista(pl, items, shown, open, t, groups) {
             const propia = pl.type === 'propia', buida = propia && !items.length, copiada = state.copiat === pl.id;
+            // Per entrades: la mateixa cançó dos cops a la llista no vol dir que en falti cap
+            const ids = new Set(items.map(x => x.id)), tenim = pl.tracks.filter(x => ids.has(x.dlId)).length, sencera = tenim === pl.tracks.length;
             const copia = state.menu === 'copia|' + pl.id && pl.tracks.length > 0, treu = state.menu === 'llista|' + pl.id;
             let html = '<div data-fila="' + esc(pl.id) + '" data-trk-cau="' + esc(pl.id) + '" class="bib-sec' + (open ? ' oberta' : '') + '">';
             if (state.edita && state.edita.id === pl.id) html += '<div class="bib-cap obert">' + campNom(pl, 'trk-pl-nom', state.edita.nom, t) + '</div>';
             else html += capSeccio({
                 id: pl.id, nom: pl.name, portada: imatgeDe(pl), ico: ICO_NOTA, obert: open,
-                sota: (pl.fav ? '<i class="bib-cor">♥</i> ' : '') + esc(items.length === pl.tracks.length ? quants('enllacN', items.length, t) : t.libOf.replace('{n}', items.length).replace('{total}', pl.tracks.length)),
+                sota: (pl.fav ? '<i class="bib-cor">♥</i> ' : '') + esc(sencera ? quants('enllacN', tenim, t) : t.libOf.replace('{n}', tenim).replace('{total}', pl.tracks.length)),
                 davant: playLlista(pl, t) + botoAuto('llista|' + pl.id, idsDe(items), t, '', items.length > 0),
                 darrere: barrejaLlista(pl, t) +
-                    (pl.tracks.every(esDesada) || baixantLlista(pl) ? '' : boto({ led: 'blau', ico: 'baixa', titol: t.spDownloadAll, dades: { 'trk-pl-all': pl.id }, classe: 'led-m' })),
+                    (sencera ? '' : baixantLlista(pl) ? baixantAra(pl, t) : boto({ led: 'blau', ico: 'baixa', titol: t.spDownloadAll, dades: { 'trk-pl-all': pl.id }, classe: 'led-m' })),
                 mes: boto({ ico: 'llapis', titol: t.canviaLlista, dades: { 'trk-pl-nom': pl.id }, classe: 'led-m' }) +
                     (pl.tracks.length ? boto({ led: copiada ? 'verd' : '', ico: copiada ? 'fet' : 'enllac', titol: t.copiaEnllac, dades: { 'trk-pl-enllac': pl.id }, premut: copia, classe: 'led-m' + (copiada || copia ? ' encen' : '') }) : '') +
                     cor({ 'trk-pl-fav': pl.id }, Boolean(pl.fav), t) + botoMenu('llista|' + pl.id, t, 'paperera', t.opTreu),
@@ -5715,7 +5722,7 @@
 
         /**
          * Les llistes importades, a Descàrregues, amb les cançons que falten. Les
-         * baixades ja són a la Biblioteca, i si s'esborren d'allà tornen aquí.
+         * baixades ja són a la Biblioteca; si el fitxer desapareix del disc, tornen aquí.
          */
         /** Una fletxa que cau mentre arriba alguna cançó de la llista; si totes encara es busquen o fan cua, en ambre i més a poc a poc. */
         function baixantAra(pl, t) {

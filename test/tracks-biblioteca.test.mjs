@@ -2499,3 +2499,34 @@ test('Beatport a la lupa: el Top 100, que no es deixa llegir, surt sol i amb la 
         assert.deepEqual([pl.name, pl.url, pl.tracks.length], ['Beatport Top 100', 'https://www.beatport.com/top-100', 2]);
     } finally { deezer = abans; }
 });
+
+test('mentre una llista baixa, a la Biblioteca hi ha la fletxa que cau on hi havia el botó', async () => {
+    const { p, motor } = await obre({ cancons: CANCONS, llistes: LLISTES });
+    motor.search = () => new Promise(() => {});
+    assert.ok(p.te('data-trk-pl-all', 'pl1') && !p._html.includes('baixant-ara'));
+    p.prem('data-trk-pl-all', 'pl1'); await espera();
+    assert.ok(!p.te('data-trk-pl-all', 'pl1') && p._html.includes('class="baixant-ara espera"'));
+});
+
+test('dues entrades de la mateixa cançó en una llista no fan dir que en falta una', async () => {
+    const nit = { title: 'Nit Clara', artist: 'Banda Blava' };
+    const { p } = await obre({ cancons: CANCONS, llistes: [llista('pl1', 'Estiu', [nit, { ...nit }])] });
+    assert.ok(!p._html.includes(t.libOf.replace('{n}', 1).replace('{total}', 2)) && !p.te('data-trk-pl-all', 'pl1'));
+});
+
+test('la cançó esborrada a mà surt de totes les llistes: no torna a faltar; la que ja faltava, sí', async () => {
+    const altra = llista('pl2', 'Compartida', [{ title: 'Nit Clara', artist: 'Banda Blava' }, { title: 'Mar Endins', artist: 'Banda Blava' }]);
+    const { p } = await obre({ cancons: CANCONS, llistes: [...LLISTES, altra] });
+    const id = CANCONS.find(x => /Nit Clara/.test(x.title + x.filename)).id;
+    const noms = () => JSON.parse(desat.get('radioTracksPlaylist')).map(x => x.tracks.map(y => y.title));
+    const abans = noms();
+    await p.prem('data-trk-lib-toggle', 'pl1');
+    await p.obreMenu('data-trk-lib-del', id);
+    await p.prem('data-trk-lib-del', id);
+    assert.ok(p._html.includes(Tracks.esc(t.esbSurt)), 'i es diu abans');
+    rellotge += 1000;
+    await p.prem('data-trk-lib-del', id);
+    assert.deepEqual(noms(), abans.map(x => x.filter(y => y !== 'Nit Clara')));
+    assert.ok(p._html.includes(t.libOf.replace('{n}', 1).replace('{total}', 2)), 'la que no s\'havia baixat mai encara hi falta');
+    assert.ok(!p.te('data-trk-pl-all', 'pl2'), 'l\'altra llista és sencera');
+});
