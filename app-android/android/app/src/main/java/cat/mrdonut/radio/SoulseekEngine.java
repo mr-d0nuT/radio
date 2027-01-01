@@ -1342,7 +1342,7 @@ final class SoulseekEngine {
             synchronized (s.results) {
                 for (SoulseekRanking.Candidate c : items) {
                     rememberHttpUrl(c.username, c.filename, c.url);
-                    if (s.results.size() >= 900) break;
+                    if (s.results.size() >= 1800) break;
                     s.results.add(c);
                     added++;
                 }
@@ -1360,12 +1360,17 @@ final class SoulseekEngine {
         int added = 0;
         synchronized (s.results) {
             for (SoulseekProtocol.FileEntry f : resp.files) {
-                if (s.results.size() >= 900) break;
+                if (f == null || f.filename == null || !SoulseekRanking.isAudioFile(f.filename)) continue;
                 s.results.add(new SoulseekRanking.Candidate(
                         resp.username, f.filename, f.size, f.bitrate, f.duration,
                         f.vbr, f.bitDepth, resp.slotFree, resp.avgSpeed, resp.queueLen
                 ));
                 added++;
+            }
+            if (s.results.size() > 1800) {
+                SoulseekRanking.QueryInfo qInfo = SoulseekRanking.analyzeSearchQuery(s.query);
+                s.results.sort((a, b) -> Double.compare(SoulseekRanking.score(b, qInfo), SoulseekRanking.score(a, qInfo)));
+                s.results.subList(1800, s.results.size()).clear();
             }
         }
         if (added <= 0) return;
@@ -1387,17 +1392,22 @@ final class SoulseekEngine {
     }
 
     List<SoulseekRanking.Group> getSearchGroups(int token, String format, int minBitrate, boolean freeSlotOnly, int limit) {
-        return getSearchGroups(token, format, minBitrate, 0, freeSlotOnly, limit);
+        return getSearchGroups(token, null, format, minBitrate, 0, freeSlotOnly, limit);
     }
 
     List<SoulseekRanking.Group> getSearchGroups(int token, String format, int minBitrate, int maxBitrate, boolean freeSlotOnly, int limit) {
+        return getSearchGroups(token, null, format, minBitrate, maxBitrate, freeSlotOnly, limit);
+    }
+
+    List<SoulseekRanking.Group> getSearchGroups(int token, String targetQuery, String format, int minBitrate, int maxBitrate, boolean freeSlotOnly, int limit) {
         SearchSession s = searches.get(token);
         if (s == null) return Collections.emptyList();
         List<SoulseekRanking.Candidate> snap;
         synchronized (s.results) {
             snap = new ArrayList<>(s.results);
         }
-        return SoulseekRanking.groupAndRank(snap, s.query, format, minBitrate, maxBitrate, freeSlotOnly, limit);
+        String q = (targetQuery != null && !targetQuery.trim().isEmpty()) ? targetQuery.trim() : s.query;
+        return SoulseekRanking.groupAndRank(snap, q, format, minBitrate, maxBitrate, freeSlotOnly, limit);
     }
 
     // ---------- Browse & Info ----------
@@ -1931,20 +1941,23 @@ final class SoulseekEngine {
 
     private void handleIncomingSearch(String requester, int token, String query) {
         if (requester == null || requester.equals(config.username) || query == null) return;
-        String[] terms = query.toLowerCase(Locale.US).trim().split("\\s+");
+        String foldedQuery = SoulseekRanking.foldSearchText(query);
+        if (foldedQuery.isEmpty()) return;
+        String[] terms = foldedQuery.split("\\s+");
         List<SoulseekProtocol.FileEntry> hits = new ArrayList<>();
         synchronized (library) {
             for (LibraryItem item : library) {
                 File f = item.localPath == null ? null : new File(item.localPath);
                 if (f == null || !f.isFile()) continue;
-                String hay = ("donuttracks\\" + f.getName()).toLowerCase(Locale.US);
+                String virtualPath = "DonutTracks\\" + f.getName();
+                String hay = SoulseekRanking.foldSearchText(virtualPath) + " " + virtualPath.toLowerCase(Locale.ROOT);
                 boolean ok = true;
                 for (String t : terms) {
                     if (!t.isEmpty() && !hay.contains(t)) { ok = false; break; }
                 }
                 if (ok) {
                     hits.add(new SoulseekProtocol.FileEntry(
-                            "DonutTracks\\" + f.getName(), f.length(),
+                            virtualPath, f.length(),
                             SoulseekProtocol.fileExt(f.getName()), item.bitrate, item.duration, false, 0
                     ));
                     if (hits.size() >= 30) break;

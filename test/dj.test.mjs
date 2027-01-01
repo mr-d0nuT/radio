@@ -214,4 +214,15 @@ test('cercar una versió concreta ensenya totes les de la cançó, amb la demana
     assert.deepEqual(filtra(L, 'banda blava mar endins club edit').map(x => x.id), ['d', 'u', 'c']);
     assert.deepEqual(filtra(L, 'club edit').map(x => x.id), ['d']);
     assert.deepEqual(filtra(L, 'Banda Blava - Mar Endins').map(x => x.id), ['u', 'c', 'd']);
+
+    const S = [
+        { id: 'off', titol: '03-offshore', cami: 'Music\\Chicane\\03-offshore.flac' },
+        { id: 'fld', titol: '01-saltwater', cami: 'Music\\Chicane\\01-saltwater.flac' },
+        { id: 'tom', titol: 'Chicane - Saltwater (Tomski Remix)' },
+        { id: 'clb', titol: 'Chicane - Saltwater (Chicane Club Edit)' },
+        { id: 'false_cm', titol: 'Nightclub - Mixtape' },
+    ];
+    assert.deepEqual(filtra(S, 'Chicane - Saltwater (chicane club edit)').map(x => x.id), ['clb', 'fld', 'tom']);
+    assert.deepEqual(filtra(S, 'Chicane - Saltwater chicane club edit').map(x => x.id), ['clb', 'fld', 'tom']);
+    assert.deepEqual(filtra(S, 'club mix').map(x => x.id), []);
 });

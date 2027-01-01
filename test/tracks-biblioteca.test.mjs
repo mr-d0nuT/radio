@@ -1306,7 +1306,7 @@ test('un enllaç de cançó en llegeix el nom i la busca', async () => {
     try {
         await p.escriu(CANCO_SP);
         assert.equal(demanat, 'https://open.spotify.com/oembed?url=' + encodeURIComponent('https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT'));
-        assert.deepEqual(cerques, ['Nit <Clara>']);
+        assert.deepEqual(cerques, ['nit clara']);
         await pausa(600);
         assert.ok(p._html.includes('Trobada') && p._html.includes('Nit &lt;Clara&gt;') && !p._html.includes('<Clara>'));
         globalThis.fetch = async () => { throw new TypeError('sense xarxa'); };
@@ -2544,4 +2544,99 @@ test('amb una versió molt concreta surten totes les d\'aquella cançó, i la de
     p.cerca(q);
     assert.ok(p.fila('u') && p.fila('d') && !p.fila('n'));
     assert.ok(p._html.indexOf('data-fila="d"') < p._html.indexOf('data-fila="u"'), 'la demanada, davant');
+});
+
+test('Soulseek cerca directa (regles 1-5): normalitza amb o sense parèntesis, busca base+versió, lliga carpeta+arxiu, desempata peers i és estricta en mescles genèriques', async () => {
+    for (const q of [
+        'Chicane - Saltwater (chicane club edit)',
+        'Chicane - Saltwater chicane club edit',
+        'Chicane - Saltwater [chicane club edit]',
+        'CHICANE_-_SALTWATER_(CHICANE_CLUB_EDIT)',
+    ]) {
+        const a = Tracks.analitzaCerca(q);
+        assert.equal(a.consulta, 'chicane saltwater', q);
+        assert.equal(a.extra, 'chicane saltwater club edit', q);
+        assert.equal(a.teVersio, true, q);
+        assert.equal(a.esGenerica, false, q);
+    }
+
+    const { p, motor, cerques } = await obreCerca();
+    const peer = (username, filename, { bitrate = 320, lossless = false, slotFree = true, queueLen = 0 } = {}) => ({
+        username,
+        filename,
+        title: filename.split('\\').pop().replace(/\.\w+$/, ''),
+        album: filename.split('\\').slice(-2, -1)[0] || '',
+        ext: lossless ? 'flac' : 'mp3',
+        lossless,
+        playable: true,
+        size: lossless ? 32e6 : 10e6,
+        bitrate,
+        slotFree,
+        queueLen,
+    });
+    const perToken = new Map();
+    motor.search = async ({ query }) => {
+        cerques.push(query);
+        const token = cerques.length;
+        perToken.set(token, query);
+        return { token };
+    };
+    motor.searchResults = async ({ token }) => {
+        const q = perToken.get(token) || '';
+        if (q === 'chicane saltwater') {
+            const pOrig = peer('u_folder_flac', 'Music\\Chicane\\01-saltwater.flac', { bitrate: 960, lossless: true, slotFree: true, queueLen: 0 });
+            const pTomski = peer('u_tomski_320', 'Shared\\Chicane - Saltwater (Tomski Remix).mp3', { bitrate: 320, slotFree: true, queueLen: 0 });
+            const pQueued = peer('u_orig_cua', 'Shared\\Chicane - Saltwater (Original Mix).flac', { bitrate: 950, lossless: true, slotFree: false, queueLen: 11 });
+            const pAltra = peer('u_offshore', 'Music\\Chicane\\03-offshore.flac', { bitrate: 980, lossless: true, slotFree: true, queueLen: 0 });
+            return {
+                totalRaw: 4,
+                groups: [
+                    { key: 'g_off', title: pAltra.title, album: pAltra.album, best: pAltra, peers: [pAltra], peerCount: 1 },
+                    { key: 'g_cua', title: pQueued.title, album: pQueued.album, best: pQueued, peers: [pQueued], peerCount: 1 },
+                    { key: 'g_tom', title: pTomski.title, album: pTomski.album, best: pTomski, peers: [pTomski], peerCount: 1 },
+                    { key: 'g_fld', title: pOrig.title, album: pOrig.album, best: pOrig, peers: [pOrig], peerCount: 1 },
+                ],
+            };
+        }
+        if (q === 'chicane saltwater club edit') {
+            const pClubCua = peer('u_club_cua', 'Shared\\Chicane - Saltwater (Chicane Club Edit).flac', { bitrate: 980, lossless: true, slotFree: false, queueLen: 7 });
+            const pClubFree = peer('u_club_lliure', 'Music\\Chicane\\02-saltwater (chicane club edit).mp3', { bitrate: 320, slotFree: true, queueLen: 0 });
+            return {
+                totalRaw: 2,
+                groups: [
+                    { key: 'g_club', title: pClubCua.title, album: pClubCua.album, best: pClubCua, peers: [pClubCua, pClubFree], peerCount: 2 },
+                ],
+            };
+        }
+        if (q === 'club mix') {
+            const pClubMix = peer('u_cm', 'Music\\House\\Anthem (Club Mix).flac', { bitrate: 950, lossless: true });
+            const pNo = peer('u_no', 'Music\\Nightclub\\Mixtape.mp3', { bitrate: 320 });
+            return {
+                totalRaw: 2,
+                groups: [
+                    { key: 'g_no', title: pNo.title, album: pNo.album, best: pNo, peers: [pNo], peerCount: 1 },
+                    { key: 'g_cm', title: pClubMix.title, album: pClubMix.album, best: pClubMix, peers: [pClubMix], peerCount: 1 },
+                ],
+            };
+        }
+        return { totalRaw: 0, groups: [] };
+    };
+
+    // Tant amb parèntesis com sense parèntesis: llança la base + l'específica normalitzades, reuneix tots els peers i ordena
+    await p.escriu('Chicane - Saltwater chicane club edit');
+    await p.retorn();
+    await pausa(650);
+    assert.deepEqual(cerques, ['chicane saltwater', 'chicane saltwater club edit']);
+    const filesOrdre = [...p._html.matchAll(/data-fila="(g_[^"]+)"/g)].map(m => m[1]);
+    assert.deepEqual(filesOrdre, ['g_club', 'g_fld', 'g_tom', 'g_cua'], 'versió exacta davant, després resta de versions per slot -> qualitat -> cua, i sense 03-offshore');
+    assert.ok(p._html.indexOf('u_club_lliure') < p._html.indexOf('g_fld'), 'dins la versió exacta mana el peer amb slot lliure');
+
+    // Regla 5: cerca genèrica («(club mix)») sense expansió ni falsos positius
+    cerques.length = 0;
+    await p.escriu('(club mix)');
+    await p.retorn();
+    await pausa(650);
+    assert.deepEqual(cerques, ['club mix']);
+    const filesClub = [...p._html.matchAll(/data-fila="(g_[^"]+)"/g)].map(m => m[1]);
+    assert.deepEqual(filesClub, ['g_cm']);
 });

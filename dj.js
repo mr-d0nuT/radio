@@ -106,12 +106,40 @@
         }
         return cur;
     };
-    const VERSIO_FINAL_DJ = /(?:^|\s+)(?:[-–—]\s*)?(?:(?:club|extended|radio|original|dub|vocal|instrumental|short|long|full|album|single|special)\s+)*(?:mix|edit|remix|rmx|version|versi[oó]n?|bootleg|rework)\s*$/i;
+    const MOTS_VERSIO_DJ = new Set(['mix', 'edit', 'remix', 'rmx', 'version', 'versio', 'bootleg', 'rework', 'mashup', 'megamix', 'dub', 'vip', 'instrumental', 'acapella', 'karaoke', 'remaster', 'remastered', 'remasterizado', 'remasterizada', 'remasteritzat', 'live', 'acoustic', 'unplugged', 'club', 'extended', 'radio', 'original', 'vocal', 'short', 'long', 'full', 'album', 'single', 'special', 'main', 'festival', 'clean', 'explicit', 'deluxe']);
+    const VERSIO_FINAL_DJ = /(?:^|\s+)(?:[-–—]\s*)?(?:(?:club|extended|radio|original|dub|vocal|instrumental|short|long|full|album|single|special|main|festival|vip|clean|explicit|acoustic|live|unplugged)\s+)*(?:mix|edit|remix|rmx|version|versi[oó]n?|bootleg|rework|mashup|megamix)\s*$/i;
+    const VERSIO_SOLA_DJ = /(?:^|\s+)(?:[-–—]\s*)?(?:remaster(?:ed|izado|izada|itzat)?(?:\s+\d{4})?|instrumental|acapella)\s*$/i;
+    const VERSIO_TRAM_DJ = /\b(?:mix|edit|remix|rmx|version|versi[oó]n?|bootleg|rework|mashup|megamix|dub|vip|instrumental|acapella|remaster(?:ed|izado|izada|itzat)?|live|acoustic|unplugged)\s*$/i;
+    function senseVersioDj(q) {
+        const cru = String(q || ''), totes = [...new Set(paraulesDj(cru))];
+        if (!totes.length || totes.every(w => MOTS_VERSIO_DJ.has(w))) return '';
+        let s = cru.replace(/_+/g, ' ');
+        const sensePar = s.replace(/[([][^)\]]*(?:[)\]]|$)/g, ' ').replace(/\s+/g, ' ').trim();
+        s = sensePar || s.replace(/[()[\]]+/g, ' ').replace(/\s+/g, ' ').trim();
+        const trams = s.split(/\s+[-–—]\s+/);
+        if (trams.length >= 3 && VERSIO_TRAM_DJ.test(trams[trams.length - 1])) s = trams.slice(0, -1).join(' - ').trim();
+        let retallat = false;
+        const c1 = s.replace(VERSIO_FINAL_DJ, ' ').replace(/\s+/g, ' ').trim();
+        if (c1 && c1 !== s) { s = c1; retallat = true; }
+        else {
+            const c2 = s.replace(VERSIO_SOLA_DJ, ' ').replace(/\s+/g, ' ').trim();
+            if (c2 && c2 !== s && paraulesDj(c2).length >= 2) { s = c2; retallat = true; }
+        }
+        const ps = paraulesDj(s);
+        if (retallat) while (ps.length > 1 && ps.slice(0, -1).includes(ps[ps.length - 1])) ps.pop();
+        return !ps.length || ps.every(w => MOTS_VERSIO_DJ.has(w)) ? '' : ps.join(' ');
+    }
     /** Les que lliguen amb el que es busca. Si es demana una versió («Nit (Club Edit)»), primer aquella i després les altres de la mateixa cançó. */
     const filtra = (llista, q) => {
-        const bones = filtraTot(llista, q), cru = String(q || '');
-        const base = cru.replace(/[([][^)\]]*(?:[)\]]|$)/g, ' ').replace(VERSIO_FINAL_DJ, ' ').trim(), n = paraulesDj(base).length;
-        if (!n || n >= paraulesDj(cru).length) return bones;
+        const cru = String(q || ''), totes = [...new Set(paraulesDj(cru))];
+        if (totes.length > 0 && totes.every(w => MOTS_VERSIO_DJ.has(w))) {
+            return llista.filter(c => {
+                const ws = new Set(paraulesDj((c.titol || '') + ' ' + (c.sub || '') + ' ' + (c.cami || '')));
+                return totes.every(w => ws.has(w));
+            });
+        }
+        const bones = filtraTot(llista, cru), base = senseVersioDj(cru), n = new Set(paraulesDj(base)).size;
+        if (!n || n >= totes.length) return bones;
         const hi = new Set(bones);
         return bones.concat(filtraTot(llista, base).filter(x => !hi.has(x)));
     };

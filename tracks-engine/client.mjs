@@ -66,7 +66,7 @@ import {
     TRANSFER_DIR,
     USER_STATUS,
 } from './protocol.mjs';
-import { groupAndRankResults, nextFallbackPeer, mimeForFile } from './ranking.mjs';
+import { groupAndRankResults, nextFallbackPeer, mimeForFile, isAudioFile, scoreResult } from './ranking.mjs';
 import { ShareIndex } from './shares.mjs';
 import { cercaFontsObertes, esUrlAudioSegura } from './fonts.mjs';
 
@@ -1090,7 +1090,7 @@ export class TracksEngine extends EventEmitter {
             for (const item of items) {
                 this._rememberHttpUrl(item.username, item.filename, item.url);
             }
-            const room = Math.max(0, 900 - search.results.length);
+            const room = Math.max(0, 2400 - search.results.length);
             const slice = items.slice(0, room);
             if (slice.length === 0) return;
             search.results.push(...slice);
@@ -1108,24 +1108,30 @@ export class TracksEngine extends EventEmitter {
     _onSearchResponse(msg) {
         const search = this.searches.get(msg.token);
         if (!search) return;
-        const mapped = (msg.files || []).map(f => ({
-            username: msg.username,
-            filename: f.filename,
-            size: f.size,
-            ext: f.ext,
-            bitrate: f.bitrate || 0,
-            duration: f.duration || 0,
-            vbr: Boolean(f.vbr),
-            sampleRate: f.sampleRate || 0,
-            bitDepth: f.bitDepth || 0,
-            slotFree: Boolean(msg.slotFree),
-            avgSpeed: msg.avgSpeed || 0,
-            queueLen: msg.queueLen || 0,
-        }));
+        const mapped = [];
+        for (const f of (msg.files || [])) {
+            if (!f || !f.filename || !isAudioFile(f.filename)) continue;
+            mapped.push({
+                username: msg.username,
+                filename: f.filename,
+                size: f.size,
+                ext: f.ext,
+                bitrate: f.bitrate || 0,
+                duration: f.duration || 0,
+                vbr: Boolean(f.vbr),
+                sampleRate: f.sampleRate || 0,
+                bitDepth: f.bitDepth || 0,
+                slotFree: Boolean(msg.slotFree),
+                avgSpeed: msg.avgSpeed || 0,
+                queueLen: msg.queueLen || 0,
+            });
+        }
+        if (mapped.length === 0) return;
         search.results.push(...mapped);
-        // Cap memory per search and coalesce WS notifications so large swarms never freeze the UI
-        if (search.results.length > 900) {
-            search.results.length = 900;
+        // Cap memory per search while retaining best free-slot / quality peers across large swarms
+        if (search.results.length > 2400) {
+            search.results.sort((a, b) => scoreResult(b, search.query) - scoreResult(a, search.query));
+            search.results.length = 2400;
         }
         const now = Date.now();
         if (!search._lastEmitAt || now - search._lastEmitAt >= 350) {
@@ -1154,8 +1160,9 @@ export class TracksEngine extends EventEmitter {
     getSearchResults(token, filters = {}) {
         const search = this.searches.get(Number(token));
         if (!search) return null;
+        const targetQuery = String(filters.query || '').trim() || search.query;
         const groups = groupAndRankResults(search.results, {
-            query: search.query,
+            query: targetQuery,
             audioOnly: filters.audioOnly !== false,
             format: filters.format || 'all',
             minBitrate: Number(filters.minBitrate) || 0,

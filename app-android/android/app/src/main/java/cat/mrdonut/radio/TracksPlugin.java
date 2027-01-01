@@ -436,10 +436,11 @@ public class TracksPlugin extends Plugin {
         int maxBitrate = call.getInt("maxBitrate", 0);
         boolean freeSlotOnly = call.getBoolean("freeSlotOnly", false);
         int limit = call.getInt("limit", 80);
+        String targetQuery = call.getString("query", "");
         engine.runAsync(() -> {
             SoulseekEngine.SearchSession s = engine.searches.get(token);
             if (s == null) { call.reject("Search not found"); return; }
-            List<SoulseekRanking.Group> groups = engine.getSearchGroups(token, format, minBitrate, maxBitrate, freeSlotOnly, limit);
+            List<SoulseekRanking.Group> groups = engine.getSearchGroups(token, targetQuery, format, minBitrate, maxBitrate, freeSlotOnly, limit);
             JSArray arr = new JSArray();
             for (SoulseekRanking.Group g : groups) {
                 JSObject go = new JSObject();

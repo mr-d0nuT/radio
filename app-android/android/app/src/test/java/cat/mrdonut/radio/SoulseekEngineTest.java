@@ -103,6 +103,59 @@ public class SoulseekEngineTest {
     }
 
     @Test
+    public void searchRulesNormalizationFallbackFullPathTieBreakAndGenericStrict() {
+        for (String q : Arrays.asList(
+                "Chicane - Saltwater (chicane club edit)",
+                "Chicane - Saltwater chicane club edit",
+                "Chicane - Saltwater [chicane club edit]",
+                "CHICANE_-_SALTWATER_(CHICANE_CLUB_EDIT)",
+                "Chicane - Saltwater - Chicane Club Edit"
+        )) {
+            SoulseekRanking.QueryInfo info = SoulseekRanking.analyzeSearchQuery(q);
+            assertTrue(q, info.hasVersion);
+            assertTrue(q, !info.isGenericVersion);
+            assertEquals("chicane saltwater", info.baseQuery);
+            assertEquals("chicane saltwater club edit", info.exactQuery);
+        }
+
+        List<SoulseekRanking.Candidate> swarm = Arrays.asList(
+                new SoulseekRanking.Candidate("offshore", "Music\\Chicane\\03-offshore.flac", 28_000_000, 980, 240, false, 16, true, 700_000, 0),
+                new SoulseekRanking.Candidate("radio_q", "Shared\\Chicane - Saltwater (Radio Edit).mp3", 6_000_000, 192, 200, false, 0, false, 100_000, 20),
+                new SoulseekRanking.Candidate("tomski_320", "Shared\\Chicane - Saltwater (Tomski Remix).mp3", 12_000_000, 320, 420, false, 0, true, 400_000, 0),
+                new SoulseekRanking.Candidate("folder_flac", "Music\\Chicane\\01-saltwater.flac", 30_000_000, 960, 210, false, 16, true, 500_000, 0),
+                new SoulseekRanking.Candidate("club_queued_flac", "Shared\\Chicane - Saltwater (Chicane Club Edit).flac", 34_000_000, 970, 350, false, 16, false, 600_000, 9),
+                new SoulseekRanking.Candidate("club_free_320", "Shared\\Chicane - Saltwater [Chicane Club Edit].mp3", 11_000_000, 320, 350, false, 0, true, 350_000, 0),
+                new SoulseekRanking.Candidate("club_folder_flac", "Music\\Chicane\\02-saltwater (chicane club edit).flac", 35_000_000, 990, 350, false, 16, true, 650_000, 0)
+        );
+
+        List<SoulseekRanking.Group> withParens = SoulseekRanking.groupAndRank(
+                swarm, "Chicane - Saltwater (chicane club edit)", "all", 0, false, 50);
+        List<SoulseekRanking.Group> withoutParens = SoulseekRanking.groupAndRank(
+                swarm, "Chicane - Saltwater chicane club edit", "all", 0, false, 50);
+
+        assertEquals(5, withParens.size());
+        assertEquals(withParens.size(), withoutParens.size());
+        for (int i = 0; i < withParens.size(); i++) {
+            assertEquals(withParens.get(i).best.username, withoutParens.get(i).best.username);
+        }
+        assertEquals("club_folder_flac", withParens.get(0).best.username);
+        assertEquals("club_free_320", withParens.get(1).best.username);
+        assertEquals("folder_flac", withParens.get(2).best.username);
+        assertEquals("tomski_320", withParens.get(3).best.username);
+        assertEquals("radio_q", withParens.get(4).best.username);
+
+        // Rule 5: generic version-only query ("club mix") performs no fallback/expansion
+        List<SoulseekRanking.Candidate> mixPool = Arrays.asList(
+                new SoulseekRanking.Candidate("sub_false", "Music\\Nightclub\\Mixtape.mp3", 9_000_000, 320, 200, false, 0, true, 400_000, 0),
+                new SoulseekRanking.Candidate("salt", "Music\\Chicane\\01-saltwater.flac", 30_000_000, 960, 210, false, 16, true, 500_000, 0),
+                new SoulseekRanking.Candidate("true_cm", "Music\\House\\Anthem (Club Mix).flac", 29_000_000, 950, 340, false, 16, true, 500_000, 0)
+        );
+        List<SoulseekRanking.Group> strict = SoulseekRanking.groupAndRank(mixPool, "(club mix)", "all", 0, false, 50);
+        assertEquals(1, strict.size());
+        assertEquals("true_cm", strict.get(0).best.username);
+    }
+
+    @Test
     public void growingFileStreamTailsUntilDone() throws Exception {
         File tmp = Files.createTempFile("trk-grow-", ".mp3").toFile();
         tmp.deleteOnExit();

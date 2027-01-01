@@ -5,6 +5,8 @@ import {
     groupAndRankResults,
     nextFallbackPeer,
     normalizeTrackKey,
+    analyzeSearchQuery,
+    matchQueryLevel,
 } from '../tracks-engine/ranking.mjs';
 import { ShareIndex } from '../tracks-engine/shares.mjs';
 import { StateStore } from '../tracks-engine/state.mjs';
@@ -213,6 +215,118 @@ test('TracksEngine switches away from deep queues to free peers, and holds livin
         engine._onDownloadQueued(dl2, 2, 'Queued');
         await new Promise(r => setTimeout(r, 60));
         assert.equal(dl2.state, 'queued', 'holds queue spot patiently without self-destructing');
+    } finally {
+        engine.shutdown();
+        fs.rmSync(tmp, { recursive: true, force: true });
+    }
+});
+
+test('Rules 1-5: normalization (with/without parens), version priority + track fallback, folder+filename match, peer tie-breaking, and generic strict search', () => {
+    const variants = [
+        'Chicane - Saltwater (chicane club edit)',
+        'Chicane - Saltwater chicane club edit',
+        'Chicane - Saltwater [chicane club edit]',
+        'CHICANE_-_SALTWATER_(CHICANE_CLUB_EDIT)',
+        'Chicane - Saltwater - Chicane Club Edit',
+    ];
+    for (const q of variants) {
+        const info = analyzeSearchQuery(q);
+        assert.equal(info.hasVersion, true, q);
+        assert.equal(info.isGenericVersion, false, q);
+        assert.equal(info.baseQuery, 'chicane saltwater', q);
+        assert.equal(info.exactQuery, 'chicane saltwater club edit', q);
+    }
+
+    // Rule 3: full virtual path (folder + filename) matching
+    assert.equal(matchQueryLevel('Music\\Chicane\\01-saltwater.flac', 'Chicane - Saltwater (chicane club edit)'), 1);
+    assert.equal(matchQueryLevel('Music\\Chicane\\01-saltwater.flac', 'Chicane - Saltwater chicane club edit'), 1);
+    assert.equal(matchQueryLevel('Music\\Chicane\\02-saltwater (chicane club edit).flac', 'Chicane - Saltwater chicane club edit'), 2);
+    assert.equal(matchQueryLevel('Music\\Chicane\\03-offshore.flac', 'Chicane - Saltwater (chicane club edit)'), 0);
+    assert.equal(matchQueryLevel('Music\\OtherArtist\\01-saltwater.flac', 'Chicane - Saltwater (chicane club edit)'), 0);
+
+    // Rules 2 & 4: gather all versions across peers, exact version first, then other versions, broken by slotFree -> bitrate/format -> queueLen
+    const swarm = [
+        { username: 'other_song', filename: 'Music\\Chicane\\03-offshore.flac', bitrate: 980, slotFree: true, queueLen: 0, size: 28e6 },
+        { username: 'wrong_artist', filename: 'Music\\Other\\01-saltwater.flac', bitrate: 980, slotFree: true, queueLen: 0, size: 28e6 },
+        { username: 'radio_deep_q', filename: 'Shared\\Chicane - Saltwater (Radio Edit).mp3', bitrate: 192, slotFree: false, queueLen: 24, size: 6e6 },
+        { username: 'orig_short_q', filename: 'Shared\\Chicane - Saltwater (Original Mix).flac', bitrate: 950, slotFree: false, queueLen: 4, size: 32e6 },
+        { username: 'tomski_free_320', filename: 'Shared\\Chicane - Saltwater (Tomski Remix).mp3', bitrate: 320, slotFree: true, queueLen: 0, size: 14e6 },
+        { username: 'folder_free_flac', filename: 'Music\\Chicane\\01-saltwater.flac', bitrate: 960, slotFree: true, queueLen: 0, size: 30e6 },
+        { username: 'exact_queued_flac', filename: 'Shared\\Chicane - Saltwater (Chicane Club Edit).flac', bitrate: 970, slotFree: false, queueLen: 8, size: 34e6 },
+        { username: 'exact_free_320_brk', filename: 'Shared\\Chicane - Saltwater [Chicane Club Edit].mp3', bitrate: 320, slotFree: true, queueLen: 0, size: 12e6 },
+        { username: 'exact_folder_flac', filename: 'Music\\Chicane\\02-saltwater (chicane club edit).flac', bitrate: 990, slotFree: true, queueLen: 0, size: 35e6 },
+    ];
+
+    const rankedParens = groupAndRankResults(swarm, { query: 'Chicane - Saltwater (chicane club edit)' });
+    const rankedNoParens = groupAndRankResults(swarm, { query: 'Chicane - Saltwater chicane club edit' });
+    assert.deepEqual(
+        rankedParens.map(g => g.best.username),
+        rankedNoParens.map(g => g.best.username),
+        'query with or without parentheses produces identical ranking'
+    );
+
+    // Exact version groups (matchLevel === 2) must all precede other versions of Saltwater (matchLevel === 1)
+    assert.deepEqual(
+        rankedParens.map(g => [g.matchLevel, g.best.username]),
+        [
+            [2, 'exact_folder_flac'],   // Tier 2: folder+file match, free slot + FLAC
+            [2, 'exact_free_320_brk'],  // Tier 2: [Chicane Club Edit] grouped with (Chicane Club Edit), free slot 320 beats queued FLAC
+            [1, 'folder_free_flac'],    // Tier 1: folder Chicane + 01-saltwater.flac, free slot + FLAC
+            [1, 'tomski_free_320'],     // Tier 1: other mix, free slot + 320 kbps
+            [1, 'orig_short_q'],        // Tier 1: other version, shorter queue (#4)
+            [1, 'radio_deep_q'],        // Tier 1: Radio Edit preserved as distinct version, longer queue (#24)
+        ]
+    );
+    // And inside the grouped [Chicane Club Edit] / (Chicane Club Edit) row, free-slot 320k peer beats queued FLAC peer
+    const clubGroup = rankedParens.find(g => g.best.username === 'exact_free_320_brk');
+    assert.deepEqual(clubGroup.peers.map(p => p.username), ['exact_free_320_brk', 'exact_queued_flac']);
+
+    // Rule 5: generic mix/version-only query performs strict whole-word match with zero fallback/expansion
+    for (const gq of ['club mix', '(club mix)', '[CLUB_MIX]']) {
+        const gInfo = analyzeSearchQuery(gq);
+        assert.equal(gInfo.isGenericVersion, true, gq);
+        assert.equal(gInfo.hasVersion, false, gq);
+        const strictHits = groupAndRankResults([
+            ...swarm,
+            { username: 'false_sub', filename: 'Music\\Nightclub\\Mixtape.mp3', bitrate: 320, slotFree: true, queueLen: 0, size: 9e6 },
+            { username: 'true_club_mix', filename: 'Music\\Various\\ Anthem (Club Mix).flac', bitrate: 950, slotFree: true, queueLen: 0, size: 28e6 },
+        ], { query: gq });
+        assert.deepEqual(strictHits.map(g => g.best.username), ['true_club_mix']);
+    }
+});
+
+test('TracksEngine filters non-audio files on _onSearchResponse and ranks base-token sessions against full target query', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'trk-search-targetq-'));
+    const store = new StateStore(tmp);
+    const engine = new TracksEngine(store);
+    try {
+        engine.status = 'connected';
+        engine.serverSocket = { destroyed: false, write() {} };
+        const { token } = engine.startSearch('chicane saltwater');
+        engine._onSearchResponse({
+            token,
+            username: 'peer_orig_flac',
+            slotFree: true,
+            avgSpeed: 600000,
+            queueLen: 0,
+            files: [
+                { filename: 'Music\\Chicane\\cover.jpg', size: 80000, ext: 'jpg' },
+                { filename: 'Music\\Chicane\\01-saltwater.flac', size: 30e6, ext: 'flac', bitrate: 960 },
+            ],
+        });
+        engine._onSearchResponse({
+            token,
+            username: 'peer_club_320',
+            slotFree: false,
+            avgSpeed: 300000,
+            queueLen: 5,
+            files: [
+                { filename: 'Shared\\Chicane - Saltwater (Chicane Club Edit).mp3', size: 11e6, ext: 'mp3', bitrate: 320 },
+            ],
+        });
+        const res = engine.getSearchResults(token, { query: 'Chicane - Saltwater (chicane club edit)' });
+        assert.equal(res.totalRaw, 2, 'cover.jpg ignored on ingestion');
+        assert.deepEqual(res.groups.map(g => g.best.username), ['peer_club_320', 'peer_orig_flac']);
     } finally {
         engine.shutdown();
         fs.rmSync(tmp, { recursive: true, force: true });

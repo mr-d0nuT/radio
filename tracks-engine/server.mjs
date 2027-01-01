@@ -335,6 +335,7 @@ export function createTracksServer({ engine, store, staticDir = null, triaCarpet
                 const searchMatch = /^\/api\/search\/(\d+)$/.exec(pathname);
                 if (searchMatch && req.method === 'GET') {
                     const results = engine.getSearchResults(searchMatch[1], {
+                        query: url.searchParams.get('q') || '',
                         audioOnly: url.searchParams.get('audioOnly') !== '0',
                         format: url.searchParams.get('format') || 'all',
                         minBitrate: url.searchParams.get('minBitrate') || 0,

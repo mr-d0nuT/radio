@@ -53,12 +53,179 @@ export function foldSearchText(raw) {
     return joined;
 }
 
+const DISTINCT_BRACKET_VERSION_RE = /\b(?:remix|rmx|edit|mix|dub|vip|bootleg|rework|mashup|megamix|live|acoustic|unplugged|instrumental|acapella|karaoke|version|versi[oó]n?)\b/i;
+const DEFAULT_MIX_BRACKET_RE = /\b(?:original\s+(?:mix|version)|album\s+version|single\s+version|remaster(?:ed|izado|izada|itzat)?)\b/i;
+
+const GENERIC_VERSION_TERMS = new Set([
+    'mix', 'edit', 'remix', 'rmx', 'version', 'versio', 'bootleg', 'rework',
+    'mashup', 'megamix', 'dub', 'vip', 'instrumental', 'acapella', 'karaoke',
+    'remaster', 'remastered', 'remasterizado', 'remasterizada', 'remasteritzat',
+    'live', 'acoustic', 'unplugged',
+    'club', 'extended', 'radio', 'original', 'vocal', 'short', 'long', 'full',
+    'album', 'single', 'special', 'main', 'festival', 'clean', 'explicit', 'deluxe',
+]);
+
+const VERSION_CORE_TAIL_RE = /(?:^|\s+)(?:[-–—]\s*)?(?:(?:club|extended|radio|original|dub|vocal|instrumental|short|long|full|album|single|special|main|festival|vip|clean|explicit|acoustic|live|unplugged)\s+)*(?:mix|edit|remix|rmx|version|versi[oó]n?|bootleg|rework|mashup|megamix)\s*$/i;
+const VERSION_SOLO_TAIL_RE = /(?:^|\s+)(?:[-–—]\s*)?(?:remaster(?:ed|izado|izada|itzat)?(?:\s+\d{4})?|instrumental|acapella)\s*$/i;
+const VERSION_DASH_SEG_RE = /\b(?:mix|edit|remix|rmx|version|versi[oó]n?|bootleg|rework|mashup|megamix|dub|vip|instrumental|acapella|remaster(?:ed|izado|izada|itzat)?|live|acoustic|unplugged)\s*$/i;
+
+function uniqueTokens(tokens) {
+    const seen = new Set();
+    const out = [];
+    for (const t of tokens) {
+        if (t && !seen.has(t)) {
+            seen.add(t);
+            out.push(t);
+        }
+    }
+    return out;
+}
+
+/**
+ * Analyzes a raw search query into normalized exact & base terms:
+ * - Rule 1: case-insensitive, strips interfering punctuation (-, (), [], _, etc.), identical with or without parens.
+ * - Rule 2: detects artist/title + version queries so exact version ranks ahead of other versions of the same track.
+ * - Rule 5: detects generic/version-only queries (e.g. "club mix") so no fallback/expansion is performed.
+ */
+export function analyzeSearchQuery(raw) {
+    const src = String(raw || '');
+    const allFolded = foldSearchText(src).split(/\s+/).filter(Boolean);
+    const exactTerms = uniqueTokens(allFolded);
+    if (exactTerms.length === 0) {
+        return {
+            hasQuery: false,
+            isGenericVersion: false,
+            hasVersion: false,
+            exactQuery: '',
+            baseQuery: '',
+            exactTerms: [],
+            baseTerms: [],
+        };
+    }
+
+    const isGenericVersion = exactTerms.every(w => GENERIC_VERSION_TERMS.has(w));
+    if (isGenericVersion) {
+        const exactQuery = exactTerms.join(' ');
+        return {
+            hasQuery: true,
+            isGenericVersion: true,
+            hasVersion: false,
+            exactQuery,
+            baseQuery: '',
+            exactTerms,
+            baseTerms: [],
+        };
+    }
+
+    let s = src.replace(/_+/g, ' ');
+    const noParens = s.replace(/[([][^)\]]*(?:[)\]]|$)/g, ' ').replace(/\s+/g, ' ').trim();
+    if (noParens) s = noParens;
+    else s = s.replace(/[()[\]]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+    const dashParts = s.split(/\s+[-–—]\s+/);
+    if (dashParts.length >= 3 && VERSION_DASH_SEG_RE.test(dashParts[dashParts.length - 1])) {
+        s = dashParts.slice(0, -1).join(' - ').trim();
+    }
+
+    let strippedTail = false;
+    const afterCore = s.replace(VERSION_CORE_TAIL_RE, ' ').replace(/\s+/g, ' ').trim();
+    if (afterCore && afterCore !== s) {
+        s = afterCore;
+        strippedTail = true;
+    } else {
+        const afterSolo = s.replace(VERSION_SOLO_TAIL_RE, ' ').replace(/\s+/g, ' ').trim();
+        if (afterSolo && afterSolo !== s && foldSearchText(afterSolo).split(/\s+/).filter(Boolean).length >= 2) {
+            s = afterSolo;
+            strippedTail = true;
+        }
+    }
+
+    const rawBaseWords = foldSearchText(s).split(/\s+/).filter(Boolean);
+    if (strippedTail) {
+        while (rawBaseWords.length > 1 && rawBaseWords.slice(0, -1).includes(rawBaseWords[rawBaseWords.length - 1])) {
+            rawBaseWords.pop();
+        }
+    }
+
+    let baseTerms = uniqueTokens(rawBaseWords);
+    if (baseTerms.length === 0 || baseTerms.every(w => GENERIC_VERSION_TERMS.has(w))) {
+        baseTerms = [];
+    }
+    const hasVersion = baseTerms.length > 0 && baseTerms.length < exactTerms.length;
+    const exactQuery = exactTerms.length >= 2 ? exactTerms.join(' ') : allFolded.join(' ');
+    const baseQuery = hasVersion ? baseTerms.join(' ') : exactQuery;
+
+    return {
+        hasQuery: true,
+        isGenericVersion: false,
+        hasVersion,
+        exactQuery,
+        baseQuery,
+        exactTerms,
+        baseTerms: hasVersion ? baseTerms : exactTerms,
+    };
+}
+
+function buildPathSearchIndex(virtualPath) {
+    const raw = String(virtualPath || '');
+    const separated = raw
+        .replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')
+        .replace(/(\d)(\p{L})/gu, '$1 $2')
+        .replace(/(\p{L})(\d)/gu, '$1 $2');
+    const foldedJoined = foldSearchText(separated);
+    const foldedSplit = foldSearchText(separated.replace(APOSTROPHES_RE, ' '));
+    const tokens = new Set();
+    for (const w of foldedJoined.split(/\s+/)) if (w) tokens.add(w);
+    for (const w of foldedSplit.split(/\s+/)) if (w) tokens.add(w);
+    for (const m of raw.matchAll(/(?:^|[^\p{L}\p{N}])(?:[ldcjnsmt]|qu)['’‘`´ʼ‛′＇](\p{L}{2,})/giu)) {
+        for (const w of foldSearchText(m[1]).split(/\s+/)) if (w) tokens.add(w);
+    }
+    for (const m of raw.matchAll(/\b(\p{L}{1,3})\/(\p{L}{1,3})\b/gu)) {
+        const joinedSlash = foldSearchText(m[1] + m[2]);
+        if (joinedSlash) tokens.add(joinedSlash);
+    }
+    if (/[&+]/.test(raw)) tokens.add('and');
+    const list = [...tokens];
+    const compact = foldedJoined.replace(/\s+/g, '');
+    return { tokens, list, compact };
+}
+
+function indexMatchesTerms(idx, terms, strictWholeWord = false) {
+    if (!terms || terms.length === 0) return false;
+    if (strictWholeWord) {
+        return terms.every(t => idx.tokens.has(t));
+    }
+    return terms.every(t =>
+        idx.tokens.has(t)
+        || (t.length >= 2 && idx.list.some(tok => tok.startsWith(t)))
+        || (t.length >= 5 && idx.compact.includes(t))
+    );
+}
+
+/**
+ * Evaluates full virtual path (folder hierarchy + shared filename, Rule 3) against analyzed query:
+ * - 2: matches all exact requested terms (including specific mix/edit version if requested)
+ * - 1: matches base artist/title terms (another version of the requested track, Rule 2)
+ * - 0: does not match
+ */
+export function matchQueryLevel(virtualPath, queryOrInfo) {
+    const info = typeof queryOrInfo === 'string' ? analyzeSearchQuery(queryOrInfo) : queryOrInfo;
+    if (!info || !info.hasQuery) return 2;
+    const idx = buildPathSearchIndex(virtualPath);
+    if (indexMatchesTerms(idx, info.exactTerms, info.isGenericVersion)) return 2;
+    if (!info.isGenericVersion && info.hasVersion && indexMatchesTerms(idx, info.baseTerms, false)) return 1;
+    return 0;
+}
+
 export function normalizeTrackKey(filename) {
     const { name } = splitVirtualPath(filename);
     const noExt = name.replace(/\.[a-z0-9]{2,5}$/i, '');
     const stripped = noExt
         .replace(/^(?:(?:cd|disc)\s*\d+\s*[-._]\s*|\d{1,2}\s*-\s*)?\d{1,3}\s*[-._)]\s*/i, '') // strip leading disc/track numbers
-        .replace(/\[[^\]]*\]|\([^)]*(?:flac|320|mp3|v0|remaster|original\s+mix|album\s+version|single\s+version|radio\s+edit|official\s*(?:music\s*)?(?:video|audio)|lyric\s*video|lyrics?|visualizer|web|cd)[^)]*\)/gi, ' ')
+        .replace(/\[([^\]]*)\]/g, (_, inner) => (
+            DISTINCT_BRACKET_VERSION_RE.test(inner) && !DEFAULT_MIX_BRACKET_RE.test(inner) ? ` ${inner} ` : ' '
+        ))
+        .replace(/\([^)]*(?:flac|320|mp3|v0|remaster|original\s+(?:mix|version)|album\s+version|single\s+version|official\s*(?:music\s*)?(?:video|audio)|lyric\s*video|lyrics?|visualizer|web|cd)[^)]*\)/gi, ' ')
         .replace(/\s+[-–—]\s+(?:\d{4}\s*[-–—]?\s*)?(?:digital(?:ly)?\s+)?remaster(?:ed|izado|izada|itzat)?(?:\s+\d{4})?\s*$/i, ' ');
     return foldSearchText(stripped);
 }
@@ -71,12 +238,17 @@ export function extractAlbumName(filename) {
 }
 
 /**
- * Computes a quality + reliability score (0–100+) for a search result candidate.
- * Prioritizes: lossless / high bitrate, free upload slot, short queue, fast peer, matching query.
+ * Computes a quality + reliability + match-tier score for a search result candidate.
+ * Order of priority (Rules 2, 3, 4, 5):
+ * 1. Match tier across folder + filename (exact version first, then other versions of the track)
+ * 2. Free upload slot
+ * 3. Audio quality / bitrate / playable format (FLAC > WAV > 320k > 256k > 192k > 128k)
+ * 4. Shorter upload queue & faster peer speed
  */
 export function scoreResult(item, query = '') {
     let score = 0;
-    const ext = fileExt(item.filename || '');
+    const fullRaw = String((item && item.filename) || '');
+    const ext = fileExt(fullRaw);
     const bitrate = Number(item.bitrate) || 0;
 
     // Codec & quality (browser/WebView playable formats always win over WMA/AIFF/ALAC)
@@ -92,51 +264,60 @@ export function scoreResult(item, query = '') {
         score += playable ? 22 : 6;
     } else if (bitrate >= 128) {
         score += playable ? 12 : 2;
-    } else if (isAudioFile(item.filename)) {
+    } else if (isAudioFile(fullRaw)) {
         score += playable ? 16 : 2; // unknown bitrate
     } else {
-        score -= 40; // non-audio
+        score -= 60; // non-audio
     }
-    if (isAudioFile(item.filename) && !playable) {
-        score -= 25;
+    if (isAudioFile(fullRaw) && !playable) {
+        score -= 90;
     }
     const sz = Number(item.size) || 0;
     if (sz > 0 && sz < 100_000) {
-        score -= 30; // likely corrupt, preview clip, or broken stub file
+        score -= 90; // likely corrupt, preview clip, or broken stub file
     }
 
-    // Slot availability & queue length (classic Soulseek UX killer)
-    if (item.slotFree) score += 26;
+    // Slot availability & queue length (Rule 4: free slot prioritized within each match tier)
     const queue = Math.max(0, Number(item.queueLen) || 0);
-    if (item.slotFree && queue === 0) score += 10;
-    else if (queue === 0) score += 6;
-    else if (queue <= 2) score += 4 - queue * 2;
-    else score -= Math.min(48, Math.round(queue * 1.8));
+    if (item.slotFree) {
+        score += 65;
+        if (queue === 0) score += 12;
+        else score -= Math.min(20, queue * 2);
+    } else if (queue === 0) {
+        score += 6;
+    } else if (queue <= 2) {
+        score += 4 - queue * 2;
+    } else {
+        score -= Math.min(60, Math.round(queue * 2.2));
+    }
 
-    // Peer speed (bytes/s)
+    // Peer speed (bytes/s) — breaks ties within the same format/bitrate tier
     const speedKB = (Number(item.avgSpeed) || 0) / 1024;
-    if (speedKB > 0) score += Math.min(18, Math.log10(speedKB + 1) * 5);
+    if (speedKB > 0) score += Math.min(6, Math.log10(speedKB + 1) * 1.8);
 
-    // Query relevance (accent- & apostrophe-insensitive, rewarding matches in the track's own filename over folder-only matches)
-    if (query) {
-        const fullRaw = String(item.filename || '');
+    // Query relevance across full virtual path (folder + filename) and tiered version matching
+    const qInfo = typeof query === 'object' && query !== null ? query : analyzeSearchQuery(query);
+    if (qInfo.hasQuery) {
+        const level = matchQueryLevel(fullRaw, qInfo);
+        if (level === 2) score += 400;
+        else if (level === 1) score += 180;
+
         const baseRaw = splitVirtualPath(fullRaw).name.replace(/\.[a-z0-9]{2,5}$/i, '');
-        const hayFull = `${foldSearchText(fullRaw)} ${foldSearchText(fullRaw.replace(APOSTROPHES_RE, ' '))}`;
-        const hayBase = `${foldSearchText(baseRaw)} ${foldSearchText(baseRaw.replace(APOSTROPHES_RE, ' '))}`;
-        const terms = foldSearchText(query).split(/\s+/).filter(Boolean);
+        const baseIdx = buildPathSearchIndex(baseRaw);
+        const terms = qInfo.exactTerms;
         if (terms.length > 0) {
-            let fullHits = 0;
             let baseHits = 0;
             for (const term of terms) {
-                if (hayFull.includes(term)) fullHits++;
-                if (hayBase.includes(term)) baseHits++;
+                if (baseIdx.tokens.has(term) || (term.length >= 2 && baseIdx.list.some(tok => tok.startsWith(term)))) {
+                    baseHits++;
+                }
             }
-            score += (fullHits / terms.length) * 10 + (baseHits / terms.length) * 8;
+            score += (baseHits / terms.length) * 5;
         }
     }
 
     // Small boost for having duration metadata; keep direct P2P studio releases slightly ahead of open web mirrors on ties
-    if ((Number(item.duration) || 0) > 0) score += 2;
+    if ((Number(item.duration) || 0) > 0) score += 1.5;
     if (String(item.username || '').startsWith('@')) score -= 6;
 
     return Math.round(score * 10) / 10;
@@ -148,6 +329,7 @@ export function scoreResult(item, query = '') {
  */
 export function groupAndRankResults(results, { query = '', audioOnly = true, format = 'all', minBitrate = 0, maxBitrate = 0, freeSlotOnly = false } = {}) {
     const groups = new Map();
+    const qInfo = analyzeSearchQuery(query);
 
     for (const raw of results) {
         if (!raw || !raw.filename) continue;
@@ -166,7 +348,10 @@ export function groupAndRankResults(results, { query = '', audioOnly = true, for
         }
         if (freeSlotOnly && !raw.slotFree) continue;
 
-        const score = scoreResult(raw, query);
+        const matchLevel = qInfo.hasQuery ? matchQueryLevel(raw.filename, qInfo) : 2;
+        if (qInfo.hasQuery && matchLevel === 0) continue;
+
+        const score = scoreResult(raw, qInfo);
         const enriched = {
             ...raw,
             ext,
@@ -175,6 +360,7 @@ export function groupAndRankResults(results, { query = '', audioOnly = true, for
             title: splitVirtualPath(raw.filename).name.replace(/\.[a-z0-9]{2,5}$/i, ''),
             folder: splitVirtualPath(raw.filename).dir,
             album: extractAlbumName(raw.filename),
+            matchLevel,
             score,
         };
 
@@ -186,18 +372,22 @@ export function groupAndRankResults(results, { query = '', audioOnly = true, for
                 title: enriched.title,
                 album: enriched.album,
                 duration: enriched.duration || 0,
+                matchLevel,
                 best: enriched,
                 peers: [],
             };
             groups.set(key, group);
+        } else if (matchLevel > group.matchLevel) {
+            group.matchLevel = matchLevel;
         }
         group.peers.push(enriched);
     }
 
     const out = [];
     for (const g of groups.values()) {
-        g.peers.sort((a, b) => b.score - a.score);
+        g.peers.sort((a, b) => (b.matchLevel - a.matchLevel) || (b.score - a.score));
         g.best = g.peers[0];
+        g.matchLevel = g.best.matchLevel;
         g.title = g.best.title;
         g.album = g.best.album;
         g.duration = g.best.duration || g.duration || 0;
@@ -207,7 +397,11 @@ export function groupAndRankResults(results, { query = '', audioOnly = true, for
         out.push(g);
     }
 
-    out.sort((a, b) => b.best.score - a.best.score || b.freeSlotCount - a.freeSlotCount);
+    out.sort((a, b) =>
+        (b.matchLevel - a.matchLevel)
+        || (b.best.score - a.best.score)
+        || (b.freeSlotCount - a.freeSlotCount)
+    );
     return out;
 }
 
