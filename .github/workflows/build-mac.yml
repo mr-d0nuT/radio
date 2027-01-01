@@ -1,0 +1,47 @@
+name: Build Radio-Mac
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'mac/**'
+      - 'tracks-engine/**'
+      - '.github/workflows/build-mac.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Compila Ràdio.app (Apple Silicon)
+        run: ./mac/compila.sh
+      - name: Proves de l'app per a Mac
+        run: node --test test/app-mac.test.mjs test/carpeta-mac.test.mjs test/instala-apk.test.mjs
+      - name: Publica Radio-Mac.zip si és una versió nova
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' mac/Info.plist)"
+          TAG="mac-v$V"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            NOTES=$(printf '%s\n' \
+              "**Millores a la cerca de Soulseek i al DJ**" \
+              "" \
+              "- **Cerca a Soulseek:** normalitza majúscules i signes (\`-\`, \`()\`, \`[]\`, \`_\`), reuneix totes les versions disponibles del tema entre els usuaris connectats (carpeta + arxiu) i ordena primer la versió exacta demanada i després la resta de versions, prioritzant slots lliures, FLAC/bitrate alt i menys cua." \
+              "- **Beatport i Biblioteca:** els Top 100 i les llistes originals de Beatport surten amb les portades i les versions, i cercar una versió concreta a la Biblioteca o al DJ ensenya totes les d'aquella cançó.")
+            gh release create "$TAG" mac/build/Radio-Mac.zip \
+              --target "${{ github.sha }}" \
+              --title "Ràdio per a Mac $V" \
+              --latest=false \
+              --notes "$NOTES"
+          fi

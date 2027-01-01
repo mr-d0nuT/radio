@@ -1,4 +1,4 @@
-﻿# L'app per a Windows, com la fa servir algú que la baixa. Fa servir les carpetes de debò de l'usuari: només per a una màquina de proves.
+# L'app per a Windows, com la fa servir algú que la baixa. Fa servir les carpetes de debò de l'usuari: només per a una màquina de proves.
 if (-not $env:GITHUB_ACTIONS) { throw 'Aquesta prova posa i treu l''app: nomes a la maquina de proves del GitHub' }
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -18,7 +18,8 @@ function Obre-Cmd($carpeta) { $t = Get-Date; cmd /c "`"$carpeta\Radio.cmd`" < nu
 $de = Join-Path $env:USERPROFILE "Downloads\Baixades i més"
 Expand-Archive pc\build\Radio-Windows.zip $de
 Get-ChildItem $de -Recurse -File | ForEach-Object { Set-Content -LiteralPath $_.FullName -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3" }
-$casa = "$env:LOCALAPPDATA\Radio"; $app = "$casa\app-1.0"
+$versio = (Get-Content pc\versio.json | ConvertFrom-Json).versio
+$casa = "$env:LOCALAPPDATA\Radio"; $app = "$casa\app-$versio"
 
 $r = Obre-Cmd "$de\Radio"
 Mira 'Radio.cmd acaba be' ($LASTEXITCODE -eq 0) $r
@@ -32,7 +33,7 @@ foreach ($on in 'Desktop', 'Programs') {
 }
 Mira 'la musica, a Musica\Soulseek' (Test-Path (Join-Path $env:USERPROFILE 'Music\Soulseek'))
 $pagina = (Invoke-WebRequest "$base/" -UseBasicParsing).Content
-Mira 'la pagina sap que es l''app de Windows' ($pagina -match '__RADIO_PC__=\{"versio":"1\.0"\}')
+Mira 'la pagina sap que es l''app de Windows' ($pagina -match ('__RADIO_PC__=\{"versio":"' + [Regex]::Escape($versio) + '"\}'))
 Start-Sleep 12
 Mira 'cap finestra negra' (-not (Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$casa*" -and $_.MainWindowHandle -ne 0 }))
 $nav = Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*--app=http://127.0.0.1:8765/*' }
